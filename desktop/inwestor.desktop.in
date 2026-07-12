@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Inwestor 3.10.0
+Comment=Zarządzanie portfelem inwestycyjnym
+Exec={INSTALL_DIR}/start.sh
+Icon={INSTALL_DIR}/desktop/inwestor.svg
+Terminal=false
+Categories=Office;Finance;
+StartupNotify=true

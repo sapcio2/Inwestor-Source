@@ -1,0 +1,487 @@
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+import re
+import sqlite3
+from typing import Any
+
+import pandas as pd
+import yfinance as yf
+
+from app.services.calendar import save_event
+from app.market.provider_tickers import resolve_provider_ticker
+
+
+EVENT_GROUPS = {
+    "DZISIAJ": (0, 0),
+    "7 DNI": (0, 7),
+    "30 DNI": (0, 30),
+    "PO TERMINIE": (-3650, -1),
+}
+
+YF_EVENT_MAP = {
+    "Earnings Date": "RAPORT — WYNIKI",
+    "Ex-Dividend Date": "DYWIDENDA — ODCIĘCIE",
+    "Dividend Date": "DYWIDENDA — WYPŁATA",
+}
+
+
+def _float(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value) if value is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _date_string(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, pd.Timestamp):
+        return value.date().isoformat()
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value).strip()
+    if not text or text.lower() in {"nan", "nat", "none"}:
+        return ""
+    try:
+        return pd.Timestamp(value).date().isoformat()
+    except Exception:
+        return ""
+
+
+def tracked_tickers(connection: sqlite3.Connection) -> list[dict[str, str]]:
+    rows = connection.execute(
+        """
+        SELECT DISTINCT i.ticker,i.ticker_full,i.name,i.market
+        FROM instruments i
+        WHERE i.ticker IN (
+            SELECT ticker FROM trades
+            UNION
+            SELECT ticker FROM watchlist WHERE enabled=1
+        )
+        ORDER BY i.name,i.ticker
+        """
+    ).fetchall()
+
+    output = []
+    for row in rows:
+        ticker = row["ticker"] or ""
+        if not ticker:
+            continue
+        output.append(
+            {
+                "ticker": ticker,
+                "name": row["name"] or ticker,
+                "provider_ticker": resolve_provider_ticker(
+                    ticker=ticker,
+                    ticker_full=row["ticker_full"] or "",
+                    market=row["market"] or "",
+                ),
+            }
+        )
+    return output
+
+
+def _existing_event(
+    connection: sqlite3.Connection,
+    ticker: str,
+    event_type: str,
+    event_date: str,
+):
+    return connection.execute(
+        """
+        SELECT id
+        FROM calendar_events
+        WHERE ticker=? AND event_type=? AND event_date=?
+        LIMIT 1
+        """,
+        (ticker, event_type, event_date),
+    ).fetchone()
+
+
+def upsert_event(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    company_name: str,
+    event_type: str,
+    event_date: str,
+    payment_date: str = "",
+    amount_per_share: float | None = None,
+    currency: str = "",
+    source: str = "AUTOMATYCZNIE",
+    notes: str = "",
+    reminder_days: int = 7,
+) -> int:
+    if not event_date:
+        return 0
+
+    existing = _existing_event(connection, ticker, event_type, event_date)
+    data = {
+        "ticker": ticker,
+        "company_name": company_name,
+        "event_type": event_type,
+        "event_date": event_date,
+        "payment_date": payment_date,
+        "amount_per_share": amount_per_share,
+        "currency": currency,
+        "reminder_days": reminder_days,
+        "status": "PLANOWANE",
+        "source": source,
+        "notes": notes,
+    }
+    save_event(
+        connection,
+        data,
+        event_id=int(existing["id"]) if existing else None,
+    )
+    if existing:
+        return int(existing["id"])
+    row = connection.execute("SELECT last_insert_rowid() AS id").fetchone()
+    return int(row["id"] if row else 0)
+
+
+def refresh_ticker_events(
+    connection: sqlite3.Connection,
+    item: dict[str, str],
+) -> dict[str, Any]:
+    ticker = item["ticker"]
+    provider = item["provider_ticker"]
+    if not provider:
+        return {
+            "ticker": ticker,
+            "events": 0,
+            "dividends": 0,
+            "error": "brak tickera dostawcy",
+        }
+
+    stock = yf.Ticker(provider)
+    events_count = 0
+    dividends_count = 0
+    errors = []
+
+    try:
+        calendar = stock.calendar
+        if isinstance(calendar, pd.DataFrame):
+            if len(calendar.columns) == 1:
+                calendar_data = calendar.iloc[:, 0].to_dict()
+            else:
+                calendar_data = {}
+                for column in calendar.columns:
+                    value = calendar[column].dropna()
+                    if not value.empty:
+                        calendar_data[str(column)] = value.iloc[0]
+        elif isinstance(calendar, dict):
+            calendar_data = calendar
+        else:
+            calendar_data = {}
+
+        for source_name, event_type in YF_EVENT_MAP.items():
+            value = calendar_data.get(source_name)
+            if isinstance(value, (list, tuple)) and value:
+                value = value[0]
+            event_date = _date_string(value)
+            if not event_date:
+                continue
+            upsert_event(
+                connection,
+                ticker=ticker,
+                company_name=item["name"],
+                event_type=event_type,
+                event_date=event_date,
+                source="YFINANCE",
+                notes=f"Źródło: yfinance ({source_name})",
+                reminder_days=7,
+            )
+            events_count += 1
+    except Exception as exc:
+        errors.append(f"kalendarz: {exc}")
+
+    try:
+        dividends = stock.dividends
+        if dividends is not None and not dividends.empty:
+            currency = ""
+            try:
+                currency = str(stock.fast_info.get("currency") or "")
+            except Exception:
+                pass
+
+            start = pd.Timestamp(date.today() - timedelta(days=730))
+            if dividends.index.tz is not None:
+                start = start.tz_localize(dividends.index.tz)
+            recent = dividends[dividends.index >= start]
+
+            for timestamp, amount in recent.items():
+                event_date = pd.Timestamp(timestamp).date().isoformat()
+                amount_value = _float(amount)
+                connection.execute(
+                    """
+                    INSERT INTO dividend_history_external(
+                        ticker,company_name,ex_date,payment_date,
+                        amount_per_share,currency,source,updated_at
+                    ) VALUES(?,?,?,?,?,?,?,?)
+                    ON CONFLICT(ticker,ex_date,source) DO UPDATE SET
+                        company_name=excluded.company_name,
+                        amount_per_share=excluded.amount_per_share,
+                        currency=excluded.currency,
+                        updated_at=excluded.updated_at
+                    """,
+                    (
+                        ticker,
+                        item["name"],
+                        event_date,
+                        "",
+                        amount_value,
+                        currency,
+                        "YFINANCE",
+                        datetime.now().isoformat(timespec="seconds"),
+                    ),
+                )
+                dividends_count += 1
+
+                if pd.Timestamp(timestamp).date() >= date.today():
+                    upsert_event(
+                        connection,
+                        ticker=ticker,
+                        company_name=item["name"],
+                        event_type="DYWIDENDA — ODCIĘCIE",
+                        event_date=event_date,
+                        amount_per_share=amount_value,
+                        currency=currency,
+                        source="YFINANCE",
+                        notes="Termin i kwota pobrane automatycznie.",
+                        reminder_days=7,
+                    )
+                    events_count += 1
+            connection.commit()
+    except Exception as exc:
+        errors.append(f"dywidendy: {exc}")
+
+    return {
+        "ticker": ticker,
+        "events": events_count,
+        "dividends": dividends_count,
+        "error": " | ".join(errors),
+    }
+
+
+def refresh_all_events(
+    connection: sqlite3.Connection,
+) -> dict[str, Any]:
+    details = []
+    events = 0
+    dividends = 0
+    errors = []
+
+    for item in tracked_tickers(connection):
+        result = refresh_ticker_events(connection, item)
+        details.append(result)
+        events += int(result["events"])
+        dividends += int(result["dividends"])
+        if result["error"]:
+            errors.append(f"{result['ticker']}: {result['error']}")
+
+    mark_past_events(connection)
+    return {
+        "tickers": len(details),
+        "events": events,
+        "dividends": dividends,
+        "errors": errors,
+        "details": details,
+    }
+
+
+def mark_past_events(connection: sqlite3.Connection) -> int:
+    cursor = connection.execute(
+        """
+        UPDATE calendar_events
+        SET status='PO TERMINIE',updated_at=?
+        WHERE event_date<?
+          AND status='PLANOWANE'
+        """,
+        (
+            datetime.now().isoformat(timespec="seconds"),
+            date.today().isoformat(),
+        ),
+    )
+    connection.commit()
+    return int(cursor.rowcount)
+
+
+def event_center(
+    connection: sqlite3.Connection,
+    days_from: int = -3650,
+    days_to: int = 30,
+    holdings_only: bool = False,
+) -> list[dict[str, Any]]:
+    start_date = (date.today() + timedelta(days=days_from)).isoformat()
+    end_date = (date.today() + timedelta(days=days_to)).isoformat()
+    params: list[Any] = [start_date, end_date]
+
+    sql = """
+        SELECT e.*,
+               CASE WHEN p.ticker IS NOT NULL THEN 1 ELSE 0 END AS in_portfolio,
+               CASE WHEN w.ticker IS NOT NULL THEN 1 ELSE 0 END AS in_watchlist
+        FROM calendar_events e
+        LEFT JOIN (
+            SELECT ticker,
+                   SUM(CASE WHEN side='BUY' THEN quantity ELSE -quantity END) qty
+            FROM trades
+            GROUP BY ticker
+            HAVING qty>0
+        ) p ON p.ticker=e.ticker
+        LEFT JOIN watchlist w ON w.ticker=e.ticker AND w.enabled=1
+        WHERE e.event_date BETWEEN ? AND ?
+    """
+    if holdings_only:
+        sql += " AND p.ticker IS NOT NULL"
+    sql += " ORDER BY e.event_date,e.ticker,e.event_type"
+
+    rows = connection.execute(sql, params).fetchall()
+    output = []
+    for row in rows:
+        event_day = datetime.strptime(row["event_date"], "%Y-%m-%d").date()
+        days = (event_day - date.today()).days
+        item = dict(row)
+        item["days"] = days
+        if days < 0:
+            item["urgency"] = "PO TERMINIE"
+        elif days == 0:
+            item["urgency"] = "DZISIAJ"
+        elif days <= int(row["reminder_days"]):
+            item["urgency"] = f"ZA {days} DNI"
+        else:
+            item["urgency"] = ""
+        output.append(item)
+    return output
+
+
+def event_summary(connection: sqlite3.Connection) -> dict[str, Any]:
+    events = event_center(connection, -3650, 30, False)
+    today_count = sum(item["days"] == 0 for item in events)
+    week_count = sum(0 <= item["days"] <= 7 for item in events)
+    month_count = sum(0 <= item["days"] <= 30 for item in events)
+    portfolio_count = sum(
+        0 <= item["days"] <= 30 and item["in_portfolio"]
+        for item in events
+    )
+    overdue = sum(item["days"] < 0 for item in events)
+    return {
+        "today": today_count,
+        "week": week_count,
+        "month": month_count,
+        "portfolio": portfolio_count,
+        "overdue": overdue,
+    }
+
+
+_DIVIDEND_RATE_RE = re.compile(
+    r"(?P<currency>[A-Z]{3})\s+(?P<rate>[0-9]+(?:[.,][0-9]+)?)\s*/\s*SHR",
+    re.IGNORECASE,
+)
+
+
+def _rate_from_comment(comment: str) -> tuple[str, float]:
+    match = _DIVIDEND_RATE_RE.search(comment or "")
+    if not match:
+        return "", 0.0
+    return (
+        match.group("currency").upper(),
+        _float(match.group("rate").replace(",", ".")),
+    )
+
+
+def broker_dividend_register(connection: sqlite3.Connection) -> list[dict[str, Any]]:
+    rows = connection.execute(
+        """
+        SELECT operation_time,ticker,instrument,operation_type,
+               amount,currency,account_type,comment
+        FROM cash_operations
+        WHERE operation_type IN ('Dividend','Withholding tax')
+        ORDER BY operation_time,ticker,operation_type
+        """
+    ).fetchall()
+
+    grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for row in rows:
+        event_date = str(row["operation_time"])[:10]
+        key = (event_date, row["ticker"] or "", row["account_type"] or "")
+        item = grouped.setdefault(
+            key,
+            {
+                "date": event_date,
+                "ticker": row["ticker"] or "",
+                "company": row["instrument"] or row["ticker"] or "",
+                "account_type": row["account_type"] or "",
+                "gross": 0.0,
+                "tax": 0.0,
+                "net": 0.0,
+                "currency": row["currency"] or "",
+                "rate_per_share": 0.0,
+                "shares_estimated": 0.0,
+            },
+        )
+        amount = _float(row["amount"])
+        if row["operation_type"] == "Dividend":
+            item["gross"] += amount
+            comment_currency, rate = _rate_from_comment(row["comment"])
+            if rate > 0:
+                item["rate_per_share"] = rate
+                if comment_currency:
+                    item["currency"] = comment_currency
+        else:
+            item["tax"] += amount
+
+    output = []
+    for item in grouped.values():
+        item["net"] = item["gross"] + item["tax"]
+        if item["rate_per_share"] > 0:
+            item["shares_estimated"] = item["gross"] / item["rate_per_share"]
+        output.append(item)
+    output.sort(key=lambda item: (item["date"], item["ticker"]), reverse=True)
+    return output
+
+
+def dividend_summary(connection: sqlite3.Connection) -> dict[str, Any]:
+    rows = broker_dividend_register(connection)
+    gross = sum(item["gross"] for item in rows if item["currency"] == "PLN")
+    tax = sum(item["tax"] for item in rows if item["currency"] == "PLN")
+    net = sum(item["net"] for item in rows if item["currency"] == "PLN")
+
+    current_year = str(date.today().year)
+    year_net = sum(
+        item["net"]
+        for item in rows
+        if item["date"].startswith(current_year) and item["currency"] == "PLN"
+    )
+    companies = len({item["ticker"] for item in rows if item["ticker"]})
+    return {
+        "gross_pln": gross,
+        "tax_pln": tax,
+        "net_pln": net,
+        "year_net_pln": year_net,
+        "payments": len(rows),
+        "companies": companies,
+    }
+
+
+def external_dividends(connection: sqlite3.Connection):
+    return connection.execute(
+        """
+        SELECT ticker,company_name,ex_date,payment_date,
+               amount_per_share,currency,source,updated_at
+        FROM dividend_history_external
+        ORDER BY ex_date DESC,ticker
+        LIMIT 1000
+        """
+    ).fetchall()
+
+
+def upcoming_event_alerts(connection: sqlite3.Connection):
+    return [
+        item
+        for item in event_center(connection, 0, 30, False)
+        if item["days"] <= int(item["reminder_days"])
+    ]

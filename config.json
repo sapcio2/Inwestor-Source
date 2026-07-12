@@ -1,0 +1,310 @@
+{
+  "app_name": "INWESTOR",
+  "version": "4.0 RC1",
+  "base_currency": "PLN",
+  "ticker_overrides": {
+    "GOOGC.US": "GOOGL",
+    "GOOGC": "GOOGL",
+    "ETFBSPXPL.PL": "ETFBSPXPL.WA"
+  },
+  "fundamental_weights": {
+    "technical": 40,
+    "fundamental": 60
+  },
+  "alert_defaults": {
+    "combined_score_min": 78,
+    "near_buy_pct": 3,
+    "event_days": 7,
+    "max_position_pct": 12,
+    "volume_ratio_min": 1.5
+  },
+  "stability_fixes": [
+    "Do not close the GUI SQLite connection after market refresh",
+    "Reconnect tabs if their connection is invalid",
+    "Write exceptions to logs/inwestor.log"
+  ],
+  "decision_assistant": {
+    "default_max_position_pct": 12,
+    "default_event_buffer_days": 7,
+    "combined_score_weights": {
+      "technical": 40,
+      "fundamental": 60
+    }
+  },
+  "portfolio_simulator": {
+    "default_cash_pln": 10000,
+    "default_max_position_pct": 12,
+    "stress_tests_pct": [
+      -10,
+      -5,
+      5,
+      10
+    ]
+  },
+  "backtest": {
+    "default_period": "5y",
+    "default_capital": 10000,
+    "default_position_size_pct": 100,
+    "default_stop_loss_pct": 10,
+    "default_take_profit_pct": 25,
+    "default_commission_pct": 0.2
+  },
+  "reports": {
+    "upcoming_event_days": 30,
+    "scanner_top_count": 15,
+    "combined_top_count": 15,
+    "formats": [
+      "html",
+      "txt",
+      "csv"
+    ]
+  },
+  "schema_version": 310,
+  "automation": {
+    "default_full_update": [
+      "backup",
+      "import_xtb",
+      "quotes",
+      "scanner",
+      "combined_scores",
+      "alerts",
+      "quality_check",
+      "report"
+    ],
+    "fundamentals_default_enabled": false,
+    "quote_stale_hours": 36,
+    "fundamentals_stale_days": 30
+  },
+  "ui": {
+    "navigation": "sidebar",
+    "default_theme": "light",
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "minimum_resolution": "1200x760",
+    "scrollable_sidebar": true
+  },
+  "production": {
+    "desktop_launcher": true,
+    "smoke_test": true,
+    "database_compatibility": "1.9"
+  },
+  "portable_profile": {
+    "format": ".inv",
+    "data_dir": "~/.local/share/inwestor",
+    "config_dir": "~/.config/inwestor",
+    "state_dir": "~/.local/state/inwestor",
+    "legacy_migration": [
+      "~/Inwestor_2.0",
+      "~/Inwestor_1.9"
+    ]
+  },
+  "first_run_wizard": {
+    "enabled": true,
+    "sources": [
+      "Inwestor 2.0",
+      "Inwestor 1.9",
+      ".inv profile",
+      "empty profile"
+    ],
+    "automatic_empty_database_overwrite": true,
+    "backup_before_nonempty_overwrite": true
+  },
+  "architecture": {
+    "event_bus": true,
+    "background_task_queue": {
+      "enabled": true,
+      "max_workers": 3
+    },
+    "plugin_registry": true,
+    "internal_api": true,
+    "automated_tests": true
+  },
+  "plugins": {
+    "builtin_count": 8,
+    "future_external_plugins": true
+  },
+  "decision_center": true,
+  "decision_center_rc2": {
+    "real_portfolio_positions": true,
+    "position_weights": true,
+    "mechanical_scoring": true,
+    "watchlist_integration": true,
+    "combined_score_integration": true
+  },
+  "analytics_engine": {
+    "dimensions": {
+      "quality": 25,
+      "valuation": 20,
+      "technical": 20,
+      "risk": 20,
+      "strategy": 15
+    },
+    "data_confidence": true,
+    "portfolio_snapshots": true,
+    "decision_groups": [
+      "DOKUPUJ ZGODNIE Z PLANEM",
+      "TRZYMAJ",
+      "OBSERWUJ",
+      "WERYFIKUJ"
+    ]
+  },
+  "action_plan": {
+    "daily_groups": true,
+    "decision_history": true,
+    "decision_statuses": [
+      "PLANOWANA",
+      "WYKONANA",
+      "ANULOWANA",
+      "ZAMKNIĘTA"
+    ],
+    "cash_allocation_plan": true
+  },
+  "performance": {
+    "daily_snapshots": true,
+    "metrics": [
+      "XIRR",
+      "CAGR",
+      "Max Drawdown",
+      "Volatility",
+      "Sharpe",
+      "Sortino"
+    ],
+    "benchmarks": [
+      "WIG",
+      "WIG20",
+      "mWIG40",
+      "sWIG80",
+      "S&P 500"
+    ],
+    "decision_effectiveness": true
+  },
+  "events_center": {
+    "automatic_provider": "yfinance",
+    "upcoming_ranges_days": [
+      0,
+      7,
+      30
+    ],
+    "portfolio_and_watchlist": true,
+    "broker_dividend_register": true,
+    "external_dividend_history": true,
+    "analytics_risk_integration": true
+  },
+  "events_center_fix": {
+    "removed_invalid_instruments_provider_ticker_column": true,
+    "shared_provider_ticker_resolver": true,
+    "supported_suffixes": {
+      ".PL": ".WA",
+      ".US": "",
+      ".DE": ".DE"
+    }
+  },
+  "valuation_engine": {
+    "methods": [
+      "P/E",
+      "EV/EBITDA",
+      "P/BV",
+      "Dividend Yield",
+      "Growth/PEG",
+      "DCF proxy"
+    ],
+    "scenarios": [
+      "conservative",
+      "base",
+      "optimistic"
+    ],
+    "margin_of_safety": true,
+    "history": true,
+    "analytics_integration": true
+  },
+  "valuation_bugfix": {
+    "registered_notebook_placeholder": true,
+    "safe_tab_initialization": true,
+    "regression_test": true
+  },
+  "strategy_effectiveness": {
+    "horizons_days": [
+      7,
+      30,
+      90
+    ],
+    "score_buckets": [
+      "80+",
+      "70-79",
+      "60-69",
+      "<60"
+    ],
+    "signal_analysis": true,
+    "automatic_error_detection": true,
+    "manual_error_journal": true,
+    "saved_reports": true
+  },
+  "capital_management": {
+    "risk_based_position_sizing": true,
+    "safe_kelly": true,
+    "cash_reserve": true,
+    "tranche_planning": true,
+    "rebalancing": true,
+    "account_and_ike_limits": true,
+    "saved_plans": true
+  },
+  "opportunity_scanner": {
+    "universe": [
+      "portfolio",
+      "watchlist"
+    ],
+    "dimensions": {
+      "technical": 25,
+      "fundamental": 25,
+      "valuation": 25,
+      "risk": 15,
+      "strategy": 10
+    },
+    "categories": [
+      "OKAZJA TERAZ",
+      "BLISKO OKAZJI",
+      "OBSERWUJ",
+      "TRZYMAJ / WERYFIKUJ",
+      "RYZYKO",
+      "UZUPEŁNIJ DANE",
+      "NISKI PRIORYTET"
+    ],
+    "saved_scans": true
+  },
+  "capital_management_layout_fix": {
+    "resizable_justification_panel": true,
+    "scrollbar": true
+  },
+  "intelligent_portfolio": {
+    "sources": [
+      "analytics_engine",
+      "opportunity_scanner",
+      "capital_management",
+      "valuation",
+      "events",
+      "strategy_history"
+    ],
+    "actions": [
+      "KUP W TRANSZACH",
+      "USTAW LIMIT",
+      "TRZYMAJ / OBSERWUJ",
+      "NIE ZWIĘKSZAJ",
+      "ROZWAŻ REDUKCJĘ",
+      "OGRANICZ RYZYKO",
+      "POCZEKAJ NA WYDARZENIE",
+      "UZUPEŁNIJ DANE"
+    ],
+    "daily_briefing": true,
+    "saved_plans": true
+  },
+  "daily_briefing": {
+    "today_plan": true,
+    "conditional_tomorrow_plan": true,
+    "weekly_summary": true,
+    "market_temperature": true,
+    "event_alerts": true,
+    "saved_briefings": true
+  }
+}

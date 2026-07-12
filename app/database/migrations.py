@@ -1,0 +1,484 @@
+from __future__ import annotations
+
+from datetime import datetime
+import sqlite3
+
+TARGET_SCHEMA_VERSION = 310
+
+
+def _current_version(connection: sqlite3.Connection) -> int:
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT ''
+        )
+    """)
+    row = connection.execute(
+        "SELECT COALESCE(MAX(version),0) AS version FROM schema_migrations"
+    ).fetchone()
+    return int(row["version"] if row else 0)
+
+
+def migrate(connection: sqlite3.Connection) -> int:
+    current = _current_version(connection)
+
+    migrations = {
+        19: (
+            "Centrum automatyzacji, historia zadań i kontrola jakości",
+            """
+            CREATE TABLE IF NOT EXISTS automation_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'RUNNING',
+                mode TEXT NOT NULL DEFAULT 'FULL',
+                summary TEXT NOT NULL DEFAULT '',
+                duration_seconds REAL NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS automation_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id INTEGER NOT NULL,
+                task_name TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'RUNNING',
+                processed_count INTEGER NOT NULL DEFAULT 0,
+                message TEXT NOT NULL DEFAULT '',
+                error TEXT NOT NULL DEFAULT '',
+                duration_seconds REAL NOT NULL DEFAULT 0,
+                FOREIGN KEY(run_id) REFERENCES automation_runs(id)
+            );
+
+            CREATE TABLE IF NOT EXISTS data_quality_issues (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                detected_at TEXT NOT NULL,
+                issue_key TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                category TEXT NOT NULL,
+                ticker TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'OPEN',
+                resolved_at TEXT NOT NULL DEFAULT '',
+                UNIQUE(issue_key)
+            );
+
+            CREATE TABLE IF NOT EXISTS automation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_automation_runs_started
+            ON automation_runs(started_at);
+
+            CREATE INDEX IF NOT EXISTS idx_automation_tasks_run
+            ON automation_tasks(run_id,started_at);
+
+            CREATE INDEX IF NOT EXISTS idx_quality_status_severity
+            ON data_quality_issues(status,severity,detected_at);
+            """
+        ),
+        20: (
+            "Inwestor 2.0: ustawienia IKE i ustawienia interfejsu",
+            """
+            CREATE TABLE IF NOT EXISTS ike_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
+,
+        25: (
+            "Inwestor 2.5: stan wtyczek i historia zadań rdzenia",
+            """
+            CREATE TABLE IF NOT EXISTS core_task_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                task_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                started_at TEXT NOT NULL DEFAULT '',
+                finished_at TEXT NOT NULL DEFAULT '',
+                error TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS plugin_settings (
+                plugin_id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                settings_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_core_task_history_created
+            ON core_task_history(created_at);
+            """
+        )
+,
+        31: (
+            "Inwestor 3.1: silnik analityczny i historia ocen",
+            """
+            CREATE TABLE IF NOT EXISTS analytics_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS analytics_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                portfolio_value_pln REAL NOT NULL DEFAULT 0,
+                portfolio_gain_pln REAL NOT NULL DEFAULT 0,
+                portfolio_score INTEGER NOT NULL DEFAULT 0,
+                confidence INTEGER NOT NULL DEFAULT 0,
+                position_count INTEGER NOT NULL DEFAULT 0,
+                analysis_json TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_analytics_snapshots_created
+            ON analytics_snapshots(created_at);
+            """
+        )
+,
+        32: (
+            "Inwestor 3.2: plan działań i historia decyzji",
+            """
+            CREATE TABLE IF NOT EXISTS investor_decisions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                ticker TEXT NOT NULL,
+                company_name TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PLANOWANA',
+                planned_shares REAL NOT NULL DEFAULT 0,
+                planned_price REAL NOT NULL DEFAULT 0,
+                target_price REAL NOT NULL DEFAULT 0,
+                stop_price REAL NOT NULL DEFAULT 0,
+                execution_price REAL NOT NULL DEFAULT 0,
+                execution_shares REAL NOT NULL DEFAULT 0,
+                engine_score INTEGER NOT NULL DEFAULT 0,
+                confidence INTEGER NOT NULL DEFAULT 0,
+                reason TEXT NOT NULL DEFAULT '',
+                note TEXT NOT NULL DEFAULT '',
+                closing_note TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_investor_decisions_ticker
+            ON investor_decisions(ticker,created_at);
+
+            CREATE INDEX IF NOT EXISTS idx_investor_decisions_status
+            ON investor_decisions(status,created_at);
+            """
+        )
+,
+        33: (
+            "Inwestor 3.3: wyniki portfela i benchmarki",
+            """
+            CREATE TABLE IF NOT EXISTS portfolio_performance_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                snapshot_time TEXT NOT NULL,
+                snapshot_date TEXT NOT NULL UNIQUE,
+                total_value_pln REAL NOT NULL DEFAULT 0,
+                total_gain_pln REAL NOT NULL DEFAULT 0,
+                position_count INTEGER NOT NULL DEFAULT 0,
+                accounts_json TEXT NOT NULL DEFAULT '[]'
+            );
+
+            CREATE TABLE IF NOT EXISTS benchmark_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                benchmark_name TEXT NOT NULL,
+                provider_ticker TEXT NOT NULL,
+                price_date TEXT NOT NULL,
+                close_price REAL NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(benchmark_name,price_date)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_performance_snapshot_date
+            ON portfolio_performance_snapshots(snapshot_date);
+
+            CREATE INDEX IF NOT EXISTS idx_benchmark_name_date
+            ON benchmark_history(benchmark_name,price_date);
+            """
+        )
+,
+        34: (
+            "Inwestor 3.4: centrum wydarzeń i historia dywidend",
+            """
+            CREATE TABLE IF NOT EXISTS dividend_history_external (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL,
+                company_name TEXT NOT NULL DEFAULT '',
+                ex_date TEXT NOT NULL,
+                payment_date TEXT NOT NULL DEFAULT '',
+                amount_per_share REAL NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(ticker,ex_date,source)
+            );
+
+            CREATE TABLE IF NOT EXISTS event_refresh_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL,
+                ticker_count INTEGER NOT NULL DEFAULT 0,
+                event_count INTEGER NOT NULL DEFAULT 0,
+                dividend_count INTEGER NOT NULL DEFAULT 0,
+                error_text TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_external_dividend_ticker_date
+            ON dividend_history_external(ticker,ex_date);
+
+            CREATE INDEX IF NOT EXISTS idx_calendar_event_date_ticker
+            ON calendar_events(event_date,ticker);
+            """
+        )
+,
+        35: (
+            "Inwestor 3.5: wycena spółek i wartość godziwa",
+            """
+            CREATE TABLE IF NOT EXISTS valuation_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                ticker TEXT NOT NULL,
+                company_name TEXT NOT NULL DEFAULT '',
+                current_price REAL NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT '',
+                conservative_value REAL NOT NULL DEFAULT 0,
+                base_value REAL NOT NULL DEFAULT 0,
+                optimistic_value REAL NOT NULL DEFAULT 0,
+                fair_value REAL NOT NULL DEFAULT 0,
+                margin_of_safety_pct REAL NOT NULL DEFAULT 0,
+                upside_pct REAL NOT NULL DEFAULT 0,
+                confidence INTEGER NOT NULL DEFAULT 0,
+                rating TEXT NOT NULL DEFAULT '',
+                valuation_json TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS valuation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_valuation_snapshots_ticker_date
+            ON valuation_snapshots(ticker,created_at);
+            """
+        )
+,
+        36: (
+            "Inwestor 3.6: skuteczność strategii i błędy inwestora",
+            """
+            CREATE TABLE IF NOT EXISTS strategy_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                decision_count INTEGER NOT NULL DEFAULT 0,
+                average_return REAL NOT NULL DEFAULT 0,
+                success_rate REAL NOT NULL DEFAULT 0,
+                report_json TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS investor_errors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                decision_id INTEGER,
+                ticker TEXT NOT NULL DEFAULT '',
+                error_type TEXT NOT NULL,
+                severity INTEGER NOT NULL DEFAULT 3,
+                description TEXT NOT NULL DEFAULT '',
+                corrective_rule TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'AKTYWNY'
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_strategy_reports_created
+            ON strategy_reports(created_at);
+
+            CREATE INDEX IF NOT EXISTS idx_investor_errors_status
+            ON investor_errors(status,severity,created_at);
+            """
+        )
+,
+        37: (
+            "Inwestor 3.7: zarządzanie kapitałem i wielkością pozycji",
+            """
+            CREATE TABLE IF NOT EXISTS capital_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS capital_plan_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                available_cash REAL NOT NULL DEFAULT 0,
+                reserve_pln REAL NOT NULL DEFAULT 0,
+                planned_pln REAL NOT NULL DEFAULT 0,
+                remaining_pln REAL NOT NULL DEFAULT 0,
+                portfolio_value_pln REAL NOT NULL DEFAULT 0,
+                plan_json TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_capital_plan_created
+            ON capital_plan_snapshots(created_at);
+            """
+        )
+,
+        38: (
+            "Inwestor 3.8: inteligentna watchlista i ranking okazji",
+            """
+            CREATE TABLE IF NOT EXISTS opportunity_scans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                instrument_count INTEGER NOT NULL DEFAULT 0,
+                opportunities_now INTEGER NOT NULL DEFAULT 0,
+                near_opportunities INTEGER NOT NULL DEFAULT 0,
+                risk_count INTEGER NOT NULL DEFAULT 0,
+                average_confidence INTEGER NOT NULL DEFAULT 0,
+                scan_json TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_opportunity_scans_created
+            ON opportunity_scans(created_at);
+            """
+        )
+,
+        39: (
+            "Inwestor 3.9: inteligentny portfel i priorytety działań",
+            """
+            CREATE TABLE IF NOT EXISTS intelligent_portfolio_plans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                portfolio_value_pln REAL NOT NULL DEFAULT 0,
+                portfolio_score INTEGER NOT NULL DEFAULT 0,
+                confidence INTEGER NOT NULL DEFAULT 0,
+                available_cash REAL NOT NULL DEFAULT 0,
+                reserve_pln REAL NOT NULL DEFAULT 0,
+                planned_pln REAL NOT NULL DEFAULT 0,
+                plan_json TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_intelligent_plans_created
+            ON intelligent_portfolio_plans(created_at);
+            """
+        )
+,
+        310: (
+            "Inwestor 3.10: automatyczny doradca i daily briefing",
+            """
+            CREATE TABLE IF NOT EXISTS daily_briefings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                day_decision TEXT NOT NULL,
+                portfolio_value_pln REAL NOT NULL DEFAULT 0,
+                portfolio_score INTEGER NOT NULL DEFAULT 0,
+                confidence INTEGER NOT NULL DEFAULT 0,
+                available_cash REAL NOT NULL DEFAULT 0,
+                reserve_pln REAL NOT NULL DEFAULT 0,
+                planned_pln REAL NOT NULL DEFAULT 0,
+                market_score INTEGER NOT NULL DEFAULT 0,
+                briefing_json TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_daily_briefings_created
+            ON daily_briefings(created_at);
+            """
+        )
+
+    }
+
+    for version in sorted(migrations):
+        if version <= current:
+            continue
+        description, sql = migrations[version]
+        connection.executescript(sql)
+        connection.execute(
+            """
+            INSERT INTO schema_migrations(version,applied_at,description)
+            VALUES(?,?,?)
+            """,
+            (
+                version,
+                datetime.now().isoformat(timespec="seconds"),
+                description,
+            ),
+        )
+        connection.commit()
+
+    defaults = {
+        "auto_import_xtb": "1",
+        "auto_backup": "1",
+        "auto_quotes": "1",
+        "auto_scanner": "1",
+        "auto_fundamentals": "0",
+        "auto_combined_scores": "1",
+        "auto_alerts": "1",
+        "auto_report": "1",
+        "auto_events": "0",
+        "auto_quality_check": "1",
+        "quote_stale_hours": "36",
+        "fundamentals_stale_days": "30",
+    }
+    for key, value in defaults.items():
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO automation_settings(key,value)
+            VALUES(?,?)
+            """,
+            (key, value),
+        )
+    analytics_defaults = {
+        "max_position_pct": "12",
+        "quality_weight": "25",
+        "valuation_weight": "20",
+        "technical_weight": "20",
+        "risk_weight": "20",
+        "strategy_weight": "15",
+    }
+    for key, value in analytics_defaults.items():
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO analytics_settings(key,value)
+            VALUES(?,?)
+            """,
+            (key, value),
+        )
+    valuation_defaults = {
+        "default_target_pe": "15",
+        "default_target_ev_ebitda": "9",
+        "default_target_pb": "2",
+        "default_target_dividend_yield": "4",
+        "minimum_margin_of_safety_pct": "15",
+    }
+    for key, value in valuation_defaults.items():
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO valuation_settings(key,value)
+            VALUES(?,?)
+            """,
+            (key, value),
+        )
+    capital_defaults = {
+        "portfolio_risk_pct": "1.0",
+        "max_position_pct": "12.0",
+        "min_cash_reserve_pct": "25.0",
+        "safe_kelly_multiplier": "0.25",
+        "default_stop_pct": "12.0",
+        "max_single_tranche_pct": "35.0",
+        "ike_max_share_pct": "45.0",
+    }
+    for key, value in capital_defaults.items():
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO capital_settings(key,value)
+            VALUES(?,?)
+            """,
+            (key, value),
+        )
+    connection.commit()
+    return _current_version(connection)
