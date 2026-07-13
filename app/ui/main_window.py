@@ -43,12 +43,13 @@ from app.core.task_queue import task_queue
 from app.services.first_run import should_show_wizard
 from app.ui.theme import ThemeManager
 from app.services.logging_service import configure_logging, log_exception, LOG_PATH
+from app.core.version import WINDOW_TITLE
 
 class MainWindow(tk.Tk):
     def __init__(self):
         super().__init__()
         configure_logging()
-        self.title("INWESTOR 3.10.0")
+        self.title(WINDOW_TITLE)
         self.geometry("1680x980")
         self.minsize(1200,760)
         self.conn=connect(); init_schema(self.conn)
@@ -69,7 +70,7 @@ class MainWindow(tk.Tk):
 
         ttk.Label(
             header,
-            text="INWESTOR 3.10.0",
+            text=WINDOW_TITLE,
             style="Title.TLabel",
         ).grid(row=0, column=0, sticky="w")
 
