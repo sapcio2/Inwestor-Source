@@ -47,3 +47,4 @@ backups/
 # System
 .DS_Store
 Thumbs.db
+grep_*.txt
