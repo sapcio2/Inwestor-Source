@@ -39,11 +39,12 @@ from app.ui.capital_management_tab import CapitalManagementTab
 from app.ui.opportunity_scanner_tab import OpportunityScannerTab
 from app.ui.intelligent_portfolio_tab import IntelligentPortfolioTab
 from app.ui.daily_briefing_tab import DailyBriefingTab
+from app.dashboard.dashboard import DashboardFrame
 from app.core.task_queue import task_queue
 from app.services.first_run import should_show_wizard
 from app.ui.theme import ThemeManager
 from app.services.logging_service import configure_logging, log_exception, LOG_PATH
-from app.core.version import WINDOW_TITLE
+from app.core.version import APP_VERSION, WINDOW_TITLE
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -164,7 +165,7 @@ class MainWindow(tk.Tk):
 
         self.tabs={}
         for name in [
-            "Dashboard","Automatyzacja","Centrum raportów","Centrum alertów",
+            "Centrum Dowodzenia","Dashboard","Automatyzacja","Centrum raportów","Centrum alertów",
             "Asystent decyzji","Symulator portfela","Backtest","Wyniki portfela","Wycena spółek","Skuteczność strategii","Ranking okazji","Portfel",
             "Watchlista","Skaner rynku","Fundamenty","Karta spółki","Ryzyko",
             "Plan zakupów","Plan działań","Zarządzanie kapitałem","Daily Briefing","Inteligentny portfel","Centrum decyzji","Centrum wydarzeń","IKE","Kalendarz","Transakcje","Dywidendy",
@@ -174,6 +175,7 @@ class MainWindow(tk.Tk):
             self.nb.add(f,text=name)
             self.tabs[name]=f
 
+        self._command_center()
         self._dashboard()
         self._automation()
         self._reports()
@@ -205,14 +207,14 @@ class MainWindow(tk.Tk):
         self._profile()
         self._settings()
         self._build_sidebar()
-        self.show_page("Dashboard")
+        self.show_page("Centrum Dowodzenia")
 
         self.footer = ttk.Frame(self, padding=(10, 4))
         self.footer.grid(row=2, column=0, columnspan=2, sticky="ew")
         self.footer.columnconfigure(0, weight=1)
         ttk.Label(
             self.footer,
-            text="Inwestor 3.10.0 • Automatyczny Doradca • dane w ~/.local/share/inwestor",
+            text=f"Inwestor {APP_VERSION} • Centrum Dowodzenia • dane w ~/.local/share/inwestor",
             style="Muted.TLabel",
         ).grid(row=0, column=0, sticky="w")
         ttk.Label(
@@ -265,6 +267,18 @@ class MainWindow(tk.Tk):
             tree.heading(col,text=h); tree.column(col,width=width,anchor="center")
         return tree
 
+    def _command_center(self):
+        """Buduje główny ekran Inwestora 4.0."""
+
+        placeholder = self.tabs["Centrum Dowodzenia"]
+
+        dashboard = DashboardFrame(placeholder)
+        dashboard.pack(fill="both", expand=True)
+
+        self.command_center = dashboard
+
+
+
     def _dashboard(self):
         p=self.tabs["Dashboard"]; self.metrics={}
         grid=ttk.Frame(p); grid.pack(fill="x")
@@ -280,7 +294,8 @@ class MainWindow(tk.Tk):
     def _build_sidebar(self):
         sections = [
             ("START", [
-                ("Dashboard", "Dashboard"),
+                ("Centrum Dowodzenia", "Centrum Dowodzenia"),
+                ("Dashboard 3.10", "Dashboard"),
                 ("Pełna aktualizacja", "Automatyzacja"),
                 ("Raport dzienny", "Centrum raportów"),
             ]),
