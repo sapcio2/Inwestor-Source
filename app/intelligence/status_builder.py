@@ -12,6 +12,7 @@ ustaleniem ich ważności.
 """
 
 from app.intelligence.status_item import StatusItem
+from app.intelligence.builders.portfolio_builder import PortfolioBuilder
 
 
 class StatusBuilder:
@@ -21,22 +22,24 @@ class StatusBuilder:
         """
         Buduje Status Dnia.
 
-        Na razie zwraca dane testowe.
-        W kolejnych sprintach będą one
-        pochodziły z modułów aplikacji.
+        Kolejne sprinty będą dokładały następne buildery.
         """
 
-        return [
-            StatusItem(
-                level="OK",
-                title="Portfel",
-                message="Portfel w normie.",
-                priority=10,
-            ),
+        items: list[StatusItem] = []
+
+        items.extend(
+            PortfolioBuilder().build()
+        )
+
+        items.append(
             StatusItem(
                 level="INFO",
                 title="Status dnia",
                 message="Brak zdarzeń wymagających uwagi.",
                 priority=5,
-            ),
-        ]
+            )
+        )
+
+        return items
+
+
