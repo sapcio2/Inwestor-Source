@@ -9,13 +9,15 @@ Jego zadaniem jest ustalenie, które informacje
 wymagają uwagi użytkownika.
 """
 
+from app.intelligence.status_builder import StatusBuilder
 from app.intelligence.status_item import StatusItem
 
 
 class PriorityEngine:
     """Buduje uporządkowany Status Dnia."""
 
-    def __init__(self):
+    def __init__(self, status_builder: StatusBuilder | None = None):
+        self.status_builder = status_builder or StatusBuilder()
         self.items: list[StatusItem] = []
 
     def add_item(self, item: StatusItem) -> None:
@@ -35,7 +37,13 @@ class PriorityEngine:
     def build_status(self) -> dict:
         """Buduje zbiorczy status dnia dla interfejsu."""
 
-        items = self.get_items()
+        built_items = self.status_builder.build()
+
+        items = sorted(
+            [*built_items, *self.get_items()],
+            key=lambda item: item.priority,
+            reverse=True,
+        )
 
         if not items:
             return {
@@ -44,11 +52,24 @@ class PriorityEngine:
                 "items": [],
             }
 
-        highest_level = self._highest_level(items)
+        attention_items = [
+            item
+            for item in items
+            if item.level in {"WARNING", "CRITICAL"}
+        ]
+
+        if not attention_items:
+            return {
+                "status": "OK",
+                "message": "Brak zdarzeń wymagających uwagi.",
+                "items": items,
+            }
+
+        highest_level = self._highest_level(attention_items)
 
         return {
             "status": highest_level,
-            "message": self._summary_message(items),
+            "message": self._summary_message(attention_items),
             "items": items,
         }
 
