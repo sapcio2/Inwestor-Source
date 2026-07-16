@@ -197,6 +197,19 @@ def calculate_position_size(
 ) -> PositionSizingResult:
     ticker = row["ticker"]
     price = _float(row["current_price"])
+    currency = str(row.get("currency") or "PLN").upper()
+    
+    fx_row = connection.execute(
+        "SELECT rate FROM fx_rates WHERE pair=?",
+        (f"{currency}PLN",),
+    ).fetchone()
+
+    fx = 1.0 if currency == "PLN" else (
+        _float(fx_row["rate"]) if fx_row else 0.0
+    )
+
+    unit_price_pln = price * fx if fx > 0 else 0.0
+
     current_value = _float(row["value_pln"])
     current_weight = _float(row["weight_pct"])
     account_type = row["account_type"] or ""
@@ -299,8 +312,12 @@ def calculate_position_size(
         reasons.append("Kelly oparty na krótkiej historii — traktuj ostrożnie")
 
     recommended_amount = max(0.0, recommended_amount)
-    shares = math.floor(recommended_amount / price) if price > 0 else 0
-    recommended_amount = shares * price
+    shares = (
+        math.floor(recommended_amount / unit_price_pln)
+        if unit_price_pln > 0
+        else 0
+    )
+    recommended_amount = shares * unit_price_pln
 
     tranche_cap = deployable_cash * (
         capital_config["max_single_tranche_pct"] / 100
