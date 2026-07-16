@@ -30,6 +30,7 @@ class DashboardFrame(ttk.Frame):
 
     def _build(self):
         self.columnconfigure(0, weight=1)
+        self.rowconfigure(2, weight=1)
 
         ttk.Label(
             self,
@@ -50,6 +51,52 @@ class DashboardFrame(ttk.Frame):
             row=1,
             column=0,
             sticky="ew",
+            pady=(0, 12),
+        )
+
+        self.widgets_grid = ttk.Frame(self)
+        self.widgets_grid.grid(
+            row=2,
+            column=0,
+            sticky="nsew",
+        )
+
+        self.widgets_grid.columnconfigure(0, weight=1)
+        self.widgets_grid.columnconfigure(1, weight=1)
+        self.widgets_grid.rowconfigure(0, weight=1)
+
+        self.left_column = ttk.Frame(self.widgets_grid)
+        self.left_column.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=(0, 6),
+        )
+
+        self.right_column = ttk.Frame(self.widgets_grid)
+        self.right_column.grid(
+            row=0,
+            column=1,
+            sticky="nsew",
+            padx=(6, 0),
+        )
+
+        ttk.LabelFrame(
+            self.left_column,
+            text="Portfel",
+            padding=12,
+        ).pack(
+            fill="both",
+            expand=True,
+        )
+
+        ttk.LabelFrame(
+            self.right_column,
+            text="Wydarzenia i ryzyko",
+            padding=12,
+        ).pack(
+            fill="both",
+            expand=True,
         )
 
     def refresh(self):
