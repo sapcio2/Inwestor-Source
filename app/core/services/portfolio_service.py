@@ -7,6 +7,9 @@ Jedyny punkt dostępu do informacji o portfelu.
 
 from dataclasses import dataclass
 
+from app.database.db import connect
+from app.portfolio.positions import valued_positions
+
 
 @dataclass
 class PortfolioSummary:
@@ -23,25 +26,38 @@ class PortfolioSummary:
 
 class PortfolioService:
     """
-    W przyszłości ten serwis będzie pobierał dane
-    z istniejących modułów 3.10.
+    Serwis udostępniający podsumowanie portfela.
     """
 
     def get_summary(self) -> PortfolioSummary:
         """
-        Zwraca podsumowanie portfela.
-
-        RC1:
-        zwraca dane testowe.
+        Zwraca podsumowanie aktualnych pozycji z bazy danych.
         """
 
-        return PortfolioSummary(
-            portfolio_value=0,
-            portfolio_profit=0,
-            portfolio_score=0,
-            available_cash=0,
-            positions=0,
-        )
+        connection = connect()
+
+        try:
+            positions = valued_positions(connection)
+
+            portfolio_value = sum(
+                float(position["value_pln"])
+                for position in positions
+            )
+
+            portfolio_profit = sum(
+                float(position["unrealized_pln"])
+                for position in positions
+            )
+
+            return PortfolioSummary(
+                portfolio_value=portfolio_value,
+                portfolio_profit=portfolio_profit,
+                portfolio_score=0,
+                available_cash=0,
+                positions=len(positions),
+            )
+        finally:
+            connection.close()
 
 
 portfolio_service = PortfolioService()
