@@ -11,6 +11,7 @@ Nie zawiera logiki biznesowej.
 from tkinter import ttk
 
 from app.dashboard.widgets.status_widget import StatusWidget
+from app.dashboard.widgets.portfolio_widget import PortfolioWidget
 from app.intelligence.priority_engine import PriorityEngine
 
 
@@ -81,11 +82,11 @@ class DashboardFrame(ttk.Frame):
             padx=(6, 0),
         )
 
-        ttk.LabelFrame(
-            self.left_column,
-            text="Portfel",
-            padding=12,
-        ).pack(
+        self.portfolio_widget = PortfolioWidget(
+        self.left_column,
+    )
+
+        self.portfolio_widget.pack(
             fill="both",
             expand=True,
         )
@@ -103,3 +104,4 @@ class DashboardFrame(ttk.Frame):
         """Odświeża wszystkie widgety Centrum Dowodzenia."""
 
         self.status_widget.refresh()
+        self.portfolio_widget.refresh()
