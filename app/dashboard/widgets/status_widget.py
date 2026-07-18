@@ -1,6 +1,4 @@
-"""
-Status Widget
-=============
+""" Status Widget =============
 
 Pierwszy widget Centrum Dowodzenia Inwestora 4.0.
 
@@ -37,18 +35,47 @@ class StatusWidget(ttk.LabelFrame):
         self.refresh()
 
     def _build(self):
-        ttk.Label(
+        self.status_label = ttk.Label(
             self,
             textvariable=self.status_var,
-            style="Title.TLabel",
-        ).pack(anchor="w")
+            font=("Segoe UI", 14, "bold"),
+            justify="left",
+            anchor="w",
+        )
+        self.status_label.pack(
+            fill="x",
+            anchor="w",
+        )
 
-        ttk.Label(
+        self.message_label = ttk.Label(
             self,
             textvariable=self.message_var,
-            wraplength=700,
             justify="left",
-        ).pack(anchor="w", pady=(8, 0))
+            anchor="w",
+        )
+        self.message_label.pack(
+            fill="x",
+            anchor="w",
+            pady=(8, 0),
+        )
+
+        self.bind(
+            "<Configure>",
+            self._update_wraplength,
+        )
+
+    def _update_wraplength(self, event):
+        """Dopasowuje zawijanie tekstu do szerokości panelu."""
+
+        text_width = max(event.width - 32, 160)
+
+        self.status_label.configure(
+            wraplength=text_width,
+        )
+
+        self.message_label.configure(
+            wraplength=text_width,
+        )
 
     def refresh(self):
         """Odświeża dane prezentowane przez widget."""

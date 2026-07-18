@@ -1,16 +1,8 @@
-from datetime import datetime
 import tkinter as tk
 from tkinter import ttk
 
 from app.core.services.events_service import events_service
-
-
-def format_date(value: str) -> str:
-    """Zamienia datę YYYY-MM-DD na DD.MM."""
-    try:
-        return datetime.strptime(value, "%Y-%m-%d").strftime("%d.%m")
-    except ValueError:
-        return value
+from app.dashboard.formatters import format_date_short
 
 
 class EventsWidget(ttk.LabelFrame):
@@ -184,7 +176,7 @@ class EventsWidget(ttk.LabelFrame):
             event_frame.columnconfigure(0, weight=1)
 
             header = (
-                f"{marker} {format_date(event.event_date)}  "
+                f"{marker} {format_date_short(event.event_date)}  "
                 f"{event.ticker} — {days_text}"
             )
 

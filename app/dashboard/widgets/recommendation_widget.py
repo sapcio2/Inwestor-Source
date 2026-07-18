@@ -1,13 +1,7 @@
 from tkinter import ttk
 
 from app.core.services.recommendation_service import recommendation_service
-
-
-def format_pln(value: float) -> str:
-    """Formatuje kwotę w polskim zapisie."""
-    formatted = f"{value:,.2f}"
-    formatted = formatted.replace(",", " ").replace(".", ",")
-    return f"{formatted} PLN"
+from app.dashboard.formatters import format_pln
 
 
 class RecommendationWidget(ttk.LabelFrame):
@@ -153,9 +147,9 @@ class RecommendationWidget(ttk.LabelFrame):
 
         self.cash_label.config(
             text=(
-                f"Dostępne: {format_pln(recommendation.cash_available)}\n"
-                f"Zablokowane: {format_pln(recommendation.cash_reserved)}\n"
-                f"Saldo łączne: {format_pln(recommendation.cash_total)}"
+                f"Dostępne: {format_pln(recommendation.cash_available, decimals=2)}\n"
+                f"Zablokowane: {format_pln(recommendation.cash_reserved, decimals=2)}\n"
+                f"Saldo łączne: {format_pln(recommendation.cash_total, decimals=2)}"
             ),
         )
 

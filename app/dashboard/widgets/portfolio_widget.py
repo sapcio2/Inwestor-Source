@@ -1,11 +1,7 @@
 from tkinter import ttk
 
 from app.core.services.portfolio_service import portfolio_service
-
-
-def format_pln(value: float) -> str:
-    """Formatuje kwotę do pełnych PLN z odstępem tysięcy."""
-    return f"{value:,.0f}".replace(",", " ") + " PLN"
+from app.dashboard.formatters import format_pln
 
 
 class PortfolioWidget(ttk.LabelFrame):
