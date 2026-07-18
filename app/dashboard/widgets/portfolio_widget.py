@@ -9,7 +9,7 @@ def format_pln(value: float) -> str:
 
 
 class PortfolioWidget(ttk.LabelFrame):
-    """Widget prezentujący podsumowanie danych zapisanych w lokalnej bazie."""
+    """Widget prezentujący podsumowanie portfela."""
 
     def __init__(self, parent):
         super().__init__(parent, text="💼 PORTFEL", padding=18)
@@ -40,6 +40,12 @@ class PortfolioWidget(ttk.LabelFrame):
         )
 
         self.profit_var = ttk.Label(
+            self,
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        )
+
+        self.cash_var = ttk.Label(
             self,
             font=("Segoe UI", 12, "bold"),
             anchor="w",
@@ -85,11 +91,18 @@ class PortfolioWidget(ttk.LabelFrame):
             row=4,
             column=0,
             sticky="ew",
+            pady=(0, 10),
+        )
+
+        self.cash_var.grid(
+            row=5,
+            column=0,
+            sticky="ew",
             pady=(0, 14),
         )
 
         self.warning_var.grid(
-            row=5,
+            row=6,
             column=0,
             sticky="ew",
         )
@@ -119,4 +132,9 @@ class PortfolioWidget(ttk.LabelFrame):
         self.profit_var.config(
             text=f"{icon} Wynik w bazie: {format_pln(profit)}",
             foreground=color,
+        )
+
+        self.cash_var.config(
+            text=f"💵 Gotówka dostępna: {format_pln(summary.available_cash)}",
+            foreground="#1565C0",
         )
