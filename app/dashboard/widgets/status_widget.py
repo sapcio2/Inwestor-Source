@@ -90,7 +90,18 @@ class StatusWidget(ttk.LabelFrame):
 
         if status == "OK":
             self.status_var.set("✓ Wszystko w porządku")
+            self.status_label.configure(
+                foreground="#0A8F3D",
+            )
+        elif status == "CRITICAL":
+            self.status_var.set("⛔ Wymaga pilnej uwagi")
+            self.status_label.configure(
+                foreground="#C62828",
+            )
         else:
             self.status_var.set("⚠ Wymaga uwagi")
+            self.status_label.configure(
+                foreground="#B26A00",
+            )
 
         self.message_var.set(message)

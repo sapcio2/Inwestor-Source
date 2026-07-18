@@ -11,6 +11,7 @@ Nie zawiera logiki biznesowej.
 from tkinter import ttk
 
 from app.dashboard.widgets.events_widget import EventsWidget
+from app.dashboard.widgets.decision_widget import DecisionWidget
 from app.dashboard.widgets.portfolio_widget import PortfolioWidget
 from app.dashboard.widgets.recommendation_widget import RecommendationWidget
 from app.dashboard.widgets.status_widget import StatusWidget
@@ -121,8 +122,16 @@ class DashboardFrame(ttk.Frame):
             self.middle_column,
         )
         self.recommendation_widget.pack(
+            fill="x",
+            expand=False,
+        )
+        self.decision_widget = DecisionWidget(
+            self.middle_column,
+        )
+        self.decision_widget.pack(
             fill="both",
             expand=True,
+            pady=(12, 0),
         )
 
         self.events_widget = EventsWidget(
@@ -139,4 +148,5 @@ class DashboardFrame(ttk.Frame):
         self.status_widget.refresh()
         self.portfolio_widget.refresh()
         self.recommendation_widget.refresh()
+        self.decision_widget.refresh()
         self.events_widget.refresh()
