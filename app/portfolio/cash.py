@@ -4,6 +4,8 @@ from dataclasses import dataclass
 @dataclass
 class CashSummary:
     total: float
+    reserved: float
+    available: float
     by_account: dict[str, float]
 
 
@@ -33,7 +35,19 @@ def cash_summary(conn) -> CashSummary:
         by_account[row["account_number"]] = amount
         total += amount
 
+    reserved_row = conn.execute("""
+        SELECT COALESCE(SUM(reserved_amount), 0) AS reserved
+        FROM pending_orders
+        WHERE status = 'ACTIVE'
+          AND side = 'BUY'
+    """).fetchone()
+
+    reserved = float(reserved_row["reserved"] or 0.0)
+    available = total - reserved
+
     return CashSummary(
         total=round(total, 2),
+        reserved=round(reserved, 2),
+        available=round(available, 2),
         by_account=by_account,
     )

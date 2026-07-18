@@ -55,7 +55,7 @@ class PortfolioService:
                 portfolio_value=portfolio_value,
                 portfolio_profit=portfolio_profit,
                 portfolio_score=0,
-                available_cash=cash.total,
+                available_cash=cash.available,
                 positions=len(positions),
             )
         finally:

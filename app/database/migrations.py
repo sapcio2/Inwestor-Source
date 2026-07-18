@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 310
+TARGET_SCHEMA_VERSION = 400
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -388,8 +388,30 @@ def migrate(connection: sqlite3.Connection) -> int:
             CREATE INDEX IF NOT EXISTS idx_daily_briefings_created
             ON daily_briefings(created_at);
             """
-        )
+        ),
+        400: (
+            "Inwestor 4.0: zlecenia oczekujące i środki zablokowane",
+            """
+            CREATE TABLE IF NOT EXISTS pending_orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                account_number TEXT NOT NULL DEFAULT '',
+                account_type TEXT NOT NULL DEFAULT '',
+                ticker TEXT NOT NULL DEFAULT '',
+                side TEXT NOT NULL DEFAULT 'BUY',
+                quantity REAL NOT NULL DEFAULT 0,
+                limit_price REAL NOT NULL DEFAULT 0,
+                reserved_amount REAL NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT 'PLN',
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                source TEXT NOT NULL DEFAULT 'MANUAL',
+                note TEXT NOT NULL DEFAULT ''
+            );
 
+            CREATE INDEX IF NOT EXISTS idx_pending_orders_status_account
+            ON pending_orders(status,account_number);
+            """
+        )
     }
 
     for version in sorted(migrations):

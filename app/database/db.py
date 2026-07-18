@@ -60,6 +60,25 @@ def init_schema(conn):
         comment TEXT NOT NULL DEFAULT '',
         source_file TEXT NOT NULL
     );
+    
+    CREATE TABLE IF NOT EXISTS pending_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        account_number TEXT NOT NULL DEFAULT '',
+        account_type TEXT NOT NULL DEFAULT '',
+        ticker TEXT NOT NULL DEFAULT '',
+        side TEXT NOT NULL DEFAULT 'BUY',
+        quantity REAL NOT NULL DEFAULT 0,
+        limit_price REAL NOT NULL DEFAULT 0,
+        reserved_amount REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'PLN',
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        source TEXT NOT NULL DEFAULT 'MANUAL',
+        note TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pending_orders_status_account
+    ON pending_orders(status,account_number);
 
     CREATE TABLE IF NOT EXISTS quotes (
         ticker TEXT PRIMARY KEY,
