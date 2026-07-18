@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app.database.db import connect
 from app.portfolio.positions import valued_positions
+from app.portfolio.cash import cash_summary
 
 
 @dataclass
@@ -38,6 +39,7 @@ class PortfolioService:
 
         try:
             positions = valued_positions(connection)
+            cash = cash_summary(connection)
 
             portfolio_value = sum(
                 float(position["value_pln"])
@@ -53,7 +55,7 @@ class PortfolioService:
                 portfolio_value=portfolio_value,
                 portfolio_profit=portfolio_profit,
                 portfolio_score=0,
-                available_cash=0,
+                available_cash=cash.total,
                 positions=len(positions),
             )
         finally:
