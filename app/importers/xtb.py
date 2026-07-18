@@ -120,23 +120,37 @@ def import_file(conn,path: Path):
             trades += int(bool(cur.rowcount))
             continue
 
-        supported={
-            "Dividend","Withholding tax","Deposit","Withdrawal",
-            "Free funds interest","Free funds interest tax"
+        operation_map = {
+            "Deposit": "Deposit",
+            "IKE deposit": "Deposit",
+            "Withdrawal": "Withdrawal",
+            "Dividend": "Dividend",
+            "Withholding tax": "Withholding tax",
+            "Free funds interest": "Free funds interest",
+            "Free funds interest tax": "Free funds interest tax",
         }
-        if op in supported and xtb_id:
-            _,currency=infer_market_currency(ticker_full)
-            cur=conn.execute("""
+
+        normalized_operation = operation_map.get(op)
+
+        if normalized_operation and xtb_id:
+            _, currency = infer_market_currency(ticker_full)
+            cur = conn.execute("""
                 INSERT OR IGNORE INTO cash_operations(
                     xtb_id,operation_time,operation_type,ticker,instrument,amount,
                     currency,account_number,account_type,comment,source_file
                 ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
             """,(
-                xtb_id,row.get("Time","").strip(),op,
+                xtb_id,
+                row.get("Time","").strip(),
+                normalized_operation,
                 clean_ticker(ticker_full) if ticker_full else None,
                 row.get("Instrument","").strip(),
-                parse_float(row.get("Amount")),currency or "PLN",
-                account_number,account_type,comment,path.name
+                parse_float(row.get("Amount")),
+                currency or "PLN",
+                account_number,
+                account_type,
+                comment,
+                path.name
             ))
             cash += int(bool(cur.rowcount))
 
