@@ -14,7 +14,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
         super().__init__(
             parent,
             text="🤖 CENTRAL DECISION PANEL",
-            padding=(18, 14),
+            padding=(18, 12),
         )
 
         self.columnconfigure(0, weight=1)
@@ -60,7 +60,19 @@ class CentralDecisionPanel(ttk.LabelFrame):
             row=1,
             column=0,
             sticky="ew",
-            pady=(10, 0),
+            pady=(9, 0),
+        )
+
+        self.score_status_label = ttk.Label(
+            self,
+            font=("Segoe UI", 8, "bold"),
+            anchor="e",
+        )
+        self.score_status_label.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            pady=(3, 0),
         )
 
         self.summary_caption = ttk.Label(
@@ -70,10 +82,10 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
         )
         self.summary_caption.grid(
-            row=2,
+            row=3,
             column=0,
             sticky="ew",
-            pady=(14, 4),
+            pady=(8, 4),
         )
 
         self.summary_label = tk.Label(
@@ -82,11 +94,11 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
             justify="left",
             padx=10,
-            pady=8,
+            pady=7,
             borderwidth=0,
         )
         self.summary_label.grid(
-            row=3,
+            row=4,
             column=0,
             sticky="ew",
         )
@@ -98,15 +110,15 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
         )
         self.priorities_caption.grid(
-            row=4,
+            row=5,
             column=0,
             sticky="ew",
-            pady=(14, 4),
+            pady=(10, 4),
         )
 
         self.priorities_frame = ttk.Frame(self)
         self.priorities_frame.grid(
-            row=5,
+            row=6,
             column=0,
             sticky="ew",
         )
@@ -139,7 +151,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 anchor="w",
                 justify="left",
                 padx=10,
-                pady=6,
+                pady=5,
                 borderwidth=0,
                 foreground=card["foreground"],
                 background=card["background"],
@@ -148,7 +160,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 row=row,
                 column=0,
                 sticky="ew",
-                pady=(0, 5 if row < 2 else 0),
+                pady=(0, 4 if row < 2 else 0),
             )
 
             self.priority_labels.append(
@@ -158,6 +170,36 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 }
             )
 
+        self.assistant_caption = ttk.Label(
+            self,
+            text="🤖 KOMENTARZ ASYSTENTA",
+            font=("Segoe UI", 8, "bold"),
+            anchor="w",
+        )
+        self.assistant_caption.grid(
+            row=7,
+            column=0,
+            sticky="ew",
+            pady=(10, 4),
+        )
+
+        self.assistant_label = tk.Label(
+            self,
+            font=("Segoe UI", 9),
+            anchor="w",
+            justify="left",
+            padx=10,
+            pady=7,
+            borderwidth=0,
+            foreground="#263238",
+            background="#ECEFF1",
+        )
+        self.assistant_label.grid(
+            row=8,
+            column=0,
+            sticky="ew",
+        )
+
         self.bind(
             "<Configure>",
             self._update_wraplength,
@@ -166,12 +208,16 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.refresh()
 
     def _update_wraplength(self, event):
-        """Dopasowuje zawijanie tekstu i pasek do panelu."""
+        """Dopasowuje tekst i pasek do szerokości panelu."""
 
         text_width = max(event.width - 48, 220)
 
         self.summary_label.configure(
             wraplength=text_width,
+        )
+
+        self.assistant_label.configure(
+            wraplength=text_width - 20,
         )
 
         for priority in self.priority_labels:
@@ -214,7 +260,9 @@ class CentralDecisionPanel(ttk.LabelFrame):
             outline="",
         )
 
-        filled_width = width * max(0, min(score, 100)) / 100
+        filled_width = (
+            width * max(0, min(score, 100)) / 100
+        )
 
         self.score_canvas.create_rectangle(
             0,
@@ -230,7 +278,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
         warnings: list[str],
         phrase: str,
     ) -> str | None:
-        """Zwraca pierwsze ostrzeżenie zawierające wskazaną frazę."""
+        """Zwraca pierwsze ostrzeżenie zawierające frazę."""
 
         phrase = phrase.lower()
 
@@ -256,6 +304,20 @@ class CentralDecisionPanel(ttk.LabelFrame):
             )
 
         return summary
+
+    def _get_score_status(self, score: int) -> str:
+        """Zwraca opis słowny wyniku 0–100."""
+
+        if score <= 30:
+            return "SYTUACJA KRYTYCZNA"
+        if score <= 49:
+            return "WYSOKIE RYZYKO"
+        if score <= 70:
+            return "OSTROŻNIE"
+        if score <= 85:
+            return "DOBRE WARUNKI"
+
+        return "BARDZO DOBRE WARUNKI"
 
     def _build_priorities(self, recommendation) -> list[str]:
         """Buduje trzy krótkie zadania na dziś."""
@@ -285,27 +347,96 @@ class CentralDecisionPanel(ttk.LabelFrame):
         if report_warning:
             priority_1 = report_warning
         else:
-            priority_1 = recommendation.next_action.rstrip(".")
+            priority_1 = (
+                recommendation.next_action.rstrip(".")
+            )
 
         if blocked_warning:
             priority_2 = blocked_warning
         elif risk_warning:
-            priority_2 = "Sprawdź koncentrację największych pozycji"
+            priority_2 = (
+                "Sprawdź koncentrację największych pozycji"
+            )
         else:
-            priority_2 = "Nie zwiększaj ekspozycji bez nowego sygnału"
+            priority_2 = (
+                "Nie zwiększaj ekspozycji bez nowego sygnału"
+            )
 
         if orders_warning:
             priority_3 = "Zweryfikuj aktywne zlecenia"
         elif recommendation.reasons:
-            priority_3 = recommendation.reasons[0].rstrip(".")
+            priority_3 = (
+                recommendation.reasons[0].rstrip(".")
+            )
         else:
-            priority_3 = "Monitoruj portfel i oczekuj na nowe sygnały"
+            priority_3 = (
+                "Monitoruj portfel i oczekuj na nowe sygnały"
+            )
 
         return [
             priority_1,
             priority_2,
             priority_3,
         ]
+
+    def _build_assistant_comment(
+        self,
+        recommendation,
+    ) -> str:
+        """Buduje krótki komentarz na podstawie danych silnika."""
+
+        warnings = recommendation.warnings
+
+        report_warning = (
+            self._find_warning(warnings, "raport")
+            or self._find_warning(warnings, "wyniki")
+        )
+
+        blocked_warning = self._find_warning(
+            warnings,
+            "nie zwiększaj",
+        )
+
+        risk_warning = self._find_warning(
+            warnings,
+            "ryzyko",
+        )
+
+        sentences = []
+
+        if recommendation.level == "STOP":
+            sentences.append(
+                "Dzisiaj nie rekomenduję nowych zakupów."
+            )
+        elif recommendation.level == "WAIT":
+            sentences.append(
+                "Dzisiaj warto zachować ostrożność "
+                "i poczekać na lepszy moment."
+            )
+        else:
+            sentences.append(
+                "Warunki pozwalają rozważyć selektywne zakupy."
+            )
+
+        if report_warning:
+            sentences.append(
+                f"Najbliższy ważny sygnał: {report_warning}."
+            )
+        elif risk_warning:
+            sentences.append(
+                f"{risk_warning}."
+            )
+
+        if blocked_warning:
+            sentences.append(
+                f"{blocked_warning}."
+            )
+        elif recommendation.next_action:
+            sentences.append(
+                f"{recommendation.next_action.rstrip('.')}."
+            )
+
+        return " ".join(sentences[:3])
 
     def refresh(self):
         """Pobiera aktualną ocenę z Central Decision Engine."""
@@ -353,6 +484,13 @@ class CentralDecisionPanel(ttk.LabelFrame):
             foreground=style["color"],
         )
 
+        self.score_status_label.configure(
+            text=self._get_score_status(
+                recommendation.score,
+            ),
+            foreground=style["color"],
+        )
+
         self.summary_label.configure(
             text=self._shorten_summary(
                 recommendation.summary,
@@ -365,13 +503,21 @@ class CentralDecisionPanel(ttk.LabelFrame):
             recommendation,
         )
 
-        for index, priority in enumerate(self.priority_labels):
+        for index, priority in enumerate(
+            self.priority_labels
+        ):
             priority["widget"].configure(
                 text=(
                     f"{priority['caption']}\n"
                     f"{priorities[index]}"
                 )
             )
+
+        self.assistant_label.configure(
+            text=self._build_assistant_comment(
+                recommendation,
+            ),
+        )
 
         self.after(
             20,
