@@ -1,11 +1,13 @@
+import tkinter as tk
 from tkinter import ttk
 
-from app.core.services.recommendation_service import recommendation_service
-from app.dashboard.formatters import format_pln
+from app.intelligence.central_decision_engine import (
+    central_decision_engine,
+)
 
 
 class RecommendationWidget(ttk.LabelFrame):
-    """Prezentuje kompaktową rekomendację dnia na dashboardzie."""
+    """Prezentuje główną rekomendację Central Decision Engine."""
 
     def __init__(self, parent):
         super().__init__(
@@ -26,19 +28,60 @@ class RecommendationWidget(ttk.LabelFrame):
             row=0,
             column=0,
             sticky="ew",
+            pady=(0, 6),
+        )
+
+        self.score_label = ttk.Label(
+            self,
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        )
+        self.score_label.grid(
+            row=1,
+            column=0,
+            sticky="ew",
             pady=(0, 8),
         )
 
-        self.cash_label = ttk.Label(
+        self.summary_label = ttk.Label(
             self,
             font=("Segoe UI", 9),
             anchor="w",
             justify="left",
         )
-        self.cash_label.grid(
-            row=1,
+        self.summary_label.grid(
+            row=2,
             column=0,
             sticky="ew",
+            pady=(0, 8),
+        )
+
+        self.details_label = ttk.Label(
+            self,
+            font=("Segoe UI", 9),
+            anchor="w",
+            justify="left",
+        )
+        self.details_label.grid(
+            row=3,
+            column=0,
+            sticky="ew",
+        )
+
+        self.next_action_label = tk.Label(
+            self,
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+            justify="left",
+            padx=8,
+            pady=6,
+            borderwidth=0,
+        )
+        self.next_action_label.grid(
+            row=4,
+            column=0,
+            sticky="ew",
+            pady=(10, 0),
         )
 
         self.bind(
@@ -49,58 +92,89 @@ class RecommendationWidget(ttk.LabelFrame):
         self.refresh()
 
     def _update_wraplength(self, event):
-        """Dopasowuje tekst do szerokości panelu."""
+        """Dopasowuje zawijanie tekstu do szerokości panelu."""
 
         text_width = max(event.width - 42, 180)
 
-        self.title_label.configure(
-            wraplength=text_width,
-        )
-
-        self.cash_label.configure(
-            wraplength=text_width,
-        )
+        self.title_label.configure(wraplength=text_width)
+        self.summary_label.configure(wraplength=text_width)
+        self.details_label.configure(wraplength=text_width)
+        self.next_action_label.configure(wraplength=text_width)
 
     def refresh(self):
-        """Odświeża rekomendację dnia."""
+        """Odświeża rekomendację centralnego silnika."""
 
-        recommendation = recommendation_service.get_recommendation()
+        recommendation = central_decision_engine.build()
 
         level_styles = {
-            "OK": ("✓", "#0A8F3D"),
-            "INFO": ("ℹ", "#1565C0"),
-            "WARNING": ("⚠", "#B26A00"),
-            "CRITICAL": ("⛔", "#C62828"),
+            "BUY": {
+                "icon": "✓",
+                "color": "#0A8F3D",
+                "background": "#E8F5E9",
+            },
+            "WAIT": {
+                "icon": "⚠",
+                "color": "#B26A00",
+                "background": "#FFF8E1",
+            },
+            "STOP": {
+                "icon": "⛔",
+                "color": "#C62828",
+                "background": "#FFEBEE",
+            },
         }
 
-        icon, color = level_styles.get(
+        style = level_styles.get(
             recommendation.level,
-            ("ℹ", "#1565C0"),
+            {
+                "icon": "ℹ",
+                "color": "#1565C0",
+                "background": "#E3F2FD",
+            },
         )
 
         self.title_label.configure(
-            text=f"{icon}  {recommendation.title}",
-            foreground=color,
-        )
-
-        available = format_pln(
-            recommendation.cash_available,
-            decimals=2,
-        )
-        reserved = format_pln(
-            recommendation.cash_reserved,
-            decimals=2,
-        )
-        total = format_pln(
-            recommendation.cash_total,
-            decimals=2,
-        )
-
-        self.cash_label.configure(
             text=(
-                f"Dostępne:     {available}\n"
-                f"Zablokowane:  {reserved}\n"
-                f"────────────────────\n"
-                f"Saldo:        {total}"
+                f"{style['icon']}  "
+                f"{recommendation.title}"
             ),
+            foreground=style["color"],
+        )
+
+        self.score_label.configure(
+            text=(
+                f"Ocena sytuacji: "
+                f"{recommendation.score}/100"
+            ),
+            foreground=style["color"],
+        )
+
+        self.summary_label.configure(
+            text=recommendation.summary,
+        )
+
+        detail_lines = []
+
+        for reason in recommendation.reasons[:2]:
+            detail_lines.append(f"✓ {reason}")
+
+        for warning in recommendation.warnings[:3]:
+            detail_lines.append(f"• {warning}")
+
+        if not detail_lines:
+            detail_lines.append(
+                "Brak dodatkowych informacji."
+            )
+
+        self.details_label.configure(
+            text="\n".join(detail_lines),
+        )
+
+        self.next_action_label.configure(
+            text=(
+                f"Następny krok: "
+                f"{recommendation.next_action}"
+            ),
+            foreground=style["color"],
+            background=style["background"],
         )
