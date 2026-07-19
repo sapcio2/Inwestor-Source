@@ -40,6 +40,7 @@ class PortfolioRanking:
     best_buy: PortfolioInsight | None
     highest_risk: PortfolioInsight | None
     weakest_stock: PortfolioInsight | None
+    portfolio_score: int
     priority: str
 
 
@@ -82,6 +83,7 @@ class PortfolioIntelligence:
                 best_buy=None,
                 highest_risk=None,
                 weakest_stock=None,
+                portfolio_score=0,
                 priority="Brak pozycji do analizy.",
             )
 
@@ -125,6 +127,11 @@ class PortfolioIntelligence:
             ),
         )
 
+        portfolio_score = round(
+            sum(insight.score for insight in ordered)
+            / len(ordered)
+        )
+
         priority = self._build_portfolio_priority(
             best_buy=best_buy,
             highest_risk=highest_risk,
@@ -137,6 +144,7 @@ class PortfolioIntelligence:
             best_buy=best_buy,
             highest_risk=highest_risk,
             weakest_stock=weakest_stock,
+            portfolio_score=portfolio_score,
             priority=priority,
         )
 

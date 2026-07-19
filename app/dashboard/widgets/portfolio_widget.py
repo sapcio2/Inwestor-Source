@@ -2,10 +2,13 @@ from tkinter import ttk
 
 from app.core.services.portfolio_service import portfolio_service
 from app.dashboard.formatters import format_pln
+from app.intelligence.portfolio_intelligence import (
+    portfolio_intelligence,
+)
 
 
 class PortfolioWidget(ttk.LabelFrame):
-    """Widget prezentujący podsumowanie portfela."""
+    """Widget prezentujący podsumowanie i ranking portfela."""
 
     def __init__(self, parent):
         super().__init__(parent, text="💼 PORTFEL", padding=18)
@@ -53,6 +56,56 @@ class PortfolioWidget(ttk.LabelFrame):
             font=("Segoe UI", 9),
             foreground="#8A6D1D",
             anchor="w",
+        )
+
+        self.ranking_separator = ttk.Separator(
+            self,
+            orient="horizontal",
+        )
+
+        self.ranking_title = ttk.Label(
+            self,
+            text="🏆 RANKING PORTFELA",
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        )
+
+        self.quality_var = ttk.Label(
+            self,
+            font=("Segoe UI", 14, "bold"),
+            anchor="w",
+        )
+
+        self.best_stock_var = ttk.Label(
+            self,
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        )
+
+        self.best_buy_var = ttk.Label(
+            self,
+            font=("Segoe UI", 10),
+            anchor="w",
+        )
+
+        self.highest_risk_var = ttk.Label(
+            self,
+            font=("Segoe UI", 10),
+            anchor="w",
+        )
+
+        self.weakest_stock_var = ttk.Label(
+            self,
+            font=("Segoe UI", 10),
+            anchor="w",
+        )
+
+        self.priority_var = ttk.Label(
+            self,
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+            justify="left",
+            foreground="#8A4B00",
         )
 
         self.value_var.grid(
@@ -103,7 +156,74 @@ class PortfolioWidget(ttk.LabelFrame):
             sticky="ew",
         )
 
+        self.ranking_separator.grid(
+            row=7,
+            column=0,
+            sticky="ew",
+            pady=(16, 12),
+        )
+
+        self.ranking_title.grid(
+            row=8,
+            column=0,
+            sticky="ew",
+            pady=(0, 10),
+        )
+
+        self.quality_var.grid(
+            row=9,
+            column=0,
+            sticky="ew",
+            pady=(0, 10),
+        )
+
+        self.best_stock_var.grid(
+            row=10,
+            column=0,
+            sticky="ew",
+            pady=(0, 7),
+        )
+
+        self.best_buy_var.grid(
+            row=11,
+            column=0,
+            sticky="ew",
+            pady=(0, 7),
+        )
+
+        self.highest_risk_var.grid(
+            row=12,
+            column=0,
+            sticky="ew",
+            pady=(0, 7),
+        )
+
+        self.weakest_stock_var.grid(
+            row=13,
+            column=0,
+            sticky="ew",
+            pady=(0, 10),
+        )
+
+        self.priority_var.grid(
+            row=14,
+            column=0,
+            sticky="ew",
+        )
+
+        self.bind(
+            "<Configure>",
+            self._update_wraplength,
+        )
+
         self.refresh()
+
+    def _update_wraplength(self, event):
+        """Dopasowuje tekst priorytetu do szerokości panelu."""
+
+        self.priority_var.configure(
+            wraplength=max(event.width - 48, 200),
+        )
 
     def refresh(self):
         summary = portfolio_service.get_summary()
@@ -131,6 +251,160 @@ class PortfolioWidget(ttk.LabelFrame):
         )
 
         self.cash_var.config(
-            text=f"💵 Gotówka dostępna: {format_pln(summary.available_cash)}",
+            text=(
+                f"💵 Gotówka dostępna: "
+                f"{format_pln(summary.available_cash)}"
+            ),
             foreground="#1565C0",
+        )
+
+        self._refresh_ranking()
+
+    def _refresh_ranking(self):
+        """Pobiera analizę pozycji i aktualizuje ranking."""
+
+        try:
+            positions = portfolio_service.get_positions()
+            ranking = portfolio_intelligence.rank_portfolio(
+                positions
+            )
+        except Exception:
+            self._show_ranking_error()
+            return
+
+        if not ranking.insights:
+            self._show_empty_ranking()
+            return
+
+        best_stock = ranking.best_stock
+        best_buy = ranking.best_buy
+        highest_risk = ranking.highest_risk
+        weakest_stock = ranking.weakest_stock
+
+        quality_color = self._quality_color(
+            ranking.portfolio_score
+        )
+
+        self.quality_var.config(
+            text=(
+                f"Jakość portfela: "
+                f"{ranking.portfolio_score}/100"
+            ),
+            foreground=quality_color,
+        )
+
+        if best_stock is not None:
+            self.best_stock_var.config(
+                text=(
+                    f"🏆 Najlepsza: "
+                    f"{best_stock.ticker} • "
+                    f"{best_stock.score}/100"
+                ),
+                foreground="#0A6E35",
+            )
+
+        if best_buy is not None:
+            self.best_buy_var.config(
+                text=(
+                    f"🛒 Obserwuj pod zakup: "
+                    f"{best_buy.ticker} • "
+                    f"{best_buy.buy_strength}/100"
+                ),
+            )
+
+        if highest_risk is not None:
+            risk_color = {
+                "LOW": "#0A8F3D",
+                "MEDIUM": "#A65A00",
+                "HIGH": "#C62828",
+            }.get(highest_risk.risk, "#333333")
+
+            self.highest_risk_var.config(
+                text=(
+                    f"⚠ Ryzyko: "
+                    f"{highest_risk.ticker} • "
+                    f"{highest_risk.risk}"
+                ),
+                foreground=risk_color,
+            )
+
+        if weakest_stock is not None:
+            self.weakest_stock_var.config(
+                text=(
+                    f"📉 Najsłabsza: "
+                    f"{weakest_stock.ticker} • "
+                    f"{weakest_stock.score}/100"
+                ),
+                foreground="#9C2F2F",
+            )
+
+        self.priority_var.config(
+            text=(
+                f"🎯 Dzisiaj: "
+                f"{self._shorten_priority(ranking.priority)}"
+            ),
+        )
+
+    @staticmethod
+    def _quality_color(score: int) -> str:
+        """Zwraca kolor wskaźnika jakości portfela."""
+
+        if score < 40:
+            return "#C62828"
+
+        if score < 60:
+            return "#A65A00"
+
+        return "#0A8F3D"
+
+    @staticmethod
+    def _shorten_priority(priority: str) -> str:
+        """Skraca priorytet do formy kokpitowej."""
+
+        prefix = "Przeanalizuj możliwość redukcji pozycji "
+        if priority.startswith(prefix):
+            ticker = priority.removeprefix(prefix).rstrip(".")
+            return f"Rozważ redukcję {ticker}"
+
+        prefix = "Najpierw ogranicz ryzyko pozycji "
+        if priority.startswith(prefix):
+            ticker = priority.removeprefix(prefix).rstrip(".")
+            return f"Ogranicz ryzyko {ticker}"
+
+        return priority
+
+    def _show_empty_ranking(self):
+        """Wyświetla informację o braku pozycji."""
+
+        self.quality_var.config(
+            text="Jakość portfela: brak danych",
+            foreground="#555555",
+        )
+        self.best_stock_var.config(
+            text="Brak pozycji do analizy.",
+            foreground="#555555",
+        )
+        self.best_buy_var.config(text="")
+        self.highest_risk_var.config(text="")
+        self.weakest_stock_var.config(text="")
+        self.priority_var.config(
+            text="🎯 Priorytet: brak danych.",
+        )
+
+    def _show_ranking_error(self):
+        """Wyświetla bezpieczny komunikat błędu rankingu."""
+
+        self.quality_var.config(
+            text="Jakość portfela: błąd danych",
+            foreground="#C62828",
+        )
+        self.best_stock_var.config(
+            text="Nie udało się pobrać rankingu portfela.",
+            foreground="#C62828",
+        )
+        self.best_buy_var.config(text="")
+        self.highest_risk_var.config(text="")
+        self.weakest_stock_var.config(text="")
+        self.priority_var.config(
+            text="🎯 Priorytet: sprawdź dane portfela.",
         )
