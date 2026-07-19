@@ -1,0 +1,258 @@
+"""
+Portfolio Intelligence
+======================
+
+Analiza pojedynczych pozycji portfela Inwestora 4.0.
+
+Etap 1:
+- jednolita struktura wyniku,
+- prosta ocena punktowa 0-100,
+- rekomendacja oparta na regułach.
+"""
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class PortfolioInsight:
+    """Wynik analizy pojedynczej spółki."""
+
+    ticker: str
+    score: int
+    trend: str
+    risk: str
+    buy_strength: int
+    sell_strength: int
+    confidence: int
+    recommendation: str
+    reasons: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+class PortfolioIntelligence:
+    """Buduje podstawową ocenę pojedynczej pozycji portfela."""
+
+    def analyze(
+        self,
+        ticker: str,
+        *,
+        position_weight: float = 0.0,
+        profit_loss_pct: float = 0.0,
+        trend: str = "NEUTRAL",
+        has_upcoming_event: bool = False,
+    ) -> PortfolioInsight:
+        """
+        Analizuje pojedynczą spółkę.
+
+        Parametry:
+        - ticker: symbol spółki,
+        - position_weight: udział pozycji w portfelu w procentach,
+        - profit_loss_pct: bieżący wynik pozycji w procentach,
+        - trend: UP, DOWN albo NEUTRAL,
+        - has_upcoming_event: raport lub inne ważne wydarzenie.
+        """
+
+        normalized_ticker = ticker.strip().upper()
+        normalized_trend = trend.strip().upper()
+
+        score = 50
+        reasons: list[str] = []
+        warnings: list[str] = []
+
+        score += self._score_trend(
+            trend=normalized_trend,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+        score += self._score_position_weight(
+            position_weight=position_weight,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+        score += self._score_profit_loss(
+            profit_loss_pct=profit_loss_pct,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+        if has_upcoming_event:
+            score -= 8
+            warnings.append(
+                "Wkrótce ważne wydarzenie lub raport spółki."
+            )
+
+        score = max(0, min(score, 100))
+
+        risk = self._build_risk(
+            position_weight=position_weight,
+            has_upcoming_event=has_upcoming_event,
+        )
+
+        buy_strength = self._build_buy_strength(
+            score=score,
+            risk=risk,
+        )
+
+        sell_strength = self._build_sell_strength(
+            score=score,
+            risk=risk,
+        )
+
+        confidence = self._build_confidence(
+            trend=normalized_trend,
+            has_upcoming_event=has_upcoming_event,
+        )
+
+        recommendation = self._build_recommendation(
+            score=score,
+            risk=risk,
+        )
+
+        return PortfolioInsight(
+            ticker=normalized_ticker,
+            score=score,
+            trend=normalized_trend,
+            risk=risk,
+            buy_strength=buy_strength,
+            sell_strength=sell_strength,
+            confidence=confidence,
+            recommendation=recommendation,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+    @staticmethod
+    def _score_trend(
+        trend: str,
+        reasons: list[str],
+        warnings: list[str],
+    ) -> int:
+        if trend == "UP":
+            reasons.append("Trend pozycji jest wzrostowy.")
+            return 15
+
+        if trend == "DOWN":
+            warnings.append("Trend pozycji jest spadkowy.")
+            return -15
+
+        reasons.append("Trend pozycji jest neutralny.")
+        return 0
+
+    @staticmethod
+    def _score_position_weight(
+        position_weight: float,
+        reasons: list[str],
+        warnings: list[str],
+    ) -> int:
+        if position_weight >= 20:
+            warnings.append(
+                "Pozycja ma bardzo duży udział w portfelu."
+            )
+            return -20
+
+        if position_weight >= 12:
+            warnings.append(
+                "Pozycja ma podwyższony udział w portfelu."
+            )
+            return -10
+
+        if position_weight > 0:
+            reasons.append(
+                "Udział pozycji w portfelu jest kontrolowany."
+            )
+            return 5
+
+        return 0
+
+    @staticmethod
+    def _score_profit_loss(
+        profit_loss_pct: float,
+        reasons: list[str],
+        warnings: list[str],
+    ) -> int:
+        if profit_loss_pct >= 15:
+            reasons.append("Pozycja wypracowała wysoki zysk.")
+            return 8
+
+        if profit_loss_pct >= 3:
+            reasons.append("Pozycja znajduje się na zysku.")
+            return 4
+
+        if profit_loss_pct <= -15:
+            warnings.append("Pozycja generuje wysoką stratę.")
+            return -12
+
+        if profit_loss_pct <= -5:
+            warnings.append("Pozycja znajduje się na stracie.")
+            return -6
+
+        return 0
+
+    @staticmethod
+    def _build_risk(
+        position_weight: float,
+        has_upcoming_event: bool,
+    ) -> str:
+        if position_weight >= 20:
+            return "HIGH"
+
+        if position_weight >= 12 or has_upcoming_event:
+            return "MEDIUM"
+
+        return "LOW"
+
+    @staticmethod
+    def _build_buy_strength(score: int, risk: str) -> int:
+        penalty = {
+            "LOW": 0,
+            "MEDIUM": 10,
+            "HIGH": 25,
+        }.get(risk, 0)
+
+        return max(0, min(score - penalty, 100))
+
+    @staticmethod
+    def _build_sell_strength(score: int, risk: str) -> int:
+        risk_bonus = {
+            "LOW": 0,
+            "MEDIUM": 10,
+            "HIGH": 25,
+        }.get(risk, 0)
+
+        return max(0, min(100 - score + risk_bonus, 100))
+
+    @staticmethod
+    def _build_confidence(
+        trend: str,
+        has_upcoming_event: bool,
+    ) -> int:
+        confidence = 70
+
+        if trend in {"UP", "DOWN"}:
+            confidence += 10
+
+        if has_upcoming_event:
+            confidence -= 15
+
+        return max(0, min(confidence, 100))
+
+    @staticmethod
+    def _build_recommendation(score: int, risk: str) -> str:
+        if risk == "HIGH":
+            return "NIE ZWIĘKSZAJ"
+
+        if score >= 75:
+            return "DOKUP PRZY KOREKCIE"
+
+        if score >= 55:
+            return "OBSERWUJ"
+
+        if score >= 40:
+            return "WSTRZYMAJ SIĘ"
+
+        return "ROZWAŻ REDUKCJĘ"
+
+
+portfolio_intelligence = PortfolioIntelligence()
