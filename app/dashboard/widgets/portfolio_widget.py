@@ -1,3 +1,4 @@
+import tkinter as tk
 from tkinter import ttk
 
 from app.core.services.portfolio_service import portfolio_service
@@ -14,6 +15,7 @@ class PortfolioWidget(ttk.LabelFrame):
         super().__init__(parent, text="💼 PORTFEL", padding=18)
 
         self.columnconfigure(0, weight=1)
+        self.rowconfigure(7, weight=1)
 
         self.value_var = ttk.Label(
             self,
@@ -58,51 +60,101 @@ class PortfolioWidget(ttk.LabelFrame):
             anchor="w",
         )
 
+        canvas_background = (
+            ttk.Style().lookup("TFrame", "background")
+            or "#F0F0F0"
+        )
+
+        self.ranking_container = ttk.Frame(self)
+        self.ranking_container.columnconfigure(0, weight=1)
+        self.ranking_container.rowconfigure(0, weight=1)
+
+        self.ranking_canvas = tk.Canvas(
+            self.ranking_container,
+            highlightthickness=0,
+            borderwidth=0,
+            background=canvas_background,
+        )
+
+        self.ranking_scrollbar = ttk.Scrollbar(
+            self.ranking_container,
+            orient="vertical",
+            command=self.ranking_canvas.yview,
+        )
+
+        self.ranking_canvas.configure(
+            yscrollcommand=self.ranking_scrollbar.set,
+        )
+
+        self.ranking_frame = ttk.Frame(
+            self.ranking_canvas,
+        )
+
+        self.ranking_frame.columnconfigure(0, weight=1)
+
+        self.ranking_window = self.ranking_canvas.create_window(
+            (0, 0),
+            window=self.ranking_frame,
+            anchor="nw",
+        )
+
+        self.ranking_canvas.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+        )
+
+        self.ranking_scrollbar.grid(
+            row=0,
+            column=1,
+            sticky="ns",
+        )
+
         self.ranking_separator = ttk.Separator(
-            self,
+            self.ranking_frame,
             orient="horizontal",
         )
 
         self.ranking_title = ttk.Label(
-            self,
+            self.ranking_frame,
             text="🏆 RANKING PORTFELA",
             font=("Segoe UI", 10, "bold"),
             anchor="w",
         )
 
         self.quality_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 14, "bold"),
             anchor="w",
         )
 
         self.best_stock_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 10, "bold"),
             anchor="w",
         )
 
         self.best_buy_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 10),
             anchor="w",
             justify="left",
         )
 
         self.highest_risk_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 10),
             anchor="w",
         )
 
         self.weakest_stock_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 10),
             anchor="w",
         )
 
         self.priority_var = ttk.Label(
-            self,
+            self.ranking_frame,
             font=("Segoe UI", 9, "bold"),
             anchor="w",
             justify="left",
@@ -157,59 +209,67 @@ class PortfolioWidget(ttk.LabelFrame):
             sticky="ew",
         )
 
-        self.ranking_separator.grid(
+        self.ranking_container.grid(
             row=7,
             column=0,
+            sticky="nsew",
+            pady=(16, 0),
+        )
+
+        self.ranking_separator.grid(
+            row=0,
+            column=0,
             sticky="ew",
-            pady=(16, 12),
+            pady=(0, 12),
         )
 
         self.ranking_title.grid(
-            row=8,
+            row=1,
             column=0,
             sticky="ew",
             pady=(0, 10),
         )
 
         self.quality_var.grid(
-            row=9,
+            row=2,
             column=0,
             sticky="ew",
             pady=(0, 10),
         )
 
         self.best_stock_var.grid(
-            row=10,
+            row=3,
             column=0,
             sticky="ew",
             pady=(0, 7),
         )
 
         self.best_buy_var.grid(
-            row=11,
+            row=4,
             column=0,
             sticky="ew",
             pady=(0, 7),
         )
 
         self.highest_risk_var.grid(
-            row=12,
+            row=5,
             column=0,
             sticky="ew",
             pady=(0, 7),
         )
 
         self.weakest_stock_var.grid(
-            row=13,
+            row=6,
             column=0,
             sticky="ew",
             pady=(0, 10),
         )
 
         self.priority_var.grid(
-            row=14,
+            row=7,
             column=0,
             sticky="ew",
+            pady=(0, 8),
         )
 
         self.bind(
@@ -217,12 +277,32 @@ class PortfolioWidget(ttk.LabelFrame):
             self._update_wraplength,
         )
 
+        self.ranking_frame.bind(
+            "<Configure>",
+            self._update_ranking_scrollregion,
+        )
+
+        self.ranking_canvas.bind(
+            "<Configure>",
+            self._update_ranking_width,
+        )
+
+        self.ranking_canvas.bind(
+            "<Enter>",
+            self._bind_mousewheel,
+        )
+
+        self.ranking_canvas.bind(
+            "<Leave>",
+            self._unbind_mousewheel,
+        )
+
         self.refresh()
 
     def _update_wraplength(self, event):
-        """Dopasowuje tekst priorytetu do szerokości panelu."""
+        """Dopasowuje tekst rankingu do szerokości panelu."""
 
-        wraplength = max(event.width - 48, 200)
+        wraplength = max(event.width - 76, 180)
 
         self.priority_var.configure(
             wraplength=wraplength,
@@ -230,6 +310,76 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.best_buy_var.configure(
             wraplength=wraplength,
+        )
+
+        self.best_stock_var.configure(
+            wraplength=wraplength,
+        )
+
+    def _update_ranking_scrollregion(self, _event=None):
+        """Aktualizuje zakres przewijania rankingu."""
+
+        self.ranking_canvas.configure(
+            scrollregion=self.ranking_canvas.bbox("all"),
+        )
+
+    def _update_ranking_width(self, event):
+        """Dopasowuje szerokość ramki do Canvas."""
+
+        self.ranking_canvas.itemconfigure(
+            self.ranking_window,
+            width=event.width,
+        )
+
+    def _bind_mousewheel(self, _event=None):
+        """Włącza przewijanie kółkiem nad rankingiem."""
+
+        self.ranking_canvas.bind_all(
+            "<MouseWheel>",
+            self._on_mousewheel,
+        )
+
+        self.ranking_canvas.bind_all(
+            "<Button-4>",
+            self._on_mousewheel_linux_up,
+        )
+
+        self.ranking_canvas.bind_all(
+            "<Button-5>",
+            self._on_mousewheel_linux_down,
+        )
+
+    def _unbind_mousewheel(self, _event=None):
+        """Wyłącza globalne powiązanie kółka."""
+
+        self.ranking_canvas.unbind_all("<MouseWheel>")
+        self.ranking_canvas.unbind_all("<Button-4>")
+        self.ranking_canvas.unbind_all("<Button-5>")
+
+    def _on_mousewheel(self, event):
+        """Obsługuje kółko myszy w Windows i części środowisk X11."""
+
+        direction = -1 if event.delta > 0 else 1
+
+        self.ranking_canvas.yview_scroll(
+            direction,
+            "units",
+        )
+
+    def _on_mousewheel_linux_up(self, _event):
+        """Przewija ranking w górę w systemie Linux."""
+
+        self.ranking_canvas.yview_scroll(
+            -1,
+            "units",
+        )
+
+    def _on_mousewheel_linux_down(self, _event):
+        """Przewija ranking w dół w systemie Linux."""
+
+        self.ranking_canvas.yview_scroll(
+            1,
+            "units",
         )
 
 
