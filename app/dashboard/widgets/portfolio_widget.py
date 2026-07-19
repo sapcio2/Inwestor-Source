@@ -86,6 +86,7 @@ class PortfolioWidget(ttk.LabelFrame):
             self,
             font=("Segoe UI", 10),
             anchor="w",
+            justify="left",
         )
 
         self.highest_risk_var = ttk.Label(
@@ -221,9 +222,134 @@ class PortfolioWidget(ttk.LabelFrame):
     def _update_wraplength(self, event):
         """Dopasowuje tekst priorytetu do szerokości panelu."""
 
+        wraplength = max(event.width - 48, 200)
+
         self.priority_var.configure(
-            wraplength=max(event.width - 48, 200),
+            wraplength=wraplength,
         )
+
+        self.best_buy_var.configure(
+            wraplength=wraplength,
+        )
+
+
+    @staticmethod
+    def _trend_icon(trend: str) -> str:
+        """Zwraca czytelny symbol trendu."""
+
+        return {
+            "UP": "↑",
+            "DOWN": "↓",
+            "NEUTRAL": "→",
+        }.get(str(trend).upper(), "→")
+
+    @classmethod
+    def _technical_suffix(cls, insight) -> str:
+        """Buduje krótki opis wyniku technicznego."""
+
+        parts = [
+            f" • {cls._trend_icon(insight.trend)} "
+            f"{insight.trend}"
+        ]
+
+        if insight.technical_score is not None:
+            parts.append(
+                f" • techn. {insight.technical_score}/100"
+            )
+
+        return "".join(parts)
+
+    @staticmethod
+    def _signal_suffix(insight) -> str:
+        """Dodaje sygnał skanera do kandydata zakupowego."""
+
+        signal = str(insight.scan_signal).strip()
+
+        if not signal:
+            return ""
+
+        return f" • {signal}"
+
+    @staticmethod
+    def _trend_description(trend: str) -> tuple[str, str]:
+        """Zwraca symbol i polski opis trendu."""
+
+        normalized = str(trend).strip().upper()
+
+        descriptions = {
+            "UP": ("⬆", "WZROSTOWY"),
+            "DOWN": ("⬇", "SPADKOWY"),
+            "NEUTRAL": ("➡", "NEUTRALNY"),
+        }
+
+        return descriptions.get(
+            normalized,
+            ("➡", "NIEOKREŚLONY"),
+        )
+
+    @classmethod
+    def _build_buy_candidate_text(cls, insight) -> str:
+        """Buduje wieloliniowy opis kandydata do zakupu."""
+
+        trend_icon, trend_text = cls._trend_description(
+            insight.trend
+        )
+
+        lines = [
+            "🛒 OBSERWUJ POD ZAKUP",
+            "",
+            str(insight.ticker),
+            (
+                f"💪 Siła zakupu: "
+                f"{insight.buy_strength}/100"
+            ),
+        ]
+
+        if insight.technical_score is not None:
+            lines.append(
+                f"📈 Ocena techniczna: "
+                f"{insight.technical_score}/100"
+            )
+        else:
+            lines.append(
+                "📈 Ocena techniczna: brak skanu"
+            )
+
+        lines.append(
+            f"{trend_icon} Trend: {trend_text}"
+        )
+
+        signal = str(insight.scan_signal).strip()
+
+        if signal:
+            lines.append(
+                f"🎯 Sygnał: {signal}"
+            )
+        else:
+            lines.append(
+                "🎯 Sygnał: brak"
+            )
+
+        if insight.rsi is not None:
+            lines.append(
+                f"📊 RSI: {insight.rsi:.1f}"
+            )
+
+        return "\n".join(lines)
+
+    @staticmethod
+    def _buy_candidate_color(
+        buy_strength: int,
+    ) -> str:
+        """Dobiera kolor sekcji według siły zakupu."""
+
+        if buy_strength >= 75:
+            return "#0A6E35"
+
+        if buy_strength >= 55:
+            return "#A65A00"
+
+        return "#555555"
 
     def refresh(self):
         summary = portfolio_service.get_summary()
@@ -299,16 +425,18 @@ class PortfolioWidget(ttk.LabelFrame):
                     f"🏆 Najlepsza: "
                     f"{best_stock.ticker} • "
                     f"{best_stock.score}/100"
+                    f"{self._technical_suffix(best_stock)}"
                 ),
                 foreground="#0A6E35",
             )
 
         if best_buy is not None:
             self.best_buy_var.config(
-                text=(
-                    f"🛒 Obserwuj pod zakup: "
-                    f"{best_buy.ticker} • "
-                    f"{best_buy.buy_strength}/100"
+                text=self._build_buy_candidate_text(
+                    best_buy
+                ),
+                foreground=self._buy_candidate_color(
+                    best_buy.buy_strength
                 ),
             )
 

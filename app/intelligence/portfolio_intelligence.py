@@ -13,6 +13,10 @@ Etap 1:
 from dataclasses import dataclass, field
 
 from app.core.services.portfolio_service import PortfolioPosition
+from app.core.services.scanner_service import (
+    ScannerSnapshot,
+    scanner_service,
+)
 
 
 @dataclass(slots=True)
@@ -27,6 +31,12 @@ class PortfolioInsight:
     sell_strength: int
     confidence: int
     recommendation: str
+
+    technical_score: int | None = None
+    scan_signal: str = ""
+    rsi: float | None = None
+    scan_time: str = ""
+
     reasons: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -58,6 +68,10 @@ class PortfolioIntelligence:
     ) -> PortfolioRanking:
         """
         Analizuje pozycje i buduje podsumowanie całego portfela.
+
+        Wyniki techniczne są automatycznie pobierane przez
+        ScannerService. Parametr trends pozostaje dostępny dla
+        zgodności ze starszym kodem i może nadpisać trend skanera.
         """
 
         insights = self.analyze_portfolio(
@@ -184,19 +198,56 @@ class PortfolioIntelligence:
         self,
         position: PortfolioPosition,
         *,
-        trend: str = "NEUTRAL",
+        scan: ScannerSnapshot | None = None,
+        trend: str | None = None,
         has_upcoming_event: bool = False,
     ) -> PortfolioInsight:
         """
         Analizuje rzeczywistą pozycję pobraną z PortfolioService.
+
+        Jeżeli jest dostępny wynik skanera, analiza wykorzystuje:
+        - trend techniczny,
+        - technical_score,
+        - sygnał skanera,
+        - RSI,
+        - czas wykonania skanu.
         """
+
+        effective_trend = trend
+
+        if effective_trend is None:
+            effective_trend = (
+                scan.normalized_trend
+                if scan is not None
+                else "NEUTRAL"
+            )
 
         return self.analyze(
             ticker=position.ticker,
             position_weight=position.position_weight,
             profit_loss_pct=position.profit_loss_pct,
-            trend=trend,
+            trend=effective_trend,
             has_upcoming_event=has_upcoming_event,
+            technical_score=(
+                scan.technical_score
+                if scan is not None
+                else None
+            ),
+            scan_signal=(
+                scan.scan_signal
+                if scan is not None
+                else ""
+            ),
+            rsi=(
+                scan.rsi
+                if scan is not None
+                else None
+            ),
+            scan_time=(
+                scan.scan_time
+                if scan is not None
+                else ""
+            ),
         )
 
     def analyze_portfolio(
@@ -209,25 +260,43 @@ class PortfolioIntelligence:
         """
         Analizuje wszystkie pozycje i zwraca ranking według oceny.
 
-        Najwyżej ocenione pozycje znajdują się na początku listy.
+        ScannerService pobiera wyniki dla wszystkich tickerów
+        jednym zapytaniem do bazy danych.
         """
 
-        trends = trends or {}
-        upcoming_events = upcoming_events or set()
+        trends = {
+            str(ticker).strip().upper(): str(trend).strip().upper()
+            for ticker, trend in (trends or {}).items()
+        }
 
-        insights = [
-            self.analyze_position(
-                position,
-                trend=trends.get(
-                    position.ticker.upper(),
-                    "NEUTRAL",
-                ),
-                has_upcoming_event=(
-                    position.ticker.upper() in upcoming_events
-                ),
-            )
+        upcoming_events = {
+            str(ticker).strip().upper()
+            for ticker in (upcoming_events or set())
+        }
+
+        scans = scanner_service.get_scans(
+            position.ticker
             for position in positions
-        ]
+        )
+
+        insights: list[PortfolioInsight] = []
+
+        for position in positions:
+            ticker = position.ticker.strip().upper()
+            scan = scans.get(ticker)
+
+            trend_override = trends.get(ticker)
+
+            insights.append(
+                self.analyze_position(
+                    position,
+                    scan=scan,
+                    trend=trend_override,
+                    has_upcoming_event=(
+                        ticker in upcoming_events
+                    ),
+                )
+            )
 
         return sorted(
             insights,
@@ -243,6 +312,10 @@ class PortfolioIntelligence:
         profit_loss_pct: float = 0.0,
         trend: str = "NEUTRAL",
         has_upcoming_event: bool = False,
+        technical_score: int | None = None,
+        scan_signal: str = "",
+        rsi: float | None = None,
+        scan_time: str = "",
     ) -> PortfolioInsight:
         """
         Analizuje pojedynczą spółkę.
@@ -252,7 +325,11 @@ class PortfolioIntelligence:
         - position_weight: udział pozycji w portfelu w procentach,
         - profit_loss_pct: bieżący wynik pozycji w procentach,
         - trend: UP, DOWN albo NEUTRAL,
-        - has_upcoming_event: raport lub inne ważne wydarzenie.
+        - has_upcoming_event: raport lub inne ważne wydarzenie,
+        - technical_score: ocena techniczna skanera 0-100,
+        - scan_signal: tekstowy sygnał skanera,
+        - rsi: bieżąca wartość RSI,
+        - scan_time: czas ostatniego skanu.
         """
 
         normalized_ticker = ticker.strip().upper()
@@ -264,6 +341,14 @@ class PortfolioIntelligence:
 
         score += self._score_trend(
             trend=normalized_trend,
+            reasons=reasons,
+            warnings=warnings,
+        )
+
+        score += self._score_technical(
+            technical_score=technical_score,
+            scan_signal=scan_signal,
+            rsi=rsi,
             reasons=reasons,
             warnings=warnings,
         )
@@ -322,9 +407,91 @@ class PortfolioIntelligence:
             sell_strength=sell_strength,
             confidence=confidence,
             recommendation=recommendation,
+            technical_score=technical_score,
+            scan_signal=scan_signal.strip(),
+            rsi=rsi,
+            scan_time=scan_time,
             reasons=reasons,
             warnings=warnings,
         )
+
+
+    @staticmethod
+    def _score_technical(
+        technical_score: int | None,
+        scan_signal: str,
+        rsi: float | None,
+        reasons: list[str],
+        warnings: list[str],
+    ) -> int:
+        """
+        Zamienia ocenę skanera 0-100 na korektę wyniku -20 do +20.
+
+        Neutralnym punktem jest 50. Dzięki temu wynik skanera
+        wzmacnia ocenę pozycji, ale nie zastępuje kontroli ryzyka,
+        udziału pozycji i bieżącego wyniku inwestycji.
+        """
+
+        if technical_score is None:
+            warnings.append(
+                "Brak aktualnego wyniku skanera technicznego."
+            )
+            return 0
+
+        normalized_score = max(
+            0,
+            min(int(technical_score), 100),
+        )
+
+        adjustment = round(
+            (normalized_score - 50) * 0.4
+        )
+        adjustment = max(-20, min(adjustment, 20))
+
+        signal = scan_signal.strip()
+
+        if normalized_score >= 75:
+            reasons.append(
+                f"Silna ocena techniczna: "
+                f"{normalized_score}/100."
+            )
+        elif normalized_score >= 55:
+            reasons.append(
+                f"Dodatnia ocena techniczna: "
+                f"{normalized_score}/100."
+            )
+        elif normalized_score < 40:
+            warnings.append(
+                f"Słaba ocena techniczna: "
+                f"{normalized_score}/100."
+            )
+        else:
+            reasons.append(
+                f"Neutralna ocena techniczna: "
+                f"{normalized_score}/100."
+            )
+
+        if signal:
+            reasons.append(
+                f"Sygnał skanera: {signal}."
+            )
+
+        if rsi is not None:
+            if rsi >= 75:
+                warnings.append(
+                    f"RSI {rsi:.1f} wskazuje możliwe wykupienie."
+                )
+                adjustment -= 3
+            elif rsi <= 25:
+                warnings.append(
+                    f"RSI {rsi:.1f} wskazuje silne wyprzedanie."
+                )
+            else:
+                reasons.append(
+                    f"RSI znajduje się na poziomie {rsi:.1f}."
+                )
+
+        return max(-20, min(adjustment, 20))
 
     @staticmethod
     def _score_trend(
