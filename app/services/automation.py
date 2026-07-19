@@ -10,6 +10,7 @@ from typing import Any, Callable
 from app.config import XTB_DIR, REPORTS_DIR
 from app.database.backup import backup_database
 from app.importers.xtb import import_file
+from app.core.services.order_matching import match_pending_orders
 from app.market.quotes import refresh_all as refresh_quotes
 from app.services.scanner import run_scan
 from app.services.fundamentals import (
@@ -187,11 +188,48 @@ def import_new_xtb_files(connection: sqlite3.Connection) -> dict[str, Any]:
             failed.append(f"{path.name}: {exc}")
             log_exception(f"Automatyczny import {path.name}", exc)
 
+    matching = {
+        "matched_count": 0,
+        "ambiguous_count": 0,
+    }
+
+    try:
+        matching = match_pending_orders(connection)
+    except Exception as exc:
+        failed.append(
+            f"Automatyczne dopasowanie zleceń: {exc}"
+        )
+        log_exception(
+            "Automatyczne dopasowanie zleceń po imporcie XTB",
+            exc,
+        )
+
+    matched_count = int(
+        matching.get("matched_count", 0)
+    )
+    ambiguous_count = int(
+        matching.get("ambiguous_count", 0)
+    )
+
+    if matched_count:
+        details.append(
+            "Automatycznie zrealizowane zlecenia: "
+            f"{matched_count}"
+        )
+
+    if ambiguous_count:
+        details.append(
+            "Niejednoznaczne dopasowania zleceń: "
+            f"{ambiguous_count}"
+        )
+
     return {
         "files_found": len(files),
         "new_files": len(new_files),
         "trades": trades,
         "cash": cash,
+        "matched_orders": matched_count,
+        "ambiguous_orders": ambiguous_count,
         "details": details,
         "failed": failed,
     }

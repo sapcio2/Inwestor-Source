@@ -46,6 +46,7 @@ from app.services.first_run import should_show_wizard
 from app.ui.theme import ThemeManager
 from app.services.logging_service import configure_logging, log_exception, LOG_PATH
 from app.core.version import APP_VERSION, WINDOW_TITLE
+from app.core.services.order_matching import match_pending_orders
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -671,15 +672,106 @@ class MainWindow(tk.Tk):
             ("Ticker","Symbol","Kurs","Waluta","Aktualizacja"))
 
     def import_xtb(self):
-        files=filedialog.askopenfilenames(initialdir=str(XTB_DIR),filetypes=[("CSV","*.csv"),("Wszystkie","*.*")])
-        if not files: return
-        backup_database(); msgs=[]; errs=[]
+        files = filedialog.askopenfilenames(
+            initialdir=str(XTB_DIR),
+            filetypes=[
+                ("CSV", "*.csv"),
+                ("Wszystkie", "*.*"),
+            ],
+        )
+        if not files:
+            return
+
+        backup_database()
+        msgs = []
+        errs = []
+
         for name in files:
             try:
-                r=import_file(self.conn,Path(name)); msgs.append(f"{r['file']}: {r['trades']} trans., {r['cash']} oper.")
-            except Exception as e: errs.append(f"{Path(name).name}: {e}")
+                result = import_file(
+                    self.conn,
+                    Path(name),
+                )
+                msgs.append(
+                    f"{result['file']}: "
+                    f"{result['trades']} trans., "
+                    f"{result['cash']} oper."
+                )
+            except Exception as exc:
+                errs.append(
+                    f"{Path(name).name}: {exc}"
+                )
+
+        matching = {
+            "matched_count": 0,
+            "ambiguous_count": 0,
+        }
+
+        try:
+            matching = match_pending_orders(self.conn)
+        except Exception as exc:
+            errs.append(
+                f"Automatyczne dopasowanie zleceń: {exc}"
+            )
+            log_exception(
+                "Automatyczne dopasowanie zleceń po imporcie XTB",
+                exc,
+            )
+
+        matched_count = int(
+            matching.get("matched_count", 0)
+        )
+        ambiguous_count = int(
+            matching.get("ambiguous_count", 0)
+        )
+
+        if matched_count:
+            msgs.append(
+                "Automatycznie zrealizowane zlecenia: "
+                f"{matched_count}"
+            )
+
+        if ambiguous_count:
+            msgs.append(
+                "Niejednoznaczne dopasowania: "
+                f"{ambiguous_count}"
+            )
+
         self.refresh_all()
-        messagebox.showwarning("Import","\n".join(msgs+errs)) if errs else messagebox.showinfo("Import","\n".join(msgs) or "Brak nowych danych")
+
+        orders_center = self.tabs.get(
+            "Centrum Zleceń"
+        )
+        orders_refresh = getattr(
+            orders_center,
+            "refresh",
+            None,
+        )
+        if callable(orders_refresh):
+            orders_refresh()
+
+        dashboard_refresh = getattr(
+            self.command_center,
+            "refresh",
+            None,
+        )
+        if callable(dashboard_refresh):
+            dashboard_refresh()
+
+        message = "\n".join(
+            msgs + errs
+        ) or "Brak nowych danych"
+
+        if errs:
+            messagebox.showwarning(
+                "Import",
+                message,
+            )
+        else:
+            messagebox.showinfo(
+                "Import",
+                message,
+            )
 
     def update_market(self):
         self.update_btn.configure(state="disabled"); self.status.set("Aktualizacja…")
