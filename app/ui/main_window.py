@@ -39,6 +39,7 @@ from app.ui.capital_management_tab import CapitalManagementTab
 from app.ui.opportunity_scanner_tab import OpportunityScannerTab
 from app.ui.intelligent_portfolio_tab import IntelligentPortfolioTab
 from app.ui.daily_briefing_tab import DailyBriefingTab
+from app.ui.orders_center_tab import OrdersCenterTab
 from app.dashboard.dashboard import DashboardFrame
 from app.core.task_queue import task_queue
 from app.services.first_run import should_show_wizard
@@ -168,7 +169,7 @@ class MainWindow(tk.Tk):
             "Centrum Dowodzenia","Dashboard","Automatyzacja","Centrum raportów","Centrum alertów",
             "Asystent decyzji","Symulator portfela","Backtest","Wyniki portfela","Wycena spółek","Skuteczność strategii","Ranking okazji","Portfel",
             "Watchlista","Skaner rynku","Fundamenty","Karta spółki","Ryzyko",
-            "Plan zakupów","Plan działań","Zarządzanie kapitałem","Daily Briefing","Inteligentny portfel","Centrum decyzji","Centrum wydarzeń","IKE","Kalendarz","Transakcje","Dywidendy",
+            "Plan zakupów","Centrum Zleceń","Plan działań","Zarządzanie kapitałem","Daily Briefing","Inteligentny portfel","Centrum decyzji","Centrum wydarzeń","IKE","Kalendarz","Transakcje","Dywidendy",
             "Notowania","System 2.5","Profil","Ustawienia"
         ]:
             f=ttk.Frame(self.nb,padding=10)
@@ -194,6 +195,7 @@ class MainWindow(tk.Tk):
         self._company()
         self._risk()
         self._planner()
+        self._orders_center()
         self._action_plan()
         self._capital_management()
         self._daily_briefing()
@@ -303,6 +305,7 @@ class MainWindow(tk.Tk):
                 ("Alerty", "Centrum alertów"),
                 ("Asystent decyzji", "Asystent decyzji"),
                 ("Plan zakupów", "Plan zakupów"),
+                ("Centrum Zleceń", "Centrum Zleceń"),
                 ("Plan działań", "Plan działań"),
                 ("Zarządzanie kapitałem", "Zarządzanie kapitałem"),
                 ("Daily Briefing", "Daily Briefing"),
@@ -630,6 +633,28 @@ class MainWindow(tk.Tk):
         self.plan_tree=self.make_tree(p,("prio","ticker","name","sig","shares","amount","target"),
             ("Priorytet","Ticker","Spółka","Sygnał","Akcje","Kwota PLN","Cel %"))
         self.plan_summary=tk.StringVar(value=""); ttk.Label(p,textvariable=self.plan_summary).pack(anchor="w",pady=5)
+
+    def _orders_center(self):
+        placeholder = self.tabs["Centrum Zleceń"]
+        placeholder.destroy()
+
+        orders_center = OrdersCenterTab(
+            self.nb,
+            self.conn,
+            on_orders_changed=self.command_center.refresh,
+        )
+
+        tab_index = self.nb.index(
+            self.tabs["Plan zakupów"]
+        ) + 1
+
+        self.nb.insert(
+            tab_index,
+            orders_center,
+            text="Centrum Zleceń",
+        )
+
+        self.tabs["Centrum Zleceń"] = orders_center
 
     def _calendar(self):
         p=self.tabs["Kalendarz"]; bar=ttk.Frame(p); bar.pack(fill="x",pady=(0,5))

@@ -13,6 +13,7 @@ from tkinter import ttk
 from app.dashboard.widgets.events_widget import EventsWidget
 from app.dashboard.widgets.decision_widget import DecisionWidget
 from app.dashboard.widgets.portfolio_widget import PortfolioWidget
+from app.dashboard.widgets.purchase_widget import PurchaseWidget
 from app.dashboard.widgets.recommendation_widget import RecommendationWidget
 from app.dashboard.widgets.status_widget import StatusWidget
 from app.intelligence.priority_engine import PriorityEngine
@@ -134,6 +135,15 @@ class DashboardFrame(ttk.Frame):
             pady=(12, 0),
         )
 
+        self.purchase_widget = PurchaseWidget(
+            self.right_column,
+        )
+        self.purchase_widget.pack(
+            fill="x",
+            expand=False,
+            pady=(0, 12),
+        )
+
         self.events_widget = EventsWidget(
             self.right_column,
         )
@@ -149,4 +159,5 @@ class DashboardFrame(ttk.Frame):
         self.portfolio_widget.refresh()
         self.recommendation_widget.refresh()
         self.decision_widget.refresh()
+        self.purchase_widget.refresh()
         self.events_widget.refresh()

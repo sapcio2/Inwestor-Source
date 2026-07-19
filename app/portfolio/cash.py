@@ -6,11 +6,15 @@ class CashSummary:
     total: float
     reserved: float
     available: float
+
     by_account: dict[str, float]
+    reserved_by_account: dict[str, float]
+    available_by_account: dict[str, float]
 
 
 def cash_summary(conn) -> CashSummary:
-    rows = conn.execute("""
+    cash_rows = conn.execute(
+        """
         SELECT
             account_number,
             ROUND(SUM(amount), 2) AS amount
@@ -25,29 +29,67 @@ def cash_summary(conn) -> CashSummary:
         )
         GROUP BY account_number
         ORDER BY account_number
-    """).fetchall()
+        """
+    ).fetchall()
 
-    by_account = {}
-    total = 0.0
-
-    for row in rows:
-        amount = float(row["amount"] or 0.0)
-        by_account[row["account_number"]] = amount
-        total += amount
-
-    reserved_row = conn.execute("""
-        SELECT COALESCE(SUM(reserved_amount), 0) AS reserved
+    reserved_rows = conn.execute(
+        """
+        SELECT
+            account_number,
+            ROUND(
+                COALESCE(SUM(reserved_amount), 0),
+                2
+            ) AS reserved
         FROM pending_orders
         WHERE status = 'ACTIVE'
           AND side = 'BUY'
-    """).fetchone()
+        GROUP BY account_number
+        ORDER BY account_number
+        """
+    ).fetchall()
 
-    reserved = float(reserved_row["reserved"] or 0.0)
-    available = total - reserved
+    by_account: dict[str, float] = {}
+    reserved_by_account: dict[str, float] = {}
+    available_by_account: dict[str, float] = {}
+
+    for row in cash_rows:
+        account_number = str(row["account_number"] or "")
+        amount = float(row["amount"] or 0.0)
+
+        by_account[account_number] = round(amount, 2)
+
+    for row in reserved_rows:
+        account_number = str(row["account_number"] or "")
+        reserved_amount = float(row["reserved"] or 0.0)
+
+        reserved_by_account[account_number] = round(
+            reserved_amount,
+            2,
+        )
+
+    account_numbers = set(by_account) | set(reserved_by_account)
+
+    for account_number in account_numbers:
+        account_cash = by_account.get(account_number, 0.0)
+        account_reserved = reserved_by_account.get(
+            account_number,
+            0.0,
+        )
+
+        available_by_account[account_number] = round(
+            account_cash - account_reserved,
+            2,
+        )
+
+    total = round(sum(by_account.values()), 2)
+    reserved = round(sum(reserved_by_account.values()), 2)
+    available = round(sum(available_by_account.values()), 2)
 
     return CashSummary(
-        total=round(total, 2),
-        reserved=round(reserved, 2),
-        available=round(available, 2),
+        total=total,
+        reserved=reserved,
+        available=available,
         by_account=by_account,
+        reserved_by_account=reserved_by_account,
+        available_by_account=available_by_account,
     )
