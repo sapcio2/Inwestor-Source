@@ -68,6 +68,11 @@ class CentralDecisionEngine:
         else:
             summary = "Brak wystarczających danych do oceny."
 
+        next_action = self._build_next_action(
+            level=level,
+            warnings=warnings,
+        )
+
         return DailyRecommendation(
             level=level,
             score=score,
@@ -75,7 +80,63 @@ class CentralDecisionEngine:
             summary=summary,
             reasons=reasons,
             warnings=warnings,
-            next_action="Sprawdź Centrum Decyzji.",
+            next_action=next_action,
+        )
+
+    def _build_next_action(
+        self,
+        level: str,
+        warnings: list[str],
+    ) -> str:
+        """Wyznacza najważniejszą czynność do wykonania."""
+
+        warnings_text = " ".join(warnings).lower()
+
+        if "raport" in warnings_text or "wyniki" in warnings_text:
+            return (
+                "Sprawdź najbliższy raport spółki przed "
+                "zwiększeniem ekspozycji."
+            )
+
+        if "częściową redukcję" in warnings_text:
+            return (
+                "Przejrzyj pozycje wskazane do częściowej "
+                "redukcji."
+            )
+
+        if "nie zwiększaj" in warnings_text:
+            return (
+                "Nie dokupuj wskazanych pozycji i sprawdź "
+                "ich sytuację w Centrum Decyzji."
+            )
+
+        if "zleceń" in warnings_text:
+            return (
+                "Przejrzyj aktywne zlecenia i sprawdź "
+                "zarezerwowaną gotówkę."
+            )
+
+        if "ryzyko" in warnings_text:
+            return (
+                "Sprawdź koncentrację portfela i ogranicz "
+                "największe źródła ryzyka."
+            )
+
+        if level == "BUY":
+            return (
+                "Wybierz najwyżej ocenioną okazję i przygotuj "
+                "pierwszą transzę zakupu."
+            )
+
+        if level == "WAIT":
+            return (
+                "Zachowaj gotówkę i poczekaj na lepszy poziom "
+                "wejścia."
+            )
+
+        return (
+            "Nie otwieraj nowych pozycji do czasu poprawy "
+            "warunków."
         )
 
 
