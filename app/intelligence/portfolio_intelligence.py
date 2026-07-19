@@ -31,9 +31,146 @@ class PortfolioInsight:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass(slots=True)
+class PortfolioRanking:
+    """Podsumowanie analizy całego portfela."""
+
+    insights: list[PortfolioInsight]
+    best_stock: PortfolioInsight | None
+    best_buy: PortfolioInsight | None
+    highest_risk: PortfolioInsight | None
+    weakest_stock: PortfolioInsight | None
+    priority: str
+
+
 class PortfolioIntelligence:
     """Buduje podstawową ocenę pojedynczej pozycji portfela."""
 
+
+
+    def rank_portfolio(
+        self,
+        positions: list[PortfolioPosition],
+        *,
+        trends: dict[str, str] | None = None,
+        upcoming_events: set[str] | None = None,
+    ) -> PortfolioRanking:
+        """
+        Analizuje pozycje i buduje podsumowanie całego portfela.
+        """
+
+        insights = self.analyze_portfolio(
+            positions,
+            trends=trends,
+            upcoming_events=upcoming_events,
+        )
+
+        return self.build_ranking(insights)
+
+    def build_ranking(
+        self,
+        insights: list[PortfolioInsight],
+    ) -> PortfolioRanking:
+        """
+        Wybiera najważniejsze pozycje z gotowych analiz.
+        """
+
+        if not insights:
+            return PortfolioRanking(
+                insights=[],
+                best_stock=None,
+                best_buy=None,
+                highest_risk=None,
+                weakest_stock=None,
+                priority="Brak pozycji do analizy.",
+            )
+
+        ordered = sorted(
+            insights,
+            key=lambda insight: insight.score,
+            reverse=True,
+        )
+
+        best_stock = ordered[0]
+
+        best_buy = max(
+            ordered,
+            key=lambda insight: (
+                insight.buy_strength,
+                insight.score,
+                insight.confidence,
+            ),
+        )
+
+        risk_priority = {
+            "LOW": 1,
+            "MEDIUM": 2,
+            "HIGH": 3,
+        }
+
+        highest_risk = max(
+            ordered,
+            key=lambda insight: (
+                risk_priority.get(insight.risk, 0),
+                insight.sell_strength,
+                -insight.score,
+            ),
+        )
+
+        weakest_stock = min(
+            ordered,
+            key=lambda insight: (
+                insight.score,
+                -insight.sell_strength,
+            ),
+        )
+
+        priority = self._build_portfolio_priority(
+            best_buy=best_buy,
+            highest_risk=highest_risk,
+            weakest_stock=weakest_stock,
+        )
+
+        return PortfolioRanking(
+            insights=ordered,
+            best_stock=best_stock,
+            best_buy=best_buy,
+            highest_risk=highest_risk,
+            weakest_stock=weakest_stock,
+            priority=priority,
+        )
+
+    @staticmethod
+    def _build_portfolio_priority(
+        *,
+        best_buy: PortfolioInsight,
+        highest_risk: PortfolioInsight,
+        weakest_stock: PortfolioInsight,
+    ) -> str:
+        """Buduje jedno główne zalecenie dla całego portfela."""
+
+        if highest_risk.risk == "HIGH":
+            return (
+                f"Najpierw ogranicz ryzyko pozycji "
+                f"{highest_risk.ticker}."
+            )
+
+        if weakest_stock.score < 40:
+            return (
+                f"Przeanalizuj możliwość redukcji pozycji "
+                f"{weakest_stock.ticker}."
+            )
+
+        if best_buy.buy_strength >= 70:
+            return (
+                f"Najlepszym kandydatem do obserwacji pod zakup "
+                f"jest {best_buy.ticker}."
+            )
+
+        return (
+            "Nie ma obecnie silnego sygnału działania. "
+            "Obserwuj portfel i zachowaj dyscyplinę."
+        )
 
     def analyze_position(
         self,
