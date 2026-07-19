@@ -12,7 +12,7 @@ import shutil
 import sys
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 TARGET = PROJECT_ROOT / "app/intelligence/portfolio_intelligence.py"
 BACKUP = TARGET.with_suffix(".py.bak_rc19_step3")

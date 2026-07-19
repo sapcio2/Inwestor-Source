@@ -48,3 +48,8 @@ backups/
 .DS_Store
 Thumbs.db
 grep_*.txt
+
+# Kopie bezpieczeństwa skryptów aktualizacyjnych
+tools/backups/
+*.bak
+*.bak_*
