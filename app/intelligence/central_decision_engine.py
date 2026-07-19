@@ -8,6 +8,7 @@ Główny silnik decyzyjny Inwestora 4.0.
 from dataclasses import dataclass, field
 
 from app.intelligence.rules.cash_rule import CashRule
+from app.intelligence.rules.decision_rule import DecisionRule
 from app.intelligence.rules.events_rule import EventsRule
 from app.intelligence.rules.orders_rule import OrdersRule
 from app.intelligence.rules.risk_rule import RiskRule
@@ -33,6 +34,7 @@ class CentralDecisionEngine:
             RiskRule(),
             EventsRule(),
             OrdersRule(),
+            DecisionRule(),
         ]
 
     def build(self) -> DailyRecommendation:
