@@ -12,6 +12,8 @@ Etap 1:
 
 from dataclasses import dataclass, field
 
+from app.core.services.portfolio_service import PortfolioPosition
+
 
 @dataclass(slots=True)
 class PortfolioInsight:
@@ -31,6 +33,62 @@ class PortfolioInsight:
 
 class PortfolioIntelligence:
     """Buduje podstawową ocenę pojedynczej pozycji portfela."""
+
+
+    def analyze_position(
+        self,
+        position: PortfolioPosition,
+        *,
+        trend: str = "NEUTRAL",
+        has_upcoming_event: bool = False,
+    ) -> PortfolioInsight:
+        """
+        Analizuje rzeczywistą pozycję pobraną z PortfolioService.
+        """
+
+        return self.analyze(
+            ticker=position.ticker,
+            position_weight=position.position_weight,
+            profit_loss_pct=position.profit_loss_pct,
+            trend=trend,
+            has_upcoming_event=has_upcoming_event,
+        )
+
+    def analyze_portfolio(
+        self,
+        positions: list[PortfolioPosition],
+        *,
+        trends: dict[str, str] | None = None,
+        upcoming_events: set[str] | None = None,
+    ) -> list[PortfolioInsight]:
+        """
+        Analizuje wszystkie pozycje i zwraca ranking według oceny.
+
+        Najwyżej ocenione pozycje znajdują się na początku listy.
+        """
+
+        trends = trends or {}
+        upcoming_events = upcoming_events or set()
+
+        insights = [
+            self.analyze_position(
+                position,
+                trend=trends.get(
+                    position.ticker.upper(),
+                    "NEUTRAL",
+                ),
+                has_upcoming_event=(
+                    position.ticker.upper() in upcoming_events
+                ),
+            )
+            for position in positions
+        ]
+
+        return sorted(
+            insights,
+            key=lambda insight: insight.score,
+            reverse=True,
+        )
 
     def analyze(
         self,
