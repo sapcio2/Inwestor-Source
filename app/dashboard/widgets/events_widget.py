@@ -1,8 +1,8 @@
-import tkinter as tk
 from tkinter import ttk
 
 from app.core.services.events_service import events_service
 from app.dashboard.formatters import format_date_short
+from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
 
 class EventsWidget(ttk.LabelFrame):
@@ -18,111 +18,21 @@ class EventsWidget(ttk.LabelFrame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
 
-        self.canvas = tk.Canvas(
+        self.scrollable = ScrollableFrame(
             self,
-            highlightthickness=0,
-            borderwidth=0,
-            height=210,
+            canvas_height=210,
         )
-
-        self.scrollbar = ttk.Scrollbar(
-            self,
-            orient="vertical",
-            command=self.canvas.yview,
-        )
-
-        self.events_frame = ttk.Frame(self.canvas)
-
-        self.canvas_window = self.canvas.create_window(
-            (0, 0),
-            window=self.events_frame,
-            anchor="nw",
-        )
-
-        self.canvas.configure(
-            yscrollcommand=self.scrollbar.set,
-        )
-
-        self.canvas.grid(
+        self.scrollable.grid(
             row=0,
             column=0,
             sticky="nsew",
         )
 
-        self.scrollbar.grid(
-            row=0,
-            column=1,
-            sticky="ns",
-            padx=(6, 0),
-        )
-
-        self.events_frame.bind(
-            "<Configure>",
-            self._update_scrollregion,
-        )
-
-        self.canvas.bind(
-            "<Configure>",
-            self._resize_content,
-        )
-
-        self.canvas.bind(
-            "<Enter>",
-            self._bind_mousewheel,
-        )
-
-        self.canvas.bind(
-            "<Leave>",
-            self._unbind_mousewheel,
-        )
+        # Aliasy zachowują prostą i czytelną logikę refresh().
+        self.canvas = self.scrollable.canvas
+        self.events_frame = self.scrollable.content
 
         self.refresh()
-
-    def _update_scrollregion(self, _event=None):
-        """Aktualizuje obszar przewijania."""
-        self.canvas.configure(
-            scrollregion=self.canvas.bbox("all"),
-        )
-
-    def _resize_content(self, event):
-        """Dopasowuje szerokość zawartości do szerokości panelu."""
-        self.canvas.itemconfigure(
-            self.canvas_window,
-            width=event.width,
-        )
-
-    def _bind_mousewheel(self, _event=None):
-        """Włącza przewijanie kółkiem myszy nad panelem."""
-        self.canvas.bind_all(
-            "<MouseWheel>",
-            self._on_mousewheel,
-        )
-        self.canvas.bind_all(
-            "<Button-4>",
-            self._on_mousewheel_linux_up,
-        )
-        self.canvas.bind_all(
-            "<Button-5>",
-            self._on_mousewheel_linux_down,
-        )
-
-    def _unbind_mousewheel(self, _event=None):
-        """Wyłącza przechwytywanie kółka poza panelem."""
-        self.canvas.unbind_all("<MouseWheel>")
-        self.canvas.unbind_all("<Button-4>")
-        self.canvas.unbind_all("<Button-5>")
-
-    def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(
-            int(-event.delta / 120),
-            "units",
-        )
-
-    def _on_mousewheel_linux_up(self, _event):
-        self.canvas.yview_scroll(-1, "units")
-
-    def _on_mousewheel_linux_down(self, _event):
-        self.canvas.yview_scroll(1, "units")
 
     def refresh(self):
         """Odświeża listę najbliższych wydarzeń."""
@@ -221,5 +131,5 @@ class EventsWidget(ttk.LabelFrame):
                     sticky="sew",
                 )
 
-        self.canvas.yview_moveto(0)
-        self._update_scrollregion()
+        self.scrollable.scroll_to_top()
+        self.scrollable.refresh_scrollregion()

@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from app.core.services.decision_service import decision_service
+from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
 
 class DecisionWidget(ttk.LabelFrame):
@@ -25,117 +26,20 @@ class DecisionWidget(ttk.LabelFrame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
 
-        self.canvas = tk.Canvas(
+        self.scrollable = ScrollableFrame(
             self,
-            highlightthickness=0,
-            borderwidth=0,
-            height=220,
+            canvas_height=220,
         )
-
-        self.scrollbar = ttk.Scrollbar(
-            self,
-            orient="vertical",
-            command=self.canvas.yview,
-        )
-
-        self.content_frame = ttk.Frame(self.canvas)
-
-        self.canvas_window = self.canvas.create_window(
-            (0, 0),
-            window=self.content_frame,
-            anchor="nw",
-        )
-
-        self.canvas.configure(
-            yscrollcommand=self.scrollbar.set,
-        )
-
-        self.canvas.grid(
+        self.scrollable.grid(
             row=0,
             column=0,
             sticky="nsew",
         )
 
-        self.scrollbar.grid(
-            row=0,
-            column=1,
-            sticky="ns",
-            padx=(6, 0),
-        )
-
-        self.content_frame.columnconfigure(0, weight=1)
-
-        self.content_frame.bind(
-            "<Configure>",
-            self._update_scrollregion,
-        )
-
-        self.canvas.bind(
-            "<Configure>",
-            self._resize_content,
-        )
-
-        self.canvas.bind(
-            "<Enter>",
-            self._bind_mousewheel,
-        )
-
-        self.canvas.bind(
-            "<Leave>",
-            self._unbind_mousewheel,
-        )
+        # Alias pozostawiony dla czytelnej logiki refresh().
+        self.content_frame = self.scrollable.content
 
         self.refresh()
-
-    def _update_scrollregion(self, _event=None):
-        """Aktualizuje obszar przewijania."""
-
-        self.canvas.configure(
-            scrollregion=self.canvas.bbox("all"),
-        )
-
-    def _resize_content(self, event):
-        """Dopasowuje szerokość zawartości do panelu."""
-
-        self.canvas.itemconfigure(
-            self.canvas_window,
-            width=event.width,
-        )
-
-    def _bind_mousewheel(self, _event=None):
-        """Włącza przewijanie kółkiem myszy nad panelem."""
-
-        self.canvas.bind_all(
-            "<MouseWheel>",
-            self._on_mousewheel,
-        )
-        self.canvas.bind_all(
-            "<Button-4>",
-            self._on_mousewheel_linux_up,
-        )
-        self.canvas.bind_all(
-            "<Button-5>",
-            self._on_mousewheel_linux_down,
-        )
-
-    def _unbind_mousewheel(self, _event=None):
-        """Wyłącza przechwytywanie kółka poza panelem."""
-
-        self.canvas.unbind_all("<MouseWheel>")
-        self.canvas.unbind_all("<Button-4>")
-        self.canvas.unbind_all("<Button-5>")
-
-    def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(
-            int(-event.delta / 120),
-            "units",
-        )
-
-    def _on_mousewheel_linux_up(self, _event):
-        self.canvas.yview_scroll(-1, "units")
-
-    def _on_mousewheel_linux_down(self, _event):
-        self.canvas.yview_scroll(1, "units")
 
     def refresh(self):
         """Odświeża listę decyzji."""
@@ -265,8 +169,8 @@ class DecisionWidget(ttk.LabelFrame):
                     pady=2,
                 )
 
-        self.canvas.yview_moveto(0)
-        self._update_scrollregion()
+        self.scrollable.scroll_to_top()
+        self.scrollable.refresh_scrollregion()
 
     @staticmethod
     def _action_style(action: str) -> tuple[str, str]:

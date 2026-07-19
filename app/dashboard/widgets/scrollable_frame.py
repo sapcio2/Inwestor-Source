@@ -94,24 +94,12 @@ class ScrollableFrame(ttk.Frame):
             self._update_content_width,
         )
 
-        self.canvas.bind(
-            "<Enter>",
-            self._bind_mousewheel,
-        )
+        self._install_mousewheel_bindings()
 
-        self.canvas.bind(
-            "<Leave>",
-            self._unbind_mousewheel,
-        )
-
-        self.content.bind(
-            "<Enter>",
-            self._bind_mousewheel,
-        )
-
-        self.content.bind(
-            "<Leave>",
-            self._unbind_mousewheel,
+        self.bind(
+            "<Destroy>",
+            self._on_destroy,
+            add="+",
         )
 
     def _update_scrollregion(self, _event=None) -> None:
@@ -132,36 +120,57 @@ class ScrollableFrame(ttk.Frame):
             width=event.width,
         )
 
-    def _bind_mousewheel(self, _event=None) -> None:
-        """Włącza obsługę kółka po wejściu kursora."""
+    def _install_mousewheel_bindings(self) -> None:
+        """Podpina zdarzenia kółka do głównego okna aplikacji.
 
-        self.canvas.bind_all(
-            "<MouseWheel>",
-            self._on_mousewheel,
-        )
+        Każda instancja otrzymuje zdarzenie, ale reaguje wyłącznie
+        wtedy, gdy znajduje się bezpośrednio pod kursorem.
+        """
 
-        self.canvas.bind_all(
-            "<Button-4>",
-            self._on_mousewheel_linux_up,
-        )
+        self._wheel_bind_target = self.winfo_toplevel()
+        self._wheel_binding_ids: dict[str, str] = {}
 
-        self.canvas.bind_all(
-            "<Button-5>",
-            self._on_mousewheel_linux_down,
-        )
+        callbacks = {
+            "<MouseWheel>": self._on_mousewheel,
+            "<Button-4>": self._on_mousewheel_linux_up,
+            "<Button-5>": self._on_mousewheel_linux_down,
+        }
 
-    def _unbind_mousewheel(self, _event=None) -> None:
-        """Wyłącza obsługę kółka po opuszczeniu komponentu."""
+        for sequence, callback in callbacks.items():
+            binding_id = self._wheel_bind_target.bind(
+                sequence,
+                callback,
+                add="+",
+            )
 
-        self.canvas.unbind_all("<MouseWheel>")
-        self.canvas.unbind_all("<Button-4>")
-        self.canvas.unbind_all("<Button-5>")
+            if binding_id:
+                self._wheel_binding_ids[sequence] = binding_id
 
-    def _on_mousewheel(self, event) -> None:
+    def _owns_event(self, event) -> bool:
+        """Sprawdza, czy zdarzenie pochodzi z tej przewijanej ramki.
+
+        W przypadku zagnieżdżonych ramek zdarzenie obsługuje
+        najbliższy ScrollableFrame znajdujący się pod kursorem.
+        """
+
+        widget = getattr(event, "widget", None)
+
+        while widget is not None:
+            if isinstance(widget, ScrollableFrame):
+                return widget is self
+
+            widget = getattr(widget, "master", None)
+
+        return False
+
+    def _on_mousewheel(self, event):
         """Obsługuje kółko myszy w Windows i części środowisk X11."""
 
+        if not self._owns_event(event):
+            return None
+
         if event.delta == 0:
-            return
+            return None
 
         direction = -1 if event.delta > 0 else 1
 
@@ -170,21 +179,71 @@ class ScrollableFrame(ttk.Frame):
             "units",
         )
 
-    def _on_mousewheel_linux_up(self, _event=None) -> None:
+        return "break"
+
+    def _on_mousewheel_linux_up(self, event):
         """Przewija zawartość w górę w systemie Linux."""
+
+        if not self._owns_event(event):
+            return None
 
         self.canvas.yview_scroll(
             -1,
             "units",
         )
 
-    def _on_mousewheel_linux_down(self, _event=None) -> None:
+        return "break"
+
+    def _on_mousewheel_linux_down(self, event):
         """Przewija zawartość w dół w systemie Linux."""
+
+        if not self._owns_event(event):
+            return None
 
         self.canvas.yview_scroll(
             1,
             "units",
         )
+
+        return "break"
+
+    def _remove_mousewheel_bindings(self) -> None:
+        """Usuwa powiązania utworzone przez tę instancję."""
+
+        bind_target = getattr(
+            self,
+            "_wheel_bind_target",
+            None,
+        )
+
+        binding_ids = getattr(
+            self,
+            "_wheel_binding_ids",
+            {},
+        )
+
+        if bind_target is None:
+            return
+
+        for sequence, binding_id in binding_ids.items():
+            try:
+                bind_target.unbind(
+                    sequence,
+                    binding_id,
+                )
+            except Exception:
+                # Okno może być już w trakcie zamykania.
+                pass
+
+        self._wheel_binding_ids.clear()
+
+    def _on_destroy(self, event) -> None:
+        """Sprząta powiązania po zniszczeniu komponentu."""
+
+        if event.widget is not self:
+            return
+
+        self._remove_mousewheel_bindings()
 
     def scroll_to_top(self) -> None:
         """Przewija zawartość na samą górę."""
