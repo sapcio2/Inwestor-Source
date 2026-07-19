@@ -1,0 +1,381 @@
+import re
+import tkinter as tk
+from tkinter import ttk
+
+from app.intelligence.central_decision_engine import (
+    central_decision_engine,
+)
+
+
+class CentralDecisionPanel(ttk.LabelFrame):
+    """Główny panel decyzyjny Dashboardu Inwestora 4.0."""
+
+    def __init__(self, parent):
+        super().__init__(
+            parent,
+            text="🤖 CENTRAL DECISION PANEL",
+            padding=(18, 14),
+        )
+
+        self.columnconfigure(0, weight=1)
+
+        self.header_frame = ttk.Frame(self)
+        self.header_frame.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+        )
+        self.header_frame.columnconfigure(0, weight=1)
+
+        self.title_label = ttk.Label(
+            self.header_frame,
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        )
+        self.title_label.grid(
+            row=0,
+            column=0,
+            sticky="w",
+        )
+
+        self.score_label = ttk.Label(
+            self.header_frame,
+            font=("Segoe UI", 12, "bold"),
+            anchor="e",
+        )
+        self.score_label.grid(
+            row=0,
+            column=1,
+            sticky="e",
+            padx=(12, 0),
+        )
+
+        self.score_canvas = tk.Canvas(
+            self,
+            height=18,
+            highlightthickness=0,
+            bd=0,
+        )
+        self.score_canvas.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            pady=(10, 0),
+        )
+
+        self.summary_caption = ttk.Label(
+            self,
+            text="🔴 GŁÓWNY PROBLEM",
+            font=("Segoe UI", 8, "bold"),
+            anchor="w",
+        )
+        self.summary_caption.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            pady=(14, 4),
+        )
+
+        self.summary_label = tk.Label(
+            self,
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+            justify="left",
+            padx=10,
+            pady=8,
+            borderwidth=0,
+        )
+        self.summary_label.grid(
+            row=3,
+            column=0,
+            sticky="ew",
+        )
+
+        self.priorities_caption = ttk.Label(
+            self,
+            text="🎯 DZISIAJ DLA CIEBIE",
+            font=("Segoe UI", 8, "bold"),
+            anchor="w",
+        )
+        self.priorities_caption.grid(
+            row=4,
+            column=0,
+            sticky="ew",
+            pady=(14, 4),
+        )
+
+        self.priorities_frame = ttk.Frame(self)
+        self.priorities_frame.grid(
+            row=5,
+            column=0,
+            sticky="ew",
+        )
+        self.priorities_frame.columnconfigure(0, weight=1)
+
+        self.priority_labels = []
+
+        card_definitions = [
+            {
+                "caption": "🔴  KRYTYCZNE",
+                "foreground": "#B71C1C",
+                "background": "#FFEBEE",
+            },
+            {
+                "caption": "🟠  WAŻNE",
+                "foreground": "#A65A00",
+                "background": "#FFF3E0",
+            },
+            {
+                "caption": "🟡  DO WYKONANIA",
+                "foreground": "#806000",
+                "background": "#FFFDE7",
+            },
+        ]
+
+        for row, card in enumerate(card_definitions):
+            label = tk.Label(
+                self.priorities_frame,
+                font=("Segoe UI", 9, "bold"),
+                anchor="w",
+                justify="left",
+                padx=10,
+                pady=6,
+                borderwidth=0,
+                foreground=card["foreground"],
+                background=card["background"],
+            )
+            label.grid(
+                row=row,
+                column=0,
+                sticky="ew",
+                pady=(0, 5 if row < 2 else 0),
+            )
+
+            self.priority_labels.append(
+                {
+                    "widget": label,
+                    "caption": card["caption"],
+                }
+            )
+
+        self.bind(
+            "<Configure>",
+            self._update_wraplength,
+        )
+
+        self.refresh()
+
+    def _update_wraplength(self, event):
+        """Dopasowuje zawijanie tekstu i pasek do panelu."""
+
+        text_width = max(event.width - 48, 220)
+
+        self.summary_label.configure(
+            wraplength=text_width,
+        )
+
+        for priority in self.priority_labels:
+            priority["widget"].configure(
+                wraplength=text_width - 20,
+            )
+
+        try:
+            score = int(
+                self.score_label.cget("text").split("/")[0]
+            )
+            self._draw_score_bar(score)
+        except (TypeError, ValueError, IndexError):
+            pass
+
+    def _draw_score_bar(self, score: int):
+        """Rysuje kolorowy pasek oceny portfela."""
+
+        self.score_canvas.delete("all")
+
+        width = max(
+            self.score_canvas.winfo_width(),
+            300,
+        )
+        height = 18
+
+        if score <= 30:
+            color = "#D32F2F"
+        elif score <= 70:
+            color = "#F9A825"
+        else:
+            color = "#2E7D32"
+
+        self.score_canvas.create_rectangle(
+            0,
+            0,
+            width,
+            height,
+            fill="#E0E0E0",
+            outline="",
+        )
+
+        filled_width = width * max(0, min(score, 100)) / 100
+
+        self.score_canvas.create_rectangle(
+            0,
+            0,
+            filled_width,
+            height,
+            fill=color,
+            outline="",
+        )
+
+    def _find_warning(
+        self,
+        warnings: list[str],
+        phrase: str,
+    ) -> str | None:
+        """Zwraca pierwsze ostrzeżenie zawierające wskazaną frazę."""
+
+        phrase = phrase.lower()
+
+        for warning in warnings:
+            if phrase in warning.lower():
+                return warning.rstrip(".")
+
+        return None
+
+    def _shorten_summary(self, summary: str) -> str:
+        """Skraca najczęstsze komunikaty panelu."""
+
+        risk_match = re.search(
+            r"ryzyko portfela.*?\((\d+)/100\)",
+            summary,
+            flags=re.IGNORECASE,
+        )
+
+        if risk_match:
+            return (
+                f"Ryzyko portfela: "
+                f"{risk_match.group(1)}/100"
+            )
+
+        return summary
+
+    def _build_priorities(self, recommendation) -> list[str]:
+        """Buduje trzy krótkie zadania na dziś."""
+
+        warnings = recommendation.warnings
+
+        report_warning = (
+            self._find_warning(warnings, "raport")
+            or self._find_warning(warnings, "wyniki")
+        )
+
+        blocked_warning = self._find_warning(
+            warnings,
+            "nie zwiększaj",
+        )
+
+        orders_warning = self._find_warning(
+            warnings,
+            "zleceń",
+        )
+
+        risk_warning = self._find_warning(
+            warnings,
+            "ryzyko",
+        )
+
+        if report_warning:
+            priority_1 = report_warning
+        else:
+            priority_1 = recommendation.next_action.rstrip(".")
+
+        if blocked_warning:
+            priority_2 = blocked_warning
+        elif risk_warning:
+            priority_2 = "Sprawdź koncentrację największych pozycji"
+        else:
+            priority_2 = "Nie zwiększaj ekspozycji bez nowego sygnału"
+
+        if orders_warning:
+            priority_3 = "Zweryfikuj aktywne zlecenia"
+        elif recommendation.reasons:
+            priority_3 = recommendation.reasons[0].rstrip(".")
+        else:
+            priority_3 = "Monitoruj portfel i oczekuj na nowe sygnały"
+
+        return [
+            priority_1,
+            priority_2,
+            priority_3,
+        ]
+
+    def refresh(self):
+        """Pobiera aktualną ocenę z Central Decision Engine."""
+
+        recommendation = central_decision_engine.build()
+
+        level_styles = {
+            "BUY": {
+                "icon": "✓",
+                "color": "#0A8F3D",
+                "background": "#E8F5E9",
+            },
+            "WAIT": {
+                "icon": "⚠",
+                "color": "#B26A00",
+                "background": "#FFF8E1",
+            },
+            "STOP": {
+                "icon": "⛔",
+                "color": "#C62828",
+                "background": "#FFEBEE",
+            },
+        }
+
+        style = level_styles.get(
+            recommendation.level,
+            {
+                "icon": "ℹ",
+                "color": "#1565C0",
+                "background": "#E3F2FD",
+            },
+        )
+
+        self.title_label.configure(
+            text=(
+                f"{style['icon']} "
+                f"{recommendation.level} — "
+                f"{recommendation.title}"
+            ),
+            foreground=style["color"],
+        )
+
+        self.score_label.configure(
+            text=f"{recommendation.score}/100",
+            foreground=style["color"],
+        )
+
+        self.summary_label.configure(
+            text=self._shorten_summary(
+                recommendation.summary,
+            ),
+            foreground=style["color"],
+            background=style["background"],
+        )
+
+        priorities = self._build_priorities(
+            recommendation,
+        )
+
+        for index, priority in enumerate(self.priority_labels):
+            priority["widget"].configure(
+                text=(
+                    f"{priority['caption']}\n"
+                    f"{priorities[index]}"
+                )
+            )
+
+        self.after(
+            20,
+            lambda: self._draw_score_bar(
+                recommendation.score,
+            ),
+        )

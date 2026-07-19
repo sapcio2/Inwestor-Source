@@ -10,11 +10,11 @@ Nie zawiera logiki biznesowej.
 
 from tkinter import ttk
 
+from app.dashboard.widgets.central_decision_panel import CentralDecisionPanel
 from app.dashboard.widgets.events_widget import EventsWidget
 from app.dashboard.widgets.decision_widget import DecisionWidget
 from app.dashboard.widgets.portfolio_widget import PortfolioWidget
 from app.dashboard.widgets.purchase_widget import PurchaseWidget
-from app.dashboard.widgets.recommendation_widget import RecommendationWidget
 from app.dashboard.widgets.status_widget import StatusWidget
 from app.intelligence.priority_engine import PriorityEngine
 
@@ -119,13 +119,14 @@ class DashboardFrame(ttk.Frame):
             expand=True,
         )
 
-        self.recommendation_widget = RecommendationWidget(
+        self.central_decision_panel = CentralDecisionPanel(
             self.middle_column,
         )
-        self.recommendation_widget.pack(
+        self.central_decision_panel.pack(
             fill="x",
             expand=False,
         )
+
         self.decision_widget = DecisionWidget(
             self.middle_column,
         )
@@ -157,7 +158,7 @@ class DashboardFrame(ttk.Frame):
 
         self.status_widget.refresh()
         self.portfolio_widget.refresh()
-        self.recommendation_widget.refresh()
+        self.central_decision_panel.refresh()
         self.decision_widget.refresh()
         self.purchase_widget.refresh()
         self.events_widget.refresh()
