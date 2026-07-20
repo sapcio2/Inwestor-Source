@@ -44,6 +44,31 @@ class BackgroundTaskQueue:
         *args: Any,
         **kwargs: Any,
     ) -> str:
+        """Dodaje zadanie do kolejki i zwraca jego identyfikator."""
+
+        task_id, _future = self.submit_with_future(
+            name,
+            function,
+            *args,
+            **kwargs,
+        )
+        return task_id
+
+    def submit_with_future(
+        self,
+        name: str,
+        function: Callable[..., Any],
+        *args: Any,
+        **kwargs: Any,
+    ) -> tuple[str, Future]:
+        """
+        Dodaje zadanie do kolejki.
+
+        Zwraca:
+            tuple[str, Future]:
+                identyfikator zadania oraz powiązany obiekt Future.
+        """
+
         task_id = uuid.uuid4().hex[:12]
         record = TaskRecord(task_id=task_id, name=name)
 
@@ -57,6 +82,7 @@ class BackgroundTaskQueue:
             args,
             kwargs,
         )
+
         with self._lock:
             self._futures[task_id] = future
 
@@ -65,7 +91,8 @@ class BackgroundTaskQueue:
             task_id=task_id,
             task_name=name,
         )
-        return task_id
+
+        return task_id, future
 
     def _execute(
         self,

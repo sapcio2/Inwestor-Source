@@ -30,7 +30,10 @@ class DashboardDecision:
 class DecisionService:
     """Udostępnia najważniejsze decyzje dla dashboardu."""
 
-    def get_decisions(self, limit: int = 5) -> list[DashboardDecision]:
+    def get_decisions(
+        self,
+        limit: int = 5,
+    ) -> list[DashboardDecision]:
         """Zwraca najważniejsze decyzje inwestycyjne."""
 
         connection = connect()
@@ -46,10 +49,14 @@ class DecisionService:
                         row.get("company_name")
                         or row.get("ticker", "")
                     ),
-                    action=str(row.get("decision", "WERYFIKUJ")),
+                    action=str(
+                        row.get("decision", "WERYFIKUJ")
+                    ),
                     reason=self._build_reason(row),
                     score=int(row.get("total_score", 0)),
-                    confidence=int(row.get("confidence", 0)),
+                    confidence=int(
+                        row.get("confidence", 0)
+                    ),
                 )
                 for row in positions
             ]
