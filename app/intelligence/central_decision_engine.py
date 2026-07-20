@@ -3,10 +3,34 @@ Central Decision Engine
 =======================
 
 Główny silnik decyzyjny Inwestora 4.0.
+
+Silnik łączy:
+- niezależne reguły decyzyjne,
+- aktualne pozycje portfela,
+- ranking Portfolio Intelligence,
+- jeden główny priorytet dnia.
+
+Warstwa interfejsu może nadal korzystać ze starszych pól:
+level, score, title, summary, reasons, warnings i next_action.
+
+RC1.15.2a dodaje:
+- priority_type,
+- focus_ticker,
+- focus_reason,
+- focus_action,
+- confidence,
+- portfolio_score.
 """
 
-from dataclasses import dataclass, field
+from __future__ import annotations
 
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.core.services.portfolio_service import portfolio_service
+from app.intelligence.portfolio_intelligence import (
+    portfolio_intelligence,
+)
 from app.intelligence.rules.cash_rule import CashRule
 from app.intelligence.rules.decision_rule import DecisionRule
 from app.intelligence.rules.events_rule import EventsRule
@@ -16,19 +40,35 @@ from app.intelligence.rules.risk_rule import RiskRule
 
 @dataclass(slots=True)
 class DailyRecommendation:
+    """Zbiorcza rekomendacja dla Dashboardu."""
+
     level: str
     score: int
     title: str
     summary: str
+
     reasons: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     next_action: str = ""
 
+    # Pola RC1.15.2a — konkretny priorytet portfelowy.
+    priority_type: str = "GENERAL"
+    focus_ticker: str = ""
+    focus_reason: str = ""
+    focus_action: str = ""
+    confidence: int = 0
+    portfolio_score: int = 0
+
 
 class CentralDecisionEngine:
-    """Łączy wyniki niezależnych reguł decyzyjnych."""
+    """Łączy reguły decyzyjne z analizą portfela."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        portfolio_service_instance: Any | None = None,
+        portfolio_intelligence_instance: Any | None = None,
+    ) -> None:
         self.rules = [
             CashRule(),
             RiskRule(),
@@ -37,40 +77,57 @@ class CentralDecisionEngine:
             DecisionRule(),
         ]
 
+        self.portfolio_service = (
+            portfolio_service_instance
+            or portfolio_service
+        )
+        self.portfolio_intelligence = (
+            portfolio_intelligence_instance
+            or portfolio_intelligence
+        )
+
     def build(self) -> DailyRecommendation:
+        """Buduje pełną rekomendację dnia."""
+
         score = 50
-        reasons = []
-        warnings = []
+        reasons: list[str] = []
+        warnings: list[str] = []
 
         for rule in self.rules:
             result = rule.evaluate()
 
-            score += result.score
+            score += int(result.score)
             reasons.extend(result.reasons)
             warnings.extend(result.warnings)
 
         score = max(0, min(score, 100))
 
-        if score >= 75:
-            level = "BUY"
-            title = "Można aktywnie inwestować."
-        elif score >= 50:
-            level = "WAIT"
-            title = "Poczekaj na najlepszą okazję."
-        else:
-            level = "STOP"
-            title = "Nie zwiększaj ekspozycji."
+        level, title = self._build_level(
+            score=score,
+        )
 
-        if warnings:
-            summary = warnings[0]
-        elif reasons:
-            summary = reasons[0]
-        else:
-            summary = "Brak wystarczających danych do oceny."
+        portfolio_context = self._build_portfolio_context()
+
+        if portfolio_context["reason"]:
+            reasons.append(
+                portfolio_context["reason"]
+            )
+
+        if portfolio_context["warning"]:
+            warnings.append(
+                portfolio_context["warning"]
+            )
+
+        summary = self._build_summary(
+            warnings=warnings,
+            reasons=reasons,
+            portfolio_context=portfolio_context,
+        )
 
         next_action = self._build_next_action(
             level=level,
             warnings=warnings,
+            portfolio_context=portfolio_context,
         )
 
         return DailyRecommendation(
@@ -81,18 +138,286 @@ class CentralDecisionEngine:
             reasons=reasons,
             warnings=warnings,
             next_action=next_action,
+            priority_type=str(
+                portfolio_context["priority_type"]
+            ),
+            focus_ticker=str(
+                portfolio_context["ticker"]
+            ),
+            focus_reason=str(
+                portfolio_context["reason"]
+            ),
+            focus_action=str(
+                portfolio_context["action"]
+            ),
+            confidence=int(
+                portfolio_context["confidence"]
+            ),
+            portfolio_score=int(
+                portfolio_context["portfolio_score"]
+            ),
         )
+
+    @staticmethod
+    def _build_level(
+        *,
+        score: int,
+    ) -> tuple[str, str]:
+        """Zamienia wynik reguł na poziom rekomendacji."""
+
+        if score >= 75:
+            return (
+                "BUY",
+                "Można aktywnie inwestować.",
+            )
+
+        if score >= 50:
+            return (
+                "WAIT",
+                "Poczekaj na najlepszą okazję.",
+            )
+
+        return (
+            "STOP",
+            "Nie zwiększaj ekspozycji.",
+        )
+
+    def _build_portfolio_context(self) -> dict[str, Any]:
+        """
+        Buduje konkretny priorytet z Portfolio Intelligence.
+
+        Błąd analizy portfela nie może zatrzymać Dashboardu.
+        W takim przypadku silnik zwraca neutralny kontekst.
+        """
+
+        empty_context: dict[str, Any] = {
+            "priority_type": "GENERAL",
+            "ticker": "",
+            "reason": "",
+            "warning": "",
+            "action": "",
+            "confidence": 0,
+            "portfolio_score": 0,
+        }
+
+        try:
+            positions = self.portfolio_service.get_positions()
+
+            if not positions:
+                return {
+                    **empty_context,
+                    "reason": (
+                        "Brak otwartych pozycji do analizy "
+                        "portfelowej."
+                    ),
+                    "action": (
+                        "Zbuduj listę obserwacyjną przed "
+                        "otwarciem pierwszej pozycji."
+                    ),
+                }
+
+            ranking = self.portfolio_intelligence.rank_portfolio(
+                positions
+            )
+
+            return self._select_portfolio_priority(
+                ranking
+            )
+
+        except Exception:
+            # Analiza portfelowa jest rozszerzeniem rekomendacji.
+            # Jej awaria nie może blokować głównego Dashboardu.
+            return {
+                **empty_context,
+                "reason": (
+                    "Szczegółowa analiza portfela jest "
+                    "tymczasowo niedostępna."
+                ),
+                "action": (
+                    "Korzystaj z ogólnej oceny reguł i spróbuj "
+                    "ponownie po odświeżeniu danych."
+                ),
+            }
+
+    def _select_portfolio_priority(
+        self,
+        ranking: Any,
+    ) -> dict[str, Any]:
+        """Wybiera najważniejszą pozycję całego portfela."""
+
+        portfolio_score = int(
+            getattr(ranking, "portfolio_score", 0)
+        )
+
+        highest_risk = getattr(
+            ranking,
+            "highest_risk",
+            None,
+        )
+        weakest_stock = getattr(
+            ranking,
+            "weakest_stock",
+            None,
+        )
+        best_buy = getattr(
+            ranking,
+            "best_buy",
+            None,
+        )
+
+        if (
+            highest_risk is not None
+            and highest_risk.risk == "HIGH"
+        ):
+            return {
+                "priority_type": "RISK",
+                "ticker": highest_risk.ticker,
+                "reason": (
+                    f"{highest_risk.ticker} jest obecnie "
+                    "największym źródłem ryzyka w portfelu."
+                ),
+                "warning": (
+                    f"Nie zwiększaj pozycji "
+                    f"{highest_risk.ticker} bez ponownej "
+                    "oceny ryzyka."
+                ),
+                "action": (
+                    f"Sprawdź udział, wynik i trend pozycji "
+                    f"{highest_risk.ticker}."
+                ),
+                "confidence": int(
+                    highest_risk.confidence
+                ),
+                "portfolio_score": portfolio_score,
+            }
+
+        if (
+            weakest_stock is not None
+            and weakest_stock.score < 40
+        ):
+            return {
+                "priority_type": "REDUCE",
+                "ticker": weakest_stock.ticker,
+                "reason": (
+                    f"{weakest_stock.ticker} ma najniższą "
+                    f"ocenę w portfelu: "
+                    f"{weakest_stock.score}/100."
+                ),
+                "warning": (
+                    f"Pozycja {weakest_stock.ticker} wymaga "
+                    "ponownej analizy."
+                ),
+                "action": (
+                    f"Przeanalizuj utrzymanie lub częściową "
+                    f"redukcję pozycji "
+                    f"{weakest_stock.ticker}."
+                ),
+                "confidence": int(
+                    weakest_stock.confidence
+                ),
+                "portfolio_score": portfolio_score,
+            }
+
+        if (
+            best_buy is not None
+            and best_buy.buy_strength >= 70
+        ):
+            return {
+                "priority_type": "BUY",
+                "ticker": best_buy.ticker,
+                "reason": (
+                    f"{best_buy.ticker} ma najwyższą siłę "
+                    f"zakupu: {best_buy.buy_strength}/100."
+                ),
+                "warning": "",
+                "action": (
+                    f"Obserwuj {best_buy.ticker} i przygotuj "
+                    "zakup dopiero przy odpowiednim poziomie "
+                    "wejścia."
+                ),
+                "confidence": int(
+                    best_buy.confidence
+                ),
+                "portfolio_score": portfolio_score,
+            }
+
+        if best_buy is not None:
+            return {
+                "priority_type": "WATCH",
+                "ticker": best_buy.ticker,
+                "reason": (
+                    f"{best_buy.ticker} jest najwyżej ocenionym "
+                    "kandydatem do obserwacji, ale sygnał zakupu "
+                    "nie jest jeszcze wystarczająco silny."
+                ),
+                "warning": "",
+                "action": (
+                    f"Monitoruj {best_buy.ticker} i poczekaj "
+                    "na potwierdzenie sygnału."
+                ),
+                "confidence": int(
+                    best_buy.confidence
+                ),
+                "portfolio_score": portfolio_score,
+            }
+
+        return {
+            "priority_type": "GENERAL",
+            "ticker": "",
+            "reason": str(
+                getattr(
+                    ranking,
+                    "priority",
+                    "Brak jednoznacznego priorytetu portfela.",
+                )
+            ),
+            "warning": "",
+            "action": (
+                "Monitoruj portfel i zachowaj dyscyplinę."
+            ),
+            "confidence": 0,
+            "portfolio_score": portfolio_score,
+        }
+
+    @staticmethod
+    def _build_summary(
+        *,
+        warnings: list[str],
+        reasons: list[str],
+        portfolio_context: dict[str, Any],
+    ) -> str:
+        """Wybiera najważniejszy komunikat rekomendacji."""
+
+        if warnings:
+            return warnings[0]
+
+        focus_reason = str(
+            portfolio_context.get("reason", "")
+        ).strip()
+
+        if focus_reason:
+            return focus_reason
+
+        if reasons:
+            return reasons[0]
+
+        return "Brak wystarczających danych do oceny."
 
     def _build_next_action(
         self,
+        *,
         level: str,
         warnings: list[str],
+        portfolio_context: dict[str, Any],
     ) -> str:
-        """Wyznacza najważniejszą czynność do wykonania."""
+        """Wyznacza jedną najważniejszą czynność na dziś."""
 
         warnings_text = " ".join(warnings).lower()
 
-        if "raport" in warnings_text or "wyniki" in warnings_text:
+        if (
+            "raport" in warnings_text
+            or "wyniki" in warnings_text
+        ):
             return (
                 "Sprawdź najbliższy raport spółki przed "
                 "zwiększeniem ekspozycji."
@@ -121,6 +446,13 @@ class CentralDecisionEngine:
                 "Sprawdź koncentrację portfela i ogranicz "
                 "największe źródła ryzyka."
             )
+
+        portfolio_action = str(
+            portfolio_context.get("action", "")
+        ).strip()
+
+        if portfolio_action:
+            return portfolio_action
 
         if level == "BUY":
             return (
