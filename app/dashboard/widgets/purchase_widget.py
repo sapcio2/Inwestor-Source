@@ -3,18 +3,26 @@ Purchase Widget
 ===============
 
 Widget prezentujący propozycje wykorzystania dostępnej gotówki
-na dashboardzie Inwestora 4.0.
+na Dashboardzie Inwestora 4.0.
+
+Przewijanie realizowane jest przez wspólny komponent
+ScrollableFrame.
 """
+
+from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
+
 from app.core.services.purchase_service import purchase_service
+from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
 
 class PurchaseWidget(ttk.LabelFrame):
     """Prezentuje przewijany plan proponowanych zakupów."""
 
-    def __init__(self, parent):
+    def __init__(self, parent: Any) -> None:
         super().__init__(
             parent,
             text="CENTRUM ZAKUPÓW",
@@ -29,141 +37,53 @@ class PurchaseWidget(ttk.LabelFrame):
             text="Dostępna gotówka: --",
             font=("Segoe UI", 10, "bold"),
             anchor="w",
+            justify="left",
         )
         self.cash_label.grid(
             row=0,
             column=0,
-            columnspan=2,
             sticky="ew",
             pady=(0, 10),
         )
 
-        self.canvas = tk.Canvas(
+        self.scrollable_frame = ScrollableFrame(
             self,
-            highlightthickness=0,
-            borderwidth=0,
-            height=220,
+            canvas_height=220,
         )
-
-        self.scrollbar = ttk.Scrollbar(
-            self,
-            orient="vertical",
-            command=self.canvas.yview,
-        )
-
-        self.content_frame = ttk.Frame(self.canvas)
-
-        self.canvas_window = self.canvas.create_window(
-            (0, 0),
-            window=self.content_frame,
-            anchor="nw",
-        )
-
-        self.canvas.configure(
-            yscrollcommand=self.scrollbar.set,
-        )
-
-        self.canvas.grid(
+        self.scrollable_frame.grid(
             row=1,
             column=0,
             sticky="nsew",
         )
 
-        self.scrollbar.grid(
-            row=1,
-            column=1,
-            sticky="ns",
-            padx=(6, 0),
+        # Zachowanie dotychczasowej nazwy upraszcza kod
+        # odpowiedzialny za budowanie wierszy planu zakupów.
+        self.content_frame = (
+            self.scrollable_frame.content_frame
         )
-
-        self.content_frame.columnconfigure(0, weight=1)
-
-        self.content_frame.bind(
-            "<Configure>",
-            self._update_scrollregion,
-        )
-
-        self.canvas.bind(
-            "<Configure>",
-            self._resize_content,
-        )
-
-        self.canvas.bind(
-            "<Enter>",
-            self._bind_mousewheel,
-        )
-
-        self.canvas.bind(
-            "<Leave>",
-            self._unbind_mousewheel,
+        self.content_frame.columnconfigure(
+            0,
+            weight=1,
         )
 
         self.refresh()
 
-    def _update_scrollregion(self, _event=None):
-        """Aktualizuje obszar przewijania."""
-
-        self.canvas.configure(
-            scrollregion=self.canvas.bbox("all"),
-        )
-
-    def _resize_content(self, event):
-        """Dopasowuje szerokość zawartości do panelu."""
-
-        self.canvas.itemconfigure(
-            self.canvas_window,
-            width=event.width,
-        )
-
-    def _bind_mousewheel(self, _event=None):
-        """Włącza przewijanie kółkiem myszy nad panelem."""
-
-        self.canvas.bind_all(
-            "<MouseWheel>",
-            self._on_mousewheel,
-        )
-        self.canvas.bind_all(
-            "<Button-4>",
-            self._on_mousewheel_linux_up,
-        )
-        self.canvas.bind_all(
-            "<Button-5>",
-            self._on_mousewheel_linux_down,
-        )
-
-    def _unbind_mousewheel(self, _event=None):
-        """Wyłącza przechwytywanie kółka poza panelem."""
-
-        self.canvas.unbind_all("<MouseWheel>")
-        self.canvas.unbind_all("<Button-4>")
-        self.canvas.unbind_all("<Button-5>")
-
-    def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(
-            int(-event.delta / 120),
-            "units",
-        )
-
-    def _on_mousewheel_linux_up(self, _event):
-        self.canvas.yview_scroll(-1, "units")
-
-    def _on_mousewheel_linux_down(self, _event):
-        self.canvas.yview_scroll(1, "units")
-
-    def _clear(self):
+    def _clear(self) -> None:
         """Usuwa dotychczasową zawartość widgetu."""
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
 
-    def refresh(self):
+    def refresh(self) -> None:
         """Odświeża plan zakupów."""
 
         plan = purchase_service.get_purchase_plan()
         self.update_data(plan)
 
-    def update_data(self, cash_plan: dict):
-        """Aktualizuje widget na podstawie planu wykorzystania gotówki."""
+    def update_data(self, cash_plan: dict) -> None:
+        """
+        Aktualizuje widget na podstawie planu wykorzystania gotówki.
+        """
 
         self._clear()
 
@@ -182,8 +102,10 @@ class PurchaseWidget(ttk.LabelFrame):
 
         self.cash_label.configure(
             text=(
-                f"Dostępna gotówka: {available_cash:,.2f} PLN\n"
-                f"Do wykorzystania: {deployable:,.2f} PLN  •  "
+                f"Dostępna gotówka: "
+                f"{available_cash:,.2f} PLN\n"
+                f"Do wykorzystania: "
+                f"{deployable:,.2f} PLN  •  "
                 f"Rezerwa: {reserve:,.2f} PLN"
             )
         )
@@ -212,15 +134,21 @@ class PurchaseWidget(ttk.LabelFrame):
                 padx=4,
                 pady=4,
             )
+
+            self.scrollable_frame.scroll_to_top()
+            self.scrollable_frame.refresh_scrollregion()
             return
 
+        visible_rows = purchase_rows[:10]
         running_cash = deployable
 
-        for row_number, row in enumerate(
-            purchase_rows[:10]
-        ):
-            quantity = int(row.get("quantity", 0))
-            amount = float(row.get("amount_pln", 0.0))
+        for row_number, row in enumerate(visible_rows):
+            quantity = int(
+                row.get("quantity", 0)
+            )
+            amount = float(
+                row.get("amount_pln", 0.0)
+            )
             projected_weight = float(
                 row.get("projected_weight", 0.0)
             )
@@ -239,10 +167,13 @@ class PurchaseWidget(ttk.LabelFrame):
                 column=0,
                 sticky="ew",
             )
-            item_frame.columnconfigure(0, weight=1)
+            item_frame.columnconfigure(
+                0,
+                weight=1,
+            )
 
             badge_bg, badge_fg = self._badge_style(
-                row.get("action", "")
+                str(row.get("action", ""))
             )
 
             tk.Label(
@@ -261,13 +192,19 @@ class PurchaseWidget(ttk.LabelFrame):
                 pady=(0, 4),
             )
 
-            ticker = str(row.get("ticker", ""))
-            name = str(row.get("name", ""))
+            ticker = str(
+                row.get("ticker", "")
+            )
+            name = str(
+                row.get("name", "")
+            )
 
             company_text = ticker
 
             if name and name != ticker:
-                company_text = f"{ticker} — {name}"
+                company_text = (
+                    f"{ticker} — {name}"
+                )
 
             ttk.Label(
                 item_frame,
@@ -328,7 +265,7 @@ class PurchaseWidget(ttk.LabelFrame):
                 pady=(2, 0),
             )
 
-            if row_number < len(purchase_rows[:10]) - 1:
+            if row_number < len(visible_rows) - 1:
                 ttk.Separator(
                     self.content_frame,
                     orient="horizontal",
@@ -339,14 +276,16 @@ class PurchaseWidget(ttk.LabelFrame):
                     pady=2,
                 )
 
-        self.canvas.yview_moveto(0)
-        self._update_scrollregion()
+        self.scrollable_frame.scroll_to_top()
+        self.scrollable_frame.refresh_scrollregion()
 
         if remaining < 0:
             self.cash_label.configure(
                 text=(
-                    f"Dostępna gotówka: {available_cash:,.2f} PLN\n"
-                    "Uwaga: plan przekracza dostępną gotówkę."
+                    f"Dostępna gotówka: "
+                    f"{available_cash:,.2f} PLN\n"
+                    "Uwaga: plan przekracza "
+                    "dostępną gotówkę."
                 )
             )
 
