@@ -75,6 +75,39 @@ class CentralDecisionPanel(ttk.LabelFrame):
             pady=(3, 0),
         )
 
+        self.focus_frame = ttk.Frame(self)
+        self.focus_frame.grid(
+            row=3,
+            column=0,
+            sticky="ew",
+            pady=(8, 0),
+        )
+        self.focus_frame.columnconfigure(1, weight=1)
+
+        self.focus_caption_label = ttk.Label(
+            self.focus_frame,
+            text="🎯 PRIORYTET DNIA",
+            font=("Segoe UI", 8, "bold"),
+            anchor="w",
+        )
+        self.focus_caption_label.grid(
+            row=0,
+            column=0,
+            sticky="w",
+        )
+
+        self.focus_ticker_label = ttk.Label(
+            self.focus_frame,
+            font=("Segoe UI", 10, "bold"),
+            anchor="e",
+        )
+        self.focus_ticker_label.grid(
+            row=0,
+            column=1,
+            sticky="e",
+            padx=(10, 0),
+        )
+
         self.summary_caption = ttk.Label(
             self,
             text="🔴 GŁÓWNY PROBLEM",
@@ -82,7 +115,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
         )
         self.summary_caption.grid(
-            row=3,
+            row=4,
             column=0,
             sticky="ew",
             pady=(8, 4),
@@ -98,7 +131,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
             borderwidth=0,
         )
         self.summary_label.grid(
-            row=4,
+            row=5,
             column=0,
             sticky="ew",
         )
@@ -110,7 +143,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
         )
         self.priorities_caption.grid(
-            row=5,
+            row=6,
             column=0,
             sticky="ew",
             pady=(10, 4),
@@ -118,7 +151,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         self.priorities_frame = ttk.Frame(self)
         self.priorities_frame.grid(
-            row=6,
+            row=7,
             column=0,
             sticky="ew",
         )
@@ -177,7 +210,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
             anchor="w",
         )
         self.assistant_caption.grid(
-            row=7,
+            row=8,
             column=0,
             sticky="ew",
             pady=(10, 4),
@@ -195,7 +228,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
             background="#ECEFF1",
         )
         self.assistant_label.grid(
-            row=8,
+            row=9,
             column=0,
             sticky="ew",
         )
@@ -383,18 +416,13 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self,
         recommendation,
     ) -> str:
-        """Buduje krótki komentarz na podstawie danych silnika."""
+        """Buduje komentarz z konkretnym działaniem portfelowym."""
 
         warnings = recommendation.warnings
 
         report_warning = (
             self._find_warning(warnings, "raport")
             or self._find_warning(warnings, "wyniki")
-        )
-
-        blocked_warning = self._find_warning(
-            warnings,
-            "nie zwiększaj",
         )
 
         risk_warning = self._find_warning(
@@ -418,22 +446,27 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 "Warunki pozwalają rozważyć selektywne zakupy."
             )
 
-        if report_warning:
+        if recommendation.focus_action:
+            sentences.append(
+                f"{recommendation.focus_action.rstrip('.')}."
+            )
+        elif recommendation.next_action:
+            sentences.append(
+                f"{recommendation.next_action.rstrip('.')}."
+            )
+
+        if recommendation.portfolio_score > 0:
+            sentences.append(
+                "Ocena całego portfela: "
+                f"{recommendation.portfolio_score}/100."
+            )
+        elif report_warning:
             sentences.append(
                 f"Najbliższy ważny sygnał: {report_warning}."
             )
         elif risk_warning:
             sentences.append(
                 f"{risk_warning}."
-            )
-
-        if blocked_warning:
-            sentences.append(
-                f"{blocked_warning}."
-            )
-        elif recommendation.next_action:
-            sentences.append(
-                f"{recommendation.next_action.rstrip('.')}."
             )
 
         return " ".join(sentences[:3])
@@ -491,9 +524,33 @@ class CentralDecisionPanel(ttk.LabelFrame):
             foreground=style["color"],
         )
 
+        focus_ticker = (
+            recommendation.focus_ticker.strip()
+            or "BRAK"
+        )
+
+        self.focus_ticker_label.configure(
+            text=focus_ticker,
+            foreground=style["color"],
+        )
+
+        focus_reason = (
+            recommendation.focus_reason.strip()
+            or recommendation.summary
+        )
+
+        if recommendation.focus_ticker:
+            self.summary_caption.configure(
+                text="🎯 DLACZEGO TO PRIORYTET",
+            )
+        else:
+            self.summary_caption.configure(
+                text="🔴 GŁÓWNY PROBLEM",
+            )
+
         self.summary_label.configure(
             text=self._shorten_summary(
-                recommendation.summary,
+                focus_reason,
             ),
             foreground=style["color"],
             background=style["background"],
