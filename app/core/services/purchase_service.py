@@ -5,35 +5,129 @@ Purchase Service
 Udostępnia plan wykorzystania dostępnej gotówki
 dla dashboardu Inwestora 4.0.
 
-Serwis nie zawiera logiki inwestycyjnej.
-Korzysta z build_cash_plan().
+PurchaseService integruje dwa niezależne źródła danych:
+
+- Action Planner:
+  określa, ile akcji kupić i jak wykorzystać gotówkę,
+
+- Portfolio Intelligence:
+  wyjaśnia jakość techniczną, siłę zakupu, ryzyko
+  oraz powody i ostrzeżenia dotyczące pozycji.
+
+Serwis nie powiela logiki inwestycyjnej. Łączy gotowe wyniki
+obu silników według symbolu ticker.
 """
 
+from app.core.services.portfolio_service import portfolio_service
 from app.database.db import connect
 from app.decision.action_planner import build_cash_plan
-from app.core.services.portfolio_service import portfolio_service
+from app.intelligence.portfolio_intelligence import (
+    PortfolioInsight,
+    portfolio_intelligence,
+)
 
 
 class PurchaseService:
-    """Udostępnia plan zakupów dla dashboardu."""
+    """Udostępnia rozszerzony plan zakupów dla dashboardu."""
 
     def get_purchase_plan(self) -> dict:
-        """Buduje aktualny plan wykorzystania gotówki."""
+        """
+        Buduje aktualny plan wykorzystania gotówki.
+
+        Podstawowy plan pochodzi z Action Plannera. Każdy jego
+        wiersz jest następnie wzbogacany o analizę przygotowaną
+        przez Portfolio Intelligence.
+        """
 
         connection = connect()
 
         try:
             summary = portfolio_service.get_summary()
 
-            return build_cash_plan(
+            purchase_plan = build_cash_plan(
                 connection=connection,
                 available_cash=summary.available_cash,
                 reserve_pct=25.0,
                 max_position_pct=12.0,
             )
-
         finally:
             connection.close()
+
+        positions = portfolio_service.get_positions()
+
+        ranking = portfolio_intelligence.rank_portfolio(
+            positions,
+        )
+
+        insights_by_ticker = {
+            insight.ticker.strip().upper(): insight
+            for insight in ranking.insights
+        }
+
+        enriched_rows = []
+
+        for row in purchase_plan.get("rows", []):
+            enriched_row = dict(row)
+
+            ticker = str(
+                enriched_row.get("ticker", "")
+            ).strip().upper()
+
+            insight = insights_by_ticker.get(ticker)
+
+            self._add_intelligence_data(
+                row=enriched_row,
+                insight=insight,
+            )
+
+            enriched_rows.append(enriched_row)
+
+        purchase_plan["rows"] = enriched_rows
+        purchase_plan["portfolio_score"] = ranking.portfolio_score
+        purchase_plan["portfolio_priority"] = ranking.priority
+
+        return purchase_plan
+
+    @staticmethod
+    def _add_intelligence_data(
+        *,
+        row: dict,
+        insight: PortfolioInsight | None,
+    ) -> None:
+        """
+        Dodaje dane Portfolio Intelligence do pojedynczego
+        wiersza planu zakupów.
+
+        Gdy dla tickera nie ma analizy, zwracane są bezpieczne
+        wartości domyślne. Dzięki temu dotychczasowy interfejs
+        pozostaje zgodny z nowym modelem danych.
+        """
+
+        if insight is None:
+            row.update(
+                {
+                    "technical_score": None,
+                    "buy_strength": 0,
+                    "risk": "UNKNOWN",
+                    "recommendation": "BRAK ANALIZY",
+                    "reasons": [],
+                    "warnings": [
+                        "Brak analizy Portfolio Intelligence."
+                    ],
+                }
+            )
+            return
+
+        row.update(
+            {
+                "technical_score": insight.technical_score,
+                "buy_strength": insight.buy_strength,
+                "risk": insight.risk,
+                "recommendation": insight.recommendation,
+                "reasons": list(insight.reasons),
+                "warnings": list(insight.warnings),
+            }
+        )
 
 
 purchase_service = PurchaseService()
