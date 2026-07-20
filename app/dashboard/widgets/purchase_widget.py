@@ -5,11 +5,13 @@ Purchase Widget
 Widget prezentujący propozycje wykorzystania dostępnej gotówki
 na Dashboardzie Inwestora 4.0.
 
-RC1.15.3.2:
+RC1.15.3.3:
 - prezentacja danych Action Plannera,
 - prezentacja danych Portfolio Intelligence,
-- technika, siła zakupu i ryzyko,
-- rekomendacja i uzasadnienie AI,
+- kolorowanie techniki i siły zakupu,
+- kolorowanie poziomu ryzyka,
+- wyróżnienie rekomendacji AI,
+- wyróżnienie powodów i ostrzeżeń,
 - przewijanie przez wspólny ScrollableFrame.
 """
 
@@ -27,6 +29,21 @@ class PurchaseWidget(ttk.LabelFrame):
     """Prezentuje przewijany plan proponowanych zakupów."""
 
     MAX_VISIBLE_ROWS = 10
+
+    COLOR_GREEN_BG = "#DFF3E6"
+    COLOR_GREEN_FG = "#0A6B2D"
+
+    COLOR_YELLOW_BG = "#FFF1CC"
+    COLOR_YELLOW_FG = "#8A5200"
+
+    COLOR_RED_BG = "#FDE2E2"
+    COLOR_RED_FG = "#B42318"
+
+    COLOR_BLUE_BG = "#DCEBFA"
+    COLOR_BLUE_FG = "#0F5C9D"
+
+    COLOR_GRAY_BG = "#ECEFF2"
+    COLOR_GRAY_FG = "#44505C"
 
     def __init__(self, parent: Any) -> None:
         super().__init__(
@@ -222,7 +239,9 @@ class PurchaseWidget(ttk.LabelFrame):
             row.get("projected_weight")
         )
 
-        technical_score = row.get("technical_score")
+        technical_score = self._optional_score(
+            row.get("technical_score")
+        )
         buy_strength = self._as_int(
             row.get("buy_strength")
         )
@@ -236,11 +255,11 @@ class PurchaseWidget(ttk.LabelFrame):
                 "recommendation",
                 "BRAK ANALIZY",
             )
-        ).strip()
+        ).strip().upper()
 
         action = str(
             row.get("action", "OBSERWUJ")
-        ).strip()
+        ).strip().upper()
 
         signal = str(
             row.get("signal", "BRAK SYGNAŁU")
@@ -262,12 +281,9 @@ class PurchaseWidget(ttk.LabelFrame):
             column=0,
             sticky="ew",
         )
-        item_frame.columnconfigure(
-            0,
-            weight=1,
-        )
+        item_frame.columnconfigure(0, weight=1)
 
-        badge_bg, badge_fg = self._badge_style(
+        badge_bg, badge_fg = self._action_colors(
             action
         )
 
@@ -328,67 +344,122 @@ class PurchaseWidget(ttk.LabelFrame):
             pady=(5, 0),
         )
 
-        ttk.Label(
-            item_frame,
-            text=(
-                f"Technika: "
-                f"{self._score_text(technical_score)}  •  "
-                f"Siła zakupu: {buy_strength}/100  •  "
-                f"Ryzyko: {self._risk_text(risk)}"
-            ),
-            font=("Segoe UI", 9),
-            anchor="w",
-            justify="left",
-        ).grid(
+        metrics_frame = ttk.Frame(item_frame)
+        metrics_frame.grid(
             row=4,
             column=0,
-            sticky="ew",
-            pady=(4, 0),
+            sticky="w",
+            pady=(5, 0),
         )
 
-        ttk.Label(
+        technical_bg, technical_fg = (
+            self._score_colors(technical_score)
+        )
+
+        self._build_metric_badge(
+            parent=metrics_frame,
+            column=0,
+            text=(
+                "TECHNIKA "
+                f"{self._score_text(technical_score)}"
+            ),
+            background=technical_bg,
+            foreground=technical_fg,
+        )
+
+        strength_bg, strength_fg = (
+            self._score_colors(buy_strength)
+        )
+
+        self._build_metric_badge(
+            parent=metrics_frame,
+            column=1,
+            text=f"SIŁA {buy_strength}/100",
+            background=strength_bg,
+            foreground=strength_fg,
+        )
+
+        risk_bg, risk_fg = self._risk_colors(risk)
+
+        self._build_metric_badge(
+            parent=metrics_frame,
+            column=2,
+            text=f"RYZYKO {self._risk_text(risk)}",
+            background=risk_bg,
+            foreground=risk_fg,
+        )
+
+        recommendation_bg, recommendation_fg = (
+            self._recommendation_colors(
+                recommendation
+            )
+        )
+
+        tk.Label(
             item_frame,
-            text=f"AI: {recommendation}",
+            text=f" AI: {recommendation} ",
             font=("Segoe UI", 9, "bold"),
+            background=recommendation_bg,
+            foreground=recommendation_fg,
+            padx=4,
+            pady=2,
+            borderwidth=0,
             anchor="w",
             justify="left",
         ).grid(
             row=5,
             column=0,
-            sticky="ew",
-            pady=(4, 0),
+            sticky="w",
+            pady=(6, 0),
         )
 
+        details_row = 6
+
         if reason:
-            ttk.Label(
+            reason_bg, reason_fg = self._reason_colors()
+
+            tk.Label(
                 item_frame,
-                text=f"Dlaczego: {reason}",
+                text=f"✓ {reason}",
                 font=("Segoe UI", 8),
+                background=reason_bg,
+                foreground=reason_fg,
                 anchor="w",
                 justify="left",
                 wraplength=330,
-            ).grid(
-                row=6,
-                column=0,
-                sticky="ew",
-                pady=(3, 0),
-            )
-
-        details_row = 7
-
-        if warning:
-            ttk.Label(
-                item_frame,
-                text=f"Uwaga: {warning}",
-                font=("Segoe UI", 8),
-                anchor="w",
-                justify="left",
-                wraplength=330,
+                padx=4,
+                pady=2,
+                borderwidth=0,
             ).grid(
                 row=details_row,
                 column=0,
                 sticky="ew",
-                pady=(3, 0),
+                pady=(4, 0),
+            )
+            details_row += 1
+
+        if warning:
+            warning_bg, warning_fg = (
+                self._warning_colors()
+            )
+
+            tk.Label(
+                item_frame,
+                text=f"⚠ {warning}",
+                font=("Segoe UI", 8),
+                background=warning_bg,
+                foreground=warning_fg,
+                anchor="w",
+                justify="left",
+                wraplength=330,
+                padx=4,
+                pady=2,
+                borderwidth=0,
+            ).grid(
+                row=details_row,
+                column=0,
+                sticky="ew",
+                pady=(4, 0),
             )
             details_row += 1
 
@@ -407,7 +478,34 @@ class PurchaseWidget(ttk.LabelFrame):
             row=details_row,
             column=0,
             sticky="ew",
-            pady=(4, 0),
+            pady=(5, 0),
+        )
+
+    def _build_metric_badge(
+        self,
+        *,
+        parent: ttk.Frame,
+        column: int,
+        text: str,
+        background: str,
+        foreground: str,
+    ) -> None:
+        """Buduje małą kolorową etykietę wskaźnika."""
+
+        tk.Label(
+            parent,
+            text=f" {text} ",
+            font=("Segoe UI", 8, "bold"),
+            background=background,
+            foreground=foreground,
+            padx=2,
+            pady=1,
+            borderwidth=0,
+        ).grid(
+            row=0,
+            column=column,
+            sticky="w",
+            padx=(0, 4),
         )
 
     def _show_empty_state(self) -> None:
@@ -465,35 +563,42 @@ class PurchaseWidget(ttk.LabelFrame):
         return ""
 
     @staticmethod
-    def _score_text(value: Any) -> str:
-        """Formatuje wynik techniczny."""
+    def _optional_score(value: Any) -> int | None:
+        """Zwraca wynik 0-100 albo None przy braku danych."""
 
         if value is None:
-            return "brak danych"
+            return None
 
         try:
             score = int(float(value))
         except (TypeError, ValueError):
-            return "brak danych"
+            return None
 
-        score = max(0, min(score, 100))
+        return max(0, min(score, 100))
 
-        return f"{score}/100"
+    @staticmethod
+    def _score_text(value: int | None) -> str:
+        """Formatuje wynik techniczny."""
+
+        if value is None:
+            return "BRAK"
+
+        return f"{value}/100"
 
     @staticmethod
     def _risk_text(risk: str) -> str:
-        """Zamienia techniczną nazwę ryzyka na polski tekst."""
+        """Zamienia nazwę ryzyka na polski tekst."""
 
         risk_names = {
             "LOW": "NISKIE",
             "MEDIUM": "ŚREDNIE",
             "HIGH": "WYSOKIE",
-            "UNKNOWN": "BRAK DANYCH",
+            "UNKNOWN": "BRAK",
         }
 
         return risk_names.get(
             risk,
-            risk or "BRAK DANYCH",
+            risk or "BRAK",
         )
 
     @staticmethod
@@ -514,31 +619,146 @@ class PurchaseWidget(ttk.LabelFrame):
         except (TypeError, ValueError):
             return 0
 
-    @staticmethod
-    def _badge_style(action: str) -> tuple[str, str]:
-        """Zwraca kolory dotychczasowej etykiety priorytetu."""
+    def _action_colors(
+        self,
+        action: str,
+    ) -> tuple[str, str]:
+        """Zwraca kolory etykiety priorytetu."""
 
         styles = {
             "KUP TRANSZĘ": (
-                "#DFF3E6",
-                "#0A6B2D",
+                self.COLOR_GREEN_BG,
+                self.COLOR_GREEN_FG,
             ),
             "LIMIT / OBSERWUJ": (
-                "#FFF1CC",
-                "#8A5200",
+                self.COLOR_YELLOW_BG,
+                self.COLOR_YELLOW_FG,
             ),
             "CZEKAJ": (
-                "#DCEBFA",
-                "#0F5C9D",
+                self.COLOR_BLUE_BG,
+                self.COLOR_BLUE_FG,
             ),
         }
 
         return styles.get(
             action,
             (
-                "#DCEBFA",
-                "#0F5C9D",
+                self.COLOR_BLUE_BG,
+                self.COLOR_BLUE_FG,
             ),
+        )
+
+    def _score_colors(
+        self,
+        score: int | None,
+    ) -> tuple[str, str]:
+        """Zwraca kolory wyniku technicznego lub siły zakupu."""
+
+        if score is None:
+            return (
+                self.COLOR_GRAY_BG,
+                self.COLOR_GRAY_FG,
+            )
+
+        if score >= 70:
+            return (
+                self.COLOR_GREEN_BG,
+                self.COLOR_GREEN_FG,
+            )
+
+        if score >= 50:
+            return (
+                self.COLOR_YELLOW_BG,
+                self.COLOR_YELLOW_FG,
+            )
+
+        return (
+            self.COLOR_RED_BG,
+            self.COLOR_RED_FG,
+        )
+
+    def _risk_colors(
+        self,
+        risk: str,
+    ) -> tuple[str, str]:
+        """Zwraca kolory poziomu ryzyka."""
+
+        styles = {
+            "LOW": (
+                self.COLOR_GREEN_BG,
+                self.COLOR_GREEN_FG,
+            ),
+            "MEDIUM": (
+                self.COLOR_YELLOW_BG,
+                self.COLOR_YELLOW_FG,
+            ),
+            "HIGH": (
+                self.COLOR_RED_BG,
+                self.COLOR_RED_FG,
+            ),
+            "UNKNOWN": (
+                self.COLOR_GRAY_BG,
+                self.COLOR_GRAY_FG,
+            ),
+        }
+
+        return styles.get(
+            risk,
+            (
+                self.COLOR_GRAY_BG,
+                self.COLOR_GRAY_FG,
+            ),
+        )
+
+    def _recommendation_colors(
+        self,
+        recommendation: str,
+    ) -> tuple[str, str]:
+        """Zwraca kolory rekomendacji Portfolio Intelligence."""
+
+        if recommendation == "DOKUP PRZY KOREKCIE":
+            return (
+                self.COLOR_GREEN_BG,
+                self.COLOR_GREEN_FG,
+            )
+
+        if recommendation in {
+            "OBSERWUJ",
+            "WSTRZYMAJ SIĘ",
+        }:
+            return (
+                self.COLOR_YELLOW_BG,
+                self.COLOR_YELLOW_FG,
+            )
+
+        if recommendation in {
+            "NIE ZWIĘKSZAJ",
+            "ROZWAŻ REDUKCJĘ",
+        }:
+            return (
+                self.COLOR_RED_BG,
+                self.COLOR_RED_FG,
+            )
+
+        return (
+            self.COLOR_GRAY_BG,
+            self.COLOR_GRAY_FG,
+        )
+
+    def _reason_colors(self) -> tuple[str, str]:
+        """Zwraca kolory pozytywnego uzasadnienia."""
+
+        return (
+            self.COLOR_GREEN_BG,
+            self.COLOR_GREEN_FG,
+        )
+
+    def _warning_colors(self) -> tuple[str, str]:
+        """Zwraca kolory ostrzeżenia."""
+
+        return (
+            self.COLOR_RED_BG,
+            self.COLOR_RED_FG,
         )
 
 
