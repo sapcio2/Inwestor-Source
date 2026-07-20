@@ -1,12 +1,16 @@
 """
 Wspólna przewijana ramka Dashboardu.
 
-Komponent ukrywa szczegóły obsługi:
+Komponent zapewnia:
 - Canvas,
-- pionowego Scrollbara,
-- obszaru przewijania,
-- dopasowania szerokości zawartości,
-- kółka myszy w Linuxie i Windows.
+- pionowy Scrollbar,
+- automatyczny zakres przewijania,
+- dopasowanie szerokości zawartości,
+- lokalną obsługę kółka myszy.
+
+Obsługa kółka nie tworzy globalnych powiązań z głównym
+oknem aplikacji. Zdarzenia są przypinane wyłącznie do
+elementów należących do tej ramki.
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 from typing import Any
+from weakref import WeakSet
 
 
 class ScrollableFrame(ttk.Frame):
@@ -30,6 +35,9 @@ class ScrollableFrame(ttk.Frame):
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
+
+        self._bound_widgets: WeakSet[tk.Misc] = WeakSet()
+        self._refresh_after_id: str | None = None
 
         canvas_background = (
             ttk.Style().lookup("TFrame", "background")
@@ -59,7 +67,7 @@ class ScrollableFrame(ttk.Frame):
         self.content = ttk.Frame(self.canvas)
         self.content.columnconfigure(0, weight=1)
 
-        # Alias zgodny z nazwami używanymi w starszych widgetach.
+        # Alias zachowujący zgodność ze starszymi widgetami.
         self.content_frame = self.content
 
         self.canvas_window = self.canvas.create_window(
@@ -86,7 +94,7 @@ class ScrollableFrame(ttk.Frame):
 
         self.content.bind(
             "<Configure>",
-            self._update_scrollregion,
+            self._schedule_refresh,
         )
 
         self.canvas.bind(
@@ -94,16 +102,27 @@ class ScrollableFrame(ttk.Frame):
             self._update_content_width,
         )
 
-        self._install_mousewheel_bindings()
+        self._bind_mousewheel(self.canvas)
+        self._bind_mousewheel(self.content)
+        self._bind_mousewheel(self.scrollbar)
 
-        self.bind(
-            "<Destroy>",
-            self._on_destroy,
-            add="+",
+    def _schedule_refresh(self, _event=None) -> None:
+        """Planuje pojedynczą aktualizację po zakończeniu układu."""
+
+        if self._refresh_after_id is not None:
+            return
+
+        self._refresh_after_id = self.after_idle(
+            self._apply_refresh
         )
 
-    def _update_scrollregion(self, _event=None) -> None:
-        """Aktualizuje zakres przewijania po zmianie zawartości."""
+    def _apply_refresh(self) -> None:
+        """Aktualizuje obszar przewijania i nowe elementy."""
+
+        self._refresh_after_id = None
+
+        if not self.winfo_exists():
+            return
 
         bounding_box = self.canvas.bbox("all")
 
@@ -112,80 +131,79 @@ class ScrollableFrame(ttk.Frame):
                 scrollregion=bounding_box,
             )
 
+        self._bind_mousewheel_tree(self.content)
+
     def _update_content_width(self, event) -> None:
         """Dopasowuje szerokość zawartości do Canvas."""
+
+        current_width = int(
+            self.canvas.itemcget(
+                self.canvas_window,
+                "width",
+            )
+            or 0
+        )
+
+        if current_width == event.width:
+            return
 
         self.canvas.itemconfigure(
             self.canvas_window,
             width=event.width,
         )
 
-    def _install_mousewheel_bindings(self) -> None:
-        """Podpina zdarzenia kółka do głównego okna aplikacji.
+    def _bind_mousewheel_tree(self, widget: tk.Misc) -> None:
+        """Przypina obsługę kółka do elementu i jego dzieci."""
 
-        Każda instancja otrzymuje zdarzenie, ale reaguje wyłącznie
-        wtedy, gdy znajduje się bezpośrednio pod kursorem.
-        """
+        self._bind_mousewheel(widget)
 
-        self._wheel_bind_target = self.winfo_toplevel()
-        self._wheel_binding_ids: dict[str, str] = {}
+        for child in widget.winfo_children():
+            self._bind_mousewheel_tree(child)
 
-        callbacks = {
-            "<MouseWheel>": self._on_mousewheel,
-            "<Button-4>": self._on_mousewheel_linux_up,
-            "<Button-5>": self._on_mousewheel_linux_down,
-        }
+    def _bind_mousewheel(self, widget: tk.Misc) -> None:
+        """Przypina lokalną obsługę kółka tylko jeden raz."""
 
-        for sequence, callback in callbacks.items():
-            binding_id = self._wheel_bind_target.bind(
-                sequence,
-                callback,
-                add="+",
-            )
+        if widget in self._bound_widgets:
+            return
 
-            if binding_id:
-                self._wheel_binding_ids[sequence] = binding_id
+        widget.bind(
+            "<MouseWheel>",
+            self._on_mousewheel,
+            add="+",
+        )
+        widget.bind(
+            "<Button-4>",
+            self._on_mousewheel_linux_up,
+            add="+",
+        )
+        widget.bind(
+            "<Button-5>",
+            self._on_mousewheel_linux_down,
+            add="+",
+        )
 
-    def _owns_event(self, event) -> bool:
-        """Sprawdza, czy zdarzenie pochodzi z tej przewijanej ramki.
-
-        W przypadku zagnieżdżonych ramek zdarzenie obsługuje
-        najbliższy ScrollableFrame znajdujący się pod kursorem.
-        """
-
-        widget = getattr(event, "widget", None)
-
-        while widget is not None:
-            if isinstance(widget, ScrollableFrame):
-                return widget is self
-
-            widget = getattr(widget, "master", None)
-
-        return False
+        self._bound_widgets.add(widget)
 
     def _on_mousewheel(self, event):
-        """Obsługuje kółko myszy w Windows i części środowisk X11."""
-
-        if not self._owns_event(event):
-            return None
+        """Obsługuje kółko w Windows i części środowisk X11."""
 
         if event.delta == 0:
             return None
 
-        direction = -1 if event.delta > 0 else 1
+        steps = -int(event.delta / 120)
+
+        if steps == 0:
+            steps = -1 if event.delta > 0 else 1
 
         self.canvas.yview_scroll(
-            direction,
+            steps,
             "units",
         )
 
         return "break"
 
-    def _on_mousewheel_linux_up(self, event):
+    def _on_mousewheel_linux_up(self, _event):
         """Przewija zawartość w górę w systemie Linux."""
-
-        if not self._owns_event(event):
-            return None
 
         self.canvas.yview_scroll(
             -1,
@@ -194,11 +212,8 @@ class ScrollableFrame(ttk.Frame):
 
         return "break"
 
-    def _on_mousewheel_linux_down(self, event):
+    def _on_mousewheel_linux_down(self, _event):
         """Przewija zawartość w dół w systemie Linux."""
-
-        if not self._owns_event(event):
-            return None
 
         self.canvas.yview_scroll(
             1,
@@ -207,51 +222,25 @@ class ScrollableFrame(ttk.Frame):
 
         return "break"
 
-    def _remove_mousewheel_bindings(self) -> None:
-        """Usuwa powiązania utworzone przez tę instancję."""
-
-        bind_target = getattr(
-            self,
-            "_wheel_bind_target",
-            None,
-        )
-
-        binding_ids = getattr(
-            self,
-            "_wheel_binding_ids",
-            {},
-        )
-
-        if bind_target is None:
-            return
-
-        for sequence, binding_id in binding_ids.items():
-            try:
-                bind_target.unbind(
-                    sequence,
-                    binding_id,
-                )
-            except Exception:
-                # Okno może być już w trakcie zamykania.
-                pass
-
-        self._wheel_binding_ids.clear()
-
-    def _on_destroy(self, event) -> None:
-        """Sprząta powiązania po zniszczeniu komponentu."""
-
-        if event.widget is not self:
-            return
-
-        self._remove_mousewheel_bindings()
-
     def scroll_to_top(self) -> None:
         """Przewija zawartość na samą górę."""
 
         self.canvas.yview_moveto(0)
 
     def refresh_scrollregion(self) -> None:
-        """Wymusza ponowne obliczenie obszaru przewijania."""
+        """Planuje odświeżenie obszaru przewijania."""
 
-        self.update_idletasks()
-        self._update_scrollregion()
+        self._schedule_refresh()
+
+    def destroy(self) -> None:
+        """Anuluje oczekujące odświeżenie przed zamknięciem."""
+
+        if self._refresh_after_id is not None:
+            try:
+                self.after_cancel(self._refresh_after_id)
+            except tk.TclError:
+                pass
+
+            self._refresh_after_id = None
+
+        super().destroy()
