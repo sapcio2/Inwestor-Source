@@ -31,6 +31,7 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.summary_frame = ttk.Frame(self)
         self.summary_frame.columnconfigure(0, weight=1)
+        self.summary_frame.columnconfigure(1, weight=0)
 
         self.value_var = ttk.Label(
             self.summary_frame,
@@ -49,22 +50,43 @@ class PortfolioWidget(ttk.LabelFrame):
             orient="horizontal",
         )
 
+        self.positions_label = ttk.Label(
+            self.summary_frame,
+            text="Pozycje",
+            font=self.fonts.body_bold,
+            anchor="w",
+        )
+
         self.positions_var = ttk.Label(
             self.summary_frame,
             font=self.fonts.decision_title,
+            anchor="e",
+        )
+
+        self.profit_label = ttk.Label(
+            self.summary_frame,
+            text="Wynik",
+            font=self.fonts.body_bold,
             anchor="w",
         )
 
         self.profit_var = ttk.Label(
             self.summary_frame,
             font=self.fonts.decision_title,
+            anchor="e",
+        )
+
+        self.cash_label = ttk.Label(
+            self.summary_frame,
+            text="Gotówka",
+            font=self.fonts.body_bold,
             anchor="w",
         )
 
         self.cash_var = ttk.Label(
             self.summary_frame,
             font=self.fonts.decision_title,
-            anchor="w",
+            anchor="e",
         )
 
         self.warning_var = ttk.Label(
@@ -200,24 +222,45 @@ class PortfolioWidget(ttk.LabelFrame):
             pady=(0, 14),
         )
 
-        self.positions_var.grid(
+        self.positions_label.grid(
             row=3,
             column=0,
-            sticky="ew",
+            sticky="w",
+            pady=(0, 10),
+        )
+
+        self.positions_var.grid(
+            row=3,
+            column=1,
+            sticky="e",
+            pady=(0, 10),
+        )
+
+        self.profit_label.grid(
+            row=4,
+            column=0,
+            sticky="w",
             pady=(0, 10),
         )
 
         self.profit_var.grid(
             row=4,
-            column=0,
-            sticky="ew",
+            column=1,
+            sticky="e",
             pady=(0, 10),
+        )
+
+        self.cash_label.grid(
+            row=5,
+            column=0,
+            sticky="w",
+            pady=(0, 14),
         )
 
         self.cash_var.grid(
             row=5,
-            column=0,
-            sticky="ew",
+            column=1,
+            sticky="e",
             pady=(0, 14),
         )
 
@@ -527,28 +570,23 @@ class PortfolioWidget(ttk.LabelFrame):
         )
 
         self.positions_var.config(
-            text=f"📊 Aktywne pozycje: {summary.positions}"
+            text=str(summary.positions)
         )
 
         profit = summary.portfolio_profit
 
         if profit >= 0:
-            icon = "🟢"
             color = self.status_colors.ok_fg
         else:
-            icon = "🔴"
             color = self.status_colors.critical_fg
 
         self.profit_var.config(
-            text=f"{icon} Wynik w bazie: {format_pln(profit)}",
+            text=format_pln(profit),
             foreground=color,
         )
 
         self.cash_var.config(
-            text=(
-                f"💵 Gotówka dostępna: "
-                f"{format_pln(summary.available_cash)}"
-            ),
+            text=format_pln(summary.available_cash),
             foreground=self.status_colors.info_fg,
         )
 
