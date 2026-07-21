@@ -28,6 +28,8 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.fonts = self.theme.fonts
         self.spacing = self.theme.spacing
         self.layout = self.theme.layout
+        self.palette = self.theme.palette
+        self.status_colors = self.theme.status
         self.cards = self.theme.cards
 
         self.columnconfigure(0, weight=1)
@@ -305,18 +307,18 @@ class CentralDecisionPanel(ttk.LabelFrame):
         height = 18
 
         if score <= 30:
-            color = "#D32F2F"
+            color = self.status_colors.critical_fg
         elif score <= 70:
-            color = "#F9A825"
+            color = self.status_colors.attention_fg
         else:
-            color = "#2E7D32"
+            color = self.status_colors.ok_fg
 
         self.score_canvas.create_rectangle(
             0,
             0,
             width,
             height,
-            fill="#E0E0E0",
+            fill=self.cards.score_track_bg,
             outline="",
         )
 
@@ -506,18 +508,18 @@ class CentralDecisionPanel(ttk.LabelFrame):
         level_styles = {
             "BUY": {
                 "icon": "✓",
-                "color": "#0A8F3D",
-                "background": "#E8F5E9",
+                "color": self.status_colors.ok_fg,
+                "background": self.status_colors.ok_bg,
             },
             "WAIT": {
                 "icon": "⚠",
-                "color": "#B26A00",
-                "background": "#FFF8E1",
+                "color": self.status_colors.attention_fg,
+                "background": self.status_colors.attention_bg,
             },
             "STOP": {
                 "icon": "⛔",
-                "color": "#C62828",
-                "background": "#FFEBEE",
+                "color": self.status_colors.critical_fg,
+                "background": self.status_colors.critical_bg,
             },
         }
 
@@ -525,8 +527,8 @@ class CentralDecisionPanel(ttk.LabelFrame):
             recommendation.level,
             {
                 "icon": "ℹ",
-                "color": "#1565C0",
-                "background": "#E3F2FD",
+                "color": self.status_colors.info_fg,
+                "background": self.status_colors.info_bg,
             },
         )
 
