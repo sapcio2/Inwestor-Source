@@ -2,7 +2,11 @@ from tkinter import ttk
 
 from app.core.services.events_service import events_service
 from app.dashboard.formatters import format_date_short
+from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
+
+
+THEME = LIGHT_DASHBOARD_THEME
 
 
 class EventsWidget(ttk.LabelFrame):
@@ -12,15 +16,20 @@ class EventsWidget(ttk.LabelFrame):
         super().__init__(
             parent,
             text="📅 NAJBLIŻSZE WYDARZENIA",
-            padding=10,
+            padding=THEME.spacing.panel,
         )
+
+        self.theme = THEME
+        self.fonts = self.theme.fonts
+        self.spacing = self.theme.spacing
+        self.layout = self.theme.layout
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
 
         self.scrollable = ScrollableFrame(
             self,
-            canvas_height=210,
+            canvas_height=self.layout.purchase_canvas_height - 90,
         )
         self.scrollable.grid(
             row=0,
@@ -54,8 +63,8 @@ class EventsWidget(ttk.LabelFrame):
                 row=0,
                 column=0,
                 sticky="ew",
-                padx=8,
-                pady=8,
+                padx=self.spacing.card_x,
+                pady=self.spacing.card_y,
             )
             return
 
@@ -76,7 +85,10 @@ class EventsWidget(ttk.LabelFrame):
 
             event_frame = ttk.Frame(
                 self.events_frame,
-                padding=(8, 7),
+                padding=(
+                    self.spacing.card_x,
+                    self.spacing.card_y,
+                ),
             )
             event_frame.grid(
                 row=row_number,
@@ -93,7 +105,7 @@ class EventsWidget(ttk.LabelFrame):
             ttk.Label(
                 event_frame,
                 text=header,
-                font=("Segoe UI", 10, "bold"),
+                font=self.fonts.section_title,
                 anchor="w",
             ).grid(
                 row=0,
@@ -112,13 +124,13 @@ class EventsWidget(ttk.LabelFrame):
             ttk.Label(
                 event_frame,
                 text=f"{company_text}{event.event_type}",
-                font=("Segoe UI", 9),
+                font=self.fonts.body,
                 anchor="w",
             ).grid(
                 row=1,
                 column=0,
                 sticky="ew",
-                pady=(3, 0),
+                pady=(self.spacing.badge_y, 0),
             )
 
             if row_number < len(events) - 1:
