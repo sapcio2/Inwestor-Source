@@ -20,11 +20,8 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.theme = THEME
         self.fonts = self.theme.fonts
-        self.spacing = self.theme.spacing
-        self.layout = self.theme.layout
         self.palette = self.theme.palette
         self.status_colors = self.theme.status
-        self.cards = self.theme.cards
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
