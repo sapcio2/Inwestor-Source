@@ -28,6 +28,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.fonts = self.theme.fonts
         self.spacing = self.theme.spacing
         self.layout = self.theme.layout
+        self.cards = self.theme.cards
 
         self.columnconfigure(0, weight=1)
 
@@ -180,18 +181,18 @@ class CentralDecisionPanel(ttk.LabelFrame):
         card_definitions = [
             {
                 "caption": "🔴  KRYTYCZNE",
-                "foreground": "#B71C1C",
-                "background": "#FFEBEE",
+                "foreground": self.cards.critical_fg,
+                "background": self.cards.critical_bg,
             },
             {
                 "caption": "🟠  WAŻNE",
-                "foreground": "#A65A00",
-                "background": "#FFF3E0",
+                "foreground": self.cards.important_fg,
+                "background": self.cards.important_bg,
             },
             {
                 "caption": "🟡  DO WYKONANIA",
-                "foreground": "#806000",
-                "background": "#FFFDE7",
+                "foreground": self.cards.action_fg,
+                "background": self.cards.action_bg,
             },
         ]
 
@@ -250,8 +251,8 @@ class CentralDecisionPanel(ttk.LabelFrame):
             padx=self.spacing.panel,
             pady=self.spacing.card_y - 1,
             borderwidth=0,
-            foreground="#263238",
-            background="#ECEFF1",
+            foreground=self.cards.assistant_fg,
+            background=self.cards.assistant_bg,
         )
         self.assistant_label.grid(
             row=9,
