@@ -28,7 +28,6 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.fonts = self.theme.fonts
         self.spacing = self.theme.spacing
         self.layout = self.theme.layout
-        self.palette = self.theme.palette
         self.status_colors = self.theme.status
         self.cards = self.theme.cards
 
