@@ -42,6 +42,8 @@ class PortfolioWidget(ttk.LabelFrame):
         self.value_desc = ttk.Label(
             self.summary_frame,
             text="Wycena otwartych pozycji w bazie",
+            font=self.fonts.body,
+            foreground=self.palette.neutral_fg,
             anchor="w",
         )
 
@@ -226,48 +228,49 @@ class PortfolioWidget(ttk.LabelFrame):
             row=3,
             column=0,
             sticky="w",
-            pady=(0, 10),
+            pady=(0, 8),
         )
 
         self.positions_var.grid(
             row=3,
             column=1,
             sticky="e",
-            pady=(0, 10),
+            pady=(0, 8),
         )
 
         self.profit_label.grid(
             row=4,
             column=0,
             sticky="w",
-            pady=(0, 10),
+            pady=(0, 8),
         )
 
         self.profit_var.grid(
             row=4,
             column=1,
             sticky="e",
-            pady=(0, 10),
+            pady=(0, 8),
         )
 
         self.cash_label.grid(
             row=5,
             column=0,
             sticky="w",
-            pady=(0, 14),
+            pady=(0, 8),
         )
 
         self.cash_var.grid(
             row=5,
             column=1,
             sticky="e",
-            pady=(0, 14),
+            pady=(0, 8),
         )
 
         self.warning_var.grid(
             row=1,
             column=0,
             sticky="ew",
+            pady=(6, 0),
         )
 
         self.ranking_container.grid(
