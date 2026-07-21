@@ -68,14 +68,11 @@ class PortfolioWidget(ttk.LabelFrame):
             self,
             text="⚠ Dane wymagają uzgodnienia z XTB",
             font=self.fonts.body,
-            foreground="#8A6D1D",
+            foreground=self.status_colors.attention_fg,
             anchor="w",
         )
 
-        canvas_background = (
-            ttk.Style().lookup("TFrame", "background")
-            or "#F0F0F0"
-        )
+        canvas_background = self.palette.surface
 
         self.ranking_container = ttk.Frame(self)
         self.ranking_container.columnconfigure(0, weight=1)
@@ -528,10 +525,10 @@ class PortfolioWidget(ttk.LabelFrame):
 
         if profit >= 0:
             icon = "🟢"
-            color = "#0A8F3D"
+            color = self.status_colors.ok_fg
         else:
             icon = "🔴"
-            color = "#C62828"
+            color = self.status_colors.critical_fg
 
         self.profit_var.config(
             text=f"{icon} Wynik w bazie: {format_pln(profit)}",
@@ -543,7 +540,7 @@ class PortfolioWidget(ttk.LabelFrame):
                 f"💵 Gotówka dostępna: "
                 f"{format_pln(summary.available_cash)}"
             ),
-            foreground="#1565C0",
+            foreground=self.status_colors.info_fg,
         )
 
         self._refresh_ranking()
