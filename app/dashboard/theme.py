@@ -32,7 +32,7 @@ FontDefinition = tuple[str, int] | tuple[str, int, str]
 class DashboardFonts:
     """Typografia używana przez widgety Dashboardu."""
 
-    family: str = "DejaVu Sans"
+    family: str = "Segoe UI"
 
     screen_title_size: int = 20
     panel_title_size: int = 10

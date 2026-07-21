@@ -5,7 +5,7 @@ Purchase Widget
 Widget prezentujący propozycje wykorzystania dostępnej gotówki
 na Dashboardzie Inwestora 4.0.
 
-RC1.16.0a v2 — Dashboard UX:
+RC1.16.0b.2 — integracja z Dashboard Theme Engine:
 - całkowicie przebudowany układ kart zakupowych,
 - sekcje układane automatycznie jedna pod drugą,
 - brak ręcznego współdzielenia numerów wierszy,
@@ -14,7 +14,8 @@ RC1.16.0a v2 — Dashboard UX:
 - równomiernie rozmieszczone wskaźniki,
 - pełnoszeroki blok parametrów zlecenia,
 - osobne sekcje uzasadnienia i ostrzeżenia,
-- zachowanie logiki PurchaseService bez zmian.
+- zachowanie logiki PurchaseService bez zmian,
+- kolory, fonty, odstępy i wymiary pobierane ze wspólnego motywu.
 """
 
 from __future__ import annotations
@@ -24,41 +25,27 @@ from tkinter import ttk
 from typing import Any
 
 from app.core.services.purchase_service import purchase_service
+from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
 
 class PurchaseWidget(ttk.LabelFrame):
     """Prezentuje przewijany plan proponowanych zakupów."""
 
-    MAX_VISIBLE_ROWS = 10
-
-    COLOR_GREEN_BG = "#DFF3E6"
-    COLOR_GREEN_FG = "#0A6B2D"
-
-    COLOR_YELLOW_BG = "#FFF1CC"
-    COLOR_YELLOW_FG = "#8A5200"
-
-    COLOR_RED_BG = "#FDE2E2"
-    COLOR_RED_FG = "#B42318"
-
-    COLOR_BLUE_BG = "#DCEBFA"
-    COLOR_BLUE_FG = "#0F5C9D"
-
-    COLOR_GRAY_BG = "#ECEFF2"
-    COLOR_GRAY_FG = "#44505C"
-
-    COLOR_CARD_BG = "#F7F8FA"
-    COLOR_ORDER_BG = "#F1F3F5"
-    COLOR_ORDER_FG = "#263238"
-
-    COLOR_SEPARATOR = "#C8CDD2"
-    COLOR_TEXT_MUTED = "#52606D"
+    THEME = LIGHT_DASHBOARD_THEME
+    MAX_VISIBLE_ROWS = THEME.layout.max_purchase_rows
 
     def __init__(self, parent: Any) -> None:
+        self.theme = self.THEME
+        self.palette = self.theme.palette
+        self.fonts = self.theme.fonts
+        self.spacing = self.theme.spacing
+        self.layout = self.theme.layout
+
         super().__init__(
             parent,
             text="CENTRUM ZAKUPÓW 2.0",
-            padding=10,
+            padding=self.spacing.panel,
         )
 
         self.columnconfigure(0, weight=1)
@@ -67,7 +54,7 @@ class PurchaseWidget(ttk.LabelFrame):
         self.cash_label = ttk.Label(
             self,
             text="Dostępna gotówka: --",
-            font=("Segoe UI", 10, "bold"),
+            font=self.fonts.section_title,
             anchor="w",
             justify="left",
         )
@@ -80,7 +67,7 @@ class PurchaseWidget(ttk.LabelFrame):
         self.portfolio_label = ttk.Label(
             self,
             text="Ocena portfela: --",
-            font=("Segoe UI", 8),
+            font=self.fonts.small,
             anchor="w",
             justify="left",
         )
@@ -93,7 +80,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         self.scrollable_frame = ScrollableFrame(
             self,
-            canvas_height=300,
+            canvas_height=self.layout.purchase_canvas_height,
         )
         self.scrollable_frame.grid(
             row=2,
@@ -267,7 +254,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         card = tk.Frame(
             self.content_frame,
-            background=self.COLOR_CARD_BG,
+            background=self.palette.card_bg,
             padx=8,
             pady=8,
             borderwidth=0,
@@ -348,7 +335,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         header = tk.Frame(
             parent,
-            background=self.COLOR_CARD_BG,
+            background=self.palette.card_bg,
         )
         header.pack(
             fill="x",
@@ -361,9 +348,9 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             header,
             text=ticker,
-            font=("Segoe UI", 15, "bold"),
-            background=self.COLOR_CARD_BG,
-            foreground=self.COLOR_ORDER_FG,
+            font=self.fonts.ticker,
+            background=self.palette.card_bg,
+            foreground=self.palette.order_fg,
             anchor="w",
             justify="left",
         ).grid(
@@ -379,7 +366,7 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             header,
             text=f" PRIORYTET {priority} ",
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             background=badge_bg,
             foreground=badge_fg,
             padx=4,
@@ -396,9 +383,9 @@ class PurchaseWidget(ttk.LabelFrame):
             tk.Label(
                 header,
                 text=name,
-                font=("Segoe UI", 8),
-                background=self.COLOR_CARD_BG,
-                foreground=self.COLOR_TEXT_MUTED,
+                font=self.fonts.small,
+                background=self.palette.card_bg,
+                foreground=self.palette.muted,
                 anchor="w",
                 justify="left",
             ).grid(
@@ -425,7 +412,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         recommendation_row = tk.Frame(
             parent,
-            background=self.COLOR_CARD_BG,
+            background=self.palette.card_bg,
         )
         recommendation_row.pack(
             fill="x",
@@ -435,7 +422,7 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             recommendation_row,
             text=f" AI: {recommendation} ",
-            font=("Segoe UI", 9, "bold"),
+            font=self.fonts.body_bold,
             background=recommendation_bg,
             foreground=recommendation_fg,
             padx=6,
@@ -460,7 +447,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         metrics = tk.Frame(
             parent,
-            background=self.COLOR_CARD_BG,
+            background=self.palette.card_bg,
         )
         metrics.pack(
             fill="x",
@@ -522,8 +509,8 @@ class PurchaseWidget(ttk.LabelFrame):
 
         tk.Frame(
             parent,
-            background=self.COLOR_SEPARATOR,
-            height=1,
+            background=self.palette.separator,
+            height=self.layout.separator_height,
         ).pack(
             fill="x",
             pady=(1, 6),
@@ -542,7 +529,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         order = tk.Frame(
             parent,
-            background=self.COLOR_ORDER_BG,
+            background=self.palette.order_bg,
             padx=8,
             pady=6,
             borderwidth=0,
@@ -558,9 +545,9 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             order,
             text=action,
-            font=("Segoe UI", 9, "bold"),
-            background=self.COLOR_ORDER_BG,
-            foreground=self.COLOR_ORDER_FG,
+            font=self.fonts.body_bold,
+            background=self.palette.order_bg,
+            foreground=self.palette.order_fg,
             anchor="w",
             justify="left",
         ).grid(
@@ -572,9 +559,9 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             order,
             text=signal,
-            font=("Segoe UI", 8),
-            background=self.COLOR_ORDER_BG,
-            foreground=self.COLOR_TEXT_MUTED,
+            font=self.fonts.small,
+            background=self.palette.order_bg,
+            foreground=self.palette.muted,
             anchor="e",
             justify="right",
         ).grid(
@@ -590,9 +577,9 @@ class PurchaseWidget(ttk.LabelFrame):
                 f"{quantity} akcji  •  "
                 f"{amount:,.2f} PLN"
             ),
-            font=("Segoe UI", 10, "bold"),
-            background=self.COLOR_ORDER_BG,
-            foreground=self.COLOR_ORDER_FG,
+            font=self.fonts.metric_value,
+            background=self.palette.order_bg,
+            foreground=self.palette.order_fg,
             anchor="w",
             justify="left",
         ).grid(
@@ -616,12 +603,12 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             parent,
             text=f"✓ {text}",
-            font=("Segoe UI", 8),
+            font=self.fonts.small,
             background=reason_bg,
             foreground=reason_fg,
             anchor="w",
             justify="left",
-            wraplength=440,
+            wraplength=self.layout.purchase_text_wrap,
             padx=6,
             pady=4,
             borderwidth=0,
@@ -643,12 +630,12 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             parent,
             text=f"⚠ {text}",
-            font=("Segoe UI", 8),
+            font=self.fonts.small,
             background=warning_bg,
             foreground=warning_fg,
             anchor="w",
             justify="left",
-            wraplength=440,
+            wraplength=self.layout.purchase_text_wrap,
             padx=6,
             pady=4,
             borderwidth=0,
@@ -675,9 +662,9 @@ class PurchaseWidget(ttk.LabelFrame):
                 f"{projected_weight:.1f}%  •  "
                 f"Pozostanie: {running_cash:,.2f} PLN"
             ),
-            font=("Segoe UI", 8),
-            background=self.COLOR_CARD_BG,
-            foreground=self.COLOR_TEXT_MUTED,
+            font=self.fonts.small,
+            background=self.palette.card_bg,
+            foreground=self.palette.muted,
             anchor="w",
             justify="left",
         ).pack(
@@ -698,7 +685,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
         container = tk.Frame(
             parent,
-            background=self.COLOR_CARD_BG,
+            background=self.palette.card_bg,
         )
         container.grid(
             row=0,
@@ -713,7 +700,7 @@ class PurchaseWidget(ttk.LabelFrame):
         tk.Label(
             container,
             text=text,
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.metric,
             background=background,
             foreground=foreground,
             padx=5,
@@ -827,24 +814,24 @@ class PurchaseWidget(ttk.LabelFrame):
 
         styles = {
             "KUP TRANSZĘ": (
-                self.COLOR_GREEN_BG,
-                self.COLOR_GREEN_FG,
+                self.palette.positive_bg,
+                self.palette.positive_fg,
             ),
             "LIMIT / OBSERWUJ": (
-                self.COLOR_YELLOW_BG,
-                self.COLOR_YELLOW_FG,
+                self.palette.warning_bg,
+                self.palette.warning_fg,
             ),
             "CZEKAJ": (
-                self.COLOR_BLUE_BG,
-                self.COLOR_BLUE_FG,
+                self.palette.info_bg,
+                self.palette.info_fg,
             ),
         }
 
         return styles.get(
             action,
             (
-                self.COLOR_YELLOW_BG,
-                self.COLOR_YELLOW_FG,
+                self.palette.warning_bg,
+                self.palette.warning_fg,
             ),
         )
 
@@ -856,25 +843,25 @@ class PurchaseWidget(ttk.LabelFrame):
 
         if score is None:
             return (
-                self.COLOR_GRAY_BG,
-                self.COLOR_GRAY_FG,
+                self.palette.neutral_bg,
+                self.palette.neutral_fg,
             )
 
         if score >= 70:
             return (
-                self.COLOR_GREEN_BG,
-                self.COLOR_GREEN_FG,
+                self.palette.positive_bg,
+                self.palette.positive_fg,
             )
 
         if score >= 50:
             return (
-                self.COLOR_YELLOW_BG,
-                self.COLOR_YELLOW_FG,
+                self.palette.warning_bg,
+                self.palette.warning_fg,
             )
 
         return (
-            self.COLOR_RED_BG,
-            self.COLOR_RED_FG,
+            self.palette.negative_bg,
+            self.palette.negative_fg,
         )
 
     def _risk_colors(
@@ -885,28 +872,28 @@ class PurchaseWidget(ttk.LabelFrame):
 
         styles = {
             "LOW": (
-                self.COLOR_GREEN_BG,
-                self.COLOR_GREEN_FG,
+                self.palette.positive_bg,
+                self.palette.positive_fg,
             ),
             "MEDIUM": (
-                self.COLOR_YELLOW_BG,
-                self.COLOR_YELLOW_FG,
+                self.palette.warning_bg,
+                self.palette.warning_fg,
             ),
             "HIGH": (
-                self.COLOR_RED_BG,
-                self.COLOR_RED_FG,
+                self.palette.negative_bg,
+                self.palette.negative_fg,
             ),
             "UNKNOWN": (
-                self.COLOR_GRAY_BG,
-                self.COLOR_GRAY_FG,
+                self.palette.neutral_bg,
+                self.palette.neutral_fg,
             ),
         }
 
         return styles.get(
             risk,
             (
-                self.COLOR_GRAY_BG,
-                self.COLOR_GRAY_FG,
+                self.palette.neutral_bg,
+                self.palette.neutral_fg,
             ),
         )
 
@@ -918,8 +905,8 @@ class PurchaseWidget(ttk.LabelFrame):
 
         if recommendation == "DOKUP PRZY KOREKCIE":
             return (
-                self.COLOR_GREEN_BG,
-                self.COLOR_GREEN_FG,
+                self.palette.positive_bg,
+                self.palette.positive_fg,
             )
 
         if recommendation in {
@@ -927,8 +914,8 @@ class PurchaseWidget(ttk.LabelFrame):
             "WSTRZYMAJ SIĘ",
         }:
             return (
-                self.COLOR_YELLOW_BG,
-                self.COLOR_YELLOW_FG,
+                self.palette.warning_bg,
+                self.palette.warning_fg,
             )
 
         if recommendation in {
@@ -936,29 +923,29 @@ class PurchaseWidget(ttk.LabelFrame):
             "ROZWAŻ REDUKCJĘ",
         }:
             return (
-                self.COLOR_RED_BG,
-                self.COLOR_RED_FG,
+                self.palette.negative_bg,
+                self.palette.negative_fg,
             )
 
         return (
-            self.COLOR_GRAY_BG,
-            self.COLOR_GRAY_FG,
+            self.palette.neutral_bg,
+            self.palette.neutral_fg,
         )
 
     def _reason_colors(self) -> tuple[str, str]:
         """Zwraca kolory pozytywnego uzasadnienia."""
 
         return (
-            self.COLOR_GREEN_BG,
-            self.COLOR_GREEN_FG,
+            self.palette.positive_bg,
+            self.palette.positive_fg,
         )
 
     def _warning_colors(self) -> tuple[str, str]:
         """Zwraca kolory ostrzeżenia."""
 
         return (
-            self.COLOR_RED_BG,
-            self.COLOR_RED_FG,
+            self.palette.negative_bg,
+            self.palette.negative_fg,
         )
 
 
