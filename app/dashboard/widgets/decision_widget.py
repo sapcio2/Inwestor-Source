@@ -14,7 +14,11 @@ from app.core.services.decision_service import (
     DashboardDecision,
     decision_service,
 )
+from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
+
+
+THEME = LIGHT_DASHBOARD_THEME
 
 
 class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
@@ -29,8 +33,15 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
         super().__init__(
             parent,
             text="🎯 DECYZJE DNIA",
-            padding=10,
+            padding=THEME.spacing.panel,
         )
+
+        self.theme = THEME
+        self.fonts = self.theme.fonts
+        self.spacing = self.theme.spacing
+        self.layout = self.theme.layout
+        self.status_colors = self.theme.status
+        self.badges = self.theme.badges
 
         self._init_background_tasks()
 
@@ -91,7 +102,10 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
         for row_number, decision in enumerate(decisions):
             item_frame = ttk.Frame(
                 self.content_frame,
-                padding=(4, 6),
+                padding=(
+                    self.spacing.compact,
+                    self.spacing.block,
+                ),
             )
             item_frame.grid(
                 row=row_number * 2,
@@ -107,18 +121,18 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
             badge_label = tk.Label(
                 item_frame,
                 text=f" {decision.action} ",
-                font=("Segoe UI", 9, "bold"),
+                font=self.fonts.body_bold,
                 background=badge_bg,
                 foreground=badge_fg,
-                padx=3,
-                pady=1,
+                padx=self.spacing.badge_x,
+                pady=self.spacing.tiny,
                 borderwidth=0,
             )
             badge_label.grid(
                 row=0,
                 column=0,
                 sticky="w",
-                pady=(0, 4),
+                pady=self.spacing.compact_bottom,
             )
 
             company_text = decision.ticker
@@ -135,19 +149,19 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
             ttk.Label(
                 item_frame,
                 text=company_text,
-                font=("Segoe UI", 10, "bold"),
+                font=self.fonts.section_title,
                 anchor="w",
             ).grid(
                 row=1,
                 column=0,
                 sticky="ew",
-                pady=(3, 0),
+                pady=(self.spacing.badge_y, 0),
             )
 
             reason_label = ttk.Label(
                 item_frame,
                 text=decision.reason,
-                font=("Segoe UI", 9),
+                font=self.fonts.body,
                 anchor="w",
                 justify="left",
             )
@@ -155,7 +169,7 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
                 row=2,
                 column=0,
                 sticky="ew",
-                pady=(2, 0),
+                pady=(self.spacing.tiny, 0),
             )
 
             ttk.Label(
@@ -164,13 +178,13 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
                     f"Ocena: {decision.score}  •  "
                     f"Pewność: {decision.confidence}%"
                 ),
-                font=("Segoe UI", 8),
+                font=self.fonts.small,
                 anchor="w",
             ).grid(
                 row=3,
                 column=0,
                 sticky="ew",
-                pady=(2, 0),
+                pady=(self.spacing.tiny, 0),
             )
 
             item_frame.bind(
@@ -178,7 +192,7 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
                 lambda event, label=reason_label: (
                     label.configure(
                         wraplength=max(
-                            event.width - 12,
+                            event.width - self.spacing.section,
                             160,
                         )
                     )
@@ -193,7 +207,7 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
                     row=row_number * 2 + 1,
                     column=0,
                     sticky="ew",
-                    pady=2,
+                    pady=self.spacing.tiny,
                 )
 
         self._refresh_layout()
@@ -225,8 +239,8 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
             row=0,
             column=0,
             sticky="ew",
-            padx=4,
-            pady=4,
+            padx=self.spacing.compact,
+            pady=self.spacing.compact,
         )
 
     def _clear_content(self) -> None:
@@ -249,30 +263,32 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
         self.destroy_background_tasks()
         super().destroy()
 
-    @staticmethod
-    def _action_style(action: str) -> tuple[str, str]:
+    def _action_style(
+        self,
+        action: str,
+    ) -> tuple[str, str]:
         """Zwraca ikonę i kolor właściwy dla decyzji."""
 
         styles = {
             "DOKUPUJ ZGODNIE Z PLANEM": (
                 "🟢",
-                "#0A8F3D",
+                self.status_colors.ok_fg,
             ),
             "TRZYMAJ": (
                 "✓",
-                "#0A8F3D",
+                self.status_colors.ok_fg,
             ),
             "OBSERWUJ": (
                 "🟡",
-                "#B26A00",
+                self.status_colors.attention_fg,
             ),
             "NIE ZWIĘKSZAJ": (
                 "🔴",
-                "#C62828",
+                self.status_colors.critical_fg,
             ),
             "ROZWAŻ CZĘŚCIOWĄ REDUKCJĘ": (
                 "🔴",
-                "#C62828",
+                self.status_colors.critical_fg,
             ),
         }
 
@@ -280,41 +296,43 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
             action,
             (
                 "ℹ",
-                "#1565C0",
+                self.status_colors.info_fg,
             ),
         )
 
-    @staticmethod
-    def _badge_style(action: str) -> tuple[str, str]:
+    def _badge_style(
+        self,
+        action: str,
+    ) -> tuple[str, str]:
         """Zwraca kolory tła i tekstu etykiety decyzji."""
 
         styles = {
             "DOKUPUJ ZGODNIE Z PLANEM": (
-                "#DFF3E6",
-                "#0A6B2D",
+                self.badges.positive_bg,
+                self.badges.positive_fg,
             ),
             "TRZYMAJ": (
-                "#DFF3E6",
-                "#0A6B2D",
+                self.badges.positive_bg,
+                self.badges.positive_fg,
             ),
             "OBSERWUJ": (
-                "#FFF1CC",
-                "#8A5200",
+                self.badges.warning_bg,
+                self.badges.warning_fg,
             ),
             "NIE ZWIĘKSZAJ": (
-                "#F9DDDD",
-                "#A61F1F",
+                self.badges.negative_bg,
+                self.badges.negative_fg,
             ),
             "ROZWAŻ CZĘŚCIOWĄ REDUKCJĘ": (
-                "#F9DDDD",
-                "#A61F1F",
+                self.badges.negative_bg,
+                self.badges.negative_fg,
             ),
         }
 
         return styles.get(
             action,
             (
-                "#DCEBFA",
-                "#0F5C9D",
+                self.badges.info_bg,
+                self.badges.info_fg,
             ),
         )
