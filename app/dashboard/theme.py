@@ -37,6 +37,7 @@ class DashboardFonts:
 
     screen_title_size: int = 20
     panel_title_size: int = 10
+    decision_title_size: int = 12
     ticker_size: int = 15
     section_title_size: int = 10
     body_size: int = 9
@@ -57,6 +58,16 @@ class DashboardFonts:
         return (
             self.family,
             self.panel_title_size,
+            "bold",
+        )
+
+    @property
+    def decision_title(self) -> FontDefinition:
+        """Wyróżniony nagłówek głównego panelu decyzyjnego."""
+
+        return (
+            self.family,
+            self.decision_title_size,
             "bold",
         )
 

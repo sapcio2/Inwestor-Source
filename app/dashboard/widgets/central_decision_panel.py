@@ -2,9 +2,13 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
 )
+
+
+THEME = LIGHT_DASHBOARD_THEME
 
 
 class CentralDecisionPanel(ttk.LabelFrame):
@@ -14,8 +18,16 @@ class CentralDecisionPanel(ttk.LabelFrame):
         super().__init__(
             parent,
             text="🤖 CENTRAL DECISION PANEL",
-            padding=(18, 12),
+            padding=(
+                THEME.spacing.page + THEME.spacing.tiny,
+                THEME.spacing.section,
+            ),
         )
+
+        self.theme = THEME
+        self.fonts = self.theme.fonts
+        self.spacing = self.theme.spacing
+        self.layout = self.theme.layout
 
         self.columnconfigure(0, weight=1)
 
@@ -29,7 +41,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         self.title_label = ttk.Label(
             self.header_frame,
-            font=("Segoe UI", 12, "bold"),
+            font=self.fonts.decision_title,
             anchor="w",
         )
         self.title_label.grid(
@@ -40,7 +52,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         self.score_label = ttk.Label(
             self.header_frame,
-            font=("Segoe UI", 12, "bold"),
+            font=self.fonts.decision_title,
             anchor="e",
         )
         self.score_label.grid(
@@ -65,14 +77,14 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         self.score_status_label = ttk.Label(
             self,
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             anchor="e",
         )
         self.score_status_label.grid(
             row=2,
             column=0,
             sticky="ew",
-            pady=(3, 0),
+            pady=(self.spacing.badge_y, 0),
         )
 
         self.focus_frame = ttk.Frame(self)
@@ -80,14 +92,14 @@ class CentralDecisionPanel(ttk.LabelFrame):
             row=3,
             column=0,
             sticky="ew",
-            pady=(8, 0),
+            pady=(self.spacing.card_y, 0),
         )
         self.focus_frame.columnconfigure(1, weight=1)
 
         self.focus_caption_label = ttk.Label(
             self.focus_frame,
             text="🎯 PRIORYTET DNIA",
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             anchor="w",
         )
         self.focus_caption_label.grid(
@@ -98,7 +110,7 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         self.focus_ticker_label = ttk.Label(
             self.focus_frame,
-            font=("Segoe UI", 10, "bold"),
+            font=self.fonts.section_title,
             anchor="e",
         )
         self.focus_ticker_label.grid(
@@ -111,23 +123,26 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.summary_caption = ttk.Label(
             self,
             text="🔴 GŁÓWNY PROBLEM",
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             anchor="w",
         )
         self.summary_caption.grid(
             row=4,
             column=0,
             sticky="ew",
-            pady=(8, 4),
+            pady=(
+                self.spacing.card_y,
+                self.spacing.compact,
+            ),
         )
 
         self.summary_label = tk.Label(
             self,
-            font=("Segoe UI", 10, "bold"),
+            font=self.fonts.section_title,
             anchor="w",
             justify="left",
-            padx=10,
-            pady=7,
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y - 1,
             borderwidth=0,
         )
         self.summary_label.grid(
@@ -139,14 +154,17 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.priorities_caption = ttk.Label(
             self,
             text="🎯 DZISIAJ DLA CIEBIE",
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             anchor="w",
         )
         self.priorities_caption.grid(
             row=6,
             column=0,
             sticky="ew",
-            pady=(10, 4),
+            pady=(
+                self.spacing.panel,
+                self.spacing.compact,
+            ),
         )
 
         self.priorities_frame = ttk.Frame(self)
@@ -180,11 +198,11 @@ class CentralDecisionPanel(ttk.LabelFrame):
         for row, card in enumerate(card_definitions):
             label = tk.Label(
                 self.priorities_frame,
-                font=("Segoe UI", 9, "bold"),
+                font=self.fonts.body_bold,
                 anchor="w",
                 justify="left",
-                padx=10,
-                pady=5,
+                padx=self.spacing.panel,
+                pady=self.spacing.compact + 1,
                 borderwidth=0,
                 foreground=card["foreground"],
                 background=card["background"],
@@ -193,7 +211,12 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 row=row,
                 column=0,
                 sticky="ew",
-                pady=(0, 4 if row < 2 else 0),
+                pady=(
+                    0,
+                    self.spacing.compact
+                    if row < 2
+                    else 0,
+                ),
             )
 
             self.priority_labels.append(
@@ -206,23 +229,26 @@ class CentralDecisionPanel(ttk.LabelFrame):
         self.assistant_caption = ttk.Label(
             self,
             text="🤖 KOMENTARZ ASYSTENTA",
-            font=("Segoe UI", 8, "bold"),
+            font=self.fonts.small_bold,
             anchor="w",
         )
         self.assistant_caption.grid(
             row=8,
             column=0,
             sticky="ew",
-            pady=(10, 4),
+            pady=(
+                self.spacing.panel,
+                self.spacing.compact,
+            ),
         )
 
         self.assistant_label = tk.Label(
             self,
-            font=("Segoe UI", 9),
+            font=self.fonts.body,
             anchor="w",
             justify="left",
-            padx=10,
-            pady=7,
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y - 1,
             borderwidth=0,
             foreground="#263238",
             background="#ECEFF1",
