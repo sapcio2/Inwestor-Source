@@ -5,14 +5,16 @@ Purchase Widget
 Widget prezentujący propozycje wykorzystania dostępnej gotówki
 na Dashboardzie Inwestora 4.0.
 
-RC1.15.3.3:
-- prezentacja danych Action Plannera,
-- prezentacja danych Portfolio Intelligence,
-- kolorowanie techniki i siły zakupu,
-- kolorowanie poziomu ryzyka,
-- wyróżnienie rekomendacji AI,
-- wyróżnienie powodów i ostrzeżeń,
-- przewijanie przez wspólny ScrollableFrame.
+RC1.16.0a v2 — Dashboard UX:
+- całkowicie przebudowany układ kart zakupowych,
+- sekcje układane automatycznie jedna pod drugą,
+- brak ręcznego współdzielenia numerów wierszy,
+- większy i czytelniejszy ticker,
+- rekomendacja AI bezpośrednio pod nazwą spółki,
+- równomiernie rozmieszczone wskaźniki,
+- pełnoszeroki blok parametrów zlecenia,
+- osobne sekcje uzasadnienia i ostrzeżenia,
+- zachowanie logiki PurchaseService bez zmian.
 """
 
 from __future__ import annotations
@@ -44,6 +46,13 @@ class PurchaseWidget(ttk.LabelFrame):
 
     COLOR_GRAY_BG = "#ECEFF2"
     COLOR_GRAY_FG = "#44505C"
+
+    COLOR_CARD_BG = "#F7F8FA"
+    COLOR_ORDER_BG = "#F1F3F5"
+    COLOR_ORDER_FG = "#263238"
+
+    COLOR_SEPARATOR = "#C8CDD2"
+    COLOR_TEXT_MUTED = "#52606D"
 
     def __init__(self, parent: Any) -> None:
         super().__init__(
@@ -92,13 +101,8 @@ class PurchaseWidget(ttk.LabelFrame):
             sticky="nsew",
         )
 
-        self.content_frame = (
-            self.scrollable_frame.content_frame
-        )
-        self.content_frame.columnconfigure(
-            0,
-            weight=1,
-        )
+        self.content_frame = self.scrollable_frame.content_frame
+        self.content_frame.columnconfigure(0, weight=1)
 
         self.refresh()
 
@@ -196,17 +200,6 @@ class PurchaseWidget(ttk.LabelFrame):
                 running_cash=running_cash,
             )
 
-            if row_number < len(visible_rows) - 1:
-                ttk.Separator(
-                    self.content_frame,
-                    orient="horizontal",
-                ).grid(
-                    row=row_number * 2 + 1,
-                    column=0,
-                    sticky="ew",
-                    pady=4,
-                )
-
         self.scrollable_frame.scroll_to_top()
         self.scrollable_frame.refresh_scrollregion()
 
@@ -227,7 +220,7 @@ class PurchaseWidget(ttk.LabelFrame):
         row: dict,
         running_cash: float,
     ) -> None:
-        """Buduje pojedynczą kartę propozycji zakupu."""
+        """Buduje kompletną kartę propozycji zakupu."""
 
         quantity = self._as_int(
             row.get("quantity")
@@ -242,7 +235,7 @@ class PurchaseWidget(ttk.LabelFrame):
         technical_score = self._optional_score(
             row.get("technical_score")
         )
-        buy_strength = self._as_int(
+        buy_strength = self._optional_score(
             row.get("buy_strength")
         )
 
@@ -272,96 +265,225 @@ class PurchaseWidget(ttk.LabelFrame):
             row.get("warnings")
         )
 
-        item_frame = ttk.Frame(
+        card = tk.Frame(
             self.content_frame,
-            padding=(4, 7),
+            background=self.COLOR_CARD_BG,
+            padx=8,
+            pady=8,
+            borderwidth=0,
+            highlightthickness=0,
         )
-        item_frame.grid(
-            row=row_number * 2,
+        card.grid(
+            row=row_number,
             column=0,
             sticky="ew",
+            padx=(0, 2),
+            pady=(0, 6),
         )
-        item_frame.columnconfigure(0, weight=1)
+
+        self._build_header(
+            parent=card,
+            row=row,
+            priority=row_number + 1,
+            action=action,
+        )
+
+        self._build_recommendation(
+            parent=card,
+            recommendation=recommendation,
+        )
+
+        self._build_metrics(
+            parent=card,
+            technical_score=technical_score,
+            buy_strength=buy_strength,
+            risk=risk,
+        )
+
+        self._build_separator(card)
+
+        self._build_order_block(
+            parent=card,
+            action=action,
+            signal=signal,
+            quantity=quantity,
+            amount=amount,
+        )
+
+        if reason:
+            self._build_reason(
+                parent=card,
+                text=reason,
+            )
+
+        if warning:
+            self._build_warning(
+                parent=card,
+                text=warning,
+            )
+
+        self._build_footer(
+            parent=card,
+            projected_weight=projected_weight,
+            running_cash=running_cash,
+        )
+
+    def _build_header(
+        self,
+        *,
+        parent: tk.Frame,
+        row: dict,
+        priority: int,
+        action: str,
+    ) -> None:
+        """Buduje nagłówek z tickerem, nazwą i priorytetem."""
+
+        ticker = str(
+            row.get("ticker", "")
+        ).strip() or "BRAK TICKERA"
+
+        name = str(
+            row.get("name", "")
+        ).strip()
+
+        header = tk.Frame(
+            parent,
+            background=self.COLOR_CARD_BG,
+        )
+        header.pack(
+            fill="x",
+            anchor="n",
+        )
+
+        header.columnconfigure(0, weight=1)
+        header.columnconfigure(1, weight=0)
+
+        tk.Label(
+            header,
+            text=ticker,
+            font=("Segoe UI", 15, "bold"),
+            background=self.COLOR_CARD_BG,
+            foreground=self.COLOR_ORDER_FG,
+            anchor="w",
+            justify="left",
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
+        )
 
         badge_bg, badge_fg = self._action_colors(
             action
         )
 
         tk.Label(
-            item_frame,
-            text=f" PRIORYTET {row_number + 1} ",
-            font=("Segoe UI", 9, "bold"),
+            header,
+            text=f" PRIORYTET {priority} ",
+            font=("Segoe UI", 8, "bold"),
             background=badge_bg,
             foreground=badge_fg,
-            padx=3,
-            pady=1,
+            padx=4,
+            pady=2,
             borderwidth=0,
         ).grid(
             row=0,
-            column=0,
-            sticky="w",
-            pady=(0, 4),
+            column=1,
+            sticky="e",
+            padx=(10, 2),
         )
 
-        ttk.Label(
-            item_frame,
-            text=self._company_text(row),
-            font=("Segoe UI", 10, "bold"),
-            anchor="w",
-            justify="left",
-        ).grid(
-            row=1,
-            column=0,
-            sticky="ew",
+        if name and name.upper() != ticker.upper():
+            tk.Label(
+                header,
+                text=name,
+                font=("Segoe UI", 8),
+                background=self.COLOR_CARD_BG,
+                foreground=self.COLOR_TEXT_MUTED,
+                anchor="w",
+                justify="left",
+            ).grid(
+                row=1,
+                column=0,
+                columnspan=2,
+                sticky="ew",
+                pady=(0, 4),
+            )
+
+    def _build_recommendation(
+        self,
+        *,
+        parent: tk.Frame,
+        recommendation: str,
+    ) -> None:
+        """Buduje główną rekomendację Portfolio Intelligence."""
+
+        recommendation_bg, recommendation_fg = (
+            self._recommendation_colors(
+                recommendation
+            )
         )
 
-        ttk.Label(
-            item_frame,
-            text=f"{action}  •  {signal}",
-            font=("Segoe UI", 9),
-            anchor="w",
-            justify="left",
-        ).grid(
-            row=2,
-            column=0,
-            sticky="ew",
-            pady=(2, 0),
+        recommendation_row = tk.Frame(
+            parent,
+            background=self.COLOR_CARD_BG,
+        )
+        recommendation_row.pack(
+            fill="x",
+            pady=(0, 6),
         )
 
-        ttk.Label(
-            item_frame,
-            text=(
-                f"Kup: {quantity} akcji  •  "
-                f"Koszt: {amount:,.2f} PLN"
-            ),
+        tk.Label(
+            recommendation_row,
+            text=f" AI: {recommendation} ",
             font=("Segoe UI", 9, "bold"),
+            background=recommendation_bg,
+            foreground=recommendation_fg,
+            padx=6,
+            pady=3,
+            borderwidth=0,
             anchor="w",
             justify="left",
-        ).grid(
-            row=3,
-            column=0,
-            sticky="ew",
-            pady=(5, 0),
+        ).pack(
+            side="left",
+            anchor="w",
         )
 
-        metrics_frame = ttk.Frame(item_frame)
-        metrics_frame.grid(
-            row=4,
-            column=0,
-            sticky="w",
-            pady=(5, 0),
+    def _build_metrics(
+        self,
+        *,
+        parent: tk.Frame,
+        technical_score: int | None,
+        buy_strength: int | None,
+        risk: str,
+    ) -> None:
+        """Buduje równomierny rząd trzech wskaźników."""
+
+        metrics = tk.Frame(
+            parent,
+            background=self.COLOR_CARD_BG,
         )
+        metrics.pack(
+            fill="x",
+            pady=(0, 6),
+        )
+
+        for column in range(3):
+            metrics.columnconfigure(
+                column,
+                weight=1,
+                uniform="purchase_metrics",
+            )
 
         technical_bg, technical_fg = (
             self._score_colors(technical_score)
         )
 
         self._build_metric_badge(
-            parent=metrics_frame,
+            parent=metrics,
             column=0,
             text=(
                 "TECHNIKA "
-                f"{self._score_text(technical_score)}"
+                f"{self._score_short_text(technical_score)}"
             ),
             background=technical_bg,
             foreground=technical_fg,
@@ -372,9 +494,12 @@ class PurchaseWidget(ttk.LabelFrame):
         )
 
         self._build_metric_badge(
-            parent=metrics_frame,
+            parent=metrics,
             column=1,
-            text=f"SIŁA {buy_strength}/100",
+            text=(
+                "SIŁA "
+                f"{self._score_short_text(buy_strength)}"
+            ),
             background=strength_bg,
             foreground=strength_fg,
         )
@@ -382,130 +507,222 @@ class PurchaseWidget(ttk.LabelFrame):
         risk_bg, risk_fg = self._risk_colors(risk)
 
         self._build_metric_badge(
-            parent=metrics_frame,
+            parent=metrics,
             column=2,
             text=f"RYZYKO {self._risk_text(risk)}",
             background=risk_bg,
             foreground=risk_fg,
         )
 
-        recommendation_bg, recommendation_fg = (
-            self._recommendation_colors(
-                recommendation
-            )
+    def _build_separator(
+        self,
+        parent: tk.Frame,
+    ) -> None:
+        """Buduje subtelną linię oddzielającą sekcje."""
+
+        tk.Frame(
+            parent,
+            background=self.COLOR_SEPARATOR,
+            height=1,
+        ).pack(
+            fill="x",
+            pady=(1, 6),
+        )
+
+    def _build_order_block(
+        self,
+        *,
+        parent: tk.Frame,
+        action: str,
+        signal: str,
+        quantity: int,
+        amount: float,
+    ) -> None:
+        """Buduje pełnoszeroki blok parametrów zlecenia."""
+
+        order = tk.Frame(
+            parent,
+            background=self.COLOR_ORDER_BG,
+            padx=8,
+            pady=6,
+            borderwidth=0,
+        )
+        order.pack(
+            fill="x",
+            pady=(0, 6),
+        )
+
+        order.columnconfigure(0, weight=1)
+        order.columnconfigure(1, weight=0)
+
+        tk.Label(
+            order,
+            text=action,
+            font=("Segoe UI", 9, "bold"),
+            background=self.COLOR_ORDER_BG,
+            foreground=self.COLOR_ORDER_FG,
+            anchor="w",
+            justify="left",
+        ).grid(
+            row=0,
+            column=0,
+            sticky="w",
         )
 
         tk.Label(
-            item_frame,
-            text=f" AI: {recommendation} ",
-            font=("Segoe UI", 9, "bold"),
-            background=recommendation_bg,
-            foreground=recommendation_fg,
-            padx=4,
-            pady=2,
-            borderwidth=0,
-            anchor="w",
-            justify="left",
+            order,
+            text=signal,
+            font=("Segoe UI", 8),
+            background=self.COLOR_ORDER_BG,
+            foreground=self.COLOR_TEXT_MUTED,
+            anchor="e",
+            justify="right",
         ).grid(
-            row=5,
-            column=0,
-            sticky="w",
-            pady=(6, 0),
+            row=0,
+            column=1,
+            sticky="e",
+            padx=(12, 0),
         )
 
-        details_row = 6
-
-        if reason:
-            reason_bg, reason_fg = self._reason_colors()
-
-            tk.Label(
-                item_frame,
-                text=f"✓ {reason}",
-                font=("Segoe UI", 8),
-                background=reason_bg,
-                foreground=reason_fg,
-                anchor="w",
-                justify="left",
-                wraplength=330,
-                padx=4,
-                pady=2,
-                borderwidth=0,
-            ).grid(
-                row=details_row,
-                column=0,
-                sticky="ew",
-                pady=(4, 0),
-            )
-            details_row += 1
-
-        if warning:
-            warning_bg, warning_fg = (
-                self._warning_colors()
-            )
-
-            tk.Label(
-                item_frame,
-                text=f"⚠ {warning}",
-                font=("Segoe UI", 8),
-                background=warning_bg,
-                foreground=warning_fg,
-                anchor="w",
-                justify="left",
-                wraplength=330,
-                padx=4,
-                pady=2,
-                borderwidth=0,
-            ).grid(
-                row=details_row,
-                column=0,
-                sticky="ew",
-                pady=(4, 0),
-            )
-            details_row += 1
-
-        ttk.Label(
-            item_frame,
+        tk.Label(
+            order,
             text=(
-                f"Udział po zakupie: "
-                f"{projected_weight:.1f}%\n"
-                f"Pozostanie do wykorzystania: "
-                f"{running_cash:,.2f} PLN"
+                f"{quantity} akcji  •  "
+                f"{amount:,.2f} PLN"
             ),
-            font=("Segoe UI", 8),
+            font=("Segoe UI", 10, "bold"),
+            background=self.COLOR_ORDER_BG,
+            foreground=self.COLOR_ORDER_FG,
             anchor="w",
             justify="left",
         ).grid(
-            row=details_row,
+            row=1,
             column=0,
-            sticky="ew",
-            pady=(5, 0),
+            columnspan=2,
+            sticky="w",
+            pady=(4, 0),
+        )
+
+    def _build_reason(
+        self,
+        *,
+        parent: tk.Frame,
+        text: str,
+    ) -> None:
+        """Buduje pozytywne uzasadnienie."""
+
+        reason_bg, reason_fg = self._reason_colors()
+
+        tk.Label(
+            parent,
+            text=f"✓ {text}",
+            font=("Segoe UI", 8),
+            background=reason_bg,
+            foreground=reason_fg,
+            anchor="w",
+            justify="left",
+            wraplength=440,
+            padx=6,
+            pady=4,
+            borderwidth=0,
+        ).pack(
+            fill="x",
+            pady=(0, 5),
+        )
+
+    def _build_warning(
+        self,
+        *,
+        parent: tk.Frame,
+        text: str,
+    ) -> None:
+        """Buduje wyróżnione ostrzeżenie."""
+
+        warning_bg, warning_fg = self._warning_colors()
+
+        tk.Label(
+            parent,
+            text=f"⚠ {text}",
+            font=("Segoe UI", 8),
+            background=warning_bg,
+            foreground=warning_fg,
+            anchor="w",
+            justify="left",
+            wraplength=440,
+            padx=6,
+            pady=4,
+            borderwidth=0,
+        ).pack(
+            fill="x",
+            pady=(0, 5),
+        )
+
+    def _build_footer(
+        self,
+        *,
+        parent: tk.Frame,
+        projected_weight: float,
+        running_cash: float,
+    ) -> None:
+        """Buduje stopkę karty."""
+
+        self._build_separator(parent)
+
+        tk.Label(
+            parent,
+            text=(
+                f"Udział po zakupie: "
+                f"{projected_weight:.1f}%  •  "
+                f"Pozostanie: {running_cash:,.2f} PLN"
+            ),
+            font=("Segoe UI", 8),
+            background=self.COLOR_CARD_BG,
+            foreground=self.COLOR_TEXT_MUTED,
+            anchor="w",
+            justify="left",
+        ).pack(
+            fill="x",
+            pady=(0, 1),
         )
 
     def _build_metric_badge(
         self,
         *,
-        parent: ttk.Frame,
+        parent: tk.Frame,
         column: int,
         text: str,
         background: str,
         foreground: str,
     ) -> None:
-        """Buduje małą kolorową etykietę wskaźnika."""
+        """Buduje kolorową etykietę wskaźnika."""
+
+        container = tk.Frame(
+            parent,
+            background=self.COLOR_CARD_BG,
+        )
+        container.grid(
+            row=0,
+            column=column,
+            sticky="ew",
+            padx=(
+                0 if column == 0 else 3,
+                0 if column == 2 else 3,
+            ),
+        )
 
         tk.Label(
-            parent,
-            text=f" {text} ",
+            container,
+            text=text,
             font=("Segoe UI", 8, "bold"),
             background=background,
             foreground=foreground,
-            padx=2,
-            pady=1,
+            padx=5,
+            pady=2,
             borderwidth=0,
-        ).grid(
-            row=0,
-            column=column,
-            sticky="w",
-            padx=(0, 4),
+            anchor="center",
+            justify="center",
+        ).pack(
+            fill="x",
         )
 
     def _show_empty_state(self) -> None:
@@ -531,23 +748,6 @@ class PurchaseWidget(ttk.LabelFrame):
         self.scrollable_frame.refresh_scrollregion()
 
     @staticmethod
-    def _company_text(row: dict) -> str:
-        """Buduje nazwę spółki prezentowaną w karcie."""
-
-        ticker = str(
-            row.get("ticker", "")
-        ).strip()
-
-        name = str(
-            row.get("name", "")
-        ).strip()
-
-        if name and name.upper() != ticker.upper():
-            return f"{ticker} — {name}"
-
-        return ticker or "BRAK TICKERA"
-
-    @staticmethod
     def _first_text(value: Any) -> str:
         """Zwraca pierwszy niepusty tekst z listy."""
 
@@ -564,7 +764,7 @@ class PurchaseWidget(ttk.LabelFrame):
 
     @staticmethod
     def _optional_score(value: Any) -> int | None:
-        """Zwraca wynik 0-100 albo None przy braku danych."""
+        """Zwraca wynik 0–100 albo None przy braku danych."""
 
         if value is None:
             return None
@@ -577,13 +777,13 @@ class PurchaseWidget(ttk.LabelFrame):
         return max(0, min(score, 100))
 
     @staticmethod
-    def _score_text(value: int | None) -> str:
-        """Formatuje wynik techniczny."""
+    def _score_short_text(value: int | None) -> str:
+        """Formatuje skrócony wynik wskaźnika."""
 
         if value is None:
             return "BRAK"
 
-        return f"{value}/100"
+        return str(value)
 
     @staticmethod
     def _risk_text(risk: str) -> str:
@@ -643,8 +843,8 @@ class PurchaseWidget(ttk.LabelFrame):
         return styles.get(
             action,
             (
-                self.COLOR_BLUE_BG,
-                self.COLOR_BLUE_FG,
+                self.COLOR_YELLOW_BG,
+                self.COLOR_YELLOW_FG,
             ),
         )
 
@@ -652,7 +852,7 @@ class PurchaseWidget(ttk.LabelFrame):
         self,
         score: int | None,
     ) -> tuple[str, str]:
-        """Zwraca kolory wyniku technicznego lub siły zakupu."""
+        """Zwraca kolory techniki lub siły zakupu."""
 
         if score is None:
             return (
