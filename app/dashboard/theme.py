@@ -9,7 +9,8 @@ RC1.16.0b.1:
 - wspólne odstępy i wymiary,
 - semantyczna paleta kolorów,
 - obsługa jasnego i ciemnego motywu,
-- brak zależności od logiki biznesowej widgetów.
+- brak zależności od logiki biznesowej widgetów,
+- wspólne style statusów, badge i kart informacyjnych.
 
 Kolory bazowe są pobierane z app.ui.theme.
 Widgety Dashboardu nie powinny definiować własnych kopii
@@ -208,6 +209,63 @@ class DashboardPalette:
 
 
 @dataclass(frozen=True)
+class DashboardStatusColors:
+    """Kolory semantycznych stanów prezentowanych na Dashboardzie."""
+
+    ok_fg: str
+    ok_bg: str
+
+    attention_fg: str
+    attention_bg: str
+
+    critical_fg: str
+    critical_bg: str
+
+    info_fg: str
+    info_bg: str
+
+
+@dataclass(frozen=True)
+class DashboardBadges:
+    """Kolory wspólnych etykiet i badge Dashboardu."""
+
+    positive_bg: str
+    positive_fg: str
+
+    warning_bg: str
+    warning_fg: str
+
+    negative_bg: str
+    negative_fg: str
+
+    info_bg: str
+    info_fg: str
+
+    neutral_bg: str
+    neutral_fg: str
+
+
+@dataclass(frozen=True)
+class DashboardCards:
+    """Kolory wspólnych kart informacyjnych Dashboardu."""
+
+    critical_bg: str
+    critical_fg: str
+
+    important_bg: str
+    important_fg: str
+
+    action_bg: str
+    action_fg: str
+
+    assistant_bg: str
+    assistant_fg: str
+
+    score_track_bg: str
+    separator: str
+
+
+@dataclass(frozen=True)
 class DashboardTheme:
     """Kompletny zestaw parametrów wyglądu Dashboardu."""
 
@@ -216,6 +274,9 @@ class DashboardTheme:
     fonts: DashboardFonts
     spacing: DashboardSpacing
     layout: DashboardLayout
+    status: DashboardStatusColors
+    badges: DashboardBadges
+    cards: DashboardCards
 
 
 def _base_colors(
@@ -288,6 +349,61 @@ def _build_dark_palette(
     )
 
 
+def _build_status_colors(
+    palette: DashboardPalette,
+) -> DashboardStatusColors:
+    """Buduje semantyczne kolory stanów Dashboardu."""
+
+    return DashboardStatusColors(
+        ok_fg=palette.positive_fg,
+        ok_bg=palette.positive_bg,
+        attention_fg=palette.warning_fg,
+        attention_bg=palette.warning_bg,
+        critical_fg=palette.negative_fg,
+        critical_bg=palette.negative_bg,
+        info_fg=palette.info_fg,
+        info_bg=palette.info_bg,
+    )
+
+
+def _build_badges(
+    palette: DashboardPalette,
+) -> DashboardBadges:
+    """Buduje wspólną paletę badge Dashboardu."""
+
+    return DashboardBadges(
+        positive_bg=palette.positive_bg,
+        positive_fg=palette.positive_fg,
+        warning_bg=palette.warning_bg,
+        warning_fg=palette.warning_fg,
+        negative_bg=palette.negative_bg,
+        negative_fg=palette.negative_fg,
+        info_bg=palette.info_bg,
+        info_fg=palette.info_fg,
+        neutral_bg=palette.neutral_bg,
+        neutral_fg=palette.neutral_fg,
+    )
+
+
+def _build_cards(
+    palette: DashboardPalette,
+) -> DashboardCards:
+    """Buduje wspólne style kart informacyjnych."""
+
+    return DashboardCards(
+        critical_bg=palette.negative_bg,
+        critical_fg=palette.negative_fg,
+        important_bg=palette.warning_bg,
+        important_fg=palette.warning_fg,
+        action_bg=palette.info_bg,
+        action_fg=palette.info_fg,
+        assistant_bg=palette.surface_alt,
+        assistant_fg=palette.text,
+        score_track_bg=palette.neutral_bg,
+        separator=palette.separator,
+    )
+
+
 def get_dashboard_theme(
     mode: str = "light",
 ) -> DashboardTheme:
@@ -315,6 +431,9 @@ def get_dashboard_theme(
         fonts=DashboardFonts(),
         spacing=DashboardSpacing(),
         layout=DashboardLayout(),
+        status=_build_status_colors(palette),
+        badges=_build_badges(palette),
+        cards=_build_cards(palette),
     )
 
 
