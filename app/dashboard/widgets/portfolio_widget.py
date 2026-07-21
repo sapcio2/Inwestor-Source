@@ -3,23 +3,35 @@ from tkinter import ttk
 
 from app.core.services.portfolio_service import portfolio_service
 from app.dashboard.formatters import format_pln
+from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.intelligence.portfolio_intelligence import (
     portfolio_intelligence,
 )
+
+
+THEME = LIGHT_DASHBOARD_THEME
 
 
 class PortfolioWidget(ttk.LabelFrame):
     """Widget prezentujący podsumowanie i ranking portfela."""
 
     def __init__(self, parent):
-        super().__init__(parent, text="💼 PORTFEL", padding=18)
+        super().__init__(parent, text="💼 PORTFEL", padding=THEME.spacing.page)
+
+        self.theme = THEME
+        self.fonts = self.theme.fonts
+        self.spacing = self.theme.spacing
+        self.layout = self.theme.layout
+        self.palette = self.theme.palette
+        self.status_colors = self.theme.status
+        self.cards = self.theme.cards
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(7, weight=1)
 
         self.value_var = ttk.Label(
             self,
-            font=("Segoe UI", 22, "bold"),
+            font=self.fonts.screen_title,
             anchor="w",
         )
 
@@ -36,26 +48,26 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.positions_var = ttk.Label(
             self,
-            font=("Segoe UI", 12, "bold"),
+            font=self.fonts.decision_title,
             anchor="w",
         )
 
         self.profit_var = ttk.Label(
             self,
-            font=("Segoe UI", 12, "bold"),
+            font=self.fonts.decision_title,
             anchor="w",
         )
 
         self.cash_var = ttk.Label(
             self,
-            font=("Segoe UI", 12, "bold"),
+            font=self.fonts.decision_title,
             anchor="w",
         )
 
         self.warning_var = ttk.Label(
             self,
             text="⚠ Dane wymagają uzgodnienia z XTB",
-            font=("Segoe UI", 9),
+            font=self.fonts.body,
             foreground="#8A6D1D",
             anchor="w",
         )
@@ -118,44 +130,44 @@ class PortfolioWidget(ttk.LabelFrame):
         self.ranking_title = ttk.Label(
             self.ranking_frame,
             text="🏆 RANKING PORTFELA",
-            font=("Segoe UI", 10, "bold"),
+            font=self.fonts.section_title,
             anchor="w",
         )
 
         self.quality_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 14, "bold"),
+            font=self.fonts.ticker,
             anchor="w",
         )
 
         self.best_stock_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 10, "bold"),
+            font=self.fonts.section_title,
             anchor="w",
         )
 
         self.best_buy_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 10),
+            font=self.fonts.body,
             anchor="w",
             justify="left",
         )
 
         self.highest_risk_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 10),
+            font=self.fonts.body,
             anchor="w",
         )
 
         self.weakest_stock_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 10),
+            font=self.fonts.body,
             anchor="w",
         )
 
         self.priority_var = ttk.Label(
             self.ranking_frame,
-            font=("Segoe UI", 9, "bold"),
+            font=self.fonts.body_bold,
             anchor="w",
             justify="left",
             foreground="#8A4B00",
