@@ -167,7 +167,7 @@ class PortfolioWidget(ttk.LabelFrame):
             font=self.fonts.body_bold,
             anchor="w",
             justify="left",
-            foreground="#8A4B00",
+            foreground=self.status_colors.attention_fg,
         )
 
         self.value_var.grid(
@@ -496,19 +496,19 @@ class PortfolioWidget(ttk.LabelFrame):
 
         return "\n".join(lines)
 
-    @staticmethod
     def _buy_candidate_color(
+        self,
         buy_strength: int,
     ) -> str:
         """Dobiera kolor sekcji według siły zakupu."""
 
         if buy_strength >= 75:
-            return "#0A6E35"
+            return self.status_colors.ok_fg
 
         if buy_strength >= 55:
-            return "#A65A00"
+            return self.status_colors.attention_fg
 
-        return "#555555"
+        return self.palette.neutral_fg
 
     def refresh(self):
         summary = portfolio_service.get_summary()
@@ -586,7 +586,7 @@ class PortfolioWidget(ttk.LabelFrame):
                     f"{best_stock.score}/100"
                     f"{self._technical_suffix(best_stock)}"
                 ),
-                foreground="#0A6E35",
+                foreground=self.status_colors.ok_fg,
             )
 
         if best_buy is not None:
@@ -601,10 +601,13 @@ class PortfolioWidget(ttk.LabelFrame):
 
         if highest_risk is not None:
             risk_color = {
-                "LOW": "#0A8F3D",
-                "MEDIUM": "#A65A00",
-                "HIGH": "#C62828",
-            }.get(highest_risk.risk, "#333333")
+                "LOW": self.status_colors.ok_fg,
+                "MEDIUM": self.status_colors.attention_fg,
+                "HIGH": self.status_colors.critical_fg,
+            }.get(
+                highest_risk.risk,
+                self.palette.neutral_fg,
+            )
 
             self.highest_risk_var.config(
                 text=(
@@ -622,7 +625,7 @@ class PortfolioWidget(ttk.LabelFrame):
                     f"{weakest_stock.ticker} • "
                     f"{weakest_stock.score}/100"
                 ),
-                foreground="#9C2F2F",
+                foreground=self.status_colors.critical_fg,
             )
 
         self.priority_var.config(
@@ -632,17 +635,19 @@ class PortfolioWidget(ttk.LabelFrame):
             ),
         )
 
-    @staticmethod
-    def _quality_color(score: int) -> str:
+    def _quality_color(
+        self,
+        score: int,
+    ) -> str:
         """Zwraca kolor wskaźnika jakości portfela."""
 
         if score < 40:
-            return "#C62828"
+            return self.status_colors.critical_fg
 
         if score < 60:
-            return "#A65A00"
+            return self.status_colors.attention_fg
 
-        return "#0A8F3D"
+        return self.status_colors.ok_fg
 
     @staticmethod
     def _shorten_priority(priority: str) -> str:
@@ -665,11 +670,11 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.quality_var.config(
             text="Jakość portfela: brak danych",
-            foreground="#555555",
+            foreground=self.palette.neutral_fg,
         )
         self.best_stock_var.config(
             text="Brak pozycji do analizy.",
-            foreground="#555555",
+            foreground=self.palette.neutral_fg,
         )
         self.best_buy_var.config(text="")
         self.highest_risk_var.config(text="")
@@ -683,11 +688,11 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.quality_var.config(
             text="Jakość portfela: błąd danych",
-            foreground="#C62828",
+            foreground=self.status_colors.critical_fg,
         )
         self.best_stock_var.config(
             text="Nie udało się pobrać rankingu portfela.",
-            foreground="#C62828",
+            foreground=self.status_colors.critical_fg,
         )
         self.best_buy_var.config(text="")
         self.highest_risk_var.config(text="")
