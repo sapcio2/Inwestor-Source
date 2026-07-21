@@ -27,39 +27,42 @@ class PortfolioWidget(ttk.LabelFrame):
         self.cards = self.theme.cards
 
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(7, weight=1)
+        self.rowconfigure(2, weight=1)
+
+        self.summary_frame = ttk.Frame(self)
+        self.summary_frame.columnconfigure(0, weight=1)
 
         self.value_var = ttk.Label(
-            self,
+            self.summary_frame,
             font=self.fonts.screen_title,
             anchor="w",
         )
 
         self.value_desc = ttk.Label(
-            self,
+            self.summary_frame,
             text="Wycena otwartych pozycji w bazie",
             anchor="w",
         )
 
         self.separator = ttk.Separator(
-            self,
+            self.summary_frame,
             orient="horizontal",
         )
 
         self.positions_var = ttk.Label(
-            self,
+            self.summary_frame,
             font=self.fonts.decision_title,
             anchor="w",
         )
 
         self.profit_var = ttk.Label(
-            self,
+            self.summary_frame,
             font=self.fonts.decision_title,
             anchor="w",
         )
 
         self.cash_var = ttk.Label(
-            self,
+            self.summary_frame,
             font=self.fonts.decision_title,
             anchor="w",
         )
@@ -170,6 +173,12 @@ class PortfolioWidget(ttk.LabelFrame):
             foreground=self.status_colors.attention_fg,
         )
 
+        self.summary_frame.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+        )
+
         self.value_var.grid(
             row=0,
             column=0,
@@ -213,13 +222,13 @@ class PortfolioWidget(ttk.LabelFrame):
         )
 
         self.warning_var.grid(
-            row=6,
+            row=1,
             column=0,
             sticky="ew",
         )
 
         self.ranking_container.grid(
-            row=7,
+            row=2,
             column=0,
             sticky="nsew",
             pady=(16, 0),
