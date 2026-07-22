@@ -16,6 +16,9 @@ from app.dashboard.widgets.decision_widget import DecisionWidget
 from app.dashboard.widgets.portfolio_widget import PortfolioWidget
 from app.dashboard.widgets.purchase_widget import PurchaseWidget
 from app.dashboard.widgets.status_widget import StatusWidget
+from app.intelligence.dashboard_intelligence import (
+    dashboard_intelligence,
+)
 from app.intelligence.priority_engine import PriorityEngine
 
 
@@ -156,9 +159,12 @@ class DashboardFrame(ttk.Frame):
     def refresh(self):
         """Odświeża wszystkie widgety Centrum Dowodzenia."""
 
-        self.status_widget.refresh()
-        self.portfolio_widget.refresh()
-        self.central_decision_panel.refresh()
+        dashboard_data = dashboard_intelligence.build()
+
+        self.status_widget.refresh(dashboard_data)
+        self.portfolio_widget.refresh(dashboard_data)
+        self.central_decision_panel.refresh(dashboard_data)
+        self.purchase_widget.refresh(dashboard_data)
+
         self.decision_widget.refresh()
-        self.purchase_widget.refresh()
         self.events_widget.refresh()
