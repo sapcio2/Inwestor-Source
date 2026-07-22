@@ -163,8 +163,9 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.best_stock_var = ttk.Label(
             self.ranking_frame,
-            font=self.fonts.section_title,
+            font=self.fonts.body_bold,
             anchor="w",
+            justify="left",
         )
 
         self.best_buy_var = ttk.Label(
@@ -612,12 +613,24 @@ class PortfolioWidget(ttk.LabelFrame):
         )
 
         if best_stock is not None:
+            trend_icon, trend_text = self._trend_description(
+                best_stock.trend
+            )
+
+            if best_stock.technical_score is not None:
+                technical_text = (
+                    f"{best_stock.technical_score}/100"
+                )
+            else:
+                technical_text = "brak skanu"
+
             self.best_stock_var.config(
                 text=(
-                    f"🏆 Najlepsza: "
+                    "🏆 NAJLEPSZA POZYCJA\n"
                     f"{best_stock.ticker} • "
-                    f"{best_stock.score}/100"
-                    f"{self._technical_suffix(best_stock)}"
+                    f"{best_stock.score}/100\n"
+                    f"Trend: {trend_icon} {trend_text} • "
+                    f"Technika: {technical_text}"
                 ),
                 foreground=self.status_colors.ok_fg,
             )
