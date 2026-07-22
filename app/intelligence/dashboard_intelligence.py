@@ -23,6 +23,7 @@ DashboardData.errors.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from time import monotonic
 from typing import Any
 
 from app.core.services.portfolio_service import (
@@ -101,8 +102,25 @@ class DashboardIntelligence:
             or PriorityEngine()
         )
 
-    def build(self) -> DashboardData:
+        self._cache: DashboardData | None = None
+        self._cache_timestamp = 0.0
+        self._cache_ttl = 1.5
+
+    def build(
+        self,
+        *,
+        force_refresh: bool = False,
+    ) -> DashboardData:
         """Buduje aktualny, odporny na błędy model Dashboardu."""
+
+        now = monotonic()
+
+        if (
+            not force_refresh
+            and self._cache is not None
+            and now - self._cache_timestamp < self._cache_ttl
+        ):
+            return self._cache
 
         errors: list[str] = []
 
@@ -191,7 +209,7 @@ class DashboardIntelligence:
                 )
             )
 
-        return DashboardData(
+        dashboard_data = DashboardData(
             summary=summary,
             positions=tuple(positions),
             ranking=ranking,
@@ -200,6 +218,17 @@ class DashboardIntelligence:
             status=status,
             errors=tuple(errors),
         )
+
+        self._cache = dashboard_data
+        self._cache_timestamp = monotonic()
+
+        return dashboard_data
+
+    def invalidate_cache(self) -> None:
+        """Usuwa zapisany wynik kolejnego odświeżenia Dashboardu."""
+
+        self._cache = None
+        self._cache_timestamp = 0.0
 
     @staticmethod
     def _format_error(
