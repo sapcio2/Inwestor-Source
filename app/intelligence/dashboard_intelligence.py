@@ -1,0 +1,211 @@
+"""
+Dashboard Intelligence
+======================
+
+Jeden punkt dostępu do danych potrzebnych przez Centrum Dowodzenia.
+
+DashboardIntelligence nie zawiera logiki interfejsu użytkownika.
+Jego zadaniem jest:
+
+- pobranie aktualnego podsumowania portfela,
+- pobranie pozycji,
+- zbudowanie rankingu Portfolio Intelligence,
+- pobranie planu zakupów,
+- zbudowanie rekomendacji dnia,
+- zbudowanie Statusu Dnia,
+- zwrócenie jednego spójnego modelu DashboardData.
+
+Awaria pojedynczego źródła danych nie może zatrzymać całego
+Dashboardu. Informacje o takich błędach są dostępne w polu
+DashboardData.errors.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.core.services.portfolio_service import (
+    PortfolioPosition,
+    PortfolioSummary,
+    portfolio_service,
+)
+from app.core.services.purchase_service import purchase_service
+from app.intelligence.central_decision_engine import (
+    CentralDecisionEngine,
+    DailyRecommendation,
+)
+from app.intelligence.portfolio_intelligence import (
+    PortfolioRanking,
+    portfolio_intelligence,
+)
+from app.intelligence.priority_engine import PriorityEngine
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardData:
+    """Kompletny zestaw danych dla Centrum Dowodzenia."""
+
+    summary: PortfolioSummary | None = None
+    positions: tuple[PortfolioPosition, ...] = ()
+    ranking: PortfolioRanking | None = None
+
+    purchase_plan: dict[str, Any] = field(default_factory=dict)
+    recommendation: DailyRecommendation | None = None
+    status: dict[str, Any] = field(default_factory=dict)
+
+    errors: tuple[str, ...] = ()
+
+    @property
+    def is_complete(self) -> bool:
+        """Informuje, czy wszystkie źródła zostały odczytane."""
+
+        return not self.errors
+
+
+class DashboardIntelligence:
+    """
+    Agreguje dane potrzebne przez wszystkie widgety Dashboardu.
+
+    Zależności można wstrzyknąć podczas testów. Domyślnie klasa
+    korzysta z rzeczywistych serwisów aplikacji.
+    """
+
+    def __init__(
+        self,
+        *,
+        portfolio_service_instance: Any | None = None,
+        portfolio_intelligence_instance: Any | None = None,
+        purchase_service_instance: Any | None = None,
+        decision_engine_instance: Any | None = None,
+        priority_engine_instance: Any | None = None,
+    ) -> None:
+        self.portfolio_service = (
+            portfolio_service_instance
+            or portfolio_service
+        )
+        self.portfolio_intelligence = (
+            portfolio_intelligence_instance
+            or portfolio_intelligence
+        )
+        self.purchase_service = (
+            purchase_service_instance
+            or purchase_service
+        )
+        self.decision_engine = (
+            decision_engine_instance
+            or CentralDecisionEngine()
+        )
+        self.priority_engine = (
+            priority_engine_instance
+            or PriorityEngine()
+        )
+
+    def build(self) -> DashboardData:
+        """Buduje aktualny, odporny na błędy model Dashboardu."""
+
+        errors: list[str] = []
+
+        summary: PortfolioSummary | None = None
+        positions: list[PortfolioPosition] = []
+        ranking: PortfolioRanking | None = None
+        purchase_plan: dict[str, Any] = {}
+        recommendation: DailyRecommendation | None = None
+        status: dict[str, Any] = {}
+
+        try:
+            summary = self.portfolio_service.get_summary()
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="portfolio_summary",
+                    error=exc,
+                )
+            )
+
+        try:
+            positions = list(
+                self.portfolio_service.get_positions()
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="portfolio_positions",
+                    error=exc,
+                )
+            )
+
+        if positions:
+            try:
+                ranking = (
+                    self.portfolio_intelligence.rank_portfolio(
+                        positions
+                    )
+                )
+            except Exception as exc:
+                errors.append(
+                    self._format_error(
+                        source="portfolio_ranking",
+                        error=exc,
+                    )
+                )
+
+        try:
+            purchase_plan = dict(
+                self.purchase_service.get_purchase_plan()
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="purchase_plan",
+                    error=exc,
+                )
+            )
+
+        try:
+            recommendation = self.decision_engine.build()
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="daily_recommendation",
+                    error=exc,
+                )
+            )
+
+        try:
+            status = dict(
+                self.priority_engine.build_status()
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="daily_status",
+                    error=exc,
+                )
+            )
+
+        return DashboardData(
+            summary=summary,
+            positions=tuple(positions),
+            ranking=ranking,
+            purchase_plan=purchase_plan,
+            recommendation=recommendation,
+            status=status,
+            errors=tuple(errors),
+        )
+
+    @staticmethod
+    def _format_error(
+        *,
+        source: str,
+        error: Exception,
+    ) -> str:
+        """Buduje krótki opis błędu konkretnego źródła."""
+
+        return (
+            f"{source}: "
+            f"{error.__class__.__name__}: {error}"
+        )
+
+
+dashboard_intelligence = DashboardIntelligence()
