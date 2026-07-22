@@ -676,7 +676,7 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.priority_var.config(
             text=(
-                f"🎯 Dzisiaj: "
+                f"🎯 Priorytet: "
                 f"{self._shorten_priority(ranking.priority)}"
             ),
         )
