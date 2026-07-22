@@ -22,11 +22,14 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.services.purchase_service import purchase_service
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
+
+if TYPE_CHECKING:
+    from app.intelligence.dashboard_intelligence import DashboardData
 
 
 class PurchaseWidget(ttk.LabelFrame):
@@ -99,10 +102,23 @@ class PurchaseWidget(ttk.LabelFrame):
         for widget in self.content_frame.winfo_children():
             widget.destroy()
 
-    def refresh(self) -> None:
-        """Odświeża plan zakupów."""
+    def refresh(
+        self,
+        data: DashboardData | None = None,
+    ) -> None:
+        """
+        Odświeża plan zakupów.
 
-        plan = purchase_service.get_purchase_plan()
+        Jeśli przekazano DashboardData, widget korzysta ze wspólnego
+        planu zakupów. Bez argumentu zachowuje dotychczasowy sposób
+        samodzielnego pobierania danych.
+        """
+
+        if data is None:
+            plan = purchase_service.get_purchase_plan()
+        else:
+            plan = data.purchase_plan
+
         self.update_data(plan)
 
     def update_data(self, cash_plan: dict) -> None:
