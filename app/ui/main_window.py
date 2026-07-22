@@ -756,7 +756,9 @@ class MainWindow(tk.Tk):
             None,
         )
         if callable(dashboard_refresh):
-            dashboard_refresh()
+            dashboard_refresh(
+                force_refresh=True,
+            )
 
         message = "\n".join(
             msgs + errs

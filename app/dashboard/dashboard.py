@@ -156,10 +156,16 @@ class DashboardFrame(ttk.Frame):
             expand=True,
         )
 
-    def refresh(self):
+    def refresh(
+        self,
+        *,
+        force_refresh: bool = False,
+    ):
         """Odświeża wszystkie widgety Centrum Dowodzenia."""
 
-        dashboard_data = dashboard_intelligence.build()
+        dashboard_data = dashboard_intelligence.build(
+            force_refresh=force_refresh,
+        )
 
         self.status_widget.refresh(dashboard_data)
         self.portfolio_widget.refresh(dashboard_data)
