@@ -798,6 +798,9 @@ class MainWindow(tk.Tk):
         try:
             self.refresh_all()
             self.refresh_child_tabs()
+            self.command_center.refresh(
+                force_refresh=True,
+            )
         except Exception as exc:
             log_exception("Odświeżenie po aktualizacji danych", exc)
             messagebox.showerror(
