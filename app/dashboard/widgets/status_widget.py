@@ -6,11 +6,17 @@ Widget odpowiada wyłącznie za prezentację danych
 otrzymanych z Priority Engine.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
 from tkinter import ttk
+from typing import TYPE_CHECKING
 
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.intelligence.priority_engine import PriorityEngine
+
+if TYPE_CHECKING:
+    from app.intelligence.dashboard_intelligence import DashboardData
 
 
 class StatusWidget(ttk.LabelFrame):
@@ -85,10 +91,22 @@ class StatusWidget(ttk.LabelFrame):
             wraplength=text_width,
         )
 
-    def refresh(self):
-        """Odświeża dane prezentowane przez widget."""
+    def refresh(
+        self,
+        data: DashboardData | None = None,
+    ) -> None:
+        """
+        Odświeża dane prezentowane przez widget.
 
-        result = self.priority_engine.build_status()
+        Jeśli przekazano DashboardData, widget korzysta ze wspólnego
+        modelu Dashboardu. Bez argumentu zachowuje dotychczasowy,
+        samodzielny sposób pobierania danych.
+        """
+
+        if data is None:
+            result = self.priority_engine.build_status()
+        else:
+            result = data.status
 
         status = result.get("status", "UNKNOWN")
         message = result.get(
