@@ -18,11 +18,18 @@ Serwis nie powiela logiki inwestycyjnej. Łączy gotowe wyniki
 obu silników według symbolu ticker.
 """
 
-from app.core.services.portfolio_service import portfolio_service
+from collections.abc import Sequence
+
+from app.core.services.portfolio_service import (
+    PortfolioPosition,
+    PortfolioSummary,
+    portfolio_service,
+)
 from app.database.db import connect
 from app.decision.action_planner import build_cash_plan
 from app.intelligence.portfolio_intelligence import (
     PortfolioInsight,
+    PortfolioRanking,
     portfolio_intelligence,
 )
 
@@ -30,20 +37,32 @@ from app.intelligence.portfolio_intelligence import (
 class PurchaseService:
     """Udostępnia rozszerzony plan zakupów dla dashboardu."""
 
-    def get_purchase_plan(self) -> dict:
+    def get_purchase_plan(
+        self,
+        *,
+        summary: PortfolioSummary | None = None,
+        positions: Sequence[PortfolioPosition] | None = None,
+        ranking: PortfolioRanking | None = None,
+    ) -> dict:
         """
         Buduje aktualny plan wykorzystania gotówki.
 
         Podstawowy plan pochodzi z Action Plannera. Każdy jego
         wiersz jest następnie wzbogacany o analizę przygotowaną
         przez Portfolio Intelligence.
+
+        Gotowe dane portfela mogą zostać przekazane przez
+        DashboardIntelligence. Brakujące dane są pobierane
+        samodzielnie, dzięki czemu zachowana jest zgodność
+        z dotychczasowym sposobem użycia serwisu.
         """
+
+        if summary is None:
+            summary = portfolio_service.get_summary()
 
         connection = connect()
 
         try:
-            summary = portfolio_service.get_summary()
-
             purchase_plan = build_cash_plan(
                 connection=connection,
                 available_cash=summary.available_cash,
@@ -53,11 +72,13 @@ class PurchaseService:
         finally:
             connection.close()
 
-        positions = portfolio_service.get_positions()
+        if ranking is None:
+            if positions is None:
+                positions = portfolio_service.get_positions()
 
-        ranking = portfolio_intelligence.rank_portfolio(
-            positions,
-        )
+            ranking = portfolio_intelligence.rank_portfolio(
+                positions,
+            )
 
         insights_by_ticker = {
             insight.ticker.strip().upper(): insight
