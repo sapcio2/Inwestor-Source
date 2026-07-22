@@ -24,11 +24,16 @@ RC1.15.2a dodaje:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.services.portfolio_service import portfolio_service
+from app.core.services.portfolio_service import (
+    PortfolioPosition,
+    portfolio_service,
+)
 from app.intelligence.portfolio_intelligence import (
+    PortfolioRanking,
     portfolio_intelligence,
 )
 from app.intelligence.rules.cash_rule import CashRule
@@ -86,7 +91,12 @@ class CentralDecisionEngine:
             or portfolio_intelligence
         )
 
-    def build(self) -> DailyRecommendation:
+    def build(
+        self,
+        *,
+        positions: Sequence[PortfolioPosition] | None = None,
+        ranking: PortfolioRanking | None = None,
+    ) -> DailyRecommendation:
         """Buduje pełną rekomendację dnia."""
 
         score = 50
@@ -106,7 +116,10 @@ class CentralDecisionEngine:
             score=score,
         )
 
-        portfolio_context = self._build_portfolio_context()
+        portfolio_context = self._build_portfolio_context(
+            positions=positions,
+            ranking=ranking,
+        )
 
         if portfolio_context["reason"]:
             reasons.append(
@@ -182,7 +195,12 @@ class CentralDecisionEngine:
             "Nie zwiększaj ekspozycji.",
         )
 
-    def _build_portfolio_context(self) -> dict[str, Any]:
+    def _build_portfolio_context(
+        self,
+        *,
+        positions: Sequence[PortfolioPosition] | None = None,
+        ranking: PortfolioRanking | None = None,
+    ) -> dict[str, Any]:
         """
         Buduje konkretny priorytet z Portfolio Intelligence.
 
@@ -201,7 +219,8 @@ class CentralDecisionEngine:
         }
 
         try:
-            positions = self.portfolio_service.get_positions()
+            if positions is None:
+                positions = self.portfolio_service.get_positions()
 
             if not positions:
                 return {
@@ -216,9 +235,12 @@ class CentralDecisionEngine:
                     ),
                 }
 
-            ranking = self.portfolio_intelligence.rank_portfolio(
-                positions
-            )
+            if ranking is None:
+                ranking = (
+                    self.portfolio_intelligence.rank_portfolio(
+                        positions
+                    )
+                )
 
             return self._select_portfolio_priority(
                 ranking
