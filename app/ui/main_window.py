@@ -642,7 +642,7 @@ class MainWindow(tk.Tk):
         orders_center = OrdersCenterTab(
             self.nb,
             self.conn,
-            on_orders_changed=self.command_center.refresh,
+            on_orders_changed=self.refresh_command_center,
         )
 
         tab_index = self.nb.index(
@@ -750,15 +750,9 @@ class MainWindow(tk.Tk):
         if callable(orders_refresh):
             orders_refresh()
 
-        dashboard_refresh = getattr(
-            self.command_center,
-            "refresh",
-            None,
+        self.refresh_command_center(
+            force_refresh=True,
         )
-        if callable(dashboard_refresh):
-            dashboard_refresh(
-                force_refresh=True,
-            )
 
         message = "\n".join(
             msgs + errs
@@ -798,7 +792,7 @@ class MainWindow(tk.Tk):
         try:
             self.refresh_all()
             self.refresh_child_tabs()
-            self.command_center.refresh(
+            self.refresh_command_center(
                 force_refresh=True,
             )
         except Exception as exc:
@@ -886,6 +880,29 @@ class MainWindow(tk.Tk):
         try: save_event(self.conn,data)
         except Exception as e: messagebox.showerror("Kalendarz",str(e)); return
         self.refresh_calendar()
+
+    def refresh_command_center(
+        self,
+        *,
+        force_refresh: bool = False,
+    ):
+        """Odświeża Centrum Dowodzenia przez jeden punkt wejścia."""
+
+        command_center = self.__dict__.get(
+            "command_center"
+        )
+        refresh_method = getattr(
+            command_center,
+            "refresh",
+            None,
+        )
+
+        if not callable(refresh_method):
+            return
+
+        refresh_method(
+            force_refresh=force_refresh,
+        )
 
     def refresh_all(self):
         positions=valued_positions(self.conn)
