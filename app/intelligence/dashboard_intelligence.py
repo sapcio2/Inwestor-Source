@@ -152,7 +152,11 @@ class DashboardIntelligence:
 
         try:
             purchase_plan = dict(
-                self.purchase_service.get_purchase_plan()
+                self.purchase_service.get_purchase_plan(
+                    summary=summary,
+                    positions=positions,
+                    ranking=ranking,
+                )
             )
         except Exception as exc:
             errors.append(
@@ -163,7 +167,10 @@ class DashboardIntelligence:
             )
 
         try:
-            recommendation = self.decision_engine.build()
+            recommendation = self.decision_engine.build(
+                positions=positions,
+                ranking=ranking,
+            )
         except Exception as exc:
             errors.append(
                 self._format_error(
