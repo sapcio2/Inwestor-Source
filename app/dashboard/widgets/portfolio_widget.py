@@ -500,51 +500,37 @@ class PortfolioWidget(ttk.LabelFrame):
 
     @classmethod
     def _build_buy_candidate_text(cls, insight) -> str:
-        """Buduje wieloliniowy opis kandydata do zakupu."""
+        """Buduje kompaktowy opis kandydata do zakupu."""
 
         trend_icon, trend_text = cls._trend_description(
             insight.trend
         )
 
-        lines = [
-            "🛒 OBSERWUJ POD ZAKUP",
-            "",
-            str(insight.ticker),
-            (
-                f"💪 Siła zakupu: "
-                f"{insight.buy_strength}/100"
-            ),
-        ]
-
         if insight.technical_score is not None:
-            lines.append(
-                f"📈 Ocena techniczna: "
+            technical_text = (
                 f"{insight.technical_score}/100"
             )
         else:
-            lines.append(
-                "📈 Ocena techniczna: brak skanu"
-            )
-
-        lines.append(
-            f"{trend_icon} Trend: {trend_text}"
-        )
+            technical_text = "brak skanu"
 
         signal = str(insight.scan_signal).strip()
-
-        if signal:
-            lines.append(
-                f"🎯 Sygnał: {signal}"
-            )
-        else:
-            lines.append(
-                "🎯 Sygnał: brak"
-            )
+        signal_text = signal if signal else "brak"
 
         if insight.rsi is not None:
-            lines.append(
-                f"📊 RSI: {insight.rsi:.1f}"
-            )
+            signal_text += f" • RSI: {insight.rsi:.1f}"
+
+        lines = [
+            "🛒 OBSERWUJ POD ZAKUP",
+            (
+                f"{insight.ticker} • siła zakupu "
+                f"{insight.buy_strength}/100"
+            ),
+            (
+                f"Technika: {technical_text} • "
+                f"Trend: {trend_icon} {trend_text}"
+            ),
+            f"Sygnał: {signal_text}",
+        ]
 
         return "\n".join(lines)
 
