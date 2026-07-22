@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 import re
 import tkinter as tk
 from tkinter import ttk
+from typing import TYPE_CHECKING
 
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
 )
+
+if TYPE_CHECKING:
+    from app.intelligence.dashboard_intelligence import DashboardData
 
 
 THEME = LIGHT_DASHBOARD_THEME
@@ -499,10 +505,45 @@ class CentralDecisionPanel(ttk.LabelFrame):
 
         return " ".join(sentences[:3])
 
-    def refresh(self):
-        """Pobiera aktualną ocenę z Central Decision Engine."""
+    def refresh(
+        self,
+        data: DashboardData | None = None,
+    ) -> None:
+        """
+        Odświeża panel decyzji.
 
-        recommendation = central_decision_engine.build()
+        Jeśli przekazano DashboardData, panel korzysta ze wspólnego
+        modelu Dashboardu. Bez argumentu zachowuje dotychczasowy
+        sposób pobierania rekomendacji.
+        """
+
+        if data is None:
+            recommendation = central_decision_engine.build()
+        else:
+            recommendation = data.recommendation
+
+        if recommendation is None:
+            self.title_label.configure(
+                text="ℹ Brak rekomendacji",
+                foreground=self.status_colors.info_fg,
+            )
+            self.score_label.configure(
+                text="--",
+                foreground=self.status_colors.info_fg,
+            )
+            self.score_status_label.configure(
+                text="Brak danych",
+                foreground=self.status_colors.info_fg,
+            )
+            self.summary_caption.configure(
+                text="ℹ INFORMACJA",
+            )
+            self.summary_label.configure(
+                text="Nie udało się zbudować rekomendacji dnia.",
+                foreground=self.status_colors.info_fg,
+                background=self.status_colors.info_bg,
+            )
+            return
 
         level_styles = {
             "BUY": {
