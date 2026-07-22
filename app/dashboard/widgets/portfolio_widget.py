@@ -1,12 +1,19 @@
+from __future__ import annotations
+
 import tkinter as tk
 from tkinter import ttk
+from typing import TYPE_CHECKING
 
 from app.core.services.portfolio_service import portfolio_service
 from app.dashboard.formatters import format_pln
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.intelligence.portfolio_intelligence import (
+    PortfolioRanking,
     portfolio_intelligence,
 )
+
+if TYPE_CHECKING:
+    from app.intelligence.dashboard_intelligence import DashboardData
 
 
 THEME = LIGHT_DASHBOARD_THEME
@@ -549,47 +556,85 @@ class PortfolioWidget(ttk.LabelFrame):
 
         return self.palette.neutral_fg
 
-    def refresh(self):
-        summary = portfolio_service.get_summary()
+    def refresh(
+        self,
+        data: DashboardData | None = None,
+    ) -> None:
+        """
+        Odświeża podsumowanie i ranking portfela.
 
-        self.value_var.config(
-            text=format_pln(summary.portfolio_value)
-        )
+        Jeśli przekazano DashboardData, widget korzysta ze wspólnego
+        modelu Dashboardu. Bez argumentu zachowuje dotychczasowy,
+        samodzielny sposób pobierania danych.
+        """
 
-        self.positions_var.config(
-            text=str(summary.positions)
-        )
-
-        profit = summary.portfolio_profit
-
-        if profit >= 0:
-            color = self.status_colors.ok_fg
+        if data is None:
+            summary = portfolio_service.get_summary()
         else:
-            color = self.status_colors.critical_fg
+            summary = data.summary
 
-        self.profit_var.config(
-            text=format_pln(profit),
-            foreground=color,
-        )
-
-        self.cash_var.config(
-            text=format_pln(summary.available_cash),
-            foreground=self.status_colors.info_fg,
-        )
-
-        self._refresh_ranking()
-
-    def _refresh_ranking(self):
-        """Pobiera analizę pozycji i aktualizuje ranking."""
-
-        try:
-            positions = portfolio_service.get_positions()
-            ranking = portfolio_intelligence.rank_portfolio(
-                positions
+        if summary is None:
+            self.value_var.config(text="Brak danych")
+            self.positions_var.config(text="--")
+            self.profit_var.config(
+                text="--",
+                foreground=self.status_colors.critical_fg,
             )
-        except Exception:
-            self._show_ranking_error()
-            return
+            self.cash_var.config(
+                text="--",
+                foreground=self.palette.neutral_fg,
+            )
+        else:
+            self.value_var.config(
+                text=format_pln(summary.portfolio_value)
+            )
+
+            self.positions_var.config(
+                text=str(summary.positions)
+            )
+
+            profit = summary.portfolio_profit
+
+            if profit >= 0:
+                color = self.status_colors.ok_fg
+            else:
+                color = self.status_colors.critical_fg
+
+            self.profit_var.config(
+                text=format_pln(profit),
+                foreground=color,
+            )
+
+            self.cash_var.config(
+                text=format_pln(summary.available_cash),
+                foreground=self.status_colors.info_fg,
+            )
+
+        if data is None:
+            self._refresh_ranking()
+        else:
+            self._refresh_ranking(
+                ranking=data.ranking,
+                preloaded=True,
+            )
+
+    def _refresh_ranking(
+        self,
+        ranking: PortfolioRanking | None = None,
+        *,
+        preloaded: bool = False,
+    ) -> None:
+        """Pobiera lub prezentuje gotowy ranking portfela."""
+
+        if not preloaded:
+            try:
+                positions = portfolio_service.get_positions()
+                ranking = portfolio_intelligence.rank_portfolio(
+                    positions
+                )
+            except Exception:
+                self._show_ranking_error()
+                return
 
         if not ranking.insights:
             self._show_empty_ranking()
