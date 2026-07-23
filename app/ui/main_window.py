@@ -47,6 +47,7 @@ from app.ui.theme import ThemeManager
 from app.services.logging_service import configure_logging, log_exception, LOG_PATH
 from app.core.version import APP_VERSION, WINDOW_TITLE
 from app.core.services.order_matching import match_pending_orders
+from app.core.services.watchlist_service import watchlist_service
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -944,10 +945,41 @@ class MainWindow(tk.Tk):
         self.refresh_watchlist(); self.refresh_risk(); self.refresh_calendar(); self.refresh_simple()
 
     def refresh_watchlist(self):
-        self.watch_tree.delete(*self.watch_tree.get_children()); quotes={r["ticker"]:float(r["price"]) for r in self.conn.execute("SELECT ticker,price FROM quotes")}
-        fmt=lambda v:"" if v is None else f"{float(v):.2f}"
-        for r in self.conn.execute("SELECT * FROM watchlist WHERE enabled=1 ORDER BY ticker"):
-            self.watch_tree.insert("","end",values=(r["ticker"],r["name"],f"{quotes.get(r['ticker'],0):.2f}" if quotes.get(r["ticker"]) else "—",fmt(r["buy1"]),fmt(r["buy2"]),fmt(r["buy3"]),fmt(r["stop_loss"]),fmt(r["take_profit"]),fmt(r["target_weight"]),signal(quotes.get(r["ticker"],0),r)))
+        """Odświeża widok Watchlisty danymi z WatchlistService."""
+
+        self.watch_tree.delete(
+            *self.watch_tree.get_children()
+        )
+
+        def fmt(value):
+            if value is None:
+                return ""
+
+            return f"{value:.2f}"
+
+        for item in watchlist_service.get_items():
+            current_price = (
+                f"{item.current_price:.2f}"
+                if item.current_price
+                else "—"
+            )
+
+            self.watch_tree.insert(
+                "",
+                "end",
+                values=(
+                    item.ticker,
+                    item.name,
+                    current_price,
+                    fmt(item.buy1),
+                    fmt(item.buy2),
+                    fmt(item.buy3),
+                    fmt(item.stop_loss),
+                    fmt(item.take_profit),
+                    fmt(item.target_weight),
+                    item.signal,
+                ),
+            )
 
     def refresh_risk(self):
         d=analyze(self.conn); self.risk_vars["score"].set(f"{d['score']}/100"); self.risk_vars["top3"].set(f"{d['top3']:.1f}%"); self.risk_vars["top5"].set(f"{d['top5']:.1f}%")
