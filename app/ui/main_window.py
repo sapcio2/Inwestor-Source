@@ -755,7 +755,6 @@ class MainWindow(tk.Tk):
 
         self.refresh_command_center(
             event_type="xtb_import",
-            force_refresh=True,
         )
 
         message = "\n".join(
@@ -798,7 +797,6 @@ class MainWindow(tk.Tk):
             self.refresh_child_tabs()
             self.refresh_command_center(
                 event_type="quotes_updated",
-                force_refresh=True,
             )
         except Exception as exc:
             log_exception("Odświeżenie po aktualizacji danych", exc)
@@ -894,11 +892,18 @@ class MainWindow(tk.Tk):
     ):
         """Odświeża Centrum Dowodzenia przez jeden punkt wejścia.
 
-        Parametr ``event_type`` opisuje źródło zmiany danych.
-        W RC1.18.4a jest przyjmowany bez zmiany sposobu odświeżania.
+        Import XTB i aktualizacja notowań unieważniają dane rynkowe,
+        dlatego zawsze wymuszają ponowne przeliczenie Dashboardu.
         """
 
-        _ = event_type
+        full_refresh_events = {
+            "xtb_import",
+            "quotes_updated",
+        }
+        effective_force_refresh = (
+            force_refresh
+            or event_type in full_refresh_events
+        )
 
         command_center = self.__dict__.get(
             "command_center"
@@ -913,7 +918,7 @@ class MainWindow(tk.Tk):
             return
 
         refresh_method(
-            force_refresh=force_refresh,
+            force_refresh=effective_force_refresh,
         )
 
     def refresh_all(self):
