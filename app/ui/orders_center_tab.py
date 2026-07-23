@@ -188,6 +188,12 @@ class OrdersCenterTab(ttk.Frame):
             command=self._cancel_selected_order,
         ).pack(side="left", padx=5)
 
+        ttk.Button(
+            actions_frame,
+            text="Usuń",
+            command=self._delete_selected_order,
+        ).pack(side="left", padx=5)
+
     def refresh(self):
         self.orders_tree.delete(
             *self.orders_tree.get_children()
@@ -939,6 +945,123 @@ class OrdersCenterTab(ttk.Frame):
         messagebox.showinfo(
             "Anulowano",
             f"Zlecenie {side} {ticker} zostało anulowane.",
+            parent=self,
+        )
+
+    def _delete_selected_order(self):
+        """Usuwa zakończone albo anulowane zlecenie."""
+
+        order_id = self._get_selected_order_id()
+
+        if order_id is None:
+            return
+
+        row = self.conn.execute(
+            """
+            SELECT ticker, side, quantity, status
+            FROM pending_orders
+            WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+
+        if row is None:
+            messagebox.showerror(
+                "Brak zlecenia",
+                "Wybrane zlecenie nie istnieje.",
+                parent=self,
+            )
+            self.refresh()
+            return
+
+        status = str(row["status"] or "").upper()
+
+        if status == "ACTIVE":
+            messagebox.showwarning(
+                "Usunięcie niemożliwe",
+                (
+                    "Nie można usunąć aktywnego zlecenia.\n"
+                    "Najpierw oznacz je jako anulowane "
+                    "albo zrealizowane."
+                ),
+                parent=self,
+            )
+            return
+
+        if status not in {"EXECUTED", "CANCELLED"}:
+            messagebox.showwarning(
+                "Usunięcie niemożliwe",
+                (
+                    "Można usuwać tylko zlecenia "
+                    "zrealizowane albo anulowane."
+                ),
+                parent=self,
+            )
+            return
+
+        ticker = str(row["ticker"] or "")
+        side = str(row["side"] or "")
+        quantity = float(row["quantity"] or 0.0)
+
+        confirmed = messagebox.askyesno(
+            "Usunąć zlecenie?",
+            (
+                "Czy na pewno trwale usunąć zlecenie?\n\n"
+                f"{side} {ticker}\n"
+                f"Ilość: {self._format_number(quantity)}\n"
+                f"Status: {status}\n\n"
+                "Tej operacji nie można cofnąć."
+            ),
+            parent=self,
+        )
+
+        if not confirmed:
+            return
+
+        try:
+            cursor = self.conn.execute(
+                """
+                DELETE FROM pending_orders
+                WHERE id = ?
+                  AND status IN ('EXECUTED', 'CANCELLED')
+                """,
+                (order_id,),
+            )
+
+            if cursor.rowcount != 1:
+                self.conn.rollback()
+
+                messagebox.showwarning(
+                    "Nie usunięto",
+                    (
+                        "Zlecenie nie istnieje albo jego "
+                        "status uległ zmianie."
+                    ),
+                    parent=self,
+                )
+                self.refresh()
+                return
+
+            self.conn.commit()
+
+        except Exception as exc:
+            self.conn.rollback()
+
+            messagebox.showerror(
+                "Błąd usuwania",
+                f"Nie udało się usunąć zlecenia:\n{exc}",
+                parent=self,
+            )
+            return
+
+        self.refresh()
+
+        if callable(self.on_orders_changed):
+            self.on_orders_changed()
+
+        messagebox.showinfo(
+            "Usunięto",
+            f"Zlecenie {side} {ticker} zostało usunięte.",
             parent=self,
         )
 
