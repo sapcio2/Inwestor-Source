@@ -581,11 +581,55 @@ class MainWindow(tk.Tk):
             ("Rachunek","Spółka","Ticker","Akcje","Śr.cena","Kurs","Waluta","FX","Wartość PLN","Zysk PLN","Zwrot %"))
 
     def _watchlist(self):
-        p=self.tabs["Watchlista"]
-        bar=ttk.Frame(p); bar.pack(fill="x",pady=(0,6))
-        ttk.Button(bar,text="Dodaj/edytuj",command=self.edit_watch).pack(side="left")
-        self.watch_tree=self.make_tree(p,("ticker","name","price","b1","b2","b3","stop","take","weight","sig"),
-            ("Ticker","Spółka","Kurs","Kup1","Kup2","Kup3","Stop","Take","Udział %","Sygnał"))
+        p = self.tabs["Watchlista"]
+
+        bar = ttk.Frame(p)
+        bar.pack(fill="x", pady=(0, 6))
+
+        ttk.Button(
+            bar,
+            text="Dodaj",
+            command=self.add_watch,
+        ).pack(side="left")
+
+        ttk.Button(
+            bar,
+            text="Edytuj",
+            command=self.edit_selected_watch,
+        ).pack(side="left", padx=(6, 0))
+
+        self.watch_tree = self.make_tree(
+            p,
+            (
+                "ticker",
+                "name",
+                "price",
+                "b1",
+                "b2",
+                "b3",
+                "stop",
+                "take",
+                "weight",
+                "sig",
+            ),
+            (
+                "Ticker",
+                "Spółka",
+                "Kurs",
+                "Kup1",
+                "Kup2",
+                "Kup3",
+                "Stop",
+                "Take",
+                "Udział %",
+                "Sygnał",
+            ),
+        )
+
+        self.watch_tree.bind(
+            "<Double-1>",
+            lambda _event: self.edit_selected_watch(),
+        )
 
 
     def _scanner(self):
@@ -826,25 +870,73 @@ class MainWindow(tk.Tk):
             f"{e}\n\nSzczegóły zapisano w:\n{LOG_PATH}",
         )
 
-    def edit_watch(self):
-        """Dodaje lub edytuje pozycję przez WatchlistService."""
+    def _get_selected_watch_ticker(self):
+        """Zwraca ticker zaznaczonej pozycji Watchlisty."""
 
-        ticker = simpledialog.askstring(
-            "Watchlista",
-            "Ticker:",
+        selection = self.watch_tree.selection()
+
+        if not selection:
+            messagebox.showwarning(
+                "Brak zaznaczenia",
+                "Najpierw zaznacz spółkę na Watchliście.",
+                parent=self,
+            )
+            return None
+
+        values = self.watch_tree.item(
+            selection[0],
+            "values",
         )
 
-        if not ticker:
+        if not values:
+            return None
+
+        return str(values[0]).strip().upper()
+
+    def add_watch(self):
+        """Otwiera formularz dodawania pozycji."""
+
+        self.edit_watch()
+
+    def edit_selected_watch(self):
+        """Otwiera formularz dla zaznaczonej pozycji."""
+
+        ticker = self._get_selected_watch_ticker()
+
+        if ticker is None:
             return
+
+        self.edit_watch(ticker=ticker)
+
+    def edit_watch(self, ticker=None):
+        """Dodaje lub edytuje pozycję przez WatchlistService."""
+
+        if ticker is None:
+            ticker = simpledialog.askstring(
+                "Watchlista",
+                "Ticker:",
+            )
+
+            if not ticker:
+                return
 
         ticker = ticker.strip().upper()
         item = watchlist_service.get_item(ticker)
+
+        class DialogCancelled(Exception):
+            """Sygnalizuje anulowanie formularza Watchlisty."""
 
         name = simpledialog.askstring(
             "Watchlista",
             "Nazwa spółki:",
             initialvalue=item.name if item else ticker,
-        ) or ticker
+            parent=self,
+        )
+
+        if name is None:
+            return
+
+        name = name.strip() or ticker
 
         def num(label, initial):
             value = simpledialog.askstring(
@@ -855,7 +947,13 @@ class MainWindow(tk.Tk):
                     if initial is None
                     else str(initial)
                 ),
+                parent=self,
             )
+
+            if value is None:
+                raise DialogCancelled
+
+            value = value.strip()
 
             if not value:
                 return None
@@ -887,10 +985,13 @@ class MainWindow(tk.Tk):
                 "Docelowy udział %",
                 item.target_weight if item else 8,
             )
+        except DialogCancelled:
+            return
         except ValueError:
             messagebox.showerror(
                 "Watchlista",
                 "Wartości liczbowe muszą zawierać poprawne liczby.",
+                parent=self,
             )
             return
 
@@ -898,13 +999,25 @@ class MainWindow(tk.Tk):
             "Watchlista",
             "Rynek GPW/USA/XETRA",
             initialvalue=item.market if item else "GPW",
-        ) or "GPW"
+            parent=self,
+        )
+
+        if market is None:
+            return
+
+        market = market.strip().upper() or "GPW"
 
         currency = simpledialog.askstring(
             "Watchlista",
             "Waluta",
             initialvalue=item.currency if item else "PLN",
-        ) or "PLN"
+            parent=self,
+        )
+
+        if currency is None:
+            return
+
+        currency = currency.strip().upper() or "PLN"
 
         try:
             watchlist_service.save_item(
