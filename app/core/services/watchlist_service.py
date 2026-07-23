@@ -5,8 +5,8 @@ Watchlist Service
 Jedyny punkt dostępu warstwy interfejsu
 do danych Watchlist 2.0.
 
-Na tym etapie serwis wyłącznie odczytuje istniejącą
-tabelę watchlist i aktualne notowania.
+Serwis odczytuje i zarządza istniejącą tabelą watchlist
+oraz łączy jej dane z aktualnymi notowaniami.
 """
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ from app.services.watchlist import signal
 
 @dataclass(frozen=True, slots=True)
 class WatchlistItem:
-    """Pojedyncza spółka znajdująca się na aktywnej watchliście."""
+    """Pojedyncza spółka znajdująca się na watchliście."""
 
     id: int
 
@@ -43,7 +43,7 @@ class WatchlistItem:
 
 
 class WatchlistService:
-    """Udostępnia dane Watchlist 2.0."""
+    """Udostępnia dane i operacje Watchlist 2.0."""
 
     def get_items(
         self,
@@ -78,44 +78,245 @@ class WatchlistService:
                 """
             ).fetchall()
 
-            items: list[WatchlistItem] = []
-
-            for row in rows:
-                current_price = float(row["current_price"] or 0.0)
-
-                items.append(
-                    WatchlistItem(
-                        id=int(row["id"]),
-                        ticker=str(row["ticker"]),
-                        name=str(row["name"]),
-                        market=str(row["market"]),
-                        currency=str(row["currency"]),
-                        current_price=current_price,
-                        quote_time=str(row["quote_time"]),
-                        buy1=self._optional_float(row["buy1"]),
-                        buy2=self._optional_float(row["buy2"]),
-                        buy3=self._optional_float(row["buy3"]),
-                        stop_loss=self._optional_float(
-                            row["stop_loss"]
-                        ),
-                        take_profit=self._optional_float(
-                            row["take_profit"]
-                        ),
-                        target_weight=self._optional_float(
-                            row["target_weight"]
-                        ),
-                        notes=str(row["notes"]),
-                        enabled=bool(row["enabled"]),
-                        signal=signal(current_price, row),
-                    )
-                )
-
-            return items
+            return [
+                self._row_to_item(row)
+                for row in rows
+            ]
         finally:
             connection.close()
 
+    def get_item(
+        self,
+        ticker: str,
+    ) -> WatchlistItem | None:
+        """Zwraca jedną pozycję watchlisty albo None."""
+
+        normalized_ticker = self._normalize_ticker(ticker)
+        connection = connect()
+
+        try:
+            row = connection.execute(
+                """
+                SELECT
+                    w.*,
+                    COALESCE(q.price, 0.0) AS current_price,
+                    COALESCE(q.quote_time, '') AS quote_time
+                FROM watchlist w
+                LEFT JOIN quotes q
+                    ON q.ticker = w.ticker
+                WHERE w.ticker = ?
+                """,
+                (normalized_ticker,),
+            ).fetchone()
+
+            if row is None:
+                return None
+
+            return self._row_to_item(row)
+        finally:
+            connection.close()
+
+    def save_item(
+        self,
+        *,
+        ticker: str,
+        name: str,
+        market: str,
+        currency: str,
+        buy1: float | None = None,
+        buy2: float | None = None,
+        buy3: float | None = None,
+        stop_loss: float | None = None,
+        take_profit: float | None = None,
+        target_weight: float | None = None,
+        notes: str = "",
+        enabled: bool = True,
+    ) -> WatchlistItem:
+        """Dodaje nową pozycję albo aktualizuje istniejącą."""
+
+        normalized_ticker = self._normalize_ticker(ticker)
+
+        if not normalized_ticker:
+            raise ValueError("Ticker nie może być pusty.")
+
+        normalized_name = str(name).strip() or normalized_ticker
+        normalized_market = str(market).strip().upper()
+        normalized_currency = str(currency).strip().upper()
+        normalized_notes = str(notes).strip()
+
+        connection = connect()
+
+        try:
+            connection.execute(
+                """
+                INSERT INTO watchlist(
+                    ticker,
+                    name,
+                    market,
+                    currency,
+                    buy1,
+                    buy2,
+                    buy3,
+                    stop_loss,
+                    take_profit,
+                    target_weight,
+                    notes,
+                    enabled
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(ticker) DO UPDATE SET
+                    name = excluded.name,
+                    market = excluded.market,
+                    currency = excluded.currency,
+                    buy1 = excluded.buy1,
+                    buy2 = excluded.buy2,
+                    buy3 = excluded.buy3,
+                    stop_loss = excluded.stop_loss,
+                    take_profit = excluded.take_profit,
+                    target_weight = excluded.target_weight,
+                    notes = excluded.notes,
+                    enabled = excluded.enabled
+                """,
+                (
+                    normalized_ticker,
+                    normalized_name,
+                    normalized_market,
+                    normalized_currency,
+                    buy1,
+                    buy2,
+                    buy3,
+                    stop_loss,
+                    take_profit,
+                    target_weight,
+                    normalized_notes,
+                    int(enabled),
+                ),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        item = self.get_item(normalized_ticker)
+
+        if item is None:
+            raise RuntimeError(
+                f"Nie udało się zapisać pozycji {normalized_ticker}."
+            )
+
+        return item
+
+    def enable(
+        self,
+        ticker: str,
+    ) -> bool:
+        """Aktywuje pozycję watchlisty."""
+
+        return self._set_enabled(ticker, True)
+
+    def disable(
+        self,
+        ticker: str,
+    ) -> bool:
+        """Dezaktywuje pozycję bez usuwania jej z bazy."""
+
+        return self._set_enabled(ticker, False)
+
+    def delete(
+        self,
+        ticker: str,
+    ) -> bool:
+        """Trwale usuwa pozycję z watchlisty."""
+
+        normalized_ticker = self._normalize_ticker(ticker)
+        connection = connect()
+
+        try:
+            cursor = connection.execute(
+                """
+                DELETE FROM watchlist
+                WHERE ticker = ?
+                """,
+                (normalized_ticker,),
+            )
+            connection.commit()
+
+            return cursor.rowcount > 0
+        finally:
+            connection.close()
+
+    def _set_enabled(
+        self,
+        ticker: str,
+        enabled: bool,
+    ) -> bool:
+        """Zmienia status aktywności pozycji."""
+
+        normalized_ticker = self._normalize_ticker(ticker)
+        connection = connect()
+
+        try:
+            cursor = connection.execute(
+                """
+                UPDATE watchlist
+                SET enabled = ?
+                WHERE ticker = ?
+                """,
+                (
+                    int(enabled),
+                    normalized_ticker,
+                ),
+            )
+            connection.commit()
+
+            return cursor.rowcount > 0
+        finally:
+            connection.close()
+
+    def _row_to_item(
+        self,
+        row,
+    ) -> WatchlistItem:
+        """Buduje model WatchlistItem z wiersza SQLite."""
+
+        current_price = float(row["current_price"] or 0.0)
+
+        return WatchlistItem(
+            id=int(row["id"]),
+            ticker=str(row["ticker"]),
+            name=str(row["name"]),
+            market=str(row["market"]),
+            currency=str(row["currency"]),
+            current_price=current_price,
+            quote_time=str(row["quote_time"]),
+            buy1=self._optional_float(row["buy1"]),
+            buy2=self._optional_float(row["buy2"]),
+            buy3=self._optional_float(row["buy3"]),
+            stop_loss=self._optional_float(
+                row["stop_loss"]
+            ),
+            take_profit=self._optional_float(
+                row["take_profit"]
+            ),
+            target_weight=self._optional_float(
+                row["target_weight"]
+            ),
+            notes=str(row["notes"]),
+            enabled=bool(row["enabled"]),
+            signal=signal(current_price, row),
+        )
+
     @staticmethod
-    def _optional_float(value) -> float | None:
+    def _normalize_ticker(
+        ticker: str,
+    ) -> str:
+        """Normalizuje ticker używany przez bazę danych."""
+
+        return str(ticker).strip().upper()
+
+    @staticmethod
+    def _optional_float(
+        value,
+    ) -> float | None:
         """Zamienia wartość SQLite na float albo None."""
 
         if value is None:
