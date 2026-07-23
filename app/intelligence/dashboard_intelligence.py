@@ -36,6 +36,10 @@ from app.core.services.decision_service import (
     DashboardDecision,
     decision_service,
 )
+from app.core.services.events_service import (
+    DashboardEvent,
+    events_service,
+)
 from app.intelligence.central_decision_engine import (
     CentralDecisionEngine,
     DailyRecommendation,
@@ -58,6 +62,7 @@ class DashboardData:
     purchase_plan: dict[str, Any] = field(default_factory=dict)
     recommendation: DailyRecommendation | None = None
     decisions: tuple[DashboardDecision, ...] = ()
+    events: tuple[DashboardEvent, ...] = ()
     status: dict[str, Any] = field(default_factory=dict)
 
     errors: tuple[str, ...] = ()
@@ -85,6 +90,7 @@ class DashboardIntelligence:
         purchase_service_instance: Any | None = None,
         decision_engine_instance: Any | None = None,
         decision_service_instance: Any | None = None,
+        events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
     ) -> None:
         self.portfolio_service = (
@@ -106,6 +112,10 @@ class DashboardIntelligence:
         self.decision_service = (
             decision_service_instance
             or decision_service
+        )
+        self.events_service = (
+            events_service_instance
+            or events_service
         )
         self.priority_engine = (
             priority_engine_instance
@@ -140,6 +150,7 @@ class DashboardIntelligence:
         purchase_plan: dict[str, Any] = {}
         recommendation: DailyRecommendation | None = None
         decisions: list[DashboardDecision] = []
+        events: list[DashboardEvent] = []
         status: dict[str, Any] = {}
 
         try:
@@ -223,6 +234,22 @@ class DashboardIntelligence:
             )
 
         try:
+            events = list(
+                self.events_service.get_upcoming_events(
+                    limit=20,
+                    days_to=60,
+                    holdings_only=False,
+                )
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="dashboard_events",
+                    error=exc,
+                )
+            )
+
+        try:
             status = dict(
                 self.priority_engine.build_status()
             )
@@ -241,6 +268,7 @@ class DashboardIntelligence:
             purchase_plan=purchase_plan,
             recommendation=recommendation,
             decisions=tuple(decisions),
+            events=tuple(events),
             status=status,
             errors=tuple(errors),
         )

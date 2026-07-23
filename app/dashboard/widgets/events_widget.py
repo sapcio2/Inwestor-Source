@@ -1,7 +1,7 @@
 from tkinter import ttk
 
-from app.core.services.events_service import events_service
 from app.dashboard.formatters import format_date_short
+from app.intelligence.dashboard_intelligence import DashboardData
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
@@ -41,18 +41,16 @@ class EventsWidget(ttk.LabelFrame):
         self.canvas = self.scrollable.canvas
         self.events_frame = self.scrollable.content
 
-        self.refresh()
 
-    def refresh(self):
+    def refresh(
+        self,
+        dashboard_data: DashboardData,
+    ):
         """Odświeża listę najbliższych wydarzeń."""
         for widget in self.events_frame.winfo_children():
             widget.destroy()
 
-        events = events_service.get_upcoming_events(
-            limit=20,
-            days_to=60,
-            holdings_only=False,
-        )
+        events = list(dashboard_data.events)
 
         if not events:
             ttk.Label(
