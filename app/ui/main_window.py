@@ -281,6 +281,9 @@ class MainWindow(tk.Tk):
 
         self.command_center = dashboard
 
+        # Pierwsze wypełnienie widgetów po zbudowaniu interfejsu.
+        dashboard.after_idle(dashboard.refresh)
+
 
 
     def _dashboard(self):
@@ -824,26 +827,108 @@ class MainWindow(tk.Tk):
         )
 
     def edit_watch(self):
-        ticker=simpledialog.askstring("Watchlista","Ticker:"); 
-        if not ticker: return
-        ticker=ticker.upper()
-        row=self.conn.execute("SELECT * FROM watchlist WHERE ticker=?",(ticker,)).fetchone()
-        name=simpledialog.askstring("Watchlista","Nazwa spółki:",initialvalue=row["name"] if row else ticker) or ticker
-        def num(label,initial):
-            s=simpledialog.askstring("Watchlista",label,initialvalue="" if initial is None else str(initial))
-            return None if not s else float(s.replace(",","."))
-        b1=num("Kup 1",row["buy1"] if row else None); b2=num("Kup 2",row["buy2"] if row else None); b3=num("Kup 3",row["buy3"] if row else None)
-        stop=num("Stop",row["stop_loss"] if row else None); take=num("Take profit",row["take_profit"] if row else None); weight=num("Docelowy udział %",row["target_weight"] if row else 8)
-        market=simpledialog.askstring("Watchlista","Rynek GPW/USA/XETRA",initialvalue=row["market"] if row else "GPW") or "GPW"
-        currency=simpledialog.askstring("Watchlista","Waluta",initialvalue=row["currency"] if row else "PLN") or "PLN"
-        self.conn.execute("""
-            INSERT INTO watchlist(ticker,name,market,currency,buy1,buy2,buy3,stop_loss,take_profit,target_weight)
-            VALUES(?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(ticker) DO UPDATE SET name=excluded.name,market=excluded.market,currency=excluded.currency,
-            buy1=excluded.buy1,buy2=excluded.buy2,buy3=excluded.buy3,stop_loss=excluded.stop_loss,
-            take_profit=excluded.take_profit,target_weight=excluded.target_weight
-        """,(ticker,name,market.upper(),currency.upper(),b1,b2,b3,stop,take,weight))
-        self.conn.commit(); self.refresh_watchlist()
+        """Dodaje lub edytuje pozycję przez WatchlistService."""
+
+        ticker = simpledialog.askstring(
+            "Watchlista",
+            "Ticker:",
+        )
+
+        if not ticker:
+            return
+
+        ticker = ticker.strip().upper()
+        item = watchlist_service.get_item(ticker)
+
+        name = simpledialog.askstring(
+            "Watchlista",
+            "Nazwa spółki:",
+            initialvalue=item.name if item else ticker,
+        ) or ticker
+
+        def num(label, initial):
+            value = simpledialog.askstring(
+                "Watchlista",
+                label,
+                initialvalue=(
+                    ""
+                    if initial is None
+                    else str(initial)
+                ),
+            )
+
+            if not value:
+                return None
+
+            return float(value.replace(",", "."))
+
+        try:
+            buy1 = num(
+                "Kup 1",
+                item.buy1 if item else None,
+            )
+            buy2 = num(
+                "Kup 2",
+                item.buy2 if item else None,
+            )
+            buy3 = num(
+                "Kup 3",
+                item.buy3 if item else None,
+            )
+            stop_loss = num(
+                "Stop",
+                item.stop_loss if item else None,
+            )
+            take_profit = num(
+                "Take profit",
+                item.take_profit if item else None,
+            )
+            target_weight = num(
+                "Docelowy udział %",
+                item.target_weight if item else 8,
+            )
+        except ValueError:
+            messagebox.showerror(
+                "Watchlista",
+                "Wartości liczbowe muszą zawierać poprawne liczby.",
+            )
+            return
+
+        market = simpledialog.askstring(
+            "Watchlista",
+            "Rynek GPW/USA/XETRA",
+            initialvalue=item.market if item else "GPW",
+        ) or "GPW"
+
+        currency = simpledialog.askstring(
+            "Watchlista",
+            "Waluta",
+            initialvalue=item.currency if item else "PLN",
+        ) or "PLN"
+
+        try:
+            watchlist_service.save_item(
+                ticker=ticker,
+                name=name,
+                market=market,
+                currency=currency,
+                buy1=buy1,
+                buy2=buy2,
+                buy3=buy3,
+                stop_loss=stop_loss,
+                take_profit=take_profit,
+                target_weight=target_weight,
+                notes=item.notes if item else "",
+                enabled=item.enabled if item else True,
+            )
+        except (ValueError, RuntimeError) as exc:
+            messagebox.showerror(
+                "Watchlista",
+                str(exc),
+            )
+            return
+
+        self.refresh_watchlist()
 
     def load_company(self):
         label=self.company_var.get()
