@@ -172,5 +172,5 @@ class DashboardFrame(ttk.Frame):
         self.central_decision_panel.refresh(dashboard_data)
         self.purchase_widget.refresh(dashboard_data)
 
-        self.decision_widget.refresh()
+        self.decision_widget.refresh(dashboard_data)
         self.events_widget.refresh()

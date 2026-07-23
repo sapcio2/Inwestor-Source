@@ -9,11 +9,8 @@ na dashboardzie Inwestora 4.0.
 import tkinter as tk
 from tkinter import ttk
 
-from app.core.background_task_mixin import BackgroundTaskMixin
-from app.core.services.decision_service import (
-    DashboardDecision,
-    decision_service,
-)
+from app.core.services.decision_service import DashboardDecision
+from app.intelligence.dashboard_intelligence import DashboardData
 from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
@@ -21,12 +18,12 @@ from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 THEME = LIGHT_DASHBOARD_THEME
 
 
-class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
+class DecisionWidget(ttk.LabelFrame):
     """
     Prezentuje przewijaną listę najważniejszych decyzji dnia.
 
-    Dane są obliczane w BackgroundTaskQueue, natomiast wszystkie
-    operacje na kontrolkach Tkintera odbywają się w głównym wątku GUI.
+    Widget prezentuje decyzje dostarczone przez wspólny model
+    DashboardData.
     """
 
     def __init__(self, parent):
@@ -43,8 +40,6 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
         self.status_colors = self.theme.status
         self.badges = self.theme.badges
 
-        self._init_background_tasks()
-
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
 
@@ -60,29 +55,17 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
 
         self.content_frame = self.scrollable.content
 
-        self.refresh()
-
-    def refresh(self) -> None:
-        """Rozpoczyna odświeżanie decyzji w tle."""
-
         self._show_message("Ładowanie decyzji…")
 
-        self.run_background_task(
-            name="Dashboard — decyzje dnia",
-            function=self._load_decisions,
-            on_success=self._show_decisions,
-            on_error=self._show_error,
+    def refresh(
+        self,
+        dashboard_data: DashboardData,
+    ) -> None:
+        """Wyświetla decyzje ze wspólnego modelu Dashboardu."""
+
+        self._show_decisions(
+            list(dashboard_data.decisions)
         )
-
-    @staticmethod
-    def _load_decisions() -> list[DashboardDecision]:
-        """
-        Pobiera i oblicza decyzje w wątku roboczym.
-
-        Ta metoda nie może tworzyć ani modyfikować kontrolek Tkintera.
-        """
-
-        return decision_service.get_decisions(limit=15)
 
     def _show_decisions(
         self,
@@ -256,12 +239,6 @@ class DecisionWidget(BackgroundTaskMixin, ttk.LabelFrame):
         self.after_idle(
             self.scrollable.refresh_scrollregion
         )
-
-    def destroy(self) -> None:
-        """Wyłącza callbacki zadań przed zniszczeniem widgetu."""
-
-        self.destroy_background_tasks()
-        super().destroy()
 
     def _action_style(
         self,
