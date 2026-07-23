@@ -642,7 +642,10 @@ class MainWindow(tk.Tk):
         orders_center = OrdersCenterTab(
             self.nb,
             self.conn,
-            on_orders_changed=self.refresh_command_center,
+            on_orders_changed=lambda **kwargs: self.refresh_command_center(
+                event_type="orders_changed",
+                **kwargs,
+            ),
         )
 
         tab_index = self.nb.index(
@@ -751,6 +754,7 @@ class MainWindow(tk.Tk):
             orders_refresh()
 
         self.refresh_command_center(
+            event_type="xtb_import",
             force_refresh=True,
         )
 
@@ -793,6 +797,7 @@ class MainWindow(tk.Tk):
             self.refresh_all()
             self.refresh_child_tabs()
             self.refresh_command_center(
+                event_type="quotes_updated",
                 force_refresh=True,
             )
         except Exception as exc:
