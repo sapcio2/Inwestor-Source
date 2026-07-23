@@ -205,6 +205,24 @@ class WatchlistService:
 
         return item
 
+    def count_actionable_signals(self) -> int:
+        """
+        Zwraca liczbę aktywnych sygnałów wymagających uwagi.
+
+        Pomija pozycje ze stanem CZEKAJ oraz BRAK KURSU.
+        """
+
+        ignored_signals = {
+            "CZEKAJ",
+            "BRAK KURSU",
+        }
+
+        return sum(
+            1
+            for item in self.get_items(enabled_only=True)
+            if item.signal not in ignored_signals
+        )
+
     def enable(
         self,
         ticker: str,

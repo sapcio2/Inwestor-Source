@@ -1013,8 +1013,7 @@ class MainWindow(tk.Tk):
         ordinary=sum(p["value_pln"] for p in positions if p["account_type"]=="ZWYKŁY")
         ike=sum(p["value_pln"] for p in positions if p["account_type"]=="IKE")
         div=float(self.conn.execute("SELECT COALESCE(SUM(amount),0) FROM cash_operations WHERE operation_type IN ('Dividend','Withholding tax') AND currency='PLN'").fetchone()[0])
-        quotes={r["ticker"]:float(r["price"]) for r in self.conn.execute("SELECT ticker,price FROM quotes")}
-        alerts=sum(1 for row in self.conn.execute("SELECT * FROM watchlist WHERE enabled=1") if signal(quotes.get(row["ticker"],0),row) not in {"CZEKAJ","BRAK KURSU"})
+        alerts = watchlist_service.count_actionable_signals()
         for k,v in [("value",f"{total:,.2f} zł"),("gain",f"{gain:+,.2f} zł"),("ordinary",f"{ordinary:,.2f} zł"),("ike",f"{ike:,.2f} zł"),("div",f"{div:,.2f} zł"),("alerts",str(alerts))]: self.metrics[k].set(v)
 
         self.account_tree.delete(*self.account_tree.get_children()); grouped={}
