@@ -884,9 +884,16 @@ class MainWindow(tk.Tk):
     def refresh_command_center(
         self,
         *,
+        event_type: str | None = None,
         force_refresh: bool = False,
     ):
-        """Odświeża Centrum Dowodzenia przez jeden punkt wejścia."""
+        """Odświeża Centrum Dowodzenia przez jeden punkt wejścia.
+
+        Parametr ``event_type`` opisuje źródło zmiany danych.
+        W RC1.18.4a jest przyjmowany bez zmiany sposobu odświeżania.
+        """
+
+        _ = event_type
 
         command_center = self.__dict__.get(
             "command_center"
