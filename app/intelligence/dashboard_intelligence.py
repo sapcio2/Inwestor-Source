@@ -32,6 +32,10 @@ from app.core.services.portfolio_service import (
     portfolio_service,
 )
 from app.core.services.purchase_service import purchase_service
+from app.core.services.decision_service import (
+    DashboardDecision,
+    decision_service,
+)
 from app.intelligence.central_decision_engine import (
     CentralDecisionEngine,
     DailyRecommendation,
@@ -53,6 +57,7 @@ class DashboardData:
 
     purchase_plan: dict[str, Any] = field(default_factory=dict)
     recommendation: DailyRecommendation | None = None
+    decisions: tuple[DashboardDecision, ...] = ()
     status: dict[str, Any] = field(default_factory=dict)
 
     errors: tuple[str, ...] = ()
@@ -79,6 +84,7 @@ class DashboardIntelligence:
         portfolio_intelligence_instance: Any | None = None,
         purchase_service_instance: Any | None = None,
         decision_engine_instance: Any | None = None,
+        decision_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
     ) -> None:
         self.portfolio_service = (
@@ -96,6 +102,10 @@ class DashboardIntelligence:
         self.decision_engine = (
             decision_engine_instance
             or CentralDecisionEngine()
+        )
+        self.decision_service = (
+            decision_service_instance
+            or decision_service
         )
         self.priority_engine = (
             priority_engine_instance
@@ -129,6 +139,7 @@ class DashboardIntelligence:
         ranking: PortfolioRanking | None = None
         purchase_plan: dict[str, Any] = {}
         recommendation: DailyRecommendation | None = None
+        decisions: list[DashboardDecision] = []
         status: dict[str, Any] = {}
 
         try:
@@ -198,6 +209,20 @@ class DashboardIntelligence:
             )
 
         try:
+            decisions = list(
+                self.decision_service.get_decisions(
+                    limit=15,
+                )
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="dashboard_decisions",
+                    error=exc,
+                )
+            )
+
+        try:
             status = dict(
                 self.priority_engine.build_status()
             )
@@ -215,6 +240,7 @@ class DashboardIntelligence:
             ranking=ranking,
             purchase_plan=purchase_plan,
             recommendation=recommendation,
+            decisions=tuple(decisions),
             status=status,
             errors=tuple(errors),
         )
