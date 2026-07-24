@@ -227,6 +227,36 @@ class WatchlistService:
         finally:
             connection.close()
 
+    def get_currencies(self) -> list[str]:
+        """Zwraca posortowaną listę walut użytych w watchliście."""
+
+        connection = connect()
+
+        try:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT UPPER(TRIM(currency)) AS currency
+                FROM watchlist
+                WHERE TRIM(currency) <> ''
+                ORDER BY currency
+                """
+            ).fetchall()
+
+            return [
+                row["currency"]
+                for row in rows
+            ]
+        finally:
+            connection.close()
+
+    def get_available_filters(self) -> dict[str, list[str]]:
+        """Zwraca komplet dostępnych filtrów Watchlisty."""
+
+        return {
+            "markets": self.get_markets(),
+            "currencies": self.get_currencies(),
+        }
+
     def count_actionable_signals(self) -> int:
         """
         Zwraca liczbę aktywnych sygnałów wymagających uwagi.
