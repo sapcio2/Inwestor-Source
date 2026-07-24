@@ -649,7 +649,10 @@ class MainWindow(tk.Tk):
         market_combo = ttk.Combobox(
             filters,
             textvariable=self.watch_market_var,
-            values=("Wszystkie", "GPW", "USA", "XETRA"),
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_markets(),
+            ),
             state="readonly",
             width=12,
         )
