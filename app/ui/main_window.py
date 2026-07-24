@@ -129,6 +129,7 @@ class MainWindow(tk.Tk):
         self.sidebar_scrollbar.grid(row=0, column=1, sticky="ns")
         self.sidebar_canvas.configure(
             yscrollcommand=self.sidebar_scrollbar.set,
+            yscrollincrement=38,
         )
 
         self.sidebar = ttk.Frame(
