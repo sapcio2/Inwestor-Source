@@ -640,6 +640,7 @@ class MainWindow(tk.Tk):
         filters.pack(fill="x", pady=(0, 8))
 
         self.watch_market_var = tk.StringVar(value="Wszystkie")
+        self.watch_group_var = tk.StringVar(value="Wszystkie")
         self.watch_status_var = tk.StringVar(value="Wszystkie")
         self.watch_search_var = tk.StringVar()
 
@@ -660,6 +661,27 @@ class MainWindow(tk.Tk):
         )
         market_combo.pack(side="left", padx=(6, 18))
         market_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.refresh_watchlist(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Grupa:",
+        ).pack(side="left")
+
+        self.watch_group_combo = ttk.Combobox(
+            filters,
+            textvariable=self.watch_group_var,
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_groups(),
+            ),
+            state="readonly",
+            width=14,
+        )
+        self.watch_group_combo.pack(side="left", padx=(6, 18))
+        self.watch_group_combo.bind(
             "<<ComboboxSelected>>",
             lambda _event: self.refresh_watchlist(),
         )
@@ -1235,8 +1257,19 @@ class MainWindow(tk.Tk):
             return f"{value:.2f}"
 
         market_filter = self.watch_market_var.get().strip()
+        group_filter = self.watch_group_var.get().strip()
         status_filter = self.watch_status_var.get().strip()
         search_filter = self.watch_search_var.get().strip().lower()
+
+        available_groups = (
+            "Wszystkie",
+            *watchlist_service.get_groups(),
+        )
+        self.watch_group_combo.configure(values=available_groups)
+
+        if group_filter not in available_groups:
+            group_filter = "Wszystkie"
+            self.watch_group_var.set(group_filter)
 
         for item in watchlist_service.get_items(
             enabled_only=False,
@@ -1244,6 +1277,12 @@ class MainWindow(tk.Tk):
             if (
                 market_filter != "Wszystkie"
                 and item.market.upper() != market_filter.upper()
+            ):
+                continue
+
+            if (
+                group_filter != "Wszystkie"
+                and item.group_name != group_filter
             ):
                 continue
 
