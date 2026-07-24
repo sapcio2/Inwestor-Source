@@ -61,7 +61,7 @@ class MainWindow(tk.Tk):
         self.theme_manager = ThemeManager(self)
         self.theme_manager.apply("light")
         self._build(); self.refresh_all()
-        self.after(150, lambda: self.theme_manager.apply("light"))
+        self.after(150, lambda: self.apply_theme("light"))
         self.after(350, self.maybe_show_first_run_wizard)
         self.protocol("WM_DELETE_WINDOW",self.close)
 
@@ -379,7 +379,12 @@ class MainWindow(tk.Tk):
                 return
 
     def apply_theme(self, mode):
+        """Stosuje motyw aplikacji i odświeża kolory Watchlisty."""
+
         self.theme_manager.apply(mode)
+
+        if hasattr(self, "watch_tree"):
+            self._configure_watchlist_tags()
 
 
 
@@ -755,6 +760,7 @@ class MainWindow(tk.Tk):
         )
 
         self._watch_sort_reverse = {}
+        self._configure_watchlist_tags()
 
         for column in self.watch_tree["columns"]:
             heading_text = self.watch_tree.heading(
@@ -773,6 +779,74 @@ class MainWindow(tk.Tk):
             "<Double-1>",
             lambda _event: self.edit_selected_watch(),
         )
+
+
+    def _configure_watchlist_tags(self):
+        """Konfiguruje semantyczne kolory wierszy Watchlisty."""
+
+        if not hasattr(self, "watch_tree"):
+            return
+
+        if self.theme_manager.mode == "dark":
+            colors = {
+                "watch_buy_strong": {
+                    "foreground": "#72E39A",
+                    "background": "#173A27",
+                },
+                "watch_buy": {
+                    "foreground": "#A4E7B8",
+                    "background": "#234734",
+                },
+                "watch_near": {
+                    "foreground": "#FFE09A",
+                    "background": "#51451F",
+                },
+                "watch_wait": {
+                    "foreground": "#FFC27A",
+                    "background": "#51351E",
+                },
+                "watch_expensive": {
+                    "foreground": "#FFAAAA",
+                    "background": "#512626",
+                },
+            }
+        else:
+            colors = {
+                "watch_buy_strong": {
+                    "foreground": "#075E2C",
+                    "background": "#C8EFD6",
+                },
+                "watch_buy": {
+                    "foreground": "#176B38",
+                    "background": "#E0F3E5",
+                },
+                "watch_near": {
+                    "foreground": "#7A5200",
+                    "background": "#FFF3C4",
+                },
+                "watch_wait": {
+                    "foreground": "#8A4300",
+                    "background": "#FFE0B3",
+                },
+                "watch_expensive": {
+                    "foreground": "#8A1C1C",
+                    "background": "#F8D0D0",
+                },
+            }
+
+        for tag_name, options in colors.items():
+            self.watch_tree.tag_configure(
+                tag_name,
+                **options,
+            )
+
+    def _watch_opportunity_tag(self, price, buy1):
+        """Zwraca semantyczny tag okazji zakupowej.
+
+        Przypisanie progów zostanie wdrożone w RC1.19.3e.2b.
+        """
+
+        return ""
 
 
     def _sort_watchlist_column(self, column):
