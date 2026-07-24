@@ -48,6 +48,7 @@ from app.services.logging_service import configure_logging, log_exception, LOG_P
 from app.core.version import APP_VERSION, WINDOW_TITLE
 from app.core.services.order_matching import match_pending_orders
 from app.core.services.watchlist_service import watchlist_service
+from app.ui.dialogs.watchlist_dialog import WatchlistDialog
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -702,6 +703,7 @@ class MainWindow(tk.Tk):
             (
                 "ticker",
                 "name",
+                "group",
                 "price",
                 "b1",
                 "b2",
@@ -715,6 +717,7 @@ class MainWindow(tk.Tk):
             (
                 "Ticker",
                 "Spółka",
+                "Grupa",
                 "Kurs",
                 "Kup1",
                 "Kup2",
@@ -1078,126 +1081,35 @@ class MainWindow(tk.Tk):
     def edit_watch(self, ticker=None):
         """Dodaje lub edytuje pozycję przez WatchlistService."""
 
-        if ticker is None:
-            ticker = simpledialog.askstring(
-                "Watchlista",
-                "Ticker:",
-            )
+        item = None
 
-            if not ticker:
+        if ticker is not None:
+            normalized_ticker = ticker.strip().upper()
+            item = watchlist_service.get_item(normalized_ticker)
+
+            if item is None:
+                messagebox.showwarning(
+                    "Watchlista",
+                    f"Nie znaleziono pozycji {normalized_ticker}.",
+                    parent=self,
+                )
                 return
 
-        ticker = ticker.strip().upper()
-        item = watchlist_service.get_item(ticker)
-
-        class DialogCancelled(Exception):
-            """Sygnalizuje anulowanie formularza Watchlisty."""
-
-        name = simpledialog.askstring(
-            "Watchlista",
-            "Nazwa spółki:",
-            initialvalue=item.name if item else ticker,
-            parent=self,
+        dialog = WatchlistDialog(
+            self,
+            item=item,
+            groups=watchlist_service.get_groups(),
+            markets=watchlist_service.get_markets(),
+            currencies=watchlist_service.get_currencies(),
         )
+        data = dialog.show()
 
-        if name is None:
+        if data is None:
             return
-
-        name = name.strip() or ticker
-
-        def num(label, initial):
-            value = simpledialog.askstring(
-                "Watchlista",
-                label,
-                initialvalue=(
-                    ""
-                    if initial is None
-                    else str(initial)
-                ),
-                parent=self,
-            )
-
-            if value is None:
-                raise DialogCancelled
-
-            value = value.strip()
-
-            if not value:
-                return None
-
-            return float(value.replace(",", "."))
-
-        try:
-            buy1 = num(
-                "Kup 1",
-                item.buy1 if item else None,
-            )
-            buy2 = num(
-                "Kup 2",
-                item.buy2 if item else None,
-            )
-            buy3 = num(
-                "Kup 3",
-                item.buy3 if item else None,
-            )
-            stop_loss = num(
-                "Stop",
-                item.stop_loss if item else None,
-            )
-            take_profit = num(
-                "Take profit",
-                item.take_profit if item else None,
-            )
-            target_weight = num(
-                "Docelowy udział %",
-                item.target_weight if item else 8,
-            )
-        except DialogCancelled:
-            return
-        except ValueError:
-            messagebox.showerror(
-                "Watchlista",
-                "Wartości liczbowe muszą zawierać poprawne liczby.",
-                parent=self,
-            )
-            return
-
-        market = simpledialog.askstring(
-            "Watchlista",
-            "Rynek GPW/USA/XETRA",
-            initialvalue=item.market if item else "GPW",
-            parent=self,
-        )
-
-        if market is None:
-            return
-
-        market = market.strip().upper() or "GPW"
-
-        currency = simpledialog.askstring(
-            "Watchlista",
-            "Waluta",
-            initialvalue=item.currency if item else "PLN",
-            parent=self,
-        )
-
-        if currency is None:
-            return
-
-        currency = currency.strip().upper() or "PLN"
 
         try:
             watchlist_service.save_item(
-                ticker=ticker,
-                name=name,
-                market=market,
-                currency=currency,
-                buy1=buy1,
-                buy2=buy2,
-                buy3=buy3,
-                stop_loss=stop_loss,
-                take_profit=take_profit,
-                target_weight=target_weight,
+                **data,
                 notes=item.notes if item else "",
                 enabled=item.enabled if item else True,
             )
@@ -1205,6 +1117,7 @@ class MainWindow(tk.Tk):
             messagebox.showerror(
                 "Watchlista",
                 str(exc),
+                parent=self,
             )
             return
 
@@ -1341,7 +1254,7 @@ class MainWindow(tk.Tk):
                 continue
 
             searchable_text = (
-                f"{item.ticker} {item.name}"
+                f"{item.ticker} {item.name} {item.group_name}"
             ).lower()
 
             if (
@@ -1368,6 +1281,7 @@ class MainWindow(tk.Tk):
                 values=(
                     item.ticker,
                     item.name,
+                    item.group_name or "—",
                     current_price,
                     fmt(item.buy1),
                     fmt(item.buy2),
