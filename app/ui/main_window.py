@@ -727,6 +727,7 @@ class MainWindow(tk.Tk):
                 "name",
                 "group",
                 "price",
+                "delta",
                 "b1",
                 "b2",
                 "b3",
@@ -741,6 +742,7 @@ class MainWindow(tk.Tk):
                 "Spółka",
                 "Grupa",
                 "Kurs",
+                "Od Kup1",
                 "Kup1",
                 "Kup2",
                 "Kup3",
@@ -752,10 +754,142 @@ class MainWindow(tk.Tk):
             ),
         )
 
+        self._watch_sort_reverse = {}
+
+        for column in self.watch_tree["columns"]:
+            heading_text = self.watch_tree.heading(
+                column,
+                "text",
+            )
+            self.watch_tree.heading(
+                column,
+                text=heading_text,
+                command=lambda selected=column: (
+                    self._sort_watchlist_column(selected)
+                ),
+            )
+
         self.watch_tree.bind(
             "<Double-1>",
             lambda _event: self.edit_selected_watch(),
         )
+
+
+    def _sort_watchlist_column(self, column):
+        """Sortuje Watchlistę po wskazanej kolumnie."""
+
+        numeric_columns = {
+            "price",
+            "delta",
+            "b1",
+            "b2",
+            "b3",
+            "stop",
+            "take",
+            "weight",
+        }
+
+        reverse = self._watch_sort_reverse.get(
+            column,
+            False,
+        )
+
+        rows = []
+
+        for item_id in self.watch_tree.get_children(""):
+            raw_value = self.watch_tree.set(
+                item_id,
+                column,
+            )
+
+            if column in numeric_columns:
+                sort_value = self._watch_numeric_sort_value(
+                    raw_value,
+                    reverse=reverse,
+                )
+            else:
+                sort_value = (
+                    raw_value.strip().casefold()
+                    if raw_value
+                    else ""
+                )
+
+            rows.append((sort_value, item_id))
+
+        rows.sort(
+            key=lambda row: row[0],
+            reverse=reverse,
+        )
+
+        for index, (_value, item_id) in enumerate(rows):
+            self.watch_tree.move(
+                item_id,
+                "",
+                index,
+            )
+
+        self._watch_sort_reverse[column] = not reverse
+
+    @staticmethod
+    def _watch_buy_delta(price, buy1):
+        """Oblicza procentową odległość kursu od poziomu Kup1."""
+
+        def to_float(value):
+            if value is None:
+                return None
+
+            normalized = (
+                str(value)
+                .strip()
+                .replace(" ", "")
+                .replace(",", ".")
+                .replace("%", "")
+            )
+
+            if normalized in {"", "—", "-"}:
+                return None
+
+            try:
+                return float(normalized)
+            except ValueError:
+                return None
+
+        price_value = to_float(price)
+        buy1_value = to_float(buy1)
+
+        if (
+            price_value is None
+            or buy1_value is None
+            or buy1_value <= 0
+        ):
+            return "—"
+
+        delta = (
+            (price_value - buy1_value)
+            / buy1_value
+            * 100
+        )
+
+        return f"{delta:+.2f}%"
+
+    @staticmethod
+    def _watch_numeric_sort_value(value, *, reverse):
+        """Zwraca bezpieczny klucz sortowania liczbowego."""
+
+        normalized = str(value).strip().replace(
+            ",",
+            ".",
+        )
+
+        if normalized in {"", "—", "-"}:
+            return float("-inf") if reverse else float("inf")
+
+        normalized = normalized.replace("%", "")
+
+        try:
+            return float(normalized)
+        except ValueError:
+            return float("-inf") if reverse else float("inf")
 
 
     def _scanner(self):
@@ -1322,6 +1456,10 @@ class MainWindow(tk.Tk):
                     item.name,
                     item.group_name or "—",
                     current_price,
+                    self._watch_buy_delta(
+                        item.current_price,
+                        item.buy1,
+                    ),
                     fmt(item.buy1),
                     fmt(item.buy2),
                     fmt(item.buy3),
