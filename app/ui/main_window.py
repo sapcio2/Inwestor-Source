@@ -586,17 +586,53 @@ class MainWindow(tk.Tk):
         bar = ttk.Frame(p)
         bar.pack(fill="x", pady=(0, 6))
 
+        edit_group = ttk.Frame(bar)
+        edit_group.pack(side="left")
+
         ttk.Button(
-            bar,
-            text="Dodaj",
+            edit_group,
+            text="➕ Dodaj",
             command=self.add_watch,
         ).pack(side="left")
 
         ttk.Button(
-            bar,
-            text="Edytuj",
+            edit_group,
+            text="✏ Edytuj",
             command=self.edit_selected_watch,
         ).pack(side="left", padx=(6, 0))
+
+        state_group = ttk.Frame(bar)
+        state_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            state_group,
+            text="▶ Włącz",
+            command=self.enable_selected_watch,
+        ).pack(side="left")
+
+        ttk.Button(
+            state_group,
+            text="⏸ Wyłącz",
+            command=self.disable_selected_watch,
+        ).pack(side="left", padx=(6, 0))
+
+        delete_group = ttk.Frame(bar)
+        delete_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            delete_group,
+            text="🗑 Usuń",
+            command=self.delete_selected_watch,
+        ).pack(side="left")
+
+        refresh_group = ttk.Frame(bar)
+        refresh_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            refresh_group,
+            text="🔄 Odśwież",
+            command=self.refresh_watchlist,
+        ).pack(side="left")
 
         self.watch_tree = self.make_tree(
             p,
@@ -611,6 +647,7 @@ class MainWindow(tk.Tk):
                 "take",
                 "weight",
                 "sig",
+                "status",
             ),
             (
                 "Ticker",
@@ -623,6 +660,7 @@ class MainWindow(tk.Tk):
                 "Take",
                 "Udział %",
                 "Sygnał",
+                "Status",
             ),
         )
 
@@ -908,6 +946,72 @@ class MainWindow(tk.Tk):
 
         self.edit_watch(ticker=ticker)
 
+    def enable_selected_watch(self):
+        """Włącza zaznaczoną pozycję Watchlisty."""
+
+        ticker = self._get_selected_watch_ticker()
+
+        if ticker is None:
+            return
+
+        if not watchlist_service.enable(ticker):
+            messagebox.showwarning(
+                "Watchlista",
+                f"Nie znaleziono pozycji {ticker}.",
+                parent=self,
+            )
+            return
+
+        self.refresh_watchlist()
+
+    def disable_selected_watch(self):
+        """Wyłącza zaznaczoną pozycję Watchlisty."""
+
+        ticker = self._get_selected_watch_ticker()
+
+        if ticker is None:
+            return
+
+        if not watchlist_service.disable(ticker):
+            messagebox.showwarning(
+                "Watchlista",
+                f"Nie znaleziono pozycji {ticker}.",
+                parent=self,
+            )
+            return
+
+        self.refresh_watchlist()
+
+    def delete_selected_watch(self):
+        """Usuwa zaznaczoną pozycję Watchlisty po potwierdzeniu."""
+
+        ticker = self._get_selected_watch_ticker()
+
+        if ticker is None:
+            return
+
+        confirmed = messagebox.askyesno(
+            "Usuń z Watchlisty",
+            (
+                f"Czy na pewno usunąć {ticker} "
+                "z Watchlisty?"
+            ),
+            parent=self,
+        )
+
+        if not confirmed:
+            return
+
+        if not watchlist_service.delete(ticker):
+            messagebox.showwarning(
+                "Watchlista",
+                f"Nie znaleziono pozycji {ticker}.",
+                parent=self,
+            )
+            return
+
+        self.refresh_watchlist()
+
     def edit_watch(self, ticker=None):
         """Dodaje lub edytuje pozycję przez WatchlistService."""
 
@@ -1154,11 +1258,19 @@ class MainWindow(tk.Tk):
 
             return f"{value:.2f}"
 
-        for item in watchlist_service.get_items():
+        for item in watchlist_service.get_items(
+            enabled_only=False,
+        ):
             current_price = (
                 f"{item.current_price:.2f}"
                 if item.current_price
                 else "—"
+            )
+
+            status = (
+                "Aktywna"
+                if item.enabled
+                else "Wyłączona"
             )
 
             self.watch_tree.insert(
@@ -1175,6 +1287,7 @@ class MainWindow(tk.Tk):
                     fmt(item.take_profit),
                     fmt(item.target_weight),
                     item.signal,
+                    status,
                 ),
             )
 
