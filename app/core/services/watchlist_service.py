@@ -205,6 +205,28 @@ class WatchlistService:
 
         return item
 
+    def get_markets(self) -> list[str]:
+        """Zwraca posortowaną listę rynków użytych w watchliście."""
+
+        connection = connect()
+
+        try:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT UPPER(TRIM(market)) AS market
+                FROM watchlist
+                WHERE TRIM(market) <> ''
+                ORDER BY market
+                """
+            ).fetchall()
+
+            return [
+                row["market"]
+                for row in rows
+            ]
+        finally:
+            connection.close()
+
     def count_actionable_signals(self) -> int:
         """
         Zwraca liczbę aktywnych sygnałów wymagających uwagi.
