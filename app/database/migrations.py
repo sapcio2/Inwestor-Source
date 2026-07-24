@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 400
+TARGET_SCHEMA_VERSION = 401
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -410,6 +410,13 @@ def migrate(connection: sqlite3.Connection) -> int:
 
             CREATE INDEX IF NOT EXISTS idx_pending_orders_status_account
             ON pending_orders(status,account_number);
+            """
+        ),
+        401: (
+            "Inwestor 4.0: grupowanie pozycji Watchlisty",
+            """
+            ALTER TABLE watchlist
+            ADD COLUMN group_name TEXT NOT NULL DEFAULT '';
             """
         )
     }

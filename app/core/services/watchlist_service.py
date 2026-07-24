@@ -25,6 +25,7 @@ class WatchlistItem:
     name: str
     market: str
     currency: str
+    group_name: str
 
     current_price: float
     quote_time: str
@@ -123,6 +124,7 @@ class WatchlistService:
         name: str,
         market: str,
         currency: str,
+        group_name: str = "",
         buy1: float | None = None,
         buy2: float | None = None,
         buy3: float | None = None,
@@ -142,6 +144,7 @@ class WatchlistService:
         normalized_name = str(name).strip() or normalized_ticker
         normalized_market = str(market).strip().upper()
         normalized_currency = str(currency).strip().upper()
+        normalized_group_name = str(group_name).strip()
         normalized_notes = str(notes).strip()
 
         connection = connect()
@@ -154,6 +157,7 @@ class WatchlistService:
                     name,
                     market,
                     currency,
+                    group_name,
                     buy1,
                     buy2,
                     buy3,
@@ -163,11 +167,12 @@ class WatchlistService:
                     notes,
                     enabled
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(ticker) DO UPDATE SET
                     name = excluded.name,
                     market = excluded.market,
                     currency = excluded.currency,
+                    group_name = excluded.group_name,
                     buy1 = excluded.buy1,
                     buy2 = excluded.buy2,
                     buy3 = excluded.buy3,
@@ -182,6 +187,7 @@ class WatchlistService:
                     normalized_name,
                     normalized_market,
                     normalized_currency,
+                    normalized_group_name,
                     buy1,
                     buy2,
                     buy3,
@@ -249,11 +255,34 @@ class WatchlistService:
         finally:
             connection.close()
 
+    def get_groups(self) -> list[str]:
+        """Zwraca posortowaną listę grup użytych w watchliście."""
+
+        connection = connect()
+
+        try:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT TRIM(group_name) AS group_name
+                FROM watchlist
+                WHERE TRIM(group_name) <> ''
+                ORDER BY group_name COLLATE NOCASE
+                """
+            ).fetchall()
+
+            return [
+                row["group_name"]
+                for row in rows
+            ]
+        finally:
+            connection.close()
+
     def get_available_filters(self) -> dict[str, list[str]]:
         """Zwraca komplet dostępnych filtrów Watchlisty."""
 
         return {
             "markets": self.get_markets(),
+            "groups": self.get_groups(),
             "currencies": self.get_currencies(),
         }
 
@@ -356,6 +385,7 @@ class WatchlistService:
             name=str(row["name"]),
             market=str(row["market"]),
             currency=str(row["currency"]),
+            group_name=str(row["group_name"]),
             current_price=current_price,
             quote_time=str(row["quote_time"]),
             buy1=self._optional_float(row["buy1"]),

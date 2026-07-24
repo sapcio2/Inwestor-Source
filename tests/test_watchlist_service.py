@@ -1,8 +1,10 @@
+import sqlite3
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from app.core.services.watchlist_service import WatchlistService
+from app.database.migrations import migrate
 
 
 class WatchlistServiceTest(unittest.TestCase):
@@ -81,6 +83,11 @@ class WatchlistServiceTest(unittest.TestCase):
             ),
             patch.object(
                 service,
+                "get_groups",
+                return_value=["Dywidendowe", "Wzrostowe"],
+            ),
+            patch.object(
+                service,
                 "get_currencies",
                 return_value=["PLN", "USD"],
             ),
@@ -91,9 +98,117 @@ class WatchlistServiceTest(unittest.TestCase):
             result,
             {
                 "markets": ["GPW", "USA"],
+                "groups": ["Dywidendowe", "Wzrostowe"],
                 "currencies": ["PLN", "USD"],
             },
         )
+
+
+    def test_get_groups(self):
+        service = WatchlistService()
+
+        connection = MagicMock()
+        connection.execute.return_value.fetchall.return_value = [
+            {"group_name": "Dywidendowe"},
+            {"group_name": "Wzrostowe"},
+        ]
+
+        with patch(
+            "app.core.services.watchlist_service.connect",
+            return_value=connection,
+        ):
+            result = service.get_groups()
+
+        self.assertEqual(
+            result,
+            ["Dywidendowe", "Wzrostowe"],
+        )
+        connection.execute.assert_called_once()
+        connection.close.assert_called_once()
+
+    def test_migration_401_adds_watchlist_group_name(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+
+        connection.executescript(
+            """
+            CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT INTO schema_migrations(
+                version,
+                applied_at,
+                description
+            )
+            VALUES(
+                400,
+                '2026-01-01T00:00:00',
+                'Stan przed migracją 401'
+            );
+
+            CREATE TABLE watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL DEFAULT '',
+                market TEXT NOT NULL DEFAULT '',
+                currency TEXT NOT NULL DEFAULT '',
+                buy1 REAL,
+                buy2 REAL,
+                buy3 REAL,
+                stop_loss REAL,
+                take_profit REAL,
+                target_weight REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+
+            CREATE TABLE automation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE analytics_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE valuation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE capital_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
+
+        try:
+            result = migrate(connection)
+
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(watchlist)"
+                ).fetchall()
+            }
+
+            version = connection.execute(
+                """
+                SELECT MAX(version) AS version
+                FROM schema_migrations
+                """
+            ).fetchone()["version"]
+
+            self.assertEqual(result, 401)
+            self.assertEqual(version, 401)
+            self.assertIn("group_name", columns)
+        finally:
+            connection.close()
 
 
 if __name__ == "__main__":
