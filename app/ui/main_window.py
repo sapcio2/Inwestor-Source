@@ -634,6 +634,65 @@ class MainWindow(tk.Tk):
             command=self.refresh_watchlist,
         ).pack(side="left")
 
+        filters = ttk.Frame(p)
+        filters.pack(fill="x", pady=(0, 8))
+
+        self.watch_market_var = tk.StringVar(value="Wszystkie")
+        self.watch_status_var = tk.StringVar(value="Wszystkie")
+        self.watch_search_var = tk.StringVar()
+
+        ttk.Label(
+            filters,
+            text="Rynek:",
+        ).pack(side="left")
+
+        market_combo = ttk.Combobox(
+            filters,
+            textvariable=self.watch_market_var,
+            values=("Wszystkie", "GPW", "USA", "XETRA"),
+            state="readonly",
+            width=12,
+        )
+        market_combo.pack(side="left", padx=(6, 18))
+        market_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.refresh_watchlist(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Status:",
+        ).pack(side="left")
+
+        status_combo = ttk.Combobox(
+            filters,
+            textvariable=self.watch_status_var,
+            values=("Wszystkie", "Aktywne", "Wyłączone"),
+            state="readonly",
+            width=12,
+        )
+        status_combo.pack(side="left", padx=(6, 18))
+        status_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.refresh_watchlist(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Szukaj:",
+        ).pack(side="left")
+
+        search_entry = ttk.Entry(
+            filters,
+            textvariable=self.watch_search_var,
+            width=28,
+        )
+        search_entry.pack(side="left", padx=(6, 0))
+        search_entry.bind(
+            "<KeyRelease>",
+            lambda _event: self.refresh_watchlist(),
+        )
+
         self.watch_tree = self.make_tree(
             p,
             (
@@ -1246,7 +1305,7 @@ class MainWindow(tk.Tk):
         self.refresh_watchlist(); self.refresh_risk(); self.refresh_calendar(); self.refresh_simple()
 
     def refresh_watchlist(self):
-        """Odświeża widok Watchlisty danymi z WatchlistService."""
+        """Odświeża widok Watchlisty z uwzględnieniem filtrów."""
 
         self.watch_tree.delete(
             *self.watch_tree.get_children()
@@ -1258,9 +1317,35 @@ class MainWindow(tk.Tk):
 
             return f"{value:.2f}"
 
+        market_filter = self.watch_market_var.get().strip()
+        status_filter = self.watch_status_var.get().strip()
+        search_filter = self.watch_search_var.get().strip().lower()
+
         for item in watchlist_service.get_items(
             enabled_only=False,
         ):
+            if (
+                market_filter != "Wszystkie"
+                and item.market.upper() != market_filter.upper()
+            ):
+                continue
+
+            if status_filter == "Aktywne" and not item.enabled:
+                continue
+
+            if status_filter == "Wyłączone" and item.enabled:
+                continue
+
+            searchable_text = (
+                f"{item.ticker} {item.name}"
+            ).lower()
+
+            if (
+                search_filter
+                and search_filter not in searchable_text
+            ):
+                continue
+
             current_price = (
                 f"{item.current_price:.2f}"
                 if item.current_price
