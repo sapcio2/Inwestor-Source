@@ -1,6 +1,9 @@
 import tkinter as tk
 from tkinter import ttk
 
+from app.core.services.recommendation_level import (
+    RecommendationLevel,
+)
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
 )
@@ -107,17 +110,17 @@ class RecommendationWidget(ttk.LabelFrame):
         recommendation = central_decision_engine.build()
 
         level_styles = {
-            "BUY": {
+            RecommendationLevel.BUY: {
                 "icon": "✓",
                 "color": "#0A8F3D",
                 "background": "#E8F5E9",
             },
-            "WAIT": {
+            RecommendationLevel.WAIT: {
                 "icon": "⚠",
                 "color": "#B26A00",
                 "background": "#FFF8E1",
             },
-            "STOP": {
+            RecommendationLevel.STOP: {
                 "icon": "⛔",
                 "color": "#C62828",
                 "background": "#FFEBEE",
