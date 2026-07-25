@@ -6,6 +6,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from app.config import REPORTS_DIR
+from app.core.services.order_side import OrderSide
 from app.database.db import connect, init_schema
 from app.services.logging_service import LOG_PATH, log_exception
 from app.services.portfolio_simulator import (
@@ -50,12 +51,12 @@ class ActionDialog(tk.Toplevel):
         ttk.Label(self, text="Typ").grid(
             row=1, column=0, sticky="w", padx=8, pady=5
         )
-        self.side_var = tk.StringVar(value=initial.get("side", "BUY"))
+        self.side_var = tk.StringVar(value=initial.get("side", OrderSide.BUY))
         ttk.Combobox(
             self,
             textvariable=self.side_var,
             state="readonly",
-            values=["BUY", "SELL"],
+            values=[OrderSide.BUY, OrderSide.SELL],
             width=12,
         ).grid(row=1, column=1, sticky="w", padx=8, pady=5)
 
