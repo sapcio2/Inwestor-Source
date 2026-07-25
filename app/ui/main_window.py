@@ -131,11 +131,18 @@ class MainWindow(tk.Tk):
         self.sidebar_container.rowconfigure(0, weight=1)
         self.sidebar_container.columnconfigure(0, weight=1)
 
+        sidebar_background = (
+            ttk.Style().lookup("Sidebar.TFrame", "background")
+            or ttk.Style().lookup("TFrame", "background")
+            or "#F0F0F0"
+        )
+
         self.sidebar_canvas = tk.Canvas(
             self.sidebar_container,
             width=215,
             highlightthickness=0,
             borderwidth=0,
+            background=sidebar_background,
         )
         self.sidebar_canvas.grid(row=0, column=0, sticky="nsew")
 
@@ -168,14 +175,8 @@ class MainWindow(tk.Tk):
             "<Configure>",
             self._resize_sidebar_window,
         )
-        self.sidebar_canvas.bind(
-            "<Enter>",
-            self._bind_sidebar_mousewheel,
-        )
-        self.sidebar_canvas.bind(
-            "<Leave>",
-            self._unbind_sidebar_mousewheel,
-        )
+        self._bind_sidebar_mousewheel(self.sidebar_canvas)
+        self._bind_sidebar_mousewheel(self.sidebar_scrollbar)
 
         content = ttk.Frame(self, padding=(8, 4, 12, 12))
         content.grid(row=1, column=1, sticky="nsew")
@@ -230,6 +231,7 @@ class MainWindow(tk.Tk):
         self._profile()
         self._settings()
         self._build_sidebar()
+        self._bind_sidebar_mousewheel_tree(self.sidebar)
         self.show_page("Centrum Dowodzenia")
 
         self.footer = ttk.Frame(self, padding=(10, 4))
@@ -258,26 +260,54 @@ class MainWindow(tk.Tk):
             width=event.width,
         )
 
-    def _bind_sidebar_mousewheel(self, event=None):
-        self.bind_all("<MouseWheel>", self._scroll_sidebar_mousewheel)
-        self.bind_all("<Button-4>", self._scroll_sidebar_linux)
-        self.bind_all("<Button-5>", self._scroll_sidebar_linux)
+    def _bind_sidebar_mousewheel(self, widget):
+        """Przypina przewijanie wyłącznie do elementów sidebara."""
 
-    def _unbind_sidebar_mousewheel(self, event=None):
-        self.unbind_all("<MouseWheel>")
-        self.unbind_all("<Button-4>")
-        self.unbind_all("<Button-5>")
+        widget.bind(
+            "<MouseWheel>",
+            self._scroll_sidebar_mousewheel,
+            add="+",
+        )
+        widget.bind(
+            "<Button-4>",
+            self._scroll_sidebar_linux,
+            add="+",
+        )
+        widget.bind(
+            "<Button-5>",
+            self._scroll_sidebar_linux,
+            add="+",
+        )
+
+    def _bind_sidebar_mousewheel_tree(self, widget):
+        """Przypina przewijanie do całego drzewa elementów sidebara."""
+
+        self._bind_sidebar_mousewheel(widget)
+
+        for child in widget.winfo_children():
+            self._bind_sidebar_mousewheel_tree(child)
 
     def _scroll_sidebar_mousewheel(self, event):
-        if event.delta:
-            self.sidebar_canvas.yview_scroll(
-                int(-1 * (event.delta / 120)),
-                "units",
-            )
+        if not event.delta:
+            return None
+
+        steps = -int(event.delta / 120)
+
+        if steps == 0:
+            steps = -1 if event.delta > 0 else 1
+
+        self.sidebar_canvas.yview_scroll(
+            steps,
+            "units",
+        )
+
+        return "break"
 
     def _scroll_sidebar_linux(self, event):
         direction = -1 if event.num == 4 else 1
         self.sidebar_canvas.yview_scroll(direction, "units")
+
+        return "break"
 
     def make_tree(self,parent,columns,headings,width=110):
         c=ttk.Frame(parent); c.pack(fill="both",expand=True)
@@ -411,6 +441,23 @@ class MainWindow(tk.Tk):
 
         self.current_theme = selected_mode
         self.theme_manager.apply(selected_mode)
+
+        if hasattr(self, "sidebar_canvas"):
+            sidebar_background = (
+                ttk.Style().lookup(
+                    "Sidebar.TFrame",
+                    "background",
+                )
+                or ttk.Style().lookup(
+                    "TFrame",
+                    "background",
+                )
+                or "#F0F0F0"
+            )
+
+            self.sidebar_canvas.configure(
+                background=sidebar_background,
+            )
 
         if hasattr(self, "watch_tree"):
             self._configure_watchlist_tags()

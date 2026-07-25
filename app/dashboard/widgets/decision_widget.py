@@ -11,14 +11,14 @@ from tkinter import ttk
 
 from app.core.services.decision_service import DashboardDecision
 from app.intelligence.dashboard_intelligence import DashboardData
-from app.dashboard.theme import LIGHT_DASHBOARD_THEME
+from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 
 
-THEME = LIGHT_DASHBOARD_THEME
-
-
-class DecisionWidget(ttk.LabelFrame):
+class DecisionWidget(
+    DashboardThemeMixin,
+    ttk.LabelFrame,
+):
     """
     Prezentuje przewijaną listę najważniejszych decyzji dnia.
 
@@ -27,18 +27,15 @@ class DecisionWidget(ttk.LabelFrame):
     """
 
     def __init__(self, parent):
+        self._set_dashboard_theme()
+
         super().__init__(
             parent,
             text="🎯 DECYZJE DNIA",
-            padding=THEME.spacing.panel,
+            padding=self.spacing.panel,
         )
 
-        self.theme = THEME
-        self.fonts = self.theme.fonts
-        self.spacing = self.theme.spacing
-        self.layout = self.theme.layout
-        self.status_colors = self.theme.status
-        self.badges = self.theme.badges
+        self._last_decisions: list[DashboardDecision] | None = None
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
@@ -57,14 +54,42 @@ class DecisionWidget(ttk.LabelFrame):
 
         self._show_message("Ładowanie decyzji…")
 
+    def on_theme_changed(self, mode: str) -> None:
+        """
+        Aktualizuje wygląd widgetu bez ponownego pobierania danych.
+        """
+
+        self._set_dashboard_theme(mode)
+
+        self.configure(
+            padding=self.spacing.panel,
+        )
+
+        scrollable_theme_hook = getattr(
+            self.scrollable,
+            "on_theme_changed",
+            None,
+        )
+
+        if callable(scrollable_theme_hook):
+            scrollable_theme_hook(mode)
+
+        if self._last_decisions is None:
+            self._show_message("Ładowanie decyzji…")
+        else:
+            self._show_decisions(self._last_decisions)
+
     def refresh(
         self,
         dashboard_data: DashboardData,
     ) -> None:
         """Wyświetla decyzje ze wspólnego modelu Dashboardu."""
 
+        self._last_decisions = list(
+            dashboard_data.decisions
+        )
         self._show_decisions(
-            list(dashboard_data.decisions)
+            self._last_decisions
         )
 
     def _show_decisions(
@@ -183,10 +208,14 @@ class DecisionWidget(ttk.LabelFrame):
             )
 
             if row_number < len(decisions) - 1:
-                ttk.Separator(
+                separator = tk.Frame(
                     self.content_frame,
-                    orient="horizontal",
-                ).grid(
+                    height=1,
+                    background=self.palette.separator,
+                    borderwidth=0,
+                    highlightthickness=0,
+                )
+                separator.grid(
                     row=row_number * 2 + 1,
                     column=0,
                     sticky="ew",

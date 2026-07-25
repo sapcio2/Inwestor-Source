@@ -162,8 +162,10 @@ class DashboardFrame(ttk.Frame):
         for widget in (
             self.status_widget,
             self.central_decision_panel,
+            self.decision_widget,
             self.portfolio_widget,
             self.purchase_widget,
+            self.events_widget,
         ):
             theme_hook = getattr(
                 widget,

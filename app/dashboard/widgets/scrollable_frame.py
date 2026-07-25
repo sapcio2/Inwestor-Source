@@ -227,6 +227,16 @@ class ScrollableFrame(ttk.Frame):
 
         return "break"
 
+    def on_theme_changed(self, _mode: str) -> None:
+        """Aktualizuje kolory po zmianie aktywnego motywu."""
+
+        background = (
+            ttk.Style().lookup("TFrame", "background")
+            or "#F0F0F0"
+        )
+
+        self.apply_palette(background)
+
     def apply_palette(
         self,
         background: str,
