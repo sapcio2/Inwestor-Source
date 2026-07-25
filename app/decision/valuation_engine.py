@@ -7,6 +7,8 @@ import math
 import sqlite3
 from typing import Any
 
+from app.decision.helpers import fetch_one, safe_float
+
 
 @dataclass
 class ValuationMethodResult:
@@ -47,24 +49,8 @@ DEFAULT_METHOD_WEIGHTS = {
     "dcf_proxy": 0.20,
 }
 
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
-
-
 def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
-
-
-def _row(connection: sqlite3.Connection, sql: str, params: tuple[Any, ...]):
-    try:
-        return connection.execute(sql, params).fetchone()
-    except sqlite3.OperationalError:
-        return None
-
 
 def _sector_target_pe(sector: str) -> float:
     sector = (sector or "").lower()
@@ -358,7 +344,7 @@ def _dcf_proxy_valuation(
 
 
 def value_company(connection: sqlite3.Connection, ticker: str) -> CompanyValuation:
-    instrument = _row(
+    instrument = fetch_one(
         connection,
         """
         SELECT i.ticker,i.name,i.currency,i.market,
@@ -372,18 +358,18 @@ def value_company(connection: sqlite3.Connection, ticker: str) -> CompanyValuati
     if instrument is None:
         raise ValueError(f"Nie znaleziono instrumentu {ticker}.")
 
-    quote = _row(
+    quote = fetch_one(
         connection,
         "SELECT price,quote_time FROM quotes WHERE ticker=?",
         (ticker,),
     )
-    fundamental = _row(
+    fundamental = fetch_one(
         connection,
         "SELECT * FROM fundamentals WHERE ticker=?",
         (ticker,),
     )
 
-    current_price = _float(quote["price"]) if quote else 0.0
+    current_price = safe_float(quote["price"]) if quote else 0.0
     if current_price <= 0:
         raise ValueError(f"Brak aktualnego kursu dla {ticker}.")
 
@@ -405,7 +391,7 @@ def value_company(connection: sqlite3.Connection, ticker: str) -> CompanyValuati
             )
         ]
     else:
-        dividend_yield = _float(fundamental["dividend_yield"])
+        dividend_yield = safe_float(fundamental["dividend_yield"])
         target_yield = 4.0
         if dividend_yield > 0:
             target_yield = _clamp(dividend_yield, 2.5, 6.0)
@@ -413,17 +399,17 @@ def value_company(connection: sqlite3.Connection, ticker: str) -> CompanyValuati
         methods = [
             _pe_valuation(
                 current_price,
-                _float(fundamental["pe"]),
+                safe_float(fundamental["pe"]),
                 target_pe,
             ),
             _ev_ebitda_valuation(
                 current_price,
-                _float(fundamental["ev_ebitda"]),
+                safe_float(fundamental["ev_ebitda"]),
                 target_ev,
             ),
             _pb_valuation(
                 current_price,
-                _float(fundamental["pb"]),
+                safe_float(fundamental["pb"]),
                 target_pb,
             ),
             _dividend_valuation(
@@ -433,18 +419,18 @@ def value_company(connection: sqlite3.Connection, ticker: str) -> CompanyValuati
             ),
             _growth_valuation(
                 current_price,
-                _float(fundamental["pe"]),
-                _float(fundamental["earnings_growth"]),
-                _float(fundamental["roe"]),
+                safe_float(fundamental["pe"]),
+                safe_float(fundamental["earnings_growth"]),
+                safe_float(fundamental["roe"]),
             ),
             _dcf_proxy_valuation(
                 current_price,
-                _float(fundamental["free_cash_flow"]),
-                _float(fundamental["operating_cash_flow"]),
-                _float(fundamental["market_cap"]),
-                _float(fundamental["revenue_growth"]),
-                _float(fundamental["earnings_growth"]),
-                _float(fundamental["debt_to_equity"]),
+                safe_float(fundamental["free_cash_flow"]),
+                safe_float(fundamental["operating_cash_flow"]),
+                safe_float(fundamental["market_cap"]),
+                safe_float(fundamental["revenue_growth"]),
+                safe_float(fundamental["earnings_growth"]),
+                safe_float(fundamental["debt_to_equity"]),
             ),
         ]
 
