@@ -32,6 +32,9 @@ from app.core.services.portfolio_service import (
     PortfolioPosition,
     portfolio_service,
 )
+from app.core.services.recommendation_level import (
+    RecommendationLevel,
+)
 from app.intelligence.portfolio_intelligence import (
     PortfolioRanking,
     portfolio_intelligence,
@@ -180,18 +183,18 @@ class CentralDecisionEngine:
 
         if score >= 75:
             return (
-                "BUY",
+                RecommendationLevel.BUY,
                 "Można aktywnie inwestować.",
             )
 
         if score >= 50:
             return (
-                "WAIT",
+                RecommendationLevel.WAIT,
                 "Poczekaj na najlepszą okazję.",
             )
 
         return (
-            "STOP",
+            RecommendationLevel.STOP,
             "Nie zwiększaj ekspozycji.",
         )
 
@@ -476,13 +479,13 @@ class CentralDecisionEngine:
         if portfolio_action:
             return portfolio_action
 
-        if level == "BUY":
+        if level == RecommendationLevel.BUY:
             return (
                 "Wybierz najwyżej ocenioną okazję i przygotuj "
                 "pierwszą transzę zakupu."
             )
 
-        if level == "WAIT":
+        if level == RecommendationLevel.WAIT:
             return (
                 "Zachowaj gotówkę i poczekaj na lepszy poziom "
                 "wejścia."
