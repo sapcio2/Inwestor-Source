@@ -4,6 +4,7 @@ from datetime import datetime
 import sqlite3
 from typing import Any
 
+from app.core.services.account_type import AccountType
 from app.portfolio.positions import valued_positions
 
 
@@ -45,7 +46,7 @@ def ike_summary(connection: sqlite3.Connection) -> dict[str, Any]:
     year = int(settings["year"])
     positions = [
         row for row in valued_positions(connection)
-        if row["account_type"] == "IKE"
+        if row["account_type"] == AccountType.IKE
     ]
     portfolio_value = sum(float(row["value_pln"]) for row in positions)
     gain = sum(float(row["unrealized_pln"]) for row in positions)
@@ -54,22 +55,22 @@ def ike_summary(connection: sqlite3.Connection) -> dict[str, Any]:
         """
         SELECT COALESCE(SUM(amount),0) AS total
         FROM cash_operations
-        WHERE account_type='IKE'
+        WHERE account_type=?
           AND operation_type='Deposit'
           AND substr(operation_time,1,4)=?
         """,
-        (str(year),),
+        (AccountType.IKE, str(year)),
     ).fetchone()["total"]
 
     withdrawals = connection.execute(
         """
         SELECT COALESCE(SUM(ABS(amount)),0) AS total
         FROM cash_operations
-        WHERE account_type='IKE'
+        WHERE account_type=?
           AND operation_type='Withdrawal'
           AND substr(operation_time,1,4)=?
         """,
-        (str(year),),
+        (AccountType.IKE, str(year)),
     ).fetchone()["total"]
 
     net_deposits = float(deposits or 0) - float(withdrawals or 0)
