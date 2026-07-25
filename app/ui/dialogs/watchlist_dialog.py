@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any, Iterable
 
+from app.core.services import fair_value_source
+
 
 class WatchlistDialog(tk.Toplevel):
     """Modalny formularz pozycji Watchlisty."""
@@ -61,6 +63,12 @@ class WatchlistDialog(tk.Toplevel):
         self.buy3_var = tk.StringVar(
             value=self._format_value(
                 item.buy3 if item else None
+            )
+        )
+
+        self.fair_value_var = tk.StringVar(
+            value=self._format_value(
+                item.fair_value if item else None
             )
         )
         self.stop_loss_var = tk.StringVar(
@@ -210,18 +218,25 @@ class WatchlistDialog(tk.Toplevel):
         self._add_entry(
             levels_frame,
             row=3,
+            label="Fair Value:",
+            variable=self.fair_value_var,
+        )
+
+        self._add_entry(
+            levels_frame,
+            row=4,
             label="Stop Loss:",
             variable=self.stop_loss_var,
         )
         self._add_entry(
             levels_frame,
-            row=4,
+            row=5,
             label="Take Profit:",
             variable=self.take_profit_var,
         )
         self._add_entry(
             levels_frame,
-            row=5,
+            row=6,
             label="Docelowy udział %:",
             variable=self.target_weight_var,
         )
@@ -398,6 +413,11 @@ class WatchlistDialog(tk.Toplevel):
                 self.buy3_var.get(),
                 "Kup 3",
             )
+
+            fair_value = self._parse_optional_number(
+                self.fair_value_var.get(),
+                "Fair Value",
+            )
             stop_loss = self._parse_optional_number(
                 self.stop_loss_var.get(),
                 "Stop Loss",
@@ -427,6 +447,12 @@ class WatchlistDialog(tk.Toplevel):
             "buy1": buy1,
             "buy2": buy2,
             "buy3": buy3,
+            "fair_value": fair_value,
+            "fair_value_source": (
+                fair_value_source.MANUAL
+                if fair_value is not None
+                else fair_value_source.UNKNOWN
+            ),
             "stop_loss": stop_loss,
             "take_profit": take_profit,
             "target_weight": target_weight,
