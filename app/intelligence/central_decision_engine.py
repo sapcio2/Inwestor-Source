@@ -31,6 +31,9 @@ from typing import Any
 from app.core.services.portfolio_priority import (
     PortfolioPriority,
 )
+from app.core.services.portfolio_thresholds import (
+    PortfolioThresholds,
+)
 from app.core.services.portfolio_service import (
     PortfolioPosition,
     portfolio_service,
@@ -321,7 +324,7 @@ class CentralDecisionEngine:
 
         if (
             weakest_stock is not None
-            and weakest_stock.score < 40
+            and weakest_stock.score < PortfolioThresholds.WEAK_POSITION_SCORE
         ):
             return {
                 "priority_type": PortfolioPriority.REDUCE,
@@ -348,7 +351,7 @@ class CentralDecisionEngine:
 
         if (
             best_buy is not None
-            and best_buy.buy_strength >= 70
+            and best_buy.buy_strength >= PortfolioThresholds.STRONG_BUY_STRENGTH
         ):
             return {
                 "priority_type": PortfolioPriority.BUY,
