@@ -4,9 +4,9 @@ from dataclasses import dataclass, asdict
 from datetime import date, datetime
 import json
 import sqlite3
-from typing import Any
 
 from app.decision.analytics_engine import analyze_portfolio
+from app.decision.helpers import fetch_one, safe_float
 from app.decision.capital_management import capital_plan
 from app.decision.opportunity_scanner import scan_opportunities
 
@@ -34,22 +34,8 @@ class PortfolioPriorityItem:
     warnings: list[str]
 
 
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _row(connection: sqlite3.Connection, sql: str, params: tuple[Any, ...]):
-    try:
-        return connection.execute(sql, params).fetchone()
-    except sqlite3.OperationalError:
-        return None
-
-
 def _upcoming_event(connection: sqlite3.Connection, ticker: str):
-    row = _row(
+    row = fetch_one(
         connection,
         """
         SELECT event_type,event_date
@@ -72,7 +58,7 @@ def _upcoming_event(connection: sqlite3.Connection, ticker: str):
 
 
 def _latest_valuation(connection: sqlite3.Connection, ticker: str):
-    row = _row(
+    row = fetch_one(
         connection,
         """
         SELECT margin_of_safety_pct,confidence,rating
@@ -86,14 +72,14 @@ def _latest_valuation(connection: sqlite3.Connection, ticker: str):
     if row is None or int(row["confidence"] or 0) < 40:
         return None, "", 0
     return (
-        _float(row["margin_of_safety_pct"]),
+        safe_float(row["margin_of_safety_pct"]),
         row["rating"] or "",
         int(row["confidence"]),
     )
 
 
 def _latest_strategy_insight(connection: sqlite3.Connection) -> str:
-    row = _row(
+    row = fetch_one(
         connection,
         """
         SELECT report_json
@@ -176,12 +162,12 @@ def build_intelligent_portfolio(
             _latest_valuation(connection, ticker)
         )
 
-        max_weight = _float(capital_row.get("max_weight_pct"), 12.0)
+        max_weight = safe_float(capital_row.get("max_weight_pct"), 12.0)
         action, action_priority = _priority_action(
             opportunity_category=opportunity.get("category", ""),
             signal=opportunity.get("signal", position.get("watch_signal", "")),
-            capital_amount=_float(capital_row.get("recommended_amount_pln")),
-            weight_pct=_float(position["weight_pct"]),
+            capital_amount=safe_float(capital_row.get("recommended_amount_pln")),
+            weight_pct=safe_float(position["weight_pct"]),
             max_weight_pct=max_weight,
             event_days=event_days,
             risk_score=int(position["risk"]["score"]),
@@ -199,10 +185,10 @@ def build_intelligent_portfolio(
         reasons.extend(position.get("key_reasons", [])[:3])
         warnings.extend(position.get("warnings", [])[:3])
 
-        if _float(capital_row.get("recommended_amount_pln")) > 0:
+        if safe_float(capital_row.get("recommended_amount_pln")) > 0:
             reasons.append(
                 f"limit kapitałowy: "
-                f"{_float(capital_row.get('recommended_amount_pln')):,.0f} zł"
+                f"{safe_float(capital_row.get('recommended_amount_pln')):,.0f} zł"
             )
         if valuation_margin is not None:
             reasons.append(
@@ -244,9 +230,9 @@ def build_intelligent_portfolio(
                 category=opportunity.get("category", ""),
                 score=score,
                 confidence=confidence,
-                current_price=_float(position["current_price"]),
-                current_weight_pct=_float(position["weight_pct"]),
-                recommended_amount_pln=_float(
+                current_price=safe_float(position["current_price"]),
+                current_weight_pct=safe_float(position["weight_pct"]),
+                recommended_amount_pln=safe_float(
                     capital_row.get("recommended_amount_pln")
                 ),
                 recommended_shares=int(
