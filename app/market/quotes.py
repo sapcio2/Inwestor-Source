@@ -54,7 +54,7 @@ def load_quote_targets(conn):
 def refresh_all(conn):
     now=datetime.now().isoformat(timespec="seconds")
     updated=0; failed=[]
-    for item in conn.execute("SELECT ticker,ticker_full,market,currency FROM instruments"):
+    for item in load_quote_targets(conn):
         symbol=provider_ticker(item["ticker"],item["ticker_full"],item["market"])
         try:
             price=latest_price(symbol)

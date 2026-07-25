@@ -1,7 +1,8 @@
 import sqlite3
 import unittest
+from unittest.mock import patch
 
-from app.market.quotes import load_quote_targets
+from app.market.quotes import load_quote_targets, refresh_all
 
 
 class QuoteTargetsTest(unittest.TestCase):
@@ -150,6 +151,120 @@ class QuoteTargetsTest(unittest.TestCase):
         rows = load_quote_targets(self.connection)
 
         self.assertEqual(rows, [])
+
+
+    def test_refresh_all_updates_watchlist_only_ticker(self):
+        self.connection.executescript(
+            """
+            CREATE TABLE quotes (
+                ticker TEXT PRIMARY KEY,
+                provider_ticker TEXT NOT NULL DEFAULT '',
+                quote_time TEXT NOT NULL,
+                price REAL NOT NULL,
+                currency TEXT NOT NULL,
+                source TEXT NOT NULL
+            );
+
+            CREATE TABLE fx_rates (
+                pair TEXT PRIMARY KEY,
+                quote_time TEXT NOT NULL,
+                rate REAL NOT NULL,
+                source TEXT NOT NULL
+            );
+
+            INSERT INTO instruments(
+                ticker,
+                ticker_full,
+                name,
+                market,
+                currency
+            )
+            VALUES(
+                'DNP',
+                'DNP.PL',
+                'Dino Polska',
+                'GPW',
+                'PLN'
+            );
+
+            INSERT INTO watchlist(
+                ticker,
+                name,
+                market,
+                currency,
+                enabled
+            )
+            VALUES(
+                'KGH',
+                'KGHM',
+                'GPW',
+                'PLN',
+                1
+            );
+            """
+        )
+
+        prices = {
+            "DNP.WA": 30.50,
+            "KGH.WA": 101.25,
+            "PLN=X": 3.95,
+            "EURPLN=X": 4.28,
+        }
+
+        with patch(
+            "app.market.quotes.latest_price",
+            side_effect=lambda symbol: prices.get(symbol),
+        ) as mocked_latest_price:
+            result = refresh_all(self.connection)
+
+        rows = self.connection.execute(
+            """
+            SELECT
+                ticker,
+                provider_ticker,
+                price,
+                currency,
+                source
+            FROM quotes
+            ORDER BY ticker
+            """
+        ).fetchall()
+
+        self.assertEqual(result["updated"], 2)
+        self.assertEqual(result["failed"], [])
+
+        self.assertEqual(
+            [row["ticker"] for row in rows],
+            ["DNP", "KGH"],
+        )
+
+        self.assertEqual(rows[0]["provider_ticker"], "DNP.WA")
+        self.assertEqual(rows[0]["price"], 30.50)
+        self.assertEqual(rows[0]["currency"], "PLN")
+
+        self.assertEqual(rows[1]["provider_ticker"], "KGH.WA")
+        self.assertEqual(rows[1]["price"], 101.25)
+        self.assertEqual(rows[1]["currency"], "PLN")
+
+        self.assertEqual(
+            rows[1]["source"],
+            "Yahoo Finance / yfinance",
+        )
+
+        requested_symbols = [
+            call.args[0]
+            for call in mocked_latest_price.call_args_list
+        ]
+
+        self.assertEqual(
+            requested_symbols,
+            [
+                "DNP.WA",
+                "KGH.WA",
+                "PLN=X",
+                "EURPLN=X",
+            ],
+        )
 
 
 if __name__ == "__main__":
