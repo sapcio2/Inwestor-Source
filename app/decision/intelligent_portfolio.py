@@ -12,7 +12,7 @@ from app.decision.opportunity_scanner import scan_opportunities
 
 
 @dataclass
-class PortfolioPriority:
+class PortfolioPriorityItem:
     priority: int
     ticker: str
     name: str
@@ -165,7 +165,7 @@ def build_intelligent_portfolio(
     opportunity_map = {row["ticker"]: row for row in opportunities["rows"]}
     capital_map = {row["ticker"]: row for row in capital["positions"]}
 
-    priorities: list[PortfolioPriority] = []
+    priorities: list[PortfolioPriorityItem] = []
 
     for position in portfolio["positions"]:
         ticker = position["ticker"]
@@ -235,7 +235,7 @@ def build_intelligent_portfolio(
         )
 
         priorities.append(
-            PortfolioPriority(
+            PortfolioPriorityItem(
                 priority=action_priority,
                 ticker=ticker,
                 name=position["name"],
