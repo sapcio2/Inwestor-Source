@@ -1,0 +1,35 @@
+"""Rejestr gotowych grup Watchlisty."""
+
+from app.data.watchlist_groups.models import GroupDefinition
+from app.data.watchlist_groups.wig20 import WIG20
+
+
+_GROUPS = {
+    WIG20.name.upper(): WIG20,
+}
+
+
+def get_group(name: str) -> GroupDefinition:
+    """Zwraca definicję grupy albo zgłasza czytelny błąd."""
+
+    normalized_name = str(name).strip().upper()
+
+    try:
+        return _GROUPS[normalized_name]
+    except KeyError as exc:
+        available = ", ".join(get_group_names())
+        raise ValueError(
+            f"Nieznana grupa Watchlisty: {name!r}. "
+            f"Dostępne grupy: {available}."
+        ) from exc
+
+
+def get_group_names() -> tuple[str, ...]:
+    """Zwraca nazwy dostępnych grup w kolejności alfabetycznej."""
+
+    return tuple(
+        sorted(
+            (definition.name for definition in _GROUPS.values()),
+            key=str.casefold,
+        )
+    )
