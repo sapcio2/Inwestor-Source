@@ -4,6 +4,7 @@ from datetime import datetime
 import sqlite3
 from typing import Any
 
+from app.core.services.order_side import OrderSide
 from app.core.services.order_status import OrderStatus
 
 
@@ -52,10 +53,10 @@ def _price_matches(side: str, trade_price: float, limit_price: float) -> bool:
     trade_price = float(trade_price)
     limit_price = float(limit_price)
 
-    if side == "BUY":
+    if side == OrderSide.BUY:
         return trade_price <= limit_price + _PRICE_EPSILON
 
-    if side == "SELL":
+    if side == OrderSide.SELL:
         return trade_price + _PRICE_EPSILON >= limit_price
 
     return False
