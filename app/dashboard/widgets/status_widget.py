@@ -12,14 +12,17 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
-from app.dashboard.theme import LIGHT_DASHBOARD_THEME
+from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.priority_engine import PriorityEngine
 
 if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
 
 
-class StatusWidget(ttk.LabelFrame):
+class StatusWidget(
+    DashboardThemeMixin,
+    ttk.LabelFrame,
+):
     """Widget prezentujący Status Dnia."""
 
     def __init__(
@@ -27,19 +30,16 @@ class StatusWidget(ttk.LabelFrame):
         parent,
         priority_engine: PriorityEngine | None = None,
     ):
+        self._set_dashboard_theme()
+
         super().__init__(
             parent,
             text="Status dnia",
-            padding=LIGHT_DASHBOARD_THEME.spacing.panel,
+            padding=self.spacing.panel,
         )
 
         self.priority_engine = priority_engine or PriorityEngine()
-
-        self.theme = LIGHT_DASHBOARD_THEME
-        self.fonts = self.theme.fonts
-        self.spacing = self.theme.spacing
-        self.status_colors = self.theme.status
-
+        self._last_result = None
 
         self.status_var = tk.StringVar()
         self.message_var = tk.StringVar()
@@ -91,6 +91,51 @@ class StatusWidget(ttk.LabelFrame):
             wraplength=text_width,
         )
 
+    def on_theme_changed(self, mode: str) -> None:
+        """Aktualizuje wygląd bez ponownego pobierania danych."""
+
+        self._set_dashboard_theme(mode)
+
+        self.configure(
+            padding=self.spacing.panel,
+        )
+        self.status_label.configure(
+            font=self.fonts.ticker,
+        )
+        self.message_label.configure(
+            font=self.fonts.body,
+        )
+
+        if self._last_result is not None:
+            self._render_status(self._last_result)
+
+    def _render_status(self, result) -> None:
+        """Prezentuje przekazany status dnia."""
+
+        status = result.get("status", "UNKNOWN")
+        message = result.get(
+            "message",
+            "Brak informacji o statusie dnia.",
+        )
+
+        if status == "OK":
+            self.status_var.set("✓ Wszystko w porządku")
+            self.status_label.configure(
+                foreground=self.status_colors.ok_fg,
+            )
+        elif status == "CRITICAL":
+            self.status_var.set("⛔ Wymaga pilnej uwagi")
+            self.status_label.configure(
+                foreground=self.status_colors.critical_fg,
+            )
+        else:
+            self.status_var.set("⚠ Wymaga uwagi")
+            self.status_label.configure(
+                foreground=self.status_colors.attention_fg,
+            )
+
+        self.message_var.set(message)
+
     def refresh(
         self,
         data: DashboardData | None = None,
@@ -107,6 +152,9 @@ class StatusWidget(ttk.LabelFrame):
             result = self.priority_engine.build_status()
         else:
             result = data.status
+
+        self._last_result = result
+        self._render_status(result)
 
         status = result.get("status", "UNKNOWN")
         message = result.get(

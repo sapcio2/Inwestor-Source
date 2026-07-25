@@ -160,6 +160,7 @@ class DashboardFrame(ttk.Frame):
         """Przekazuje zmianę motywu widgetom Dashboardu."""
 
         for widget in (
+            self.status_widget,
             self.central_decision_panel,
             self.portfolio_widget,
             self.purchase_widget,
