@@ -6,6 +6,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
 from app.config import XTB_DIR, load_config, save_config
+from app.core.services.account_type import AccountType
 from app.database.db import connect,init_schema
 from app.database.backup import backup_database
 from app.importers.xtb import import_file
@@ -1594,8 +1595,8 @@ class MainWindow(tk.Tk):
     def refresh_all(self):
         positions=valued_positions(self.conn)
         total=sum(p["value_pln"] for p in positions); gain=sum(p["unrealized_pln"] for p in positions)
-        ordinary=sum(p["value_pln"] for p in positions if p["account_type"]=="ZWYKŁY")
-        ike=sum(p["value_pln"] for p in positions if p["account_type"]=="IKE")
+        ordinary=sum(p["value_pln"] for p in positions if p["account_type"] == AccountType.ORDINARY)
+        ike=sum(p["value_pln"] for p in positions if p["account_type"] == AccountType.IKE)
         div=float(self.conn.execute("SELECT COALESCE(SUM(amount),0) FROM cash_operations WHERE operation_type IN ('Dividend','Withholding tax') AND currency='PLN'").fetchone()[0])
         alerts = watchlist_service.count_actionable_signals()
         for k,v in [("value",f"{total:,.2f} zł"),("gain",f"{gain:+,.2f} zł"),("ordinary",f"{ordinary:,.2f} zł"),("ike",f"{ike:,.2f} zł"),("div",f"{div:,.2f} zł"),("alerts",str(alerts))]: self.metrics[k].set(v)
