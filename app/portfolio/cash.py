@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from app.core.services.order_status import OrderStatus
+
 
 @dataclass
 class CashSummary:
@@ -41,11 +43,12 @@ def cash_summary(conn) -> CashSummary:
                 2
             ) AS reserved
         FROM pending_orders
-        WHERE status = 'ACTIVE'
+        WHERE status = ?
           AND side = 'BUY'
         GROUP BY account_number
         ORDER BY account_number
-        """
+        """,
+        (OrderStatus.ACTIVE,),
     ).fetchall()
 
     by_account: dict[str, float] = {}
