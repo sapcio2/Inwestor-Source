@@ -2,6 +2,7 @@
 Ocena aktywnych zleceń i zarezerwowanej gotówki.
 """
 
+from app.core.services.order_status import OrderStatus
 from app.database.db import connect
 
 from .base_rule import BaseRule, RuleResult
@@ -23,8 +24,9 @@ class OrdersRule(BaseRule):
                     COUNT(*) AS active_count,
                     COALESCE(SUM(reserved_amount), 0) AS reserved_total
                 FROM pending_orders
-                WHERE UPPER(COALESCE(status, '')) = 'ACTIVE'
-                """
+                WHERE UPPER(COALESCE(status, '')) = ?
+                """,
+                (OrderStatus.ACTIVE,),
             ).fetchone()
         finally:
             connection.close()
