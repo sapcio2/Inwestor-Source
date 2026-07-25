@@ -238,7 +238,7 @@ class OrdersCenterTab(ttk.Frame):
             if is_active_order(status):
                 active_count += 1
 
-                if str(row["side"] or "").upper() == "BUY":
+                if str(row["side"] or "").upper() == OrderSide.BUY:
                     reserved_total += float(
                         row["reserved_amount"] or 0.0
                     )
@@ -459,7 +459,7 @@ class OrdersCenterTab(ttk.Frame):
                     limit_price_var.get()
                 )
 
-                if side_var.get() == "BUY":
+                if side_var.get() == OrderSide.BUY:
                     new_reservation = quantity * limit_price
             except ValueError:
                 new_reservation = 0.0
@@ -641,10 +641,10 @@ class OrdersCenterTab(ttk.Frame):
 
         reserved_amount = (
             quantity * limit_price
-            if side == "BUY"
+            if side == OrderSide.BUY
             else 0.0
         )
-        if side == "BUY" and currency == "PLN":
+        if side == OrderSide.BUY and currency == "PLN":
             summary = cash_summary(self.conn)
 
             available_cash = summary.available_by_account.get(
@@ -1309,7 +1309,7 @@ class OrdersCenterTab(ttk.Frame):
                 )
 
                 if (
-                    side_var.get().upper() == "BUY"
+                    side_var.get().upper() == OrderSide.BUY
                     and currency_var.get().upper() == "PLN"
                 ):
                     new_reservation = quantity * limit_price
@@ -1462,11 +1462,11 @@ class OrdersCenterTab(ttk.Frame):
 
         reserved_amount = (
             quantity * limit_price
-            if side == "BUY"
+            if side == OrderSide.BUY
             else 0.0
         )
 
-        if side == "BUY" and currency == "PLN":
+        if side == OrderSide.BUY and currency == "PLN":
             summary = cash_summary(self.conn)
 
             available_cash = summary.available_by_account.get(
