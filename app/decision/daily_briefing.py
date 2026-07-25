@@ -3,8 +3,8 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 import json
 import sqlite3
-from typing import Any
 
+from app.decision.helpers import safe_float
 from app.decision.intelligent_portfolio import build_intelligent_portfolio
 from app.services.performance import (
     benchmark_frame,
@@ -14,20 +14,6 @@ from app.services.performance import (
     snapshot_frame,
 )
 from app.services.events_center import event_center
-
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _row(connection: sqlite3.Connection, sql: str, params: tuple[Any, ...] = ()):
-    try:
-        return connection.execute(sql, params).fetchone()
-    except sqlite3.OperationalError:
-        return None
 
 
 def _weekly_performance(connection: sqlite3.Connection) -> dict[str, Any]:
@@ -99,12 +85,12 @@ def _market_temperature(connection: sqlite3.Connection) -> dict[str, Any]:
             "reasons": ["brak aktualnego skanu rynku"],
         }
 
-    average_score = sum(_float(row["score"], 50) for row in rows) / len(rows)
+    average_score = sum(safe_float(row["score"], 50) for row in rows) / len(rows)
     bullish = sum(
         1 for row in rows
         if str(row["trend"]).upper() in {"WZROSTOWY", "UP", "BULLISH"}
     )
-    overbought = sum(1 for row in rows if _float(row["rsi"]) >= 70)
+    overbought = sum(1 for row in rows if safe_float(row["rsi"]) >= 70)
 
     score = average_score
     score += min(10, bullish / len(rows) * 10)
@@ -134,7 +120,7 @@ def _conditional_plan(priorities: list[dict[str, Any]]) -> list[dict[str, str]]:
         ticker = row["ticker"]
         action = row["action"]
         signal = row["signal"]
-        price = _float(row["current_price"])
+        price = safe_float(row["current_price"])
 
         if action == "KUP W TRANSZACH":
             conditions.append(
