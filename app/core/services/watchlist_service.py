@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from app.database.db import connect
 from app.services.watchlist import signal
+from app.core.services import fair_value_source
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +34,9 @@ class WatchlistItem:
     buy1: float | None
     buy2: float | None
     buy3: float | None
+
+    fair_value: float | None
+    fair_value_source: str
 
     stop_loss: float | None
     take_profit: float | None
@@ -128,6 +132,8 @@ class WatchlistService:
         buy1: float | None = None,
         buy2: float | None = None,
         buy3: float | None = None,
+        fair_value: float | None = None,
+        fair_value_source: str = "",
         stop_loss: float | None = None,
         take_profit: float | None = None,
         target_weight: float | None = None,
@@ -161,13 +167,15 @@ class WatchlistService:
                     buy1,
                     buy2,
                     buy3,
+                    fair_value,
+                    fair_value_source,
                     stop_loss,
                     take_profit,
                     target_weight,
                     notes,
                     enabled
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(ticker) DO UPDATE SET
                     name = excluded.name,
                     market = excluded.market,
@@ -176,6 +184,8 @@ class WatchlistService:
                     buy1 = excluded.buy1,
                     buy2 = excluded.buy2,
                     buy3 = excluded.buy3,
+                    fair_value = excluded.fair_value,
+                    fair_value_source = excluded.fair_value_source,
                     stop_loss = excluded.stop_loss,
                     take_profit = excluded.take_profit,
                     target_weight = excluded.target_weight,
@@ -191,6 +201,8 @@ class WatchlistService:
                     buy1,
                     buy2,
                     buy3,
+                    fair_value,
+                    fair_value_source,
                     stop_loss,
                     take_profit,
                     target_weight,
@@ -391,6 +403,12 @@ class WatchlistService:
             buy1=self._optional_float(row["buy1"]),
             buy2=self._optional_float(row["buy2"]),
             buy3=self._optional_float(row["buy3"]),
+            fair_value=self._optional_float(
+                row["fair_value"]
+            ),
+            fair_value_source=fair_value_source.normalize(
+                row["fair_value_source"]
+            ),
             stop_loss=self._optional_float(
                 row["stop_loss"]
             ),
