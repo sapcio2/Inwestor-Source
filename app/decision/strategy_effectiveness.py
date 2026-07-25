@@ -6,6 +6,8 @@ import json
 import sqlite3
 from typing import Any
 
+from app.decision.helpers import safe_float
+
 
 @dataclass
 class DecisionOutcome:
@@ -27,13 +29,6 @@ class DecisionOutcome:
     horizon_30_pct: float | None
     horizon_90_pct: float | None
     error_tags: list[str]
-
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
 
 
 def _parse_date(value: str) -> date:
@@ -81,7 +76,7 @@ def _historical_price(
             (ticker, target_date.isoformat()),
         ).fetchone()
         if row:
-            value = _float(row["close_price"])
+            value = safe_float(row["close_price"])
             return value if value > 0 else None
     except sqlite3.OperationalError:
         pass
@@ -150,8 +145,8 @@ def analyze_decisions(connection: sqlite3.Connection) -> list[DecisionOutcome]:
             continue
 
         age_days = (date.today() - created).days
-        entry_price = _float(row["execution_price"]) or _float(row["planned_price"])
-        current_price = _float(row["current_price"])
+        entry_price = safe_float(row["execution_price"]) or safe_float(row["planned_price"])
+        current_price = safe_float(row["current_price"])
         result_pct = _return_for_action(
             row["action"],
             entry_price,
@@ -176,7 +171,7 @@ def analyze_decisions(connection: sqlite3.Connection) -> list[DecisionOutcome]:
         weight_pct = 0.0
         try:
             analysis = json.loads(row["note"]) if str(row["note"]).strip().startswith("{") else {}
-            weight_pct = _float(analysis.get("weight_pct"))
+            weight_pct = safe_float(analysis.get("weight_pct"))
         except Exception:
             pass
 
@@ -186,9 +181,9 @@ def analyze_decisions(connection: sqlite3.Connection) -> list[DecisionOutcome]:
             score=int(row["engine_score"]),
             confidence=int(row["confidence"]),
             weight_pct=weight_pct,
-            valuation_margin=_float(row["valuation_margin"]),
+            valuation_margin=safe_float(row["valuation_margin"]),
             valuation_confidence=int(row["valuation_confidence"]),
-            stop_price=_float(row["stop_price"]),
+            stop_price=safe_float(row["stop_price"]),
             current_price=current_price,
             age_days=age_days,
         )
