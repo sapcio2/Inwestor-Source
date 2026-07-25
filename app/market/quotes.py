@@ -14,6 +14,43 @@ def latest_price(symbol):
     close=hist["Close"].dropna()
     return float(close.iloc[-1]) if not close.empty else None
 
+
+def load_quote_targets(conn):
+    """
+    Return unique instruments that should receive market quotes.
+
+    Portfolio instruments have priority over Watchlist rows when the same
+    ticker exists in both sources.
+    """
+    return conn.execute(
+        """
+        SELECT
+            ticker,
+            ticker_full,
+            market,
+            currency
+        FROM instruments
+
+        UNION ALL
+
+        SELECT
+            w.ticker,
+            '' AS ticker_full,
+            w.market,
+            w.currency
+        FROM watchlist AS w
+        WHERE w.enabled = 1
+          AND NOT EXISTS (
+              SELECT 1
+              FROM instruments AS i
+              WHERE i.ticker = w.ticker
+          )
+
+        ORDER BY ticker
+        """
+    ).fetchall()
+
+
 def refresh_all(conn):
     now=datetime.now().isoformat(timespec="seconds")
     updated=0; failed=[]
