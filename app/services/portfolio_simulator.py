@@ -5,6 +5,7 @@ import json
 import sqlite3
 from typing import Any
 
+from app.core.services.order_side import OrderSide
 from app.portfolio.positions import valued_positions
 
 
@@ -105,7 +106,7 @@ def simulate(
 
     for index, raw in enumerate(actions, start=1):
         ticker = str(raw.get("ticker", "")).upper()
-        side = str(raw.get("side", "BUY")).upper()
+        side = str(raw.get("side", OrderSide.BUY)).upper()
         quantity = max(0.0, _float(raw.get("quantity")))
         custom_price = _float(raw.get("price"))
         instrument = instruments.get(ticker)
@@ -153,7 +154,7 @@ def simulate(
         before_shares = item["shares"]
         before_avg = item["avg_price"]
 
-        if side == "BUY":
+        if side == OrderSide.BUY:
             if amount_pln > cash:
                 warnings.append(
                     f"{ticker}: zakup kosztuje {amount_pln:,.2f} zł, "
@@ -164,7 +165,7 @@ def simulate(
             item["shares"] += quantity
             item["avg_price"] = item["cost_native"] / item["shares"]
             realized_action = 0.0
-        elif side == "SELL":
+        elif side == OrderSide.SELL:
             sold = min(quantity, item["shares"])
             if sold < quantity:
                 warnings.append(
