@@ -3,6 +3,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from app.core.services.account_type import AccountType
 from app.database.db import connect, init_schema
 from app.decision.capital_management import (
     capital_plan,
@@ -389,7 +390,7 @@ class CapitalManagementTab(ttk.Frame):
 
         ike_share = 0.0
         for account, value in plan["account_totals"].items():
-            if account.upper() == "IKE" and total > 0:
+            if account.upper() == AccountType.IKE and total > 0:
                 ike_share = value / total * 100
         ike_limit = plan["settings"]["ike_max_share_pct"]
         self.accounts_info.delete("1.0", "end")
