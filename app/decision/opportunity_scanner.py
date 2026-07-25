@@ -4,9 +4,9 @@ from dataclasses import dataclass, asdict
 from datetime import datetime
 import json
 import sqlite3
-from typing import Any
 
 from app.decision.analytics_engine import analyze_portfolio
+from app.decision.helpers import fetch_one, safe_float
 from app.decision.valuation_engine import value_company
 
 
@@ -32,21 +32,6 @@ class Opportunity:
     warnings: list[str]
     updated_at: str
 
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _row(connection: sqlite3.Connection, sql: str, params: tuple[Any, ...]):
-    try:
-        return connection.execute(sql, params).fetchone()
-    except sqlite3.OperationalError:
-        return None
-
-
 def _tracked_universe(connection: sqlite3.Connection):
     return connection.execute(
         """
@@ -71,11 +56,11 @@ def _watch_signal(price: float, watch) -> tuple[str, int, list[str]]:
     if watch is None or price <= 0:
         return "BRAK STRATEGII", 40, ["brak poziomów zakupowych"]
 
-    buy1 = _float(watch["buy1"])
-    buy2 = _float(watch["buy2"])
-    buy3 = _float(watch["buy3"])
-    stop = _float(watch["stop_loss"])
-    target = _float(watch["take_profit"])
+    buy1 = safe_float(watch["buy1"])
+    buy2 = safe_float(watch["buy2"])
+    buy3 = safe_float(watch["buy3"])
+    stop = safe_float(watch["stop_loss"])
+    target = safe_float(watch["take_profit"])
     reasons = []
 
     if stop > 0 and price <= stop:
@@ -94,7 +79,7 @@ def _watch_signal(price: float, watch) -> tuple[str, int, list[str]]:
 
 
 def _valuation_component(connection: sqlite3.Connection, ticker: str):
-    latest = _row(
+    latest = fetch_one(
         connection,
         """
         SELECT margin_of_safety_pct,confidence,rating,created_at
@@ -115,7 +100,7 @@ def _valuation_component(connection: sqlite3.Connection, ticker: str):
         except Exception:
             return 50, 0, ["brak wiarygodnej wyceny"], []
     else:
-        margin = _float(latest["margin_of_safety_pct"])
+        margin = safe_float(latest["margin_of_safety_pct"])
         confidence = int(latest["confidence"] or 0)
         rating = latest["rating"]
 
@@ -142,31 +127,31 @@ def scan_opportunities(connection: sqlite3.Connection) -> dict[str, Any]:
 
     for instrument in _tracked_universe(connection):
         ticker = instrument["ticker"]
-        quote = _row(
+        quote = fetch_one(
             connection,
             "SELECT price,quote_time FROM quotes WHERE ticker=?",
             (ticker,),
         )
-        scanner = _row(
+        scanner = fetch_one(
             connection,
             "SELECT * FROM scanner_results WHERE ticker=?",
             (ticker,),
         )
-        fundamental = _row(
+        fundamental = fetch_one(
             connection,
             "SELECT * FROM fundamentals WHERE ticker=?",
             (ticker,),
         )
-        watch = _row(
+        watch = fetch_one(
             connection,
             "SELECT * FROM watchlist WHERE ticker=? AND enabled=1",
             (ticker,),
         )
-        price = _float(quote["price"]) if quote else 0.0
+        price = safe_float(quote["price"]) if quote else 0.0
 
-        technical = int(_float(scanner["score"], 50)) if scanner else 50
+        technical = int(safe_float(scanner["score"], 50)) if scanner else 50
         fundamental_score = (
-            int(_float(fundamental["fundamental_score"], 50))
+            int(safe_float(fundamental["fundamental_score"], 50))
             if fundamental else 50
         )
         valuation_score, valuation_confidence, valuation_reasons, valuation_warnings = (
@@ -178,7 +163,7 @@ def scan_opportunities(connection: sqlite3.Connection) -> dict[str, Any]:
         if portfolio_row:
             risk_score = int(portfolio_row["risk"]["score"])
             analytics_confidence = int(portfolio_row["confidence"])
-            weight_pct = _float(portfolio_row["weight_pct"])
+            weight_pct = safe_float(portfolio_row["weight_pct"])
         else:
             risk_score = 75
             analytics_confidence = 0
