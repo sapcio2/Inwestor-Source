@@ -7,6 +7,7 @@ import math
 import sqlite3
 from typing import Any
 
+from app.core.services.account_type import AccountType
 from app.decision.analytics_engine import analyze_portfolio
 
 
@@ -291,7 +292,7 @@ def calculate_position_size(
         recommended_amount = 0
         warnings.append("silnik nie dopuszcza obecnie zwiększania pozycji")
 
-    if account_type.upper() == "IKE":
+    if account_type.upper() == AccountType.IKE:
         ike_value = account_totals.get(account_type, 0.0)
         ike_limit_value = total_portfolio_value * (
             capital_config["ike_max_share_pct"] / 100
