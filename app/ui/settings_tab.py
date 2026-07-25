@@ -10,10 +10,21 @@ from app.database.migrations import TARGET_SCHEMA_VERSION
 
 
 class SettingsTab(ttk.Frame):
-    def __init__(self, parent, connection, theme_callback=None):
+    def __init__(
+        self,
+        parent,
+        connection,
+        theme_callback=None,
+        initial_theme="light",
+    ):
         super().__init__(parent, padding=16)
         self.connection = connection
         self.theme_callback = theme_callback
+        self.initial_theme = (
+            initial_theme
+            if initial_theme in {"light", "dark"}
+            else "light"
+        )
         self._build()
         self.refresh()
 
@@ -30,7 +41,9 @@ class SettingsTab(ttk.Frame):
         ttk.Label(appearance, text="Motyw").grid(
             row=0, column=0, sticky="w", padx=5, pady=5
         )
-        self.theme_var = tk.StringVar(value="light")
+        self.theme_var = tk.StringVar(
+            value=self.initial_theme,
+        )
         ttk.Combobox(
             appearance,
             textvariable=self.theme_var,

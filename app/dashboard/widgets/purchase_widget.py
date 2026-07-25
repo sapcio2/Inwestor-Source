@@ -25,25 +25,22 @@ from tkinter import ttk
 from typing import TYPE_CHECKING, Any
 
 from app.core.services.purchase_service import purchase_service
-from app.dashboard.theme import LIGHT_DASHBOARD_THEME
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
+from app.dashboard.widgets.theme_support import DashboardThemeMixin
 
 if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
 
 
-class PurchaseWidget(ttk.LabelFrame):
+class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
     """Prezentuje przewijany plan proponowanych zakupów."""
 
-    THEME = LIGHT_DASHBOARD_THEME
-    MAX_VISIBLE_ROWS = THEME.layout.max_purchase_rows
-
     def __init__(self, parent: Any) -> None:
-        self.theme = self.THEME
-        self.palette = self.theme.palette
-        self.fonts = self.theme.fonts
-        self.spacing = self.theme.spacing
-        self.layout = self.theme.layout
+        self._set_dashboard_theme("light")
+        self._cash_plan: dict | None = None
+        self.MAX_VISIBLE_ROWS = (
+            self.layout.max_purchase_rows
+        )
 
         super().__init__(
             parent,
@@ -94,7 +91,38 @@ class PurchaseWidget(ttk.LabelFrame):
         self.content_frame = self.scrollable_frame.content_frame
         self.content_frame.columnconfigure(0, weight=1)
 
+        self.scrollable_frame.apply_palette(
+            self.palette.background,
+        )
+
         self.refresh()
+
+    def on_theme_changed(self, mode: str) -> None:
+        """Przełącza motyw bez ponownego pobierania danych."""
+
+        self._set_dashboard_theme(mode)
+        self.MAX_VISIBLE_ROWS = (
+            self.layout.max_purchase_rows
+        )
+
+        self.configure(
+            padding=self.spacing.panel,
+        )
+        self.cash_label.configure(
+            font=self.fonts.section_title,
+        )
+        self.portfolio_label.configure(
+            font=self.fonts.small,
+        )
+        self.scrollable_frame.canvas.configure(
+            height=self.layout.purchase_canvas_height,
+        )
+        self.scrollable_frame.apply_palette(
+            self.palette.background,
+        )
+
+        if self._cash_plan is not None:
+            self.update_data(self._cash_plan)
 
     def _clear(self) -> None:
         """Usuwa dotychczasową zawartość widgetu."""
@@ -127,6 +155,7 @@ class PurchaseWidget(ttk.LabelFrame):
         planu wykorzystania gotówki.
         """
 
+        self._cash_plan = cash_plan
         self._clear()
 
         available_cash = self._as_float(

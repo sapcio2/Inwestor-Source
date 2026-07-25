@@ -156,6 +156,18 @@ class DashboardFrame(ttk.Frame):
             expand=True,
         )
 
+    def on_theme_changed(self, mode: str) -> None:
+        """Przekazuje zmianę motywu widgetom Dashboardu."""
+
+        theme_hook = getattr(
+            self.purchase_widget,
+            "on_theme_changed",
+            None,
+        )
+
+        if callable(theme_hook):
+            theme_hook(mode)
+
     def refresh(
         self,
         *,

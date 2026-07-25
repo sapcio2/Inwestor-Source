@@ -5,7 +5,7 @@ from tkinter import ttk,filedialog,messagebox,simpledialog
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
-from app.config import XTB_DIR
+from app.config import XTB_DIR, load_config, save_config
 from app.database.db import connect,init_schema
 from app.database.backup import backup_database
 from app.importers.xtb import import_file
@@ -58,10 +58,27 @@ class MainWindow(tk.Tk):
         self.geometry("1680x980")
         self.minsize(1200,760)
         self.conn=connect(); init_schema(self.conn)
+
+        config = load_config()
+        configured_theme = (
+            config.get("ui", {}).get("default_theme", "light")
+        )
+        self.current_theme = (
+            configured_theme
+            if configured_theme in {"light", "dark"}
+            else "light"
+        )
+
         self.theme_manager = ThemeManager(self)
-        self.theme_manager.apply("light")
+        self.theme_manager.apply(self.current_theme)
         self._build(); self.refresh_all()
-        self.after(150, lambda: self.apply_theme("light"))
+        self.after(
+            150,
+            lambda: self.apply_theme(
+                self.current_theme,
+                save=False,
+            ),
+        )
         self.after(350, self.maybe_show_first_run_wizard)
         self.protocol("WM_DELETE_WINDOW",self.close)
 
@@ -283,6 +300,11 @@ class MainWindow(tk.Tk):
 
         self.command_center = dashboard
 
+        # Udostępnienie obsługi zmiany motywu kontenerowi zakładki.
+        placeholder.on_theme_changed = (
+            dashboard.on_theme_changed
+        )
+
         # Pierwsze wypełnienie widgetów po zbudowaniu interfejsu.
         dashboard.after_idle(dashboard.refresh)
 
@@ -378,13 +400,58 @@ class MainWindow(tk.Tk):
                         log_exception(f"Odświeżanie strony {page_name}", exc)
                 return
 
-    def apply_theme(self, mode):
-        """Stosuje motyw aplikacji i odświeża kolory Watchlisty."""
+    def apply_theme(self, mode, save=True):
+        """Stosuje motyw i opcjonalnie zapisuje wybór użytkownika."""
 
-        self.theme_manager.apply(mode)
+        selected_mode = (
+            mode
+            if mode in {"light", "dark"}
+            else "light"
+        )
+
+        self.current_theme = selected_mode
+        self.theme_manager.apply(selected_mode)
 
         if hasattr(self, "watch_tree"):
             self._configure_watchlist_tags()
+
+        self._broadcast_theme_change(selected_mode)
+
+        if save:
+            config = load_config()
+            ui_config = config.setdefault("ui", {})
+            ui_config["default_theme"] = selected_mode
+            save_config(config)
+
+    def _broadcast_theme_change(self, mode):
+        """Przekazuje zmianę motywu otwartym zakładkom.
+
+        Zakładka może opcjonalnie udostępnić metodę:
+
+            on_theme_changed(mode)
+
+        Brak tej metody nie wpływa na jej działanie.
+        """
+
+        tabs = getattr(self, "tabs", {})
+
+        for tab_name, tab in tabs.items():
+            theme_hook = getattr(
+                tab,
+                "on_theme_changed",
+                None,
+            )
+
+            if not callable(theme_hook):
+                continue
+
+            try:
+                theme_hook(mode)
+            except Exception as exc:
+                log_exception(
+                    f"Zmiana motywu zakładki {tab_name}",
+                    exc,
+                )
 
 
 
@@ -533,6 +600,7 @@ class MainWindow(tk.Tk):
             self.nb,
             self.conn,
             theme_callback=self.apply_theme,
+            initial_theme=self.current_theme,
         )
         self.nb.add(page, text="Ustawienia")
         self.tabs["Ustawienia"] = page

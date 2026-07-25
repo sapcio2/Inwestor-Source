@@ -64,7 +64,12 @@ class ScrollableFrame(ttk.Frame):
             command=self.canvas.yview,
         )
 
-        self.content = ttk.Frame(self.canvas)
+        self.content = tk.Frame(
+            self.canvas,
+            background=canvas_background,
+            borderwidth=0,
+            highlightthickness=0,
+        )
         self.content.columnconfigure(0, weight=1)
 
         # Alias zachowujący zgodność ze starszymi widgetami.
@@ -221,6 +226,22 @@ class ScrollableFrame(ttk.Frame):
         )
 
         return "break"
+
+    def apply_palette(
+        self,
+        background: str,
+    ) -> None:
+        """Aktualizuje tło Canvas i przewijanej zawartości."""
+
+        self.canvas.configure(
+            background=background,
+        )
+        self.content.configure(
+            background=background,
+        )
+
+        self.refresh_scrollregion()
+
 
     def scroll_to_top(self) -> None:
         """Przewija zawartość na samą górę."""
