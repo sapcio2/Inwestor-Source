@@ -7,17 +7,11 @@ import sqlite3
 from typing import Any
 
 from app.decision.analytics_engine import analyze_portfolio
+from app.decision.helpers import safe_float
 
 
 VALID_STATUSES = ("PLANOWANA", "WYKONANA", "ANULOWANA", "ZAMKNIĘTA")
 VALID_ACTIONS = ("KUP", "SPRZEDAJ", "TRZYMAJ", "OBSERWUJ", "REDUKUJ")
-
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
 
 
 def build_action_plan(connection: sqlite3.Connection) -> dict[str, Any]:
@@ -160,9 +154,9 @@ def decision_history(connection: sqlite3.Connection):
 
 
 def decision_performance(row) -> dict[str, Any]:
-    planned_price = _float(row["planned_price"])
-    execution_price = _float(row["execution_price"])
-    current_price = _float(row["current_price"])
+    planned_price = safe_float(row["planned_price"])
+    execution_price = safe_float(row["execution_price"])
+    current_price = safe_float(row["current_price"])
     base_price = execution_price if execution_price > 0 else planned_price
 
     return_pct = 0.0
