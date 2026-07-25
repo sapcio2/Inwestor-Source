@@ -282,9 +282,176 @@ class WatchlistServiceTest(unittest.TestCase):
                 ).fetchall()
             }
 
-            self.assertEqual(result, 402)
+            self.assertEqual(result, TARGET_SCHEMA_VERSION)
             self.assertIn("fair_value", columns)
             self.assertIn("fair_value_source", columns)
+
+        finally:
+            connection.close()
+
+
+    def test_migration_403_removes_quotes_instrument_foreign_key(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        connection.executescript(
+            """
+            CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT INTO schema_migrations(
+                version,
+                applied_at,
+                description
+            )
+            VALUES(
+                402,
+                '2026-01-01T00:00:00',
+                'Stan przed migracją 403'
+            );
+
+            CREATE TABLE instruments (
+                ticker TEXT PRIMARY KEY,
+                ticker_full TEXT NOT NULL,
+                name TEXT NOT NULL,
+                market TEXT NOT NULL,
+                currency TEXT NOT NULL
+            );
+
+            CREATE TABLE quotes (
+                ticker TEXT PRIMARY KEY,
+                quote_time TEXT NOT NULL,
+                price REAL NOT NULL,
+                currency TEXT NOT NULL,
+                source TEXT NOT NULL,
+                provider_ticker TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(ticker) REFERENCES instruments(ticker)
+            );
+
+            INSERT INTO instruments(
+                ticker,
+                ticker_full,
+                name,
+                market,
+                currency
+            )
+            VALUES(
+                'DNP',
+                'DNP.PL',
+                'Dino',
+                'GPW',
+                'PLN'
+            );
+
+            INSERT INTO quotes(
+                ticker,
+                provider_ticker,
+                quote_time,
+                price,
+                currency,
+                source
+            )
+            VALUES(
+                'DNP',
+                'DNP.WA',
+                '2026-07-25T12:00:00',
+                30.50,
+                'PLN',
+                'Test'
+            );
+
+            CREATE TABLE automation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE analytics_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE valuation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE capital_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
+
+        try:
+            result = migrate(connection)
+
+            foreign_keys = connection.execute(
+                "PRAGMA foreign_key_list(quotes)"
+            ).fetchall()
+
+            preserved = connection.execute(
+                """
+                SELECT
+                    ticker,
+                    provider_ticker,
+                    price,
+                    currency,
+                    source
+                FROM quotes
+                WHERE ticker = 'DNP'
+                """
+            ).fetchone()
+
+            connection.execute(
+                """
+                INSERT INTO quotes(
+                    ticker,
+                    provider_ticker,
+                    quote_time,
+                    price,
+                    currency,
+                    source
+                )
+                VALUES(
+                    'KGH',
+                    'KGH.WA',
+                    '2026-07-25T13:00:00',
+                    100.0,
+                    'PLN',
+                    'Test Watchlist'
+                )
+                """
+            )
+
+            watchlist_quote = connection.execute(
+                """
+                SELECT ticker, provider_ticker, price
+                FROM quotes
+                WHERE ticker = 'KGH'
+                """
+            ).fetchone()
+
+            self.assertEqual(result, TARGET_SCHEMA_VERSION)
+            self.assertEqual(foreign_keys, [])
+
+            self.assertIsNotNone(preserved)
+            self.assertEqual(preserved["ticker"], "DNP")
+            self.assertEqual(preserved["provider_ticker"], "DNP.WA")
+            self.assertEqual(preserved["price"], 30.50)
+            self.assertEqual(preserved["currency"], "PLN")
+            self.assertEqual(preserved["source"], "Test")
+
+            self.assertIsNotNone(watchlist_quote)
+            self.assertEqual(watchlist_quote["ticker"], "KGH")
+            self.assertEqual(
+                watchlist_quote["provider_ticker"],
+                "KGH.WA",
+            )
+            self.assertEqual(watchlist_quote["price"], 100.0)
 
         finally:
             connection.close()

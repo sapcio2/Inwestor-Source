@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 402
+TARGET_SCHEMA_VERSION = 403
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -428,14 +428,65 @@ def migrate(connection: sqlite3.Connection) -> int:
             ALTER TABLE watchlist
             ADD COLUMN fair_value_source TEXT NOT NULL DEFAULT '';
             """
+        ),
+        403: (
+            "Inwestor 4.0: notowania niezależne od instrumentów portfela",
+            """
+            ALTER TABLE quotes
+            RENAME TO quotes_legacy_403;
+
+            CREATE TABLE quotes (
+                ticker TEXT PRIMARY KEY,
+                provider_ticker TEXT NOT NULL DEFAULT '',
+                quote_time TEXT NOT NULL,
+                price REAL NOT NULL,
+                currency TEXT NOT NULL,
+                source TEXT NOT NULL
+            );
+
+            INSERT INTO quotes(
+                ticker,
+                provider_ticker,
+                quote_time,
+                price,
+                currency,
+                source
+            )
+            SELECT
+                ticker,
+                provider_ticker,
+                quote_time,
+                price,
+                currency,
+                source
+            FROM quotes_legacy_403;
+
+            DROP TABLE quotes_legacy_403;
+            """
         )
     }
 
     for version in sorted(migrations):
         if version <= current:
             continue
+
         description, sql = migrations[version]
-        connection.executescript(sql)
+
+        if version == 403:
+            quotes_exists = connection.execute(
+                """
+                SELECT 1
+                FROM sqlite_master
+                WHERE type='table'
+                  AND name='quotes'
+                """
+            ).fetchone()
+
+            if quotes_exists:
+                connection.executescript(sql)
+        else:
+            connection.executescript(sql)
+
         connection.execute(
             """
             INSERT INTO schema_migrations(version,applied_at,description)
