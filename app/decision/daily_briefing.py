@@ -8,9 +8,6 @@ from app.decision.helpers import safe_float
 from app.decision.intelligent_portfolio import build_intelligent_portfolio
 from app.services.performance import (
     benchmark_frame,
-    benchmark_returns,
-    normalized_comparison,
-    performance_metrics,
     snapshot_frame,
 )
 from app.services.events_center import event_center
