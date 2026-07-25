@@ -4,6 +4,8 @@ from datetime import datetime
 import sqlite3
 from typing import Any
 
+from app.core.services.order_status import OrderStatus
+
 
 _PRICE_EPSILON = 0.000001
 _QUANTITY_EPSILON = 0.000001
@@ -94,9 +96,10 @@ def match_pending_orders(
             quantity,
             limit_price
         FROM pending_orders
-        WHERE status = 'ACTIVE'
+        WHERE status = ?
         ORDER BY created_at, id
-        """
+        """,
+        (OrderStatus.ACTIVE,),
     ).fetchall()
 
     matched: list[dict[str, Any]] = []
@@ -165,11 +168,15 @@ def match_pending_orders(
             connection.execute(
                 """
                 UPDATE pending_orders
-                SET status = 'EXECUTED'
+                SET status = ?
                 WHERE id = ?
-                  AND status = 'ACTIVE'
+                  AND status = ?
                 """,
-                (order["id"],),
+                (
+                    OrderStatus.EXECUTED,
+                    order["id"],
+                    OrderStatus.ACTIVE,
+                ),
             )
 
             used_trade_ids.add(int(trade["id"]))
