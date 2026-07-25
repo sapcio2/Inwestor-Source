@@ -13,6 +13,9 @@ Etap 1:
 from dataclasses import dataclass, field
 
 from app.core.services.portfolio_service import PortfolioPosition
+from app.core.services.portfolio_thresholds import (
+    PortfolioThresholds,
+)
 from app.core.services.scanner_service import (
     ScannerSnapshot,
     scanner_service,
@@ -177,13 +180,13 @@ class PortfolioIntelligence:
                 f"{highest_risk.ticker}."
             )
 
-        if weakest_stock.score < 40:
+        if weakest_stock.score < PortfolioThresholds.WEAK_POSITION_SCORE:
             return (
                 f"Przeanalizuj możliwość redukcji pozycji "
                 f"{weakest_stock.ticker}."
             )
 
-        if best_buy.buy_strength >= 70:
+        if best_buy.buy_strength >= PortfolioThresholds.STRONG_BUY_STRENGTH:
             return (
                 f"Najlepszym kandydatem do obserwacji pod zakup "
                 f"jest {best_buy.ticker}."
@@ -516,7 +519,7 @@ class PortfolioIntelligence:
         reasons: list[str],
         warnings: list[str],
     ) -> int:
-        if position_weight >= 20:
+        if position_weight >= PortfolioThresholds.HIGH_RISK_WEIGHT:
             warnings.append(
                 "Pozycja ma bardzo duży udział w portfelu."
             )
@@ -565,10 +568,10 @@ class PortfolioIntelligence:
         position_weight: float,
         has_upcoming_event: bool,
     ) -> str:
-        if position_weight >= 20:
+        if position_weight >= PortfolioThresholds.HIGH_RISK_WEIGHT:
             return "HIGH"
 
-        if position_weight >= 12 or has_upcoming_event:
+        if position_weight >= PortfolioThresholds.MEDIUM_RISK_WEIGHT or has_upcoming_event:
             return "MEDIUM"
 
         return "LOW"
@@ -577,8 +580,8 @@ class PortfolioIntelligence:
     def _build_buy_strength(score: int, risk: str) -> int:
         penalty = {
             "LOW": 0,
-            "MEDIUM": 10,
-            "HIGH": 25,
+            "MEDIUM": PortfolioThresholds.MEDIUM_RISK_ADJUSTMENT,
+            "HIGH": PortfolioThresholds.HIGH_RISK_ADJUSTMENT,
         }.get(risk, 0)
 
         return max(0, min(score - penalty, 100))
@@ -587,8 +590,8 @@ class PortfolioIntelligence:
     def _build_sell_strength(score: int, risk: str) -> int:
         risk_bonus = {
             "LOW": 0,
-            "MEDIUM": 10,
-            "HIGH": 25,
+            "MEDIUM": PortfolioThresholds.MEDIUM_RISK_ADJUSTMENT,
+            "HIGH": PortfolioThresholds.HIGH_RISK_ADJUSTMENT,
         }.get(risk, 0)
 
         return max(0, min(100 - score + risk_bonus, 100))
@@ -613,13 +616,13 @@ class PortfolioIntelligence:
         if risk == "HIGH":
             return "NIE ZWIĘKSZAJ"
 
-        if score >= 75:
+        if score >= PortfolioThresholds.BUY_RECOMMENDATION_SCORE:
             return "DOKUP PRZY KOREKCIE"
 
-        if score >= 55:
+        if score >= PortfolioThresholds.WATCH_RECOMMENDATION_SCORE:
             return "OBSERWUJ"
 
-        if score >= 40:
+        if score >= PortfolioThresholds.HOLD_RECOMMENDATION_SCORE:
             return "WSTRZYMAJ SIĘ"
 
         return "ROZWAŻ REDUKCJĘ"
