@@ -3,6 +3,7 @@ from datetime import datetime
 from tkinter import ttk, messagebox
 
 
+from app.core.services.account_type import AccountType
 from app.core.services.order_status import (
     OrderStatus,
     is_active_order,
@@ -296,7 +297,7 @@ class OrdersCenterTab(ttk.Frame):
         form.columnconfigure(1, weight=1)
 
         account_number_var = tk.StringVar()
-        account_type_var = tk.StringVar(value="ZWYKŁY")
+        account_type_var = tk.StringVar(value=AccountType.ORDINARY)
         ticker_var = tk.StringVar()
         side_var = tk.StringVar(value="BUY")
         quantity_var = tk.StringVar()
@@ -1143,7 +1144,7 @@ class OrdersCenterTab(ttk.Frame):
             value=str(row["account_number"] or "")
         )
         account_type_var = tk.StringVar(
-            value=str(row["account_type"] or "ZWYKŁY")
+            value=str(row["account_type"] or AccountType.ORDINARY)
         )
         ticker_var = tk.StringVar(
             value=str(row["ticker"] or "")
