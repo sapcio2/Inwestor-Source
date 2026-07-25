@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from app.core.services.portfolio_service import portfolio_service
 from app.dashboard.formatters import format_pln
-from app.dashboard.theme import LIGHT_DASHBOARD_THEME
+from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.portfolio_intelligence import (
     PortfolioRanking,
     portfolio_intelligence,
@@ -16,19 +16,23 @@ if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
 
 
-THEME = LIGHT_DASHBOARD_THEME
-
-
-class PortfolioWidget(ttk.LabelFrame):
+class PortfolioWidget(
+    DashboardThemeMixin,
+    ttk.LabelFrame,
+):
     """Widget prezentujący podsumowanie i ranking portfela."""
 
     def __init__(self, parent):
-        super().__init__(parent, text="💼 PORTFEL", padding=THEME.spacing.page)
+        self._set_dashboard_theme()
 
-        self.theme = THEME
-        self.fonts = self.theme.fonts
-        self.palette = self.theme.palette
-        self.status_colors = self.theme.status
+        super().__init__(
+            parent,
+            text="💼 PORTFEL",
+            padding=self.spacing.page,
+        )
+
+        self._last_summary = None
+        self._last_ranking: PortfolioRanking | None = None
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
@@ -368,6 +372,124 @@ class PortfolioWidget(ttk.LabelFrame):
 
         self.refresh()
 
+    def on_theme_changed(self, mode: str) -> None:
+        """
+        Aktualizuje wygląd widgetu bez ponownego pobierania danych.
+        """
+
+        self._set_dashboard_theme(mode)
+
+        self.configure(
+            padding=self.spacing.page,
+        )
+
+        self.value_var.configure(
+            font=self.fonts.screen_title,
+        )
+        self.value_desc.configure(
+            font=self.fonts.body,
+            foreground=self.palette.neutral_fg,
+        )
+        self.positions_label.configure(
+            font=self.fonts.body_bold,
+        )
+        self.positions_var.configure(
+            font=self.fonts.decision_title,
+        )
+        self.profit_label.configure(
+            font=self.fonts.body_bold,
+        )
+        self.profit_var.configure(
+            font=self.fonts.decision_title,
+        )
+        self.cash_label.configure(
+            font=self.fonts.body_bold,
+        )
+        self.cash_var.configure(
+            font=self.fonts.decision_title,
+        )
+        self.warning_var.configure(
+            font=self.fonts.body,
+            foreground=self.status_colors.attention_fg,
+        )
+
+        self.ranking_canvas.configure(
+            background=self.palette.surface,
+        )
+        self.ranking_title.configure(
+            font=self.fonts.section_title,
+        )
+        self.quality_var.configure(
+            font=self.fonts.ticker,
+        )
+        self.best_stock_var.configure(
+            font=self.fonts.body_bold,
+        )
+        self.best_buy_var.configure(
+            font=self.fonts.body,
+        )
+        self.highest_risk_var.configure(
+            font=self.fonts.body,
+        )
+        self.weakest_stock_var.configure(
+            font=self.fonts.body,
+        )
+        self.priority_var.configure(
+            font=self.fonts.body_bold,
+            foreground=self.status_colors.attention_fg,
+        )
+
+        self._render_summary(self._last_summary)
+
+        if self._last_ranking is not None:
+            self._refresh_ranking(
+                ranking=self._last_ranking,
+                preloaded=True,
+            )
+
+    def _render_summary(self, summary) -> None:
+        """Prezentuje zapamiętane podsumowanie portfela."""
+
+        if summary is None:
+            self.value_var.configure(
+                text="Brak danych",
+            )
+            self.positions_var.configure(
+                text="--",
+            )
+            self.profit_var.configure(
+                text="--",
+                foreground=self.status_colors.critical_fg,
+            )
+            self.cash_var.configure(
+                text="--",
+                foreground=self.palette.neutral_fg,
+            )
+            return
+
+        self.value_var.configure(
+            text=format_pln(summary.portfolio_value),
+        )
+        self.positions_var.configure(
+            text=str(summary.positions),
+        )
+
+        profit = summary.portfolio_profit
+
+        if profit >= 0:
+            profit_color = self.status_colors.ok_fg
+        else:
+            profit_color = self.status_colors.critical_fg
+
+        self.profit_var.configure(
+            text=format_pln(profit),
+            foreground=profit_color,
+        )
+        self.cash_var.configure(
+            text=format_pln(summary.available_cash),
+            foreground=self.status_colors.info_fg,
+        )
+
     def _update_wraplength(self, event):
         """Dopasowuje tekst rankingu do szerokości panelu."""
 
@@ -573,42 +695,8 @@ class PortfolioWidget(ttk.LabelFrame):
         else:
             summary = data.summary
 
-        if summary is None:
-            self.value_var.config(text="Brak danych")
-            self.positions_var.config(text="--")
-            self.profit_var.config(
-                text="--",
-                foreground=self.status_colors.critical_fg,
-            )
-            self.cash_var.config(
-                text="--",
-                foreground=self.palette.neutral_fg,
-            )
-        else:
-            self.value_var.config(
-                text=format_pln(summary.portfolio_value)
-            )
-
-            self.positions_var.config(
-                text=str(summary.positions)
-            )
-
-            profit = summary.portfolio_profit
-
-            if profit >= 0:
-                color = self.status_colors.ok_fg
-            else:
-                color = self.status_colors.critical_fg
-
-            self.profit_var.config(
-                text=format_pln(profit),
-                foreground=color,
-            )
-
-            self.cash_var.config(
-                text=format_pln(summary.available_cash),
-                foreground=self.status_colors.info_fg,
-            )
+        self._last_summary = summary
+        self._render_summary(summary)
 
         if data is None:
             self._refresh_ranking()
@@ -635,6 +723,13 @@ class PortfolioWidget(ttk.LabelFrame):
             except Exception:
                 self._show_ranking_error()
                 return
+
+        if ranking is None:
+            self._last_ranking = None
+            self._show_empty_ranking()
+            return
+
+        self._last_ranking = ranking
 
         if not ranking.insights:
             self._show_empty_ranking()

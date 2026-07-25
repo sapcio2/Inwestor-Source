@@ -25,7 +25,7 @@ class CentralDecisionPanel(
 
         super().__init__(
             parent,
-            text="🤖 CENTRAL DECISION PANEL",
+            text="🤖 Centrum Decyzji",
             padding=(
                 self.spacing.page + self.spacing.tiny,
                 self.spacing.section,
