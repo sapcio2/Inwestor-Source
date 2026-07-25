@@ -14,6 +14,11 @@ from dataclasses import dataclass
 from app.database.db import connect
 from app.services.watchlist import signal
 from app.core.services import fair_value_source
+from app.core.services.watchlist_group_importer import (
+    ImportResult,
+    WatchlistGroupImporter,
+)
+from app.data.watchlist_groups import get_group_names
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,6 +291,34 @@ class WatchlistService:
                 row["group_name"]
                 for row in rows
             ]
+        finally:
+            connection.close()
+
+    def available_groups(self) -> list[str]:
+        """Zwraca nazwy gotowych grup możliwych do importu."""
+
+        return list(get_group_names())
+
+    def import_group(
+        self,
+        group_name: str,
+    ) -> ImportResult:
+        """
+        Importuje gotową grupę w ramach jednej transakcji SQLite.
+
+        W razie błędu wszystkie zmiany są wycofywane.
+        """
+
+        connection = connect()
+
+        try:
+            importer = WatchlistGroupImporter(connection)
+            result = importer.import_group(group_name)
+            connection.commit()
+            return result
+        except Exception:
+            connection.rollback()
+            raise
         finally:
             connection.close()
 

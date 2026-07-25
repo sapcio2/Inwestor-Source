@@ -72,6 +72,78 @@ class WatchlistServiceTest(unittest.TestCase):
         connection.execute.assert_called_once()
         connection.close.assert_called_once()
 
+    def test_available_groups(self):
+        service = WatchlistService()
+
+        with patch(
+            "app.core.services.watchlist_service.get_group_names",
+            return_value=("WIG20", "mWIG40"),
+        ) as get_group_names:
+            result = service.available_groups()
+
+        self.assertEqual(result, ["WIG20", "mWIG40"])
+        get_group_names.assert_called_once_with()
+
+    def test_import_group_uses_one_transaction(self):
+        service = WatchlistService()
+        connection = MagicMock()
+        expected_result = SimpleNamespace(
+            group_name="WIG20",
+            added=20,
+            updated=0,
+            skipped=0,
+        )
+        importer = MagicMock()
+        importer.import_group.return_value = expected_result
+
+        with (
+            patch(
+                "app.core.services.watchlist_service.connect",
+                return_value=connection,
+            ) as connect_mock,
+            patch(
+                "app.core.services.watchlist_service."
+                "WatchlistGroupImporter",
+                return_value=importer,
+            ) as importer_class,
+        ):
+            result = service.import_group("WIG20")
+
+        self.assertIs(result, expected_result)
+        connect_mock.assert_called_once_with()
+        importer_class.assert_called_once_with(connection)
+        importer.import_group.assert_called_once_with("WIG20")
+        connection.commit.assert_called_once_with()
+        connection.rollback.assert_not_called()
+        connection.close.assert_called_once_with()
+
+    def test_import_group_rolls_back_on_error(self):
+        service = WatchlistService()
+        connection = MagicMock()
+        importer = MagicMock()
+        importer.import_group.side_effect = RuntimeError("Błąd importu")
+
+        with (
+            patch(
+                "app.core.services.watchlist_service.connect",
+                return_value=connection,
+            ),
+            patch(
+                "app.core.services.watchlist_service."
+                "WatchlistGroupImporter",
+                return_value=importer,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Błąd importu",
+            ):
+                service.import_group("WIG20")
+
+        connection.commit.assert_not_called()
+        connection.rollback.assert_called_once_with()
+        connection.close.assert_called_once_with()
+
     def test_get_available_filters(self):
         service = WatchlistService()
 

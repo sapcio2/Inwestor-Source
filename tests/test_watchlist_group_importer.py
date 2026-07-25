@@ -1,6 +1,5 @@
+import sqlite3
 import unittest
-from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 from app.core.services.watchlist_group_importer import (
     WatchlistGroupImporter,
@@ -15,7 +14,35 @@ from app.data.watchlist_groups.models import (
 )
 
 
-def existing_item(**overrides):
+def create_connection():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        """
+        CREATE TABLE watchlist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticker TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL DEFAULT '',
+            market TEXT NOT NULL DEFAULT '',
+            currency TEXT NOT NULL DEFAULT '',
+            group_name TEXT NOT NULL DEFAULT '',
+            buy1 REAL,
+            buy2 REAL,
+            buy3 REAL,
+            fair_value REAL,
+            fair_value_source TEXT NOT NULL DEFAULT '',
+            stop_loss REAL,
+            take_profit REAL,
+            target_weight REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1
+        )
+        """
+    )
+    return connection
+
+
+def insert_existing(connection, **overrides):
     data = {
         "ticker": "ALE",
         "name": "Allegro",
@@ -31,10 +58,25 @@ def existing_item(**overrides):
         "take_profit": 50.0,
         "target_weight": 8.0,
         "notes": "Nie nadpisuj",
-        "enabled": False,
+        "enabled": 0,
     }
     data.update(overrides)
-    return SimpleNamespace(**data)
+
+    connection.execute(
+        """
+        INSERT INTO watchlist(
+            ticker, name, market, currency, group_name,
+            buy1, buy2, buy3, fair_value, fair_value_source,
+            stop_loss, take_profit, target_weight, notes, enabled
+        )
+        VALUES(
+            :ticker, :name, :market, :currency, :group_name,
+            :buy1, :buy2, :buy3, :fair_value, :fair_value_source,
+            :stop_loss, :take_profit, :target_weight, :notes, :enabled
+        )
+        """,
+        data,
+    )
 
 
 class WatchlistGroupRegistryTest(unittest.TestCase):
@@ -50,8 +92,8 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
 
 class WatchlistGroupImporterTest(unittest.TestCase):
     def setUp(self):
-        self.service = MagicMock()
-        self.importer = WatchlistGroupImporter(self.service)
+        self.connection = create_connection()
+        self.importer = WatchlistGroupImporter(self.connection)
         self.definition = GroupDefinition(
             name="WIG20",
             companies=(
@@ -59,47 +101,52 @@ class WatchlistGroupImporterTest(unittest.TestCase):
             ),
         )
 
-    def test_adds_missing_company(self):
-        self.service.get_item.return_value = None
+    def tearDown(self):
+        self.connection.close()
 
+    def test_adds_missing_company(self):
         result = self.importer.import_definition(self.definition)
+
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'ALE'"
+        ).fetchone()
 
         self.assertEqual(result.added, 1)
         self.assertEqual(result.updated, 0)
         self.assertEqual(result.skipped, 0)
-        self.service.save_item.assert_called_once_with(
-            ticker="ALE",
-            name="Allegro",
-            market="GPW",
-            currency="PLN",
-            group_name="WIG20",
-            enabled=True,
-        )
+        self.assertEqual(row["name"], "Allegro")
+        self.assertEqual(row["market"], "GPW")
+        self.assertEqual(row["currency"], "PLN")
+        self.assertEqual(row["group_name"], "WIG20")
+        self.assertEqual(row["enabled"], 1)
 
     def test_existing_company_keeps_investor_settings(self):
-        self.service.get_item.return_value = existing_item()
+        insert_existing(self.connection)
 
         result = self.importer.import_definition(self.definition)
+
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'ALE'"
+        ).fetchone()
 
         self.assertEqual(result.added, 0)
         self.assertEqual(result.updated, 1)
         self.assertEqual(result.skipped, 0)
-
-        saved = self.service.save_item.call_args.kwargs
-        self.assertEqual(saved["group_name"], "WIG20")
-        self.assertEqual(saved["buy1"], 44.0)
-        self.assertEqual(saved["buy2"], 42.0)
-        self.assertEqual(saved["buy3"], 38.0)
-        self.assertEqual(saved["fair_value"], 48.0)
-        self.assertEqual(saved["fair_value_source"], "MANUAL")
-        self.assertEqual(saved["stop_loss"], 35.0)
-        self.assertEqual(saved["take_profit"], 50.0)
-        self.assertEqual(saved["target_weight"], 8.0)
-        self.assertEqual(saved["notes"], "Nie nadpisuj")
-        self.assertFalse(saved["enabled"])
+        self.assertEqual(row["group_name"], "WIG20")
+        self.assertEqual(row["buy1"], 44.0)
+        self.assertEqual(row["buy2"], 42.0)
+        self.assertEqual(row["buy3"], 38.0)
+        self.assertEqual(row["fair_value"], 48.0)
+        self.assertEqual(row["fair_value_source"], "MANUAL")
+        self.assertEqual(row["stop_loss"], 35.0)
+        self.assertEqual(row["take_profit"], 50.0)
+        self.assertEqual(row["target_weight"], 8.0)
+        self.assertEqual(row["notes"], "Nie nadpisuj")
+        self.assertEqual(row["enabled"], 0)
 
     def test_fills_only_missing_catalog_fields(self):
-        self.service.get_item.return_value = existing_item(
+        insert_existing(
+            self.connection,
             name="",
             market="",
             currency="",
@@ -107,13 +154,36 @@ class WatchlistGroupImporterTest(unittest.TestCase):
 
         self.importer.import_definition(self.definition)
 
-        saved = self.service.save_item.call_args.kwargs
-        self.assertEqual(saved["name"], "Allegro")
-        self.assertEqual(saved["market"], "GPW")
-        self.assertEqual(saved["currency"], "PLN")
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'ALE'"
+        ).fetchone()
+
+        self.assertEqual(row["name"], "Allegro")
+        self.assertEqual(row["market"], "GPW")
+        self.assertEqual(row["currency"], "PLN")
+
+    def test_does_not_replace_existing_catalog_fields(self):
+        insert_existing(
+            self.connection,
+            name="Moja nazwa",
+            market="MÓJ RYNEK",
+            currency="EUR",
+        )
+
+        self.importer.import_definition(self.definition)
+
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'ALE'"
+        ).fetchone()
+
+        self.assertEqual(row["name"], "Moja nazwa")
+        self.assertEqual(row["market"], "MÓJ RYNEK")
+        self.assertEqual(row["currency"], "EUR")
+        self.assertEqual(row["group_name"], "WIG20")
 
     def test_skips_already_matching_company(self):
-        self.service.get_item.return_value = existing_item(
+        insert_existing(
+            self.connection,
             group_name="WIG20",
         )
 
@@ -122,18 +192,16 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         self.assertEqual(result.added, 0)
         self.assertEqual(result.updated, 0)
         self.assertEqual(result.skipped, 1)
-        self.service.save_item.assert_not_called()
 
     def test_total_contains_all_processed_companies(self):
-        self.service.get_item.side_effect = [
-            None,
-            existing_item(),
-            existing_item(
-                ticker="DNP",
-                name="Dino",
-                group_name="WIG20",
-            ),
-        ]
+        insert_existing(self.connection)
+        insert_existing(
+            self.connection,
+            ticker="DNP",
+            name="Dino Polska",
+            group_name="WIG20",
+        )
+
         definition = GroupDefinition(
             name="WIG20",
             companies=(
@@ -149,6 +217,17 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         self.assertEqual(result.added, 1)
         self.assertEqual(result.updated, 1)
         self.assertEqual(result.skipped, 1)
+
+    def test_importer_does_not_commit_transaction(self):
+        self.importer.import_definition(self.definition)
+
+        self.connection.rollback()
+
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'ALE'"
+        ).fetchone()
+
+        self.assertIsNone(row)
 
 
 if __name__ == "__main__":

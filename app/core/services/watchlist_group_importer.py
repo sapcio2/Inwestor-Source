@@ -1,4 +1,4 @@
-"""Bezpieczny importer gotowych grup do Watchlisty."""
+"""Transakcyjny importer gotowych grup do Watchlisty."""
 
 from dataclasses import dataclass
 from typing import Protocol
@@ -7,13 +7,13 @@ from app.data.watchlist_groups import get_group
 from app.data.watchlist_groups.models import GroupDefinition
 
 
-class WatchlistGateway(Protocol):
-    """Minimalny interfejs wymagany przez importer."""
+class DatabaseConnection(Protocol):
+    """Minimalny interfejs połączenia SQLite używany przez importer."""
 
-    def get_item(self, ticker: str):
+    def execute(self, sql: str, parameters=()):
         ...
 
-    def save_item(self, **data):
+    def executemany(self, sql: str, parameters):
         ...
 
 
@@ -32,10 +32,15 @@ class ImportResult:
 
 
 class WatchlistGroupImporter:
-    """Importuje katalogową grupę bez utraty ustawień użytkownika."""
+    """
+    Importuje katalogową grupę przez jedno połączenie SQLite.
 
-    def __init__(self, watchlist_service: WatchlistGateway) -> None:
-        self.watchlist_service = watchlist_service
+    Importer nie zatwierdza ani nie wycofuje transakcji. Zarządzanie
+    transakcją należy do WatchlistService.
+    """
+
+    def __init__(self, connection: DatabaseConnection) -> None:
+        self.connection = connection
 
     def import_group(self, group_name: str) -> ImportResult:
         """Importuje grupę wskazaną nazwą z centralnego rejestru."""
@@ -46,41 +51,92 @@ class WatchlistGroupImporter:
         self,
         definition: GroupDefinition,
     ) -> ImportResult:
-        """Dodaje brakujące spółki i przypisuje istniejące do grupy."""
+        """
+        Dodaje brakujące spółki i aktualizuje wyłącznie metadane.
+
+        Pola inwestora nie występują w klauzuli aktualizującej,
+        dlatego pozostają nienaruszone.
+        """
+
+        companies = tuple(definition.companies)
+
+        if not companies:
+            return ImportResult(
+                group_name=definition.name,
+                added=0,
+                updated=0,
+                skipped=0,
+            )
+
+        existing = self._load_existing(
+            company.ticker
+            for company in companies
+        )
 
         added = 0
         updated = 0
         skipped = 0
+        rows_to_save = []
 
-        for company in definition.companies:
-            current = self.watchlist_service.get_item(company.ticker)
+        for company in companies:
+            ticker = self._normalize_ticker(company.ticker)
+            current = existing.get(ticker)
 
             if current is None:
-                self.watchlist_service.save_item(
-                    ticker=company.ticker,
-                    name=company.name,
-                    market=company.market,
-                    currency=company.currency,
-                    group_name=definition.name,
-                    enabled=True,
-                )
                 added += 1
-                continue
-
-            merged_data = self._merge_existing(
-                current,
-                definition.name,
-                company.name,
-                company.market,
-                company.currency,
-            )
-
-            if not self._requires_update(current, merged_data):
+            elif self._requires_update(
+                current=current,
+                group_name=definition.name,
+                catalog_name=company.name,
+                catalog_market=company.market,
+                catalog_currency=company.currency,
+            ):
+                updated += 1
+            else:
                 skipped += 1
                 continue
 
-            self.watchlist_service.save_item(**merged_data)
-            updated += 1
+            rows_to_save.append(
+                (
+                    ticker,
+                    str(company.name).strip() or ticker,
+                    str(company.market).strip().upper(),
+                    str(company.currency).strip().upper(),
+                    str(definition.name).strip(),
+                )
+            )
+
+        if rows_to_save:
+            self.connection.executemany(
+                """
+                INSERT INTO watchlist(
+                    ticker,
+                    name,
+                    market,
+                    currency,
+                    group_name
+                )
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(ticker) DO UPDATE SET
+                    name = CASE
+                        WHEN TRIM(watchlist.name) = ''
+                        THEN excluded.name
+                        ELSE watchlist.name
+                    END,
+                    market = CASE
+                        WHEN TRIM(watchlist.market) = ''
+                        THEN excluded.market
+                        ELSE watchlist.market
+                    END,
+                    currency = CASE
+                        WHEN TRIM(watchlist.currency) = ''
+                        THEN excluded.currency
+                        ELSE watchlist.currency
+                    END,
+                    group_name = excluded.group_name
+                """,
+                rows_to_save,
+            )
 
         return ImportResult(
             group_name=definition.name,
@@ -89,49 +145,72 @@ class WatchlistGroupImporter:
             skipped=skipped,
         )
 
+    def _load_existing(
+        self,
+        tickers,
+    ) -> dict[str, object]:
+        """Pobiera wszystkie istniejące rekordy grupy jednym zapytaniem."""
+
+        normalized_tickers = tuple(
+            dict.fromkeys(
+                self._normalize_ticker(ticker)
+                for ticker in tickers
+                if self._normalize_ticker(ticker)
+            )
+        )
+
+        if not normalized_tickers:
+            return {}
+
+        placeholders = ", ".join(
+            "?"
+            for _ in normalized_tickers
+        )
+
+        rows = self.connection.execute(
+            f"""
+            SELECT
+                ticker,
+                name,
+                market,
+                currency,
+                group_name
+            FROM watchlist
+            WHERE ticker IN ({placeholders})
+            """,
+            normalized_tickers,
+        ).fetchall()
+
+        return {
+            self._normalize_ticker(row["ticker"]): row
+            for row in rows
+        }
+
     @staticmethod
-    def _merge_existing(
+    def _requires_update(
+        *,
         current,
         group_name: str,
         catalog_name: str,
         catalog_market: str,
         catalog_currency: str,
-    ) -> dict[str, object]:
-        """Buduje zapis zachowujący wszystkie ustawienia inwestora."""
-
-        return {
-            "ticker": current.ticker,
-            "name": str(current.name).strip() or catalog_name,
-            "market": str(current.market).strip() or catalog_market,
-            "currency": str(current.currency).strip() or catalog_currency,
-            "group_name": group_name,
-            "buy1": current.buy1,
-            "buy2": current.buy2,
-            "buy3": current.buy3,
-            "fair_value": current.fair_value,
-            "fair_value_source": current.fair_value_source,
-            "stop_loss": current.stop_loss,
-            "take_profit": current.take_profit,
-            "target_weight": current.target_weight,
-            "notes": current.notes,
-            "enabled": current.enabled,
-        }
-
-    @staticmethod
-    def _requires_update(
-        current,
-        merged_data: dict[str, object],
     ) -> bool:
-        """Sprawdza, czy import rzeczywiście zmieni rekord."""
+        """Sprawdza, czy import zmieni metadane istniejącej pozycji."""
 
-        compared_fields = (
-            "name",
-            "market",
-            "currency",
-            "group_name",
-        )
+        current_name = str(current["name"]).strip()
+        current_market = str(current["market"]).strip()
+        current_currency = str(current["currency"]).strip()
+        current_group = str(current["group_name"]).strip()
 
         return any(
-            getattr(current, field) != merged_data[field]
-            for field in compared_fields
+            (
+                not current_name and bool(str(catalog_name).strip()),
+                not current_market and bool(str(catalog_market).strip()),
+                not current_currency and bool(str(catalog_currency).strip()),
+                current_group != str(group_name).strip(),
+            )
         )
+
+    @staticmethod
+    def _normalize_ticker(ticker: str) -> str:
+        return str(ticker).strip().upper()
