@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from app.core.services.watchlist_service import WatchlistService
-from app.database.migrations import migrate
+from app.database.migrations import migrate, TARGET_SCHEMA_VERSION
 
 
 class WatchlistServiceTest(unittest.TestCase):
@@ -204,9 +204,88 @@ class WatchlistServiceTest(unittest.TestCase):
                 """
             ).fetchone()["version"]
 
-            self.assertEqual(result, 401)
-            self.assertEqual(version, 401)
+            self.assertEqual(result, TARGET_SCHEMA_VERSION)
+            self.assertEqual(version, TARGET_SCHEMA_VERSION)
             self.assertIn("group_name", columns)
+        finally:
+            connection.close()
+
+    def test_migration_402_adds_fair_value_columns(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+
+        connection.executescript(
+            """
+            CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT INTO schema_migrations(
+                version,
+                applied_at,
+                description
+            )
+            VALUES(
+                401,
+                '2026-01-01T00:00:00',
+                'Stan przed migracją 402'
+            );
+
+            CREATE TABLE watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL DEFAULT '',
+                market TEXT NOT NULL DEFAULT '',
+                currency TEXT NOT NULL DEFAULT '',
+                buy1 REAL,
+                buy2 REAL,
+                buy3 REAL,
+                stop_loss REAL,
+                take_profit REAL,
+                target_weight REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                group_name TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE automation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE analytics_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE valuation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE capital_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
+
+        try:
+            result = migrate(connection)
+
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(watchlist)"
+                ).fetchall()
+            }
+
+            self.assertEqual(result, 402)
+            self.assertIn("fair_value", columns)
+            self.assertIn("fair_value_source", columns)
+
         finally:
             connection.close()
 
