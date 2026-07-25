@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 from typing import Any, Iterable
 
 from app.core.services import fair_value_source
+from app.decision.purchase_levels import calculate_purchase_levels
 
 
 class WatchlistDialog(tk.Toplevel):
@@ -215,11 +216,15 @@ class WatchlistDialog(tk.Toplevel):
             label="Kup 3:",
             variable=self.buy3_var,
         )
-        self._add_entry(
+        self.fair_value_entry = self._add_entry(
             levels_frame,
             row=3,
             label="Fair Value:",
             variable=self.fair_value_var,
+        )
+        self.fair_value_entry.bind(
+            "<FocusOut>",
+            self._on_fair_value_focus_out,
         )
 
         self._add_entry(
@@ -383,7 +388,45 @@ class WatchlistDialog(tk.Toplevel):
 
         return number
 
+    def _on_fair_value_focus_out(
+        self,
+        _event: tk.Event | None = None,
+    ) -> None:
+        """Uzupełnia puste poziomy zakupu po opuszczeniu pola FV."""
+
+        self._fill_purchase_levels_from_fair_value()
+
+    def _fill_purchase_levels_from_fair_value(self) -> None:
+        """Wylicza Buy1–Buy3, nie nadpisując ręcznych wartości."""
+
+        normalized = (
+            self.fair_value_var.get()
+            .strip()
+            .replace(",", ".")
+        )
+
+        if not normalized:
+            return
+
+        try:
+            fair_value = float(normalized)
+            levels = calculate_purchase_levels(fair_value)
+        except ValueError:
+            return
+
+        level_values = (
+            (self.buy1_var, levels.buy1),
+            (self.buy2_var, levels.buy2),
+            (self.buy3_var, levels.buy3),
+        )
+
+        for variable, value in level_values:
+            if not variable.get().strip():
+                variable.set(self._format_value(value))
+
     def _save(self) -> None:
+        self._fill_purchase_levels_from_fair_value()
+
         ticker = self.ticker_var.get().strip().upper()
 
         if not ticker:
