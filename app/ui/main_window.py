@@ -47,6 +47,7 @@ from app.ui.theme import ThemeManager
 from app.services.logging_service import configure_logging, log_exception, LOG_PATH
 from app.core.version import APP_VERSION, WINDOW_TITLE
 from app.core.services.order_matching import match_pending_orders
+from app.core.services.refresh_events import RefreshEvent
 from app.core.services.watchlist_service import watchlist_service
 from app.ui.dialogs.watchlist_dialog import WatchlistDialog
 
@@ -1185,7 +1186,7 @@ class MainWindow(tk.Tk):
             self.nb,
             self.conn,
             on_orders_changed=lambda **kwargs: self.refresh_command_center(
-                event_type="orders_changed",
+                event_type=RefreshEvent.ORDERS_CHANGED,
                 **kwargs,
             ),
         )
@@ -1296,7 +1297,7 @@ class MainWindow(tk.Tk):
             orders_refresh()
 
         self.refresh_command_center(
-            event_type="xtb_import",
+            event_type=RefreshEvent.XTB_IMPORT,
         )
 
         message = "\n".join(
@@ -1338,7 +1339,7 @@ class MainWindow(tk.Tk):
             self.refresh_all()
             self.refresh_child_tabs()
             self.refresh_command_center(
-                event_type="quotes_updated",
+                event_type=RefreshEvent.QUOTES_UPDATED,
             )
         except Exception as exc:
             log_exception("Odświeżenie po aktualizacji danych", exc)
@@ -1566,8 +1567,8 @@ class MainWindow(tk.Tk):
         """
 
         full_refresh_events = {
-            "xtb_import",
-            "quotes_updated",
+            RefreshEvent.XTB_IMPORT,
+            RefreshEvent.QUOTES_UPDATED,
         }
         effective_force_refresh = (
             force_refresh
