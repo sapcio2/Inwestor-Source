@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.services.account_type import AccountType
 from app.decision.analytics_engine import analyze_portfolio
+from app.decision.helpers import safe_float
 
 
 @dataclass
@@ -48,13 +49,6 @@ DEFAULTS = {
     "max_single_tranche_pct": 35.0,
     "ike_max_share_pct": 45.0,
 }
-
-
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
 
 
 def _setting(
@@ -123,8 +117,8 @@ def _latest_decision_stats(connection: sqlite3.Connection, ticker: str) -> dict[
     wins = []
     losses = []
     for row in rows:
-        entry = _float(row["entry_price"])
-        current = _float(row["current_price"])
+        entry = safe_float(row["entry_price"])
+        current = safe_float(row["current_price"])
         if entry <= 0 or current <= 0:
             continue
         if row["action"] in {"SPRZEDAJ", "REDUKUJ"}:
@@ -175,7 +169,7 @@ def _watch_levels(connection: sqlite3.Connection, ticker: str) -> dict[str, floa
             "take_profit": 0.0,
             "target_weight": 0.0,
         }
-    return {key: _float(row[key]) for key in (
+    return {key: safe_float(row[key]) for key in (
         "buy1", "buy2", "buy3", "stop_loss", "take_profit", "target_weight"
     )}
 
@@ -184,7 +178,7 @@ def _account_totals(analysis: dict[str, Any]) -> dict[str, float]:
     totals: dict[str, float] = {}
     for row in analysis["positions"]:
         account = row["account_type"] or "NIEZNANY"
-        totals[account] = totals.get(account, 0.0) + _float(row["value_pln"])
+        totals[account] = totals.get(account, 0.0) + safe_float(row["value_pln"])
     return totals
 
 
@@ -197,7 +191,7 @@ def calculate_position_size(
     capital_config: dict[str, float],
 ) -> PositionSizingResult:
     ticker = row["ticker"]
-    price = _float(row["current_price"])
+    price = safe_float(row["current_price"])
     currency = str(row.get("currency") or "PLN").upper()
     
     fx_row = connection.execute(
@@ -206,13 +200,13 @@ def calculate_position_size(
     ).fetchone()
 
     fx = 1.0 if currency == "PLN" else (
-        _float(fx_row["rate"]) if fx_row else 0.0
+        safe_float(fx_row["rate"]) if fx_row else 0.0
     )
 
     unit_price_pln = price * fx if fx > 0 else 0.0
 
-    current_value = _float(row["value_pln"])
-    current_weight = _float(row["weight_pct"])
+    current_value = safe_float(row["value_pln"])
+    current_weight = safe_float(row["weight_pct"])
     account_type = row["account_type"] or ""
     watch = _watch_levels(connection, ticker)
 
@@ -379,7 +373,7 @@ def capital_plan(
 ) -> dict[str, Any]:
     config = settings(connection)
     analysis = analyze_portfolio(connection)
-    total_value = _float(analysis["total_value"])
+    total_value = safe_float(analysis["total_value"])
     account_totals = _account_totals(analysis)
 
     results = [
