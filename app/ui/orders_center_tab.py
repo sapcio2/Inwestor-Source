@@ -219,11 +219,12 @@ class OrdersCenterTab(ttk.Frame):
                 note
             FROM pending_orders
             ORDER BY
-                CASE WHEN status = 'ACTIVE' THEN 0 ELSE 1 END,
+                CASE WHEN status = ? THEN 0 ELSE 1 END,
                 account_type,
                 ticker,
                 id DESC
-            """
+            """,
+            (OrderStatus.ACTIVE,),
         ).fetchall()
 
         active_count = 0
@@ -809,11 +810,15 @@ class OrdersCenterTab(ttk.Frame):
             cursor = self.conn.execute(
                 """
                 UPDATE pending_orders
-                SET status = 'EXECUTED'
+                SET status = ?
                 WHERE id = ?
-                  AND status = 'ACTIVE'
+                  AND status = ?
                 """,
-                (order_id,),
+                (
+                    OrderStatus.EXECUTED,
+                    order_id,
+                    OrderStatus.ACTIVE,
+                ),
             )
 
             if cursor.rowcount != 1:
@@ -909,11 +914,15 @@ class OrdersCenterTab(ttk.Frame):
             cursor = self.conn.execute(
                 """
                 UPDATE pending_orders
-                SET status = 'CANCELLED'
+                SET status = ?
                 WHERE id = ?
-                  AND status = 'ACTIVE'
+                  AND status = ?
                 """,
-                (order_id,),
+                (
+                    OrderStatus.CANCELLED,
+                    order_id,
+                    OrderStatus.ACTIVE,
+                ),
             )
 
             if cursor.rowcount != 1:
@@ -1028,9 +1037,13 @@ class OrdersCenterTab(ttk.Frame):
                 """
                 DELETE FROM pending_orders
                 WHERE id = ?
-                  AND status IN ('EXECUTED', 'CANCELLED')
+                  AND status IN (?, ?)
                 """,
-                (order_id,),
+                (
+                    order_id,
+                    OrderStatus.EXECUTED,
+                    OrderStatus.CANCELLED,
+                ),
             )
 
             if cursor.rowcount != 1:
@@ -1496,7 +1509,7 @@ class OrdersCenterTab(ttk.Frame):
                     currency = ?,
                     note = ?
                 WHERE id = ?
-                  AND status = 'ACTIVE'
+                  AND status = ?
                 """,
                 (
                     account_number,
@@ -1509,6 +1522,7 @@ class OrdersCenterTab(ttk.Frame):
                     currency,
                     note,
                     order_id,
+                    OrderStatus.ACTIVE,
                 ),
             )
 
