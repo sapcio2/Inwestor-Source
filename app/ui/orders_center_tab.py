@@ -4,6 +4,7 @@ from tkinter import ttk, messagebox
 
 
 from app.core.services.account_type import AccountType
+from app.core.services.order_side import OrderSide
 from app.core.services.order_status import (
     OrderStatus,
     is_active_order,
@@ -299,7 +300,7 @@ class OrdersCenterTab(ttk.Frame):
         account_number_var = tk.StringVar()
         account_type_var = tk.StringVar(value=AccountType.ORDINARY)
         ticker_var = tk.StringVar()
-        side_var = tk.StringVar(value="BUY")
+        side_var = tk.StringVar(value=OrderSide.BUY)
         quantity_var = tk.StringVar()
         limit_price_var = tk.StringVar()
         currency_var = tk.StringVar(value="PLN")
@@ -346,7 +347,7 @@ class OrdersCenterTab(ttk.Frame):
                 widget = ttk.Combobox(
                     form,
                     textvariable=variable,
-                    values=("BUY", "SELL"),
+                    values=(OrderSide.BUY, OrderSide.SELL),
                     state="readonly",
                 )
             elif label == "Waluta:":
@@ -1150,7 +1151,7 @@ class OrdersCenterTab(ttk.Frame):
             value=str(row["ticker"] or "")
         )
         side_var = tk.StringVar(
-            value=str(row["side"] or "BUY").upper()
+            value=str(row["side"] or OrderSide.BUY).upper()
         )
         quantity_var = tk.StringVar(
             value=self._format_number(row["quantity"])
@@ -1220,7 +1221,7 @@ class OrdersCenterTab(ttk.Frame):
                 widget = ttk.Combobox(
                     form,
                     textvariable=variable,
-                    values=("BUY", "SELL"),
+                    values=(OrderSide.BUY, OrderSide.SELL),
                     state="readonly",
                 )
             elif label == "Waluta:":
