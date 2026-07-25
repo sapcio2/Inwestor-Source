@@ -51,6 +51,7 @@ from app.core.services.order_matching import match_pending_orders
 from app.core.services.refresh_events import RefreshEvent
 from app.core.services.watchlist_service import watchlist_service
 from app.ui.dialogs.watchlist_dialog import WatchlistDialog
+from app.ui.dialogs.import_group_dialog import ImportGroupDialog
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -725,6 +726,12 @@ class MainWindow(tk.Tk):
             command=self.edit_selected_watch,
         ).pack(side="left", padx=(6, 0))
 
+        ttk.Button(
+            edit_group,
+            text="📥 Import grupy…",
+            command=self.import_watchlist_group,
+        ).pack(side="left", padx=(6, 0))
+
         state_group = ttk.Frame(bar)
         state_group.pack(side="left", padx=(20, 0))
 
@@ -1393,6 +1400,51 @@ class MainWindow(tk.Tk):
         """Otwiera formularz dodawania pozycji."""
 
         self.edit_watch()
+
+    def import_watchlist_group(self):
+        """Importuje wybraną gotową grupę do Watchlisty."""
+
+        groups = watchlist_service.available_groups()
+
+        if not groups:
+            messagebox.showwarning(
+                "Import grupy",
+                "Brak dostępnych grup do importu.",
+                parent=self,
+            )
+            return
+
+        dialog = ImportGroupDialog(
+            self,
+            groups=groups,
+        )
+        group_name = dialog.show()
+
+        if group_name is None:
+            return
+
+        try:
+            result = watchlist_service.import_group(group_name)
+        except (ValueError, RuntimeError) as exc:
+            messagebox.showerror(
+                "Import grupy",
+                str(exc),
+                parent=self,
+            )
+            return
+
+        self.refresh_watchlist()
+
+        messagebox.showinfo(
+            "Import grupy zakończony",
+            (
+                f"Grupa: {result.group_name}\n\n"
+                f"Dodano: {result.added}\n"
+                f"Zaktualizowano: {result.updated}\n"
+                f"Pominięto: {result.skipped}"
+            ),
+            parent=self,
+        )
 
     def edit_selected_watch(self):
         """Otwiera formularz dla zaznaczonej pozycji."""
