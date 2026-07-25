@@ -14,6 +14,14 @@ class ProviderTickerTests(unittest.TestCase):
         self.assertEqual(resolve_provider_ticker("MSFT", "MSFT.US", "USA"), "MSFT")
         self.assertEqual(resolve_provider_ticker("CEBS", "CEBS.DE", "GERMANY"), "CEBS.DE")
         self.assertEqual(resolve_provider_ticker("ABC", "", "GPW"), "ABC.WA")
+        self.assertEqual(
+            resolve_provider_ticker("GOOGC", "GOOGC.US", "USA"),
+            "GOOG",
+        )
+        self.assertEqual(
+            resolve_provider_ticker("GOOGC", "", "USA"),
+            "GOOG",
+        )
 
     def test_tracked_tickers_does_not_require_provider_column(self):
         connection = sqlite3.connect(":memory:")

@@ -11,6 +11,10 @@ def resolve_provider_ticker(
     ticker_full = (ticker_full or "").strip().upper()
     market = (market or "").strip().upper()
 
+    # XTB uses GOOGC for Alphabet class C, while Yahoo Finance uses GOOG.
+    if ticker == "GOOGC" or ticker_full == "GOOGC.US":
+        return "GOOG"
+
     # XTB exports usually contain symbols such as DNP.PL, MSFT.US or CEBS.DE.
     if ticker_full:
         if ticker_full.endswith(".PL"):
