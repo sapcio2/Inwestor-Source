@@ -1,3 +1,5 @@
+from app.core.services.order_side import OrderSide
+
 
 def calculate_positions(conn):
     rows=conn.execute("""
@@ -19,7 +21,7 @@ def calculate_positions(conn):
         })
         shares=float(p["shares"]); cost=float(p["cost"])
         qty=float(tr["quantity"]); price=float(tr["price"]); fee=abs(float(tr["fee"]))
-        if tr["side"]=="BUY":
+        if tr["side"] == OrderSide.BUY:
             p["shares"]=shares+qty
             p["cost"]=cost+qty*price+fee
         elif shares>0:
