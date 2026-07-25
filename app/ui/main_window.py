@@ -841,12 +841,57 @@ class MainWindow(tk.Tk):
             )
 
     def _watch_opportunity_tag(self, price, buy1):
-        """Zwraca semantyczny tag okazji zakupowej.
+        """Zwraca semantyczny tag okazji zakupowej."""
 
-        Przypisanie progów zostanie wdrożone w RC1.19.3e.2b.
-        """
+        def to_float(value):
+            if value is None:
+                return None
 
-        return ""
+            normalized = (
+                str(value)
+                .strip()
+                .replace(" ", "")
+                .replace(",", ".")
+                .replace("%", "")
+            )
+
+            if normalized in {"", "—", "-"}:
+                return None
+
+            try:
+                return float(normalized)
+            except ValueError:
+                return None
+
+        price_value = to_float(price)
+        buy1_value = to_float(buy1)
+
+        if (
+            price_value is None
+            or buy1_value is None
+            or buy1_value <= 0
+        ):
+            return ""
+
+        delta = (
+            (price_value - buy1_value)
+            / buy1_value
+            * 100
+        )
+
+        if delta <= -5:
+            return "watch_buy_strong"
+
+        if delta <= 0:
+            return "watch_buy"
+
+        if delta <= 3:
+            return "watch_near"
+
+        if delta <= 8:
+            return "watch_wait"
+
+        return "watch_expensive"
 
 
     def _sort_watchlist_column(self, column):
@@ -1522,6 +1567,11 @@ class MainWindow(tk.Tk):
                 else "Wyłączona"
             )
 
+            opportunity_tag = self._watch_opportunity_tag(
+                item.current_price,
+                item.buy1,
+            )
+
             self.watch_tree.insert(
                 "",
                 "end",
@@ -1542,6 +1592,11 @@ class MainWindow(tk.Tk):
                     fmt(item.target_weight),
                     item.signal,
                     status,
+                ),
+                tags=(
+                    (opportunity_tag,)
+                    if opportunity_tag
+                    else ()
                 ),
             )
 
