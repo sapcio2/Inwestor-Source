@@ -28,6 +28,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.services.portfolio_priority import (
+    PortfolioPriority,
+)
 from app.core.services.portfolio_service import (
     PortfolioPosition,
     portfolio_service,
@@ -60,7 +63,7 @@ class DailyRecommendation:
     next_action: str = ""
 
     # Pola RC1.15.2a — konkretny priorytet portfelowy.
-    priority_type: str = "GENERAL"
+    priority_type: str = PortfolioPriority.GENERAL
     focus_ticker: str = ""
     focus_reason: str = ""
     focus_action: str = ""
@@ -212,7 +215,7 @@ class CentralDecisionEngine:
         """
 
         empty_context: dict[str, Any] = {
-            "priority_type": "GENERAL",
+            "priority_type": PortfolioPriority.GENERAL,
             "ticker": "",
             "reason": "",
             "warning": "",
@@ -295,7 +298,7 @@ class CentralDecisionEngine:
             and highest_risk.risk == "HIGH"
         ):
             return {
-                "priority_type": "RISK",
+                "priority_type": PortfolioPriority.RISK,
                 "ticker": highest_risk.ticker,
                 "reason": (
                     f"{highest_risk.ticker} jest obecnie "
@@ -321,7 +324,7 @@ class CentralDecisionEngine:
             and weakest_stock.score < 40
         ):
             return {
-                "priority_type": "REDUCE",
+                "priority_type": PortfolioPriority.REDUCE,
                 "ticker": weakest_stock.ticker,
                 "reason": (
                     f"{weakest_stock.ticker} ma najniższą "
@@ -348,7 +351,7 @@ class CentralDecisionEngine:
             and best_buy.buy_strength >= 70
         ):
             return {
-                "priority_type": "BUY",
+                "priority_type": PortfolioPriority.BUY,
                 "ticker": best_buy.ticker,
                 "reason": (
                     f"{best_buy.ticker} ma najwyższą siłę "
@@ -368,7 +371,7 @@ class CentralDecisionEngine:
 
         if best_buy is not None:
             return {
-                "priority_type": "WATCH",
+                "priority_type": PortfolioPriority.WATCH,
                 "ticker": best_buy.ticker,
                 "reason": (
                     f"{best_buy.ticker} jest najwyżej ocenionym "
