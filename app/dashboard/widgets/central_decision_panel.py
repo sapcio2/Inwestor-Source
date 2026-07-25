@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
-from app.dashboard.theme import LIGHT_DASHBOARD_THEME
+from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
 )
@@ -14,28 +14,25 @@ if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
 
 
-THEME = LIGHT_DASHBOARD_THEME
-
-
-class CentralDecisionPanel(ttk.LabelFrame):
+class CentralDecisionPanel(
+    DashboardThemeMixin,
+    ttk.LabelFrame,
+):
     """Główny panel decyzyjny Dashboardu Inwestora 4.0."""
 
     def __init__(self, parent):
+        self._set_dashboard_theme("light")
+
         super().__init__(
             parent,
             text="🤖 CENTRAL DECISION PANEL",
             padding=(
-                THEME.spacing.page + THEME.spacing.tiny,
-                THEME.spacing.section,
+                self.spacing.page + self.spacing.tiny,
+                self.spacing.section,
             ),
         )
 
-        self.theme = THEME
-        self.fonts = self.theme.fonts
-        self.spacing = self.theme.spacing
-        self.layout = self.theme.layout
-        self.status_colors = self.theme.status
-        self.cards = self.theme.cards
+        self._recommendation_level: str | None = None
 
         self.columnconfigure(0, weight=1)
 
@@ -273,6 +270,130 @@ class CentralDecisionPanel(ttk.LabelFrame):
         )
 
         self.refresh()
+
+    def on_theme_changed(
+        self,
+        mode: str,
+    ) -> None:
+        """Zmienia wygląd panelu bez ponownego pobierania danych."""
+
+        self._set_dashboard_theme(mode)
+
+        self.configure(
+            padding=(
+                self.spacing.page + self.spacing.tiny,
+                self.spacing.section,
+            ),
+        )
+
+        self.title_label.configure(
+            font=self.fonts.decision_title,
+        )
+        self.score_label.configure(
+            font=self.fonts.decision_title,
+        )
+        self.score_status_label.configure(
+            font=self.fonts.small_bold,
+        )
+        self.focus_caption_label.configure(
+            font=self.fonts.small_bold,
+        )
+        self.focus_ticker_label.configure(
+            font=self.fonts.section_title,
+        )
+        self.summary_caption.configure(
+            font=self.fonts.small_bold,
+        )
+        self.priorities_caption.configure(
+            font=self.fonts.small_bold,
+        )
+        self.assistant_caption.configure(
+            font=self.fonts.small_bold,
+        )
+
+        level_styles = {
+            "BUY": (
+                self.status_colors.ok_fg,
+                self.status_colors.ok_bg,
+            ),
+            "WAIT": (
+                self.status_colors.attention_fg,
+                self.status_colors.attention_bg,
+            ),
+            "STOP": (
+                self.status_colors.critical_fg,
+                self.status_colors.critical_bg,
+            ),
+        }
+
+        summary_foreground, summary_background = (
+            level_styles.get(
+                self._recommendation_level,
+                (
+                    self.status_colors.info_fg,
+                    self.status_colors.info_bg,
+                ),
+            )
+        )
+
+        self.summary_label.configure(
+            font=self.fonts.section_title,
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y - 1,
+            foreground=summary_foreground,
+            background=summary_background,
+        )
+        self.assistant_label.configure(
+            font=self.fonts.body,
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y - 1,
+            foreground=self.cards.assistant_fg,
+            background=self.cards.assistant_bg,
+        )
+
+        card_styles = (
+            (
+                self.cards.critical_fg,
+                self.cards.critical_bg,
+            ),
+            (
+                self.cards.important_fg,
+                self.cards.important_bg,
+            ),
+            (
+                self.cards.action_fg,
+                self.cards.action_bg,
+            ),
+        )
+
+        for priority, (
+            foreground,
+            background,
+        ) in zip(
+            self.priority_labels,
+            card_styles,
+            strict=True,
+        ):
+            priority["widget"].configure(
+                font=self.fonts.body_bold,
+                padx=self.spacing.panel,
+                pady=self.spacing.compact + 1,
+                foreground=foreground,
+                background=background,
+            )
+
+        self.score_canvas.configure(
+            background=self.palette.background,
+        )
+
+        try:
+            score = int(
+                self.score_label.cget("text").split("/")[0]
+            )
+        except (TypeError, ValueError, IndexError):
+            return
+
+        self._draw_score_bar(score)
 
     def _update_wraplength(self, event):
         """Dopasowuje tekst i pasek do szerokości panelu."""
@@ -523,6 +644,8 @@ class CentralDecisionPanel(ttk.LabelFrame):
             recommendation = data.recommendation
 
         if recommendation is None:
+            self._recommendation_level = None
+
             self.title_label.configure(
                 text="ℹ Brak rekomendacji",
                 foreground=self.status_colors.info_fg,
@@ -544,6 +667,8 @@ class CentralDecisionPanel(ttk.LabelFrame):
                 background=self.status_colors.info_bg,
             )
             return
+
+        self._recommendation_level = recommendation.level
 
         level_styles = {
             "BUY": {
