@@ -3,6 +3,11 @@ from datetime import datetime
 from tkinter import ttk, messagebox
 
 
+from app.core.services.order_status import (
+    OrderStatus,
+    is_active_order,
+    is_finished_order,
+)
 from app.portfolio.cash import cash_summary
 
 
@@ -130,19 +135,19 @@ class OrdersCenterTab(ttk.Frame):
             )
 
         self.orders_tree.tag_configure(
-            "ACTIVE",
+            OrderStatus.ACTIVE,
             background="#d9f2d0",
             foreground="#174d17",
             font=("Sans", 10, "bold"),
         )
         self.orders_tree.tag_configure(
-            "CANCELLED",
+            OrderStatus.CANCELLED,
             background="#f8cccc",
             foreground="#8b1a1a",
             font=("Sans", 10, "bold"),
         )
         self.orders_tree.tag_configure(
-            "EXECUTED",
+            OrderStatus.EXECUTED,
             background="#c9e0f8",
             foreground="#124c80",
             font=("Sans", 10, "bold"),
@@ -227,7 +232,7 @@ class OrdersCenterTab(ttk.Frame):
         for row in rows:
             status = str(row["status"] or "")
 
-            if status == "ACTIVE":
+            if is_active_order(status):
                 active_count += 1
 
                 if str(row["side"] or "").upper() == "BUY":
@@ -693,7 +698,7 @@ class OrdersCenterTab(ttk.Frame):
                     limit_price,
                     reserved_amount,
                     currency,
-                    "ACTIVE",
+                    OrderStatus.ACTIVE,
                     "MANUAL",
                     note,
                 ),
@@ -774,7 +779,7 @@ class OrdersCenterTab(ttk.Frame):
             self.refresh()
             return
 
-        if str(row["status"] or "").upper() != "ACTIVE":
+        if not is_active_order(row["status"]):
             messagebox.showwarning(
                 "Realizacja niemożliwa",
                 "Można zrealizować tylko aktywne zlecenia.",
@@ -874,7 +879,7 @@ class OrdersCenterTab(ttk.Frame):
             self.refresh()
             return
 
-        if str(row["status"] or "").upper() != "ACTIVE":
+        if not is_active_order(row["status"]):
             messagebox.showwarning(
                 "Anulowanie niemożliwe",
                 "Można anulować tylko aktywne zlecenia.",
@@ -976,7 +981,7 @@ class OrdersCenterTab(ttk.Frame):
 
         status = str(row["status"] or "").upper()
 
-        if status == "ACTIVE":
+        if is_active_order(status):
             messagebox.showwarning(
                 "Usunięcie niemożliwe",
                 (
@@ -988,7 +993,7 @@ class OrdersCenterTab(ttk.Frame):
             )
             return
 
-        if status not in {"EXECUTED", "CANCELLED"}:
+        if not is_finished_order(status):
             messagebox.showwarning(
                 "Usunięcie niemożliwe",
                 (
@@ -1102,7 +1107,7 @@ class OrdersCenterTab(ttk.Frame):
             self.refresh()
             return
 
-        if str(row["status"] or "").upper() != "ACTIVE":
+        if not is_active_order(row["status"]):
             messagebox.showwarning(
                 "Edycja niemożliwa",
                 "Można edytować tylko aktywne zlecenia.",
