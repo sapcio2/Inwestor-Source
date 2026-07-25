@@ -5,6 +5,9 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
+from app.core.services.recommendation_level import (
+    RecommendationLevel,
+)
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
@@ -312,15 +315,15 @@ class CentralDecisionPanel(
         )
 
         level_styles = {
-            "BUY": (
+            RecommendationLevel.BUY: (
                 self.status_colors.ok_fg,
                 self.status_colors.ok_bg,
             ),
-            "WAIT": (
+            RecommendationLevel.WAIT: (
                 self.status_colors.attention_fg,
                 self.status_colors.attention_bg,
             ),
-            "STOP": (
+            RecommendationLevel.STOP: (
                 self.status_colors.critical_fg,
                 self.status_colors.critical_bg,
             ),
@@ -587,11 +590,11 @@ class CentralDecisionPanel(
 
         sentences = []
 
-        if recommendation.level == "STOP":
+        if recommendation.level == RecommendationLevel.STOP:
             sentences.append(
                 "Dzisiaj nie rekomenduję nowych zakupów."
             )
-        elif recommendation.level == "WAIT":
+        elif recommendation.level == RecommendationLevel.WAIT:
             sentences.append(
                 "Dzisiaj warto zachować ostrożność "
                 "i poczekać na lepszy moment."
@@ -671,17 +674,17 @@ class CentralDecisionPanel(
         self._recommendation_level = recommendation.level
 
         level_styles = {
-            "BUY": {
+            RecommendationLevel.BUY: {
                 "icon": "✓",
                 "color": self.status_colors.ok_fg,
                 "background": self.status_colors.ok_bg,
             },
-            "WAIT": {
+            RecommendationLevel.WAIT: {
                 "icon": "⚠",
                 "color": self.status_colors.attention_fg,
                 "background": self.status_colors.attention_bg,
             },
-            "STOP": {
+            RecommendationLevel.STOP: {
                 "icon": "⛔",
                 "color": self.status_colors.critical_fg,
                 "background": self.status_colors.critical_bg,
