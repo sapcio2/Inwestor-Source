@@ -2,6 +2,7 @@
 import csv, re
 from datetime import datetime
 from pathlib import Path
+from app.core.services.account_type import AccountType
 
 TRADE_RE = re.compile(
     r"(?P<action>OPEN|CLOSE)\s+BUY\s+"
@@ -57,7 +58,11 @@ def read_report(path: Path):
         if row and str(row[0]).strip().lower()=="account number":
             account_number=str(row[1]).strip() if len(row)>1 else ""
             break
-    account_type="IKE" if "IKE" in path.name.upper() else "ZWYKŁY"
+    account_type = (
+        AccountType.IKE
+        if "IKE" in path.name.upper()
+        else AccountType.ORDINARY
+    )
 
     required={"type","ticker","instrument","time","amount","id","comment"}
     header_index=None
