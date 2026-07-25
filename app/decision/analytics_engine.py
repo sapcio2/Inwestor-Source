@@ -7,6 +7,7 @@ import math
 import sqlite3
 from typing import Any
 
+from app.decision.helpers import fetch_one, safe_float
 from app.portfolio.positions import valued_positions
 
 
@@ -54,27 +55,8 @@ DEFAULT_WEIGHTS = {
 }
 
 
-def _float(value: Any, default: float = 0.0) -> float:
-    try:
-        return float(value) if value is not None else default
-    except (TypeError, ValueError):
-        return default
-
-
 def _clamp(value: float) -> int:
     return max(0, min(100, round(value)))
-
-
-def _row(
-    connection: sqlite3.Connection,
-    sql: str,
-    params: tuple[Any, ...],
-):
-    try:
-        return connection.execute(sql, params).fetchone()
-    except sqlite3.OperationalError:
-        return None
-
 
 def _rows(
     connection: sqlite3.Connection,
@@ -114,14 +96,14 @@ def _quality_score(fundamental) -> DimensionScore:
     score = 50.0
     reasons: list[str] = []
 
-    roe = _float(fundamental["roe"])
-    net_margin = _float(fundamental["net_margin"])
-    revenue_growth = _float(fundamental["revenue_growth"])
-    earnings_growth = _float(fundamental["earnings_growth"])
-    debt = _float(fundamental["debt_to_equity"])
-    current_ratio = _float(fundamental["current_ratio"])
-    fcf = _float(fundamental["free_cash_flow"])
-    op_cash = _float(fundamental["operating_cash_flow"])
+    roe = safe_float(fundamental["roe"])
+    net_margin = safe_float(fundamental["net_margin"])
+    revenue_growth = safe_float(fundamental["revenue_growth"])
+    earnings_growth = safe_float(fundamental["earnings_growth"])
+    debt = safe_float(fundamental["debt_to_equity"])
+    current_ratio = safe_float(fundamental["current_ratio"])
+    fcf = safe_float(fundamental["free_cash_flow"])
+    op_cash = safe_float(fundamental["operating_cash_flow"])
 
     if roe >= 20:
         score += 15
@@ -179,7 +161,7 @@ def _quality_score(fundamental) -> DimensionScore:
         score -= 6
         reasons.append("ujemny wolny przepływ pieniężny")
 
-    provider_score = _float(fundamental["fundamental_score"])
+    provider_score = safe_float(fundamental["fundamental_score"])
     if provider_score > 0:
         score = score * 0.55 + provider_score * 0.45
 
@@ -198,11 +180,11 @@ def _valuation_score(fundamental) -> DimensionScore:
     score = 55.0
     reasons: list[str] = []
 
-    pe = _float(fundamental["pe"])
-    pb = _float(fundamental["pb"])
-    ev = _float(fundamental["ev_ebitda"])
-    dividend = _float(fundamental["dividend_yield"])
-    payout = _float(fundamental["payout_ratio"])
+    pe = safe_float(fundamental["pe"])
+    pb = safe_float(fundamental["pb"])
+    ev = safe_float(fundamental["ev_ebitda"])
+    dividend = safe_float(fundamental["dividend_yield"])
+    payout = safe_float(fundamental["payout_ratio"])
 
     if pe > 0:
         if pe <= 10:
@@ -259,18 +241,18 @@ def _technical_score(scanner, current_price: float) -> DimensionScore:
             ["brak aktualnego wyniku skanera"],
         )
 
-    score = _float(scanner["score"], 50)
+    score = safe_float(scanner["score"], 50)
     reasons: list[str] = []
 
-    ema20 = _float(scanner["ema20"])
-    ema50 = _float(scanner["ema50"])
-    ema200 = _float(scanner["ema200"])
-    rsi = _float(scanner["rsi"])
-    macd = _float(scanner["macd"])
-    macd_signal = _float(scanner["macd_signal"])
-    support = _float(scanner["support"])
-    resistance = _float(scanner["resistance"])
-    volume_ratio = _float(scanner["volume_ratio"])
+    ema20 = safe_float(scanner["ema20"])
+    ema50 = safe_float(scanner["ema50"])
+    ema200 = safe_float(scanner["ema200"])
+    rsi = safe_float(scanner["rsi"])
+    macd = safe_float(scanner["macd"])
+    macd_signal = safe_float(scanner["macd_signal"])
+    support = safe_float(scanner["support"])
+    resistance = safe_float(scanner["resistance"])
+    volume_ratio = safe_float(scanner["volume_ratio"])
 
     if current_price > 0 and ema200 > 0:
         if current_price > ema200:
@@ -327,11 +309,11 @@ def _watch_signal(price: float, watch) -> str:
     if watch is None or price <= 0:
         return "BRAK STRATEGII"
 
-    stop = _float(watch["stop_loss"])
-    take = _float(watch["take_profit"])
-    buy1 = _float(watch["buy1"])
-    buy2 = _float(watch["buy2"])
-    buy3 = _float(watch["buy3"])
+    stop = safe_float(watch["stop_loss"])
+    take = safe_float(watch["take_profit"])
+    buy1 = safe_float(watch["buy1"])
+    buy2 = safe_float(watch["buy2"])
+    buy3 = safe_float(watch["buy3"])
 
     if stop > 0 and price <= stop:
         return "STOP / WERYFIKUJ"
@@ -510,7 +492,7 @@ def _valuation_adjustment(connection: sqlite3.Connection, ticker: str):
     if row is None or int(row["confidence"] or 0) < 40:
         return 0, [], []
 
-    margin = _float(row["margin_of_safety_pct"])
+    margin = safe_float(row["margin_of_safety_pct"])
     positives = []
     warnings = []
     adjustment = 0
@@ -536,21 +518,21 @@ def analyze_position(
     total_value: float,
 ) -> PositionAnalysis:
     ticker = position["ticker"]
-    current_price = _float(position["current_price"])
-    value_pln = _float(position["value_pln"])
+    current_price = safe_float(position["current_price"])
+    value_pln = safe_float(position["value_pln"])
     weight_pct = value_pln / total_value * 100 if total_value > 0 else 0.0
 
-    fundamental = _row(
+    fundamental = fetch_one(
         connection,
         "SELECT * FROM fundamentals WHERE ticker=?",
         (ticker,),
     )
-    scanner = _row(
+    scanner = fetch_one(
         connection,
         "SELECT * FROM scanner_results WHERE ticker=?",
         (ticker,),
     )
-    watch = _row(
+    watch = fetch_one(
         connection,
         "SELECT * FROM watchlist WHERE ticker=?",
         (ticker,),
@@ -565,7 +547,7 @@ def analyze_position(
             "SELECT value FROM risk_settings WHERE key='max_position_pct'"
         ).fetchone()
         if risk_row:
-            max_position_pct = _float(risk_row["value"], max_position_pct)
+            max_position_pct = safe_float(risk_row["value"], max_position_pct)
     except sqlite3.OperationalError:
         pass
 
@@ -581,7 +563,7 @@ def analyze_position(
     )
     high_alerts = sum(1 for alert in active_alerts if int(alert["priority"]) <= 2)
 
-    event = _row(
+    event = fetch_one(
         connection,
         """
         SELECT event_date,event_type
@@ -603,8 +585,8 @@ def analyze_position(
             event_days = None
 
     signal = _watch_signal(current_price, watch)
-    target_weight = _float(watch["target_weight"]) if watch is not None else 0.0
-    beta = _float(fundamental["beta"]) if fundamental is not None else 0.0
+    target_weight = safe_float(watch["target_weight"]) if watch is not None else 0.0
+    beta = safe_float(fundamental["beta"]) if fundamental is not None else 0.0
 
     quality = _quality_score(fundamental)
     valuation = _valuation_score(fundamental)
@@ -617,7 +599,7 @@ def analyze_position(
         quote_available=current_price > 0,
         high_alerts=high_alerts,
         event_days=event_days,
-        return_pct=_float(position["return_pct"]),
+        return_pct=safe_float(position["return_pct"]),
     )
     strategy = _strategy_score(signal, weight_pct, target_weight)
 
@@ -687,12 +669,12 @@ def analyze_position(
         name=position["name"],
         account_type=position["account_type"],
         currency=position["currency"],
-        shares=_float(position["shares"]),
-        avg_price=_float(position["avg_price"]),
+        shares=safe_float(position["shares"]),
+        avg_price=safe_float(position["avg_price"]),
         current_price=current_price,
         value_pln=value_pln,
-        unrealized_pln=_float(position["unrealized_pln"]),
-        return_pct=_float(position["return_pct"]),
+        unrealized_pln=safe_float(position["unrealized_pln"]),
+        return_pct=safe_float(position["return_pct"]),
         weight_pct=weight_pct,
         quality=quality,
         valuation=valuation,
@@ -711,8 +693,8 @@ def analyze_position(
 
 def analyze_portfolio(connection: sqlite3.Connection) -> dict[str, Any]:
     raw_positions = valued_positions(connection)
-    total_value = sum(_float(row["value_pln"]) for row in raw_positions)
-    total_gain = sum(_float(row["unrealized_pln"]) for row in raw_positions)
+    total_value = sum(safe_float(row["value_pln"]) for row in raw_positions)
+    total_gain = sum(safe_float(row["unrealized_pln"]) for row in raw_positions)
 
     analyses = [
         analyze_position(connection, dict(position), total_value)
