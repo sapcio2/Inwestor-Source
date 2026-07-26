@@ -365,3 +365,113 @@ class WatchlistTab(ttk.Frame):
                 **options,
             )
 
+
+
+    def _watch_opportunity_tag(self, price, buy1):
+        """Zwraca semantyczny tag okazji zakupowej."""
+
+        def to_float(value):
+            if value is None:
+                return None
+
+            normalized = (
+                str(value)
+                .strip()
+                .replace(" ", "")
+                .replace(",", ".")
+                .replace("%", "")
+            )
+
+            if normalized in {"", "—", "-"}:
+                return None
+
+            try:
+                return float(normalized)
+            except ValueError:
+                return None
+
+        price_value = to_float(price)
+        buy1_value = to_float(buy1)
+
+        if (
+            price_value is None
+            or buy1_value is None
+            or buy1_value <= 0
+        ):
+            return ""
+
+        delta = (
+            (price_value - buy1_value)
+            / buy1_value
+            * 100
+        )
+
+        if delta <= -5:
+            return "watch_buy_strong"
+
+        if delta <= 0:
+            return "watch_buy"
+
+        if delta <= 3:
+            return "watch_near"
+
+        if delta <= 8:
+            return "watch_wait"
+
+        return "watch_expensive"
+
+
+    def _sort_watchlist_column(self, column):
+        """Sortuje Watchlistę po wskazanej kolumnie."""
+
+        numeric_columns = {
+            "price",
+            "delta",
+            "b1",
+            "b2",
+            "b3",
+            "stop",
+            "take",
+            "weight",
+        }
+
+        reverse = self._watch_sort_reverse.get(
+            column,
+            False,
+        )
+
+        rows = []
+
+        for item_id in self.watch_tree.get_children(""):
+            raw_value = self.watch_tree.set(
+                item_id,
+                column,
+            )
+
+            if column in numeric_columns:
+                sort_value = self._watch_numeric_sort_value(
+                    raw_value,
+                    reverse=reverse,
+                )
+            else:
+                sort_value = (
+                    raw_value.strip().casefold()
+                    if raw_value
+                    else ""
+                )
+
+            rows.append((sort_value, item_id))
+
+        rows.sort(
+            key=lambda row: row[0],
+            reverse=reverse,
+        )
+
+        for index, (_value, item_id) in enumerate(rows):
+            self.watch_tree.move(
+                item_id,
+                "",
+                index,
+            )
+
+        self._watch_sort_reverse[column] = not reverse
