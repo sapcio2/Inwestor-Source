@@ -206,32 +206,40 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
         )
 
         if recommendations:
-            rows = [
-                recommendation.as_dict()
-                for recommendation in recommendations
-            ]
+            purchase_recommendations = list(
+                recommendations
+            )
         else:
-            rows = cash_plan.get("rows", [])
+            purchase_recommendations = [
+                PurchaseRecommendation(**row)
+                for row in cash_plan.get("rows", [])
+            ]
 
-        purchase_rows = [
-            row
-            for row in rows
-            if self._as_int(row.get("quantity")) > 0
+        purchase_recommendations = [
+            recommendation
+            for recommendation in purchase_recommendations
+            if self._as_int(
+                recommendation.quantity
+            ) > 0
         ]
 
-        if not purchase_rows:
+        if not purchase_recommendations:
             self._show_empty_state()
             return
 
-        visible_rows = purchase_rows[
-            :self.MAX_VISIBLE_ROWS
-        ]
+        visible_recommendations = (
+            purchase_recommendations[
+                :self.MAX_VISIBLE_ROWS
+            ]
+        )
 
         running_cash = deployable
 
-        for row_number, row in enumerate(visible_rows):
+        for row_number, recommendation in enumerate(
+            visible_recommendations
+        ):
             amount = self._as_float(
-                row.get("amount_pln")
+                recommendation.amount_pln
             )
 
             running_cash = max(
@@ -241,7 +249,7 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
 
             self._build_purchase_card(
                 row_number=row_number,
-                recommendation=PurchaseRecommendation(**row),
+                recommendation=recommendation,
                 running_cash=running_cash,
             )
 
