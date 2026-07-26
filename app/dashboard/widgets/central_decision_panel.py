@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import re
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
 
 from app.core.services.recommendation_level import (
     RecommendationLevel,
+)
+from app.dashboard.presenters.decision_panel_presenter import (
+    decision_panel_presenter,
 )
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.central_decision_engine import (
@@ -36,6 +38,7 @@ class CentralDecisionPanel(
         )
 
         self._recommendation_level: str | None = None
+        self.presenter = decision_panel_presenter
 
         self.columnconfigure(0, weight=1)
 
@@ -469,165 +472,32 @@ class CentralDecisionPanel(
         warnings: list[str],
         phrase: str,
     ) -> str | None:
-        """Zwraca pierwsze ostrzeżenie zawierające frazę."""
+        """Zachowuje zgodność z dotychczasowym API panelu."""
 
-        phrase = phrase.lower()
-
-        for warning in warnings:
-            if phrase in warning.lower():
-                return warning.rstrip(".")
-
-        return None
+        return self.presenter.find_warning(warnings, phrase)
 
     def _shorten_summary(self, summary: str) -> str:
-        """Skraca najczęstsze komunikaty panelu."""
+        """Zachowuje zgodność z dotychczasowym API panelu."""
 
-        risk_match = re.search(
-            r"ryzyko portfela.*?\((\d+)/100\)",
-            summary,
-            flags=re.IGNORECASE,
-        )
-
-        if risk_match:
-            return (
-                f"Ryzyko portfela: "
-                f"{risk_match.group(1)}/100"
-            )
-
-        return summary
+        return self.presenter.shorten_summary(summary)
 
     def _get_score_status(self, score: int) -> str:
-        """Zwraca opis słowny wyniku 0–100."""
+        """Zachowuje zgodność z dotychczasowym API panelu."""
 
-        if score <= 30:
-            return "SYTUACJA KRYTYCZNA"
-        if score <= 49:
-            return "WYSOKIE RYZYKO"
-        if score <= 70:
-            return "OSTROŻNIE"
-        if score <= 85:
-            return "DOBRE WARUNKI"
-
-        return "BARDZO DOBRE WARUNKI"
+        return self.presenter.get_score_status(score)
 
     def _build_priorities(self, recommendation) -> list[str]:
-        """Buduje trzy krótkie zadania na dziś."""
+        """Zachowuje zgodność z dotychczasowym API panelu."""
 
-        warnings = recommendation.warnings
-
-        report_warning = (
-            self._find_warning(warnings, "raport")
-            or self._find_warning(warnings, "wyniki")
-        )
-
-        blocked_warning = self._find_warning(
-            warnings,
-            "nie zwiększaj",
-        )
-
-        orders_warning = self._find_warning(
-            warnings,
-            "zleceń",
-        )
-
-        risk_warning = self._find_warning(
-            warnings,
-            "ryzyko",
-        )
-
-        if report_warning:
-            priority_1 = report_warning
-        else:
-            priority_1 = (
-                recommendation.next_action.rstrip(".")
-            )
-
-        if blocked_warning:
-            priority_2 = blocked_warning
-        elif risk_warning:
-            priority_2 = (
-                "Sprawdź koncentrację największych pozycji"
-            )
-        else:
-            priority_2 = (
-                "Nie zwiększaj ekspozycji bez nowego sygnału"
-            )
-
-        if orders_warning:
-            priority_3 = "Zweryfikuj aktywne zlecenia"
-        elif recommendation.reasons:
-            priority_3 = (
-                recommendation.reasons[0].rstrip(".")
-            )
-        else:
-            priority_3 = (
-                "Monitoruj portfel i oczekuj na nowe sygnały"
-            )
-
-        return [
-            priority_1,
-            priority_2,
-            priority_3,
-        ]
+        return self.presenter.build_priorities(recommendation)
 
     def _build_assistant_comment(
         self,
         recommendation,
     ) -> str:
-        """Buduje komentarz z konkretnym działaniem portfelowym."""
+        """Zachowuje zgodność z dotychczasowym API panelu."""
 
-        warnings = recommendation.warnings
-
-        report_warning = (
-            self._find_warning(warnings, "raport")
-            or self._find_warning(warnings, "wyniki")
-        )
-
-        risk_warning = self._find_warning(
-            warnings,
-            "ryzyko",
-        )
-
-        sentences = []
-
-        if recommendation.level == RecommendationLevel.STOP:
-            sentences.append(
-                "Dzisiaj nie rekomenduję nowych zakupów."
-            )
-        elif recommendation.level == RecommendationLevel.WAIT:
-            sentences.append(
-                "Dzisiaj warto zachować ostrożność "
-                "i poczekać na lepszy moment."
-            )
-        else:
-            sentences.append(
-                "Warunki pozwalają rozważyć selektywne zakupy."
-            )
-
-        if recommendation.focus_action:
-            sentences.append(
-                f"{recommendation.focus_action.rstrip('.')}."
-            )
-        elif recommendation.next_action:
-            sentences.append(
-                f"{recommendation.next_action.rstrip('.')}."
-            )
-
-        if recommendation.portfolio_score > 0:
-            sentences.append(
-                "Ocena całego portfela: "
-                f"{recommendation.portfolio_score}/100."
-            )
-        elif report_warning:
-            sentences.append(
-                f"Najbliższy ważny sygnał: {report_warning}."
-            )
-        elif risk_warning:
-            sentences.append(
-                f"{risk_warning}."
-            )
-
-        return " ".join(sentences[:3])
+        return self.presenter.build_assistant_comment(recommendation)
 
     def refresh(
         self,
@@ -671,111 +541,68 @@ class CentralDecisionPanel(
             )
             return
 
-        self._recommendation_level = recommendation.level
+        view = self.presenter.present(recommendation)
+        self._recommendation_level = view.level
 
         level_styles = {
-            RecommendationLevel.BUY: {
-                "icon": "✓",
+            "ok": {
                 "color": self.status_colors.ok_fg,
                 "background": self.status_colors.ok_bg,
             },
-            RecommendationLevel.WAIT: {
-                "icon": "⚠",
+            "attention": {
                 "color": self.status_colors.attention_fg,
                 "background": self.status_colors.attention_bg,
             },
-            RecommendationLevel.STOP: {
-                "icon": "⛔",
+            "critical": {
                 "color": self.status_colors.critical_fg,
                 "background": self.status_colors.critical_bg,
             },
-        }
-
-        style = level_styles.get(
-            recommendation.level,
-            {
-                "icon": "ℹ",
+            "info": {
                 "color": self.status_colors.info_fg,
                 "background": self.status_colors.info_bg,
             },
-        )
+        }
+        style = level_styles[view.style_key]
 
         self.title_label.configure(
-            text=(
-                f"{style['icon']} "
-                f"{recommendation.level} — "
-                f"{recommendation.title}"
-            ),
+            text=view.title_text,
             foreground=style["color"],
         )
-
         self.score_label.configure(
-            text=f"{recommendation.score}/100",
+            text=view.score_text,
             foreground=style["color"],
         )
-
         self.score_status_label.configure(
-            text=self._get_score_status(
-                recommendation.score,
-            ),
+            text=view.score_status,
             foreground=style["color"],
         )
-
-        focus_ticker = (
-            recommendation.focus_ticker.strip()
-            or "BRAK"
-        )
-
         self.focus_ticker_label.configure(
-            text=focus_ticker,
+            text=view.focus_ticker,
             foreground=style["color"],
         )
-
-        focus_reason = (
-            recommendation.focus_reason.strip()
-            or recommendation.summary
+        self.summary_caption.configure(
+            text=view.summary_caption,
         )
-
-        if recommendation.focus_ticker:
-            self.summary_caption.configure(
-                text="🎯 DLACZEGO TO PRIORYTET",
-            )
-        else:
-            self.summary_caption.configure(
-                text="🔴 GŁÓWNY PROBLEM",
-            )
-
         self.summary_label.configure(
-            text=self._shorten_summary(
-                focus_reason,
-            ),
+            text=view.summary_text,
             foreground=style["color"],
             background=style["background"],
         )
 
-        priorities = self._build_priorities(
-            recommendation,
-        )
-
-        for index, priority in enumerate(
-            self.priority_labels
-        ):
+        for index, priority in enumerate(self.priority_labels):
             priority["widget"].configure(
                 text=(
                     f"{priority['caption']}\n"
-                    f"{priorities[index]}"
+                    f"{view.priorities[index]}"
                 )
             )
 
         self.assistant_label.configure(
-            text=self._build_assistant_comment(
-                recommendation,
-            ),
+            text=view.assistant_comment,
         )
 
         self.after(
             20,
-            lambda: self._draw_score_bar(
-                recommendation.score,
-            ),
+            lambda: self._draw_score_bar(recommendation.score),
         )
+
