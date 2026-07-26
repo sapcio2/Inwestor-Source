@@ -30,7 +30,7 @@ class CentralDecisionPanel(
 
         super().__init__(
             parent,
-            text="🤖 Centrum Decyzji",
+            text="🤖 AI Command Center",
             padding=(
                 self.spacing.page + self.spacing.tiny,
                 self.spacing.section,
@@ -42,7 +42,55 @@ class CentralDecisionPanel(
 
         self.columnconfigure(0, weight=1)
 
-        self.header_frame = ttk.Frame(self)
+        # --------------------------------------------------------------
+        # Nagłówek AI Command Center
+        # --------------------------------------------------------------
+        self.command_header = ttk.Frame(self)
+        self.command_header.grid(
+            row=0,
+            column=0,
+            sticky="ew",
+        )
+        self.command_header.columnconfigure(0, weight=1)
+
+        self.command_title_label = ttk.Label(
+            self.command_header,
+            text="🤖 AI COMMAND CENTER",
+            font=self.fonts.decision_title,
+            anchor="w",
+        )
+        self.command_title_label.grid(
+            row=0,
+            column=0,
+            sticky="w",
+        )
+
+        self.command_subtitle_label = ttk.Label(
+            self.command_header,
+            text="Strategia inwestycyjna na dziś",
+            font=self.fonts.small_bold,
+            anchor="w",
+        )
+        self.command_subtitle_label.grid(
+            row=1,
+            column=0,
+            sticky="w",
+            pady=(self.spacing.badge_y, 0),
+        )
+
+        # --------------------------------------------------------------
+        # Rekomendacja i ocena
+        # --------------------------------------------------------------
+        self.decision_frame = ttk.Frame(self)
+        self.decision_frame.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            pady=(self.spacing.panel, 0),
+        )
+        self.decision_frame.columnconfigure(0, weight=1)
+
+        self.header_frame = ttk.Frame(self.decision_frame)
         self.header_frame.grid(
             row=0,
             column=0,
@@ -74,7 +122,7 @@ class CentralDecisionPanel(
         )
 
         self.score_canvas = tk.Canvas(
-            self,
+            self.decision_frame,
             height=18,
             highlightthickness=0,
             bd=0,
@@ -87,7 +135,7 @@ class CentralDecisionPanel(
         )
 
         self.score_status_label = ttk.Label(
-            self,
+            self.decision_frame,
             font=self.fonts.small_bold,
             anchor="e",
         )
@@ -98,12 +146,112 @@ class CentralDecisionPanel(
             pady=(self.spacing.badge_y, 0),
         )
 
-        self.focus_frame = ttk.Frame(self)
-        self.focus_frame.grid(
+        # --------------------------------------------------------------
+        # Miejsce na Explainability UI (RC1.30.0b.2b)
+        # --------------------------------------------------------------
+        self.metrics_frame = ttk.Frame(self)
+        self.metrics_frame.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+            pady=(self.spacing.panel, 0),
+        )
+        self.metrics_frame.columnconfigure(0, weight=1)
+        self.metrics_frame.columnconfigure(1, weight=1)
+
+        self.confidence_frame = ttk.Frame(
+            self.metrics_frame,
+            padding=(
+                self.spacing.panel,
+                self.spacing.compact,
+            ),
+        )
+        self.confidence_frame.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=(0, self.spacing.compact),
+        )
+
+        self.confidence_caption_label = ttk.Label(
+            self.confidence_frame,
+            text="PEWNOŚĆ AI",
+            font=self.fonts.small_bold,
+            anchor="w",
+        )
+        self.confidence_caption_label.pack(
+            anchor="w",
+        )
+
+        self.confidence_value_label = ttk.Label(
+            self.confidence_frame,
+            text="—",
+            font=self.fonts.section_title,
+            anchor="w",
+        )
+        self.confidence_value_label.pack(
+            anchor="w",
+            pady=(self.spacing.badge_y, 0),
+        )
+
+        self.risk_frame = ttk.Frame(
+            self.metrics_frame,
+            padding=(
+                self.spacing.panel,
+                self.spacing.compact,
+            ),
+        )
+        self.risk_frame.grid(
+            row=0,
+            column=1,
+            sticky="nsew",
+            padx=(self.spacing.compact, 0),
+        )
+
+        self.risk_caption_label = ttk.Label(
+            self.risk_frame,
+            text="RYZYKO",
+            font=self.fonts.small_bold,
+            anchor="w",
+        )
+        self.risk_caption_label.pack(
+            anchor="w",
+        )
+
+        self.risk_value_label = ttk.Label(
+            self.risk_frame,
+            text="—",
+            font=self.fonts.section_title,
+            anchor="w",
+        )
+        self.risk_value_label.pack(
+            anchor="w",
+            pady=(self.spacing.badge_y, 0),
+        )
+
+        # --------------------------------------------------------------
+        # Priorytet dnia
+        # --------------------------------------------------------------
+        self.focus_card = ttk.Frame(
+            self,
+            padding=(
+                self.spacing.panel,
+                self.spacing.card_y,
+            ),
+        )
+        self.focus_card.grid(
             row=3,
             column=0,
             sticky="ew",
-            pady=(self.spacing.card_y, 0),
+            pady=(self.spacing.panel, 0),
+        )
+        self.focus_card.columnconfigure(0, weight=1)
+
+        self.focus_frame = ttk.Frame(self.focus_card)
+        self.focus_frame.grid(
+            row=0,
+            column=0,
+            sticky="ew",
         )
         self.focus_frame.columnconfigure(1, weight=1)
 
@@ -132,13 +280,13 @@ class CentralDecisionPanel(
         )
 
         self.summary_caption = ttk.Label(
-            self,
+            self.focus_card,
             text="🔴 GŁÓWNY PROBLEM",
             font=self.fonts.small_bold,
             anchor="w",
         )
         self.summary_caption.grid(
-            row=4,
+            row=1,
             column=0,
             sticky="ew",
             pady=(
@@ -148,7 +296,7 @@ class CentralDecisionPanel(
         )
 
         self.summary_label = tk.Label(
-            self,
+            self.focus_card,
             font=self.fonts.section_title,
             anchor="w",
             justify="left",
@@ -157,30 +305,41 @@ class CentralDecisionPanel(
             borderwidth=0,
         )
         self.summary_label.grid(
-            row=5,
+            row=2,
             column=0,
             sticky="ew",
         )
 
+        # --------------------------------------------------------------
+        # Zadania na dziś
+        # --------------------------------------------------------------
+        self.priorities_section = ttk.Frame(self)
+        self.priorities_section.grid(
+            row=4,
+            column=0,
+            sticky="ew",
+            pady=(self.spacing.panel, 0),
+        )
+        self.priorities_section.columnconfigure(0, weight=1)
+
         self.priorities_caption = ttk.Label(
-            self,
-            text="🎯 DZISIAJ DLA CIEBIE",
+            self.priorities_section,
+            text="🎯 ZADANIA NA DZIŚ",
             font=self.fonts.small_bold,
             anchor="w",
         )
         self.priorities_caption.grid(
-            row=6,
+            row=0,
             column=0,
             sticky="ew",
-            pady=(
-                self.spacing.panel,
-                self.spacing.compact,
-            ),
+            pady=(0, self.spacing.compact),
         )
 
-        self.priorities_frame = ttk.Frame(self)
+        self.priorities_frame = ttk.Frame(
+            self.priorities_section,
+        )
         self.priorities_frame.grid(
-            row=7,
+            row=1,
             column=0,
             sticky="ew",
         )
@@ -237,24 +396,33 @@ class CentralDecisionPanel(
                 }
             )
 
+        # --------------------------------------------------------------
+        # Komentarz asystenta
+        # --------------------------------------------------------------
+        self.assistant_section = ttk.Frame(self)
+        self.assistant_section.grid(
+            row=5,
+            column=0,
+            sticky="ew",
+            pady=(self.spacing.panel, 0),
+        )
+        self.assistant_section.columnconfigure(0, weight=1)
+
         self.assistant_caption = ttk.Label(
-            self,
-            text="🤖 KOMENTARZ ASYSTENTA",
+            self.assistant_section,
+            text="🤖 KOMENTARZ AI",
             font=self.fonts.small_bold,
             anchor="w",
         )
         self.assistant_caption.grid(
-            row=8,
+            row=0,
             column=0,
             sticky="ew",
-            pady=(
-                self.spacing.panel,
-                self.spacing.compact,
-            ),
+            pady=(0, self.spacing.compact),
         )
 
         self.assistant_label = tk.Label(
-            self,
+            self.assistant_section,
             font=self.fonts.body,
             anchor="w",
             justify="left",
@@ -265,7 +433,7 @@ class CentralDecisionPanel(
             background=self.cards.assistant_bg,
         )
         self.assistant_label.grid(
-            row=9,
+            row=1,
             column=0,
             sticky="ew",
         )
@@ -292,6 +460,12 @@ class CentralDecisionPanel(
             ),
         )
 
+        self.command_title_label.configure(
+            font=self.fonts.decision_title,
+        )
+        self.command_subtitle_label.configure(
+            font=self.fonts.small_bold,
+        )
         self.title_label.configure(
             font=self.fonts.decision_title,
         )
@@ -300,6 +474,18 @@ class CentralDecisionPanel(
         )
         self.score_status_label.configure(
             font=self.fonts.small_bold,
+        )
+        self.confidence_caption_label.configure(
+            font=self.fonts.small_bold,
+        )
+        self.confidence_value_label.configure(
+            font=self.fonts.section_title,
+        )
+        self.risk_caption_label.configure(
+            font=self.fonts.small_bold,
+        )
+        self.risk_value_label.configure(
+            font=self.fonts.section_title,
         )
         self.focus_caption_label.configure(
             font=self.fonts.small_bold,
@@ -407,7 +593,7 @@ class CentralDecisionPanel(
         text_width = max(event.width - 48, 220)
 
         self.summary_label.configure(
-            wraplength=text_width,
+            wraplength=text_width - 2 * self.spacing.panel,
         )
 
         self.assistant_label.configure(
@@ -605,4 +791,3 @@ class CentralDecisionPanel(
             20,
             lambda: self._draw_score_bar(recommendation.score),
         )
-
