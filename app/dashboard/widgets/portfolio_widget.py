@@ -286,7 +286,7 @@ class PortfolioWidget(
             row=2,
             column=0,
             sticky="nsew",
-            pady=(16, 0),
+            pady=(6, 0),
         )
 
         self.ranking_separator.grid(

@@ -143,6 +143,9 @@ class StatusWidget(
 
         icon = cls._LEVEL_ICONS.get(item.level, "•")
 
+        if item.title == "Status dnia":
+            return item.message
+
         return (
             f"{icon} {item.title}\n"
             f"   {item.message}"
@@ -179,14 +182,7 @@ class StatusWidget(
 
         self.message_var.set(message)
 
-        if result is None or not result.items:
-            self.details_var.set("")
-        else:
-            details = "\n\n".join(
-                self._format_item(item)
-                for item in result.items[:3]
-            )
-            self.details_var.set(details)
+        self.details_var.set("")
 
     def refresh(
         self,

@@ -33,10 +33,10 @@ class CentralDecisionPanel(
 
         super().__init__(
             parent,
-            text="🤖 AI Command Center",
+            text="🎯 CENTRUM DECYZJI",
             padding=(
                 self.spacing.page + self.spacing.tiny,
-                self.spacing.section,
+                self.spacing.compact,
             ),
         )
 
@@ -53,16 +53,12 @@ class CentralDecisionPanel(
         # Nagłówek AI Command Center
         # --------------------------------------------------------------
         self.command_header = ttk.Frame(self)
-        self.command_header.grid(
-            row=0,
-            column=0,
-            sticky="ew",
-        )
+        self.command_header.grid_remove()
         self.command_header.columnconfigure(0, weight=1)
 
         self.command_title_label = ttk.Label(
             self.command_header,
-            text="🤖 AI COMMAND CENTER",
+            text="",
             font=self.fonts.decision_title,
             anchor="w",
         )
@@ -84,6 +80,7 @@ class CentralDecisionPanel(
             sticky="w",
             pady=(self.spacing.badge_y, 0),
         )
+        self.command_subtitle_label.grid_remove()
 
         # --------------------------------------------------------------
         # Główne podsumowanie AI
@@ -118,15 +115,18 @@ class CentralDecisionPanel(
             sticky="ew",
         )
 
+        self.ai_summary_caption.grid_remove()
+        self.ai_summary_label.grid_remove()
+
         # --------------------------------------------------------------
         # Rekomendacja i ocena
         # --------------------------------------------------------------
         self.decision_frame = ttk.Frame(self)
         self.decision_frame.grid(
-            row=3,
+            row=1,
             column=0,
             sticky="ew",
-            pady=(self.spacing.panel, 0),
+            pady=(self.spacing.compact, 0),
         )
         self.decision_frame.columnconfigure(0, weight=1)
 
@@ -171,7 +171,7 @@ class CentralDecisionPanel(
             row=1,
             column=0,
             sticky="ew",
-            pady=(9, 0),
+            pady=(2, 0),
         )
 
         self.score_status_label = ttk.Label(
@@ -182,8 +182,8 @@ class CentralDecisionPanel(
         self.score_status_label.grid(
             row=2,
             column=0,
-            sticky="ew",
-            pady=(self.spacing.badge_y, 0),
+            sticky="e",
+            pady=(0, 0),
         )
 
         # --------------------------------------------------------------
@@ -191,10 +191,10 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.metrics_frame = ttk.Frame(self)
         self.metrics_frame.grid(
-            row=4,
+            row=2,
             column=0,
             sticky="ew",
-            pady=(self.spacing.panel, 0),
+            pady=(self.spacing.compact, 0),
         )
         self.metrics_frame.columnconfigure(0, weight=1)
         self.metrics_frame.columnconfigure(1, weight=1)
@@ -269,6 +269,9 @@ class CentralDecisionPanel(
             pady=(self.spacing.badge_y, 0),
         )
 
+        self.confidence_frame.grid_remove()
+        self.risk_frame.grid_remove()
+
         # --------------------------------------------------------------
         # Priorytet dnia
         # --------------------------------------------------------------
@@ -280,10 +283,10 @@ class CentralDecisionPanel(
             ),
         )
         self.focus_card.grid(
-            row=5,
+            row=3,
             column=0,
             sticky="ew",
-            pady=(self.spacing.panel, 0),
+            pady=(0, 0),
         )
         self.focus_card.columnconfigure(0, weight=1)
 
@@ -355,7 +358,7 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.priorities_section = ttk.Frame(self)
         self.priorities_section.grid(
-            row=6,
+            row=4,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -441,7 +444,7 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.assistant_section = ttk.Frame(self)
         self.assistant_section.grid(
-            row=7,
+            row=5,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -477,6 +480,8 @@ class CentralDecisionPanel(
             column=0,
             sticky="ew",
         )
+
+        self.assistant_section.grid_remove()
 
         self.bind(
             "<Configure>",
