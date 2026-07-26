@@ -44,6 +44,7 @@ class StatusWidget(
 
         self.status_var = tk.StringVar()
         self.message_var = tk.StringVar()
+        self.details_var = tk.StringVar()
 
         self._build()
         self.refresh()
@@ -74,6 +75,18 @@ class StatusWidget(
             pady=self.spacing.block_bottom,
         )
 
+        self.details_label = ttk.Label(
+            self,
+            textvariable=self.details_var,
+            font=self.fonts.body,
+            justify="left",
+            anchor="w",
+        )
+        self.details_label.pack(
+            fill="x",
+            anchor="w",
+        )
+
         self.bind(
             "<Configure>",
             self._update_wraplength,
@@ -92,6 +105,10 @@ class StatusWidget(
             wraplength=text_width,
         )
 
+        self.details_label.configure(
+            wraplength=text_width,
+        )
+
     def on_theme_changed(self, mode: str) -> None:
         """Aktualizuje wygląd bez ponownego pobierania danych."""
 
@@ -104,6 +121,9 @@ class StatusWidget(
             font=self.fonts.ticker,
         )
         self.message_label.configure(
+            font=self.fonts.body,
+        )
+        self.details_label.configure(
             font=self.fonts.body,
         )
 
@@ -140,6 +160,15 @@ class StatusWidget(
             )
 
         self.message_var.set(message)
+
+        if result is None or not result.items:
+            self.details_var.set("")
+        else:
+            details = "\n".join(
+                f"• {item.title}"
+                for item in result.items[:3]
+            )
+            self.details_var.set(details)
 
     def refresh(
         self,
