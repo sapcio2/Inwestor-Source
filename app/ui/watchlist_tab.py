@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from app.core.services.watchlist_service import watchlist_service
 
@@ -316,6 +316,11 @@ class WatchlistTab(ttk.Frame):
         selection = self.tree.selection()
 
         if not selection:
+            messagebox.showwarning(
+                "Brak zaznaczenia",
+                "Najpierw zaznacz spółkę na Watchliście.",
+                parent=self.winfo_toplevel(),
+            )
             return None
 
         values = self.tree.item(
