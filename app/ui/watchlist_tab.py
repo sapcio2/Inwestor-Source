@@ -94,6 +94,7 @@ class WatchlistTab(ttk.Frame):
         self.search_var = tk.StringVar()
 
         self.group_combo: ttk.Combobox
+        self.opportunities_label: ttk.Label
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
 
@@ -104,6 +105,7 @@ class WatchlistTab(ttk.Frame):
 
         self._build_toolbar()
         self._build_filters()
+        self._build_opportunities_panel()
         self._build_tree()
 
     def _build_toolbar(self) -> None:
@@ -247,6 +249,24 @@ class WatchlistTab(ttk.Frame):
             "<KeyRelease>",
             lambda _event: self.refresh(),
         )
+
+    def _build_opportunities_panel(self) -> None:
+        """Buduje kompaktowy panel najlepszych okazji."""
+
+        panel = ttk.LabelFrame(
+            self,
+            text="⭐ Najlepsze okazje",
+            padding=(10, 6),
+        )
+        panel.pack(fill="x", pady=(0, 8))
+
+        self.opportunities_label = ttk.Label(
+            panel,
+            text="Brak danych.",
+            anchor="w",
+            justify="left",
+        )
+        self.opportunities_label.pack(fill="x")
 
     def _build_tree(self) -> None:
         table = ttk.Frame(self)
