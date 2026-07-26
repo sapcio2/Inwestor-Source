@@ -1,0 +1,53 @@
+"""Skład indeksu mWIG40 obowiązujący w lipcu 2026 roku."""
+
+from app.data.watchlist_groups.models import (
+    GroupCompany,
+    GroupDefinition,
+)
+
+
+MWIG40 = GroupDefinition(
+    name="mWIG40",
+    companies=(
+        GroupCompany("ABE", "AB", "GPW", "PLN"),
+        GroupCompany("EAT", "AmRest", "GPW", "PLN"),
+        GroupCompany("ASB", "ASBIS", "GPW", "PLN"),
+        GroupCompany("ACP", "Asseco Poland", "GPW", "PLN"),
+        GroupCompany("ASE", "Asseco South Eastern Europe", "GPW", "PLN"),
+        GroupCompany("APR", "Auto Partner", "GPW", "PLN"),
+        GroupCompany("BFT", "Benefit Systems", "GPW", "PLN"),
+        GroupCompany("BNP", "BNP Paribas Bank Polska", "GPW", "PLN"),
+        GroupCompany("CRI", "Creotech Instruments", "GPW", "PLN"),
+        GroupCompany("CBF", "Cyber_Folks", "GPW", "PLN"),
+        GroupCompany("CPS", "Cyfrowy Polsat", "GPW", "PLN"),
+        GroupCompany("DVL", "Develia", "GPW", "PLN"),
+        GroupCompany("DIA", "Diagnostyka", "GPW", "PLN"),
+        GroupCompany("DOM", "Dom Development", "GPW", "PLN"),
+        GroupCompany("ENA", "Enea", "GPW", "PLN"),
+        GroupCompany("GPW", "GPW", "GPW", "PLN"),
+        GroupCompany("ATT", "Grupa Azoty", "GPW", "PLN"),
+        GroupCompany("GPP", "Grupa Pracuj", "GPW", "PLN"),
+        GroupCompany("BHW", "Bank Handlowy", "GPW", "PLN"),
+        GroupCompany("ING", "ING Bank Śląski", "GPW", "PLN"),
+        GroupCompany("CAR", "Inter Cars", "GPW", "PLN"),
+        GroupCompany("JSW", "JSW", "GPW", "PLN"),
+        GroupCompany("LBW", "Lubawa", "GPW", "PLN"),
+        GroupCompany("MIL", "Bank Millennium", "GPW", "PLN"),
+        GroupCompany("MRB", "Mirbud", "GPW", "PLN"),
+        GroupCompany("MBR", "Mo-BRUK", "GPW", "PLN"),
+        GroupCompany("MUR", "Murapol", "GPW", "PLN"),
+        GroupCompany("NEU", "Neuca", "GPW", "PLN"),
+        GroupCompany("NWG", "Newag", "GPW", "PLN"),
+        GroupCompany("OPL", "Orange Polska", "GPW", "PLN"),
+        GroupCompany("PEP", "Polenergia", "GPW", "PLN"),
+        GroupCompany("PXM", "Polimex Mostostal", "GPW", "PLN"),
+        GroupCompany("RBW", "Rainbow Tours", "GPW", "PLN"),
+        GroupCompany("SNT", "Synektik", "GPW", "PLN"),
+        GroupCompany("TXT", "Text", "GPW", "PLN"),
+        GroupCompany("TEN", "Ten Square Games", "GPW", "PLN"),
+        GroupCompany("VRC", "Vercom", "GPW", "PLN"),
+        GroupCompany("VOX", "Voxel", "GPW", "PLN"),
+        GroupCompany("WPL", "Wirtualna Polska Holding", "GPW", "PLN"),
+        GroupCompany("XTB", "XTB", "GPW", "PLN"),
+    ),
+)

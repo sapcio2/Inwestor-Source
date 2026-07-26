@@ -1,11 +1,13 @@
 """Rejestr gotowych grup Watchlisty."""
 
 from app.data.watchlist_groups.models import GroupDefinition
+from app.data.watchlist_groups.mwig40 import MWIG40
 from app.data.watchlist_groups.wig20 import WIG20
 
 
 _GROUPS = {
     WIG20.name.upper(): WIG20,
+    MWIG40.name.upper(): MWIG40,
 }
 
 
