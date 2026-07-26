@@ -260,6 +260,45 @@ class WatchlistService:
 
         return item
 
+    def get_best_opportunities(
+        self,
+        limit: int = 10,
+    ) -> list[WatchlistItem]:
+        """
+        Zwraca najlepiej wycenione aktywne pozycje watchlisty.
+
+        Pozycje bez obliczonego margin of safety są pomijane.
+        Wynik jest sortowany według:
+        1. margin of safety malejąco,
+        2. confidence malejąco,
+        3. ticker rosnąco.
+        """
+
+        if limit <= 0:
+            return []
+
+        items = self.get_items(enabled_only=True)
+
+        valued_items = [
+            item
+            for item in items
+            if item.margin_of_safety_pct is not None
+        ]
+
+        valued_items.sort(
+            key=lambda item: (
+                -item.margin_of_safety_pct,
+                -(
+                    item.valuation_confidence
+                    if item.valuation_confidence is not None
+                    else -1
+                ),
+                item.ticker,
+            )
+        )
+
+        return valued_items[:limit]
+
     def get_markets(self) -> list[str]:
         """Zwraca posortowaną listę rynków użytych w watchliście."""
 

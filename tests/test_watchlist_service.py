@@ -156,6 +156,80 @@ class WatchlistServiceTest(unittest.TestCase):
         self.assertEqual(parameters, ("ABC",))
         connection.close.assert_called_once_with()
 
+
+    def test_get_best_opportunities_orders_items(self):
+        service = WatchlistService()
+
+        items = [
+            SimpleNamespace(
+                ticker="BBB",
+                margin_of_safety_pct=20.0,
+                valuation_confidence=70,
+            ),
+            SimpleNamespace(
+                ticker="CCC",
+                margin_of_safety_pct=35.0,
+                valuation_confidence=60,
+            ),
+            SimpleNamespace(
+                ticker="AAA",
+                margin_of_safety_pct=20.0,
+                valuation_confidence=90,
+            ),
+            SimpleNamespace(
+                ticker="DDD",
+                margin_of_safety_pct=20.0,
+                valuation_confidence=90,
+            ),
+        ]
+
+        with patch.object(
+            service,
+            "get_items",
+            return_value=items,
+        ) as get_items:
+            result = service.get_best_opportunities(limit=3)
+
+        self.assertEqual(
+            [item.ticker for item in result],
+            ["CCC", "AAA", "DDD"],
+        )
+        get_items.assert_called_once_with(enabled_only=True)
+
+    def test_get_best_opportunities_skips_missing_valuations(self):
+        service = WatchlistService()
+
+        items = [
+            SimpleNamespace(
+                ticker="AAA",
+                margin_of_safety_pct=None,
+                valuation_confidence=95,
+            ),
+            SimpleNamespace(
+                ticker="BBB",
+                margin_of_safety_pct=12.5,
+                valuation_confidence=None,
+            ),
+            SimpleNamespace(
+                ticker="CCC",
+                margin_of_safety_pct=8.0,
+                valuation_confidence=80,
+            ),
+        ]
+
+        with patch.object(
+            service,
+            "get_items",
+            return_value=items,
+        ) as get_items:
+            result = service.get_best_opportunities()
+
+        self.assertEqual(
+            [item.ticker for item in result],
+            ["BBB", "CCC"],
+        )
+        get_items.assert_called_once_with(enabled_only=True)
+
     def test_get_markets(self):
         service = WatchlistService()
 
