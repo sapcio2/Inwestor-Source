@@ -373,6 +373,47 @@ class WatchlistTab(ttk.Frame):
     def refresh(self) -> None:
         """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
 
+        best_opportunities = (
+            watchlist_service.get_best_opportunities(
+                limit=5,
+            )
+        )
+
+        if best_opportunities:
+            opportunity_lines = []
+
+            for item in best_opportunities:
+                margin = (
+                    f"{item.margin_of_safety_pct:.1f}%"
+                    if item.margin_of_safety_pct is not None
+                    else "—"
+                )
+                upside = (
+                    f"{item.upside_pct:.1f}%"
+                    if item.upside_pct is not None
+                    else "—"
+                )
+                rating = item.valuation_rating or "—"
+
+                opportunity_lines.append(
+                    f"{item.ticker}  •  "
+                    f"Margin {margin}  •  "
+                    f"Upside {upside}  •  "
+                    f"{rating}"
+                )
+
+            opportunities_text = "\n".join(
+                opportunity_lines
+            )
+        else:
+            opportunities_text = (
+                "Brak dostępnych wycen."
+            )
+
+        self.opportunities_label.configure(
+            text=opportunities_text,
+        )
+
         self.tree.delete(
             *self.tree.get_children()
         )
