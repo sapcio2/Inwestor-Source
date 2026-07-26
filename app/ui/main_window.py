@@ -722,7 +722,6 @@ class MainWindow(tk.Tk):
             on_disable=self.disable_selected_watch,
             on_delete=self.delete_selected_watch,
             on_refresh=self.refresh_watchlist,
-            on_sort=self._sort_watchlist_column,
         )
         self.watchlist_tab.pack(
             fill="both",
@@ -740,7 +739,6 @@ class MainWindow(tk.Tk):
         self.watch_search_var = self.watchlist_tab.search_var
         self.watch_group_combo = self.watchlist_tab.group_combo
 
-        self._watch_sort_reverse = {}
         self.watchlist_tab.configure_tags(
                 self.current_theme,
             )

@@ -64,7 +64,6 @@ class WatchlistTab(ttk.Frame):
         on_disable: Callable[[], None],
         on_delete: Callable[[], None],
         on_refresh: Callable[[], None],
-        on_sort: Callable[[str], None],
     ) -> None:
         super().__init__(parent)
 
@@ -75,7 +74,6 @@ class WatchlistTab(ttk.Frame):
         self.on_disable = on_disable
         self.on_delete = on_delete
         self.on_refresh = on_refresh
-        self.on_sort = on_sort
 
         self.market_var = tk.StringVar(value="Wszystkie")
         self.group_var = tk.StringVar(value="Wszystkie")
@@ -84,6 +82,7 @@ class WatchlistTab(ttk.Frame):
 
         self.group_combo: ttk.Combobox
         self.tree: ttk.Treeview
+        self._watch_sort_reverse: dict[str, bool] = {}
 
         self._build()
 
@@ -253,7 +252,9 @@ class WatchlistTab(ttk.Frame):
             self.tree.heading(
                 column,
                 text=heading,
-                command=lambda selected=column: self.on_sort(selected),
+                command=lambda selected=column: (
+                    self._sort_watchlist_column(selected)
+                ),
             )
             self.tree.column(
                 column,
@@ -503,8 +504,8 @@ class WatchlistTab(ttk.Frame):
 
         rows = []
 
-        for item_id in self.watch_tree.get_children(""):
-            raw_value = self.watch_tree.set(
+        for item_id in self.tree.get_children(""):
+            raw_value = self.tree.set(
                 item_id,
                 column,
             )
@@ -529,7 +530,7 @@ class WatchlistTab(ttk.Frame):
         )
 
         for index, (_value, item_id) in enumerate(rows):
-            self.watch_tree.move(
+            self.tree.move(
                 item_id,
                 "",
                 index,
