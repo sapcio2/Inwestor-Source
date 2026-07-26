@@ -310,6 +310,25 @@ class WatchlistTab(ttk.Frame):
         )
 
 
+    def get_selected_ticker(self):
+        """Zwraca ticker aktualnie zaznaczonego wiersza."""
+
+        selection = self.tree.selection()
+
+        if not selection:
+            return None
+
+        values = self.tree.item(
+            selection[0],
+            "values",
+        )
+
+        if not values:
+            return None
+
+        return str(values[0]).strip().upper()
+
+
     def refresh(self) -> None:
         """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
 

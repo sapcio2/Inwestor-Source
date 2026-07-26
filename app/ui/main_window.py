@@ -982,29 +982,6 @@ class MainWindow(tk.Tk):
             f"{e}\n\nSzczegóły zapisano w:\n{LOG_PATH}",
         )
 
-    def _get_selected_watch_ticker(self):
-        """Zwraca ticker zaznaczonej pozycji Watchlisty."""
-
-        selection = self.watch_tree.selection()
-
-        if not selection:
-            messagebox.showwarning(
-                "Brak zaznaczenia",
-                "Najpierw zaznacz spółkę na Watchliście.",
-                parent=self,
-            )
-            return None
-
-        values = self.watch_tree.item(
-            selection[0],
-            "values",
-        )
-
-        if not values:
-            return None
-
-        return str(values[0]).strip().upper()
-
     def add_watch(self):
         """Otwiera formularz dodawania pozycji."""
 
@@ -1058,7 +1035,7 @@ class MainWindow(tk.Tk):
     def edit_selected_watch(self):
         """Otwiera formularz dla zaznaczonej pozycji."""
 
-        ticker = self._get_selected_watch_ticker()
+        ticker = self.watchlist_tab.get_selected_ticker()
 
         if ticker is None:
             return
@@ -1068,7 +1045,7 @@ class MainWindow(tk.Tk):
     def enable_selected_watch(self):
         """Włącza zaznaczoną pozycję Watchlisty."""
 
-        ticker = self._get_selected_watch_ticker()
+        ticker = self.watchlist_tab.get_selected_ticker()
 
         if ticker is None:
             return
@@ -1086,7 +1063,7 @@ class MainWindow(tk.Tk):
     def disable_selected_watch(self):
         """Wyłącza zaznaczoną pozycję Watchlisty."""
 
-        ticker = self._get_selected_watch_ticker()
+        ticker = self.watchlist_tab.get_selected_ticker()
 
         if ticker is None:
             return
@@ -1104,7 +1081,7 @@ class MainWindow(tk.Tk):
     def delete_selected_watch(self):
         """Usuwa zaznaczoną pozycję Watchlisty po potwierdzeniu."""
 
-        ticker = self._get_selected_watch_ticker()
+        ticker = self.watchlist_tab.get_selected_ticker()
 
         if ticker is None:
             return
