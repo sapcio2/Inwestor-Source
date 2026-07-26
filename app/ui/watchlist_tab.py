@@ -310,6 +310,111 @@ class WatchlistTab(ttk.Frame):
         )
 
 
+    def refresh(self) -> None:
+        """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
+
+        self.tree.delete(
+            *self.tree.get_children()
+        )
+
+        def fmt(value):
+            if value is None:
+                return ""
+
+            return f"{value:.2f}"
+
+        market_filter = self.market_var.get().strip()
+        group_filter = self.group_var.get().strip()
+        status_filter = self.status_var.get().strip()
+        search_filter = self.search_var.get().strip().lower()
+
+        available_groups = (
+            "Wszystkie",
+            *watchlist_service.get_groups(),
+        )
+        self.group_combo.configure(values=available_groups)
+
+        if group_filter not in available_groups:
+            group_filter = "Wszystkie"
+            self.group_var.set(group_filter)
+
+        for item in watchlist_service.get_items(
+            enabled_only=False,
+        ):
+            if (
+                market_filter != "Wszystkie"
+                and item.market.upper() != market_filter.upper()
+            ):
+                continue
+
+            if (
+                group_filter != "Wszystkie"
+                and item.group_name != group_filter
+            ):
+                continue
+
+            if status_filter == "Aktywne" and not item.enabled:
+                continue
+
+            if status_filter == "Wyłączone" and item.enabled:
+                continue
+
+            searchable_text = (
+                f"{item.ticker} {item.name} {item.group_name}"
+            ).lower()
+
+            if (
+                search_filter
+                and search_filter not in searchable_text
+            ):
+                continue
+
+            current_price = (
+                f"{item.current_price:.2f}"
+                if item.current_price
+                else "—"
+            )
+
+            status = (
+                "Aktywna"
+                if item.enabled
+                else "Wyłączona"
+            )
+
+            opportunity_tag = self._watch_opportunity_tag(
+                item.current_price,
+                item.buy1,
+            )
+
+            self.tree.insert(
+                "",
+                "end",
+                values=(
+                    item.ticker,
+                    item.name,
+                    item.group_name or "—",
+                    current_price,
+                    self._watch_buy_delta(
+                        item.current_price,
+                        item.buy1,
+                    ),
+                    fmt(item.buy1),
+                    fmt(item.buy2),
+                    fmt(item.buy3),
+                    fmt(item.stop_loss),
+                    fmt(item.take_profit),
+                    fmt(item.target_weight),
+                    item.signal,
+                    status,
+                ),
+                tags=(
+                    (opportunity_tag,)
+                    if opportunity_tag
+                    else ()
+                ),
+            )
+
+
     def configure_tags(self, theme_mode: str) -> None:
         """Konfiguruje semantyczne kolory wierszy Watchlisty."""
 
