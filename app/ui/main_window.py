@@ -746,26 +746,6 @@ class MainWindow(tk.Tk):
             )
 
 
-    @staticmethod
-    def _watch_numeric_sort_value(value, *, reverse):
-        """Zwraca bezpieczny klucz sortowania liczbowego."""
-
-        normalized = str(value).strip().replace(
-            ",",
-            ".",
-        )
-
-        if normalized in {"", "—", "-"}:
-            return float("-inf") if reverse else float("inf")
-
-        normalized = normalized.replace("%", "")
-
-        try:
-            return float(normalized)
-        except ValueError:
-            return float("-inf") if reverse else float("inf")
-
-
     def _scanner(self):
         placeholder = self.tabs["Skaner rynku"]
         placeholder.destroy()

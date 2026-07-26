@@ -463,6 +463,25 @@ class WatchlistTab(ttk.Frame):
         return "watch_expensive"
 
 
+    @staticmethod
+    def _watch_numeric_sort_value(value, *, reverse):
+        """Zwraca bezpieczny klucz sortowania liczbowego."""
+
+        normalized = str(value).strip().replace(
+            ",",
+            ".",
+        )
+
+        if normalized in {"", "—", "-"}:
+            return float("-inf") if reverse else float("inf")
+
+        normalized = normalized.replace("%", "")
+
+        try:
+            return float(normalized)
+        except ValueError:
+            return float("-inf") if reverse else float("inf")
+
     def _sort_watchlist_column(self, column):
         """Sortuje Watchlistę po wskazanej kolumnie."""
 
