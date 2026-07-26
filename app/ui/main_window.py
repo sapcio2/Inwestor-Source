@@ -747,48 +747,6 @@ class MainWindow(tk.Tk):
 
 
     @staticmethod
-    def _watch_buy_delta(price, buy1):
-        """Oblicza procentową odległość kursu od poziomu Kup1."""
-
-        def to_float(value):
-            if value is None:
-                return None
-
-            normalized = (
-                str(value)
-                .strip()
-                .replace(" ", "")
-                .replace(",", ".")
-                .replace("%", "")
-            )
-
-            if normalized in {"", "—", "-"}:
-                return None
-
-            try:
-                return float(normalized)
-            except ValueError:
-                return None
-
-        price_value = to_float(price)
-        buy1_value = to_float(buy1)
-
-        if (
-            price_value is None
-            or buy1_value is None
-            or buy1_value <= 0
-        ):
-            return "—"
-
-        delta = (
-            (price_value - buy1_value)
-            / buy1_value
-            * 100
-        )
-
-        return f"{delta:+.2f}%"
-
-    @staticmethod
     def _watch_numeric_sort_value(value, *, reverse):
         """Zwraca bezpieczny klucz sortowania liczbowego."""
 
@@ -1422,7 +1380,7 @@ class MainWindow(tk.Tk):
                     item.name,
                     item.group_name or "—",
                     current_price,
-                    self._watch_buy_delta(
+                    self.watchlist_tab._watch_buy_delta(
                         item.current_price,
                         item.buy1,
                     ),

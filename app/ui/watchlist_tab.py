@@ -367,6 +367,48 @@ class WatchlistTab(ttk.Frame):
 
 
 
+    @staticmethod
+    def _watch_buy_delta(price, buy1):
+        """Oblicza procentową odległość kursu od poziomu Kup1."""
+
+        def to_float(value):
+            if value is None:
+                return None
+
+            normalized = (
+                str(value)
+                .strip()
+                .replace(" ", "")
+                .replace(",", ".")
+                .replace("%", "")
+            )
+
+            if normalized in {"", "—", "-"}:
+                return None
+
+            try:
+                return float(normalized)
+            except ValueError:
+                return None
+
+        price_value = to_float(price)
+        buy1_value = to_float(buy1)
+
+        if (
+            price_value is None
+            or buy1_value is None
+            or buy1_value <= 0
+        ):
+            return "—"
+
+        delta = (
+            (price_value - buy1_value)
+            / buy1_value
+            * 100
+        )
+
+        return f"{delta:+.2f}%"
+
     def _watch_opportunity_tag(self, price, buy1):
         """Zwraca semantyczny tag okazji zakupowej."""
 
