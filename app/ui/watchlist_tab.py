@@ -42,6 +42,9 @@ class WatchlistTab(ttk.Frame):
         "stop",
         "take",
         "weight",
+        "margin",
+        "upside",
+        "rating",
         "sig",
         "status",
     )
@@ -58,6 +61,9 @@ class WatchlistTab(ttk.Frame):
         "Stop",
         "Take",
         "Udział %",
+        "Margin %",
+        "Upside %",
+        "Rating",
         "Sygnał",
         "Status",
     )
@@ -273,6 +279,9 @@ class WatchlistTab(ttk.Frame):
         self.tree.column("ticker", width=80)
         self.tree.column("name", width=190, anchor="w")
         self.tree.column("group", width=120)
+        self.tree.column("margin", width=90)
+        self.tree.column("upside", width=90)
+        self.tree.column("rating", width=110)
         self.tree.column("sig", width=130)
         self.tree.column("status", width=95)
 
@@ -435,6 +444,21 @@ class WatchlistTab(ttk.Frame):
                     fmt(item.stop_loss),
                     fmt(item.take_profit),
                     fmt(item.target_weight),
+                    (
+                        f"{item.margin_of_safety_pct:.1f}%"
+                        if item.margin_of_safety_pct is not None
+                        else "—"
+                    ),
+                    (
+                        f"{item.upside_pct:.1f}%"
+                        if item.upside_pct is not None
+                        else "—"
+                    ),
+                    (
+                        item.valuation_rating
+                        if item.valuation_rating
+                        else "—"
+                    ),
                     item.signal,
                     status,
                 ),
