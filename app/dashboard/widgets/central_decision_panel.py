@@ -79,11 +79,44 @@ class CentralDecisionPanel(
         )
 
         # --------------------------------------------------------------
+        # Główne podsumowanie AI
+        # --------------------------------------------------------------
+        self.ai_summary_caption = ttk.Label(
+            self,
+            text="🧠 PODSUMOWANIE AI",
+            font=self.fonts.small_bold,
+            anchor="w",
+        )
+        self.ai_summary_caption.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+            pady=(self.spacing.panel, self.spacing.compact),
+        )
+
+        self.ai_summary_label = tk.Label(
+            self,
+            font=self.fonts.body_bold,
+            anchor="w",
+            justify="left",
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y,
+            borderwidth=0,
+            foreground=self.cards.assistant_fg,
+            background=self.cards.assistant_bg,
+        )
+        self.ai_summary_label.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+        )
+
+        # --------------------------------------------------------------
         # Rekomendacja i ocena
         # --------------------------------------------------------------
         self.decision_frame = ttk.Frame(self)
         self.decision_frame.grid(
-            row=1,
+            row=3,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -151,7 +184,7 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.metrics_frame = ttk.Frame(self)
         self.metrics_frame.grid(
-            row=2,
+            row=4,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -240,7 +273,7 @@ class CentralDecisionPanel(
             ),
         )
         self.focus_card.grid(
-            row=3,
+            row=5,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -315,7 +348,7 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.priorities_section = ttk.Frame(self)
         self.priorities_section.grid(
-            row=4,
+            row=6,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -401,7 +434,7 @@ class CentralDecisionPanel(
         # --------------------------------------------------------------
         self.assistant_section = ttk.Frame(self)
         self.assistant_section.grid(
-            row=5,
+            row=7,
             column=0,
             sticky="ew",
             pady=(self.spacing.panel, 0),
@@ -465,6 +498,16 @@ class CentralDecisionPanel(
         )
         self.command_subtitle_label.configure(
             font=self.fonts.small_bold,
+        )
+        self.ai_summary_caption.configure(
+            font=self.fonts.small_bold,
+        )
+        self.ai_summary_label.configure(
+            font=self.fonts.body_bold,
+            padx=self.spacing.panel,
+            pady=self.spacing.card_y,
+            foreground=self.cards.assistant_fg,
+            background=self.cards.assistant_bg,
         )
         self.title_label.configure(
             font=self.fonts.decision_title,
@@ -592,6 +635,10 @@ class CentralDecisionPanel(
 
         text_width = max(event.width - 48, 220)
 
+        self.ai_summary_label.configure(
+            wraplength=text_width - 20,
+        )
+
         self.summary_label.configure(
             wraplength=text_width - 2 * self.spacing.panel,
         )
@@ -717,6 +764,17 @@ class CentralDecisionPanel(
                 text="Brak danych",
                 foreground=self.status_colors.info_fg,
             )
+            self.ai_summary_label.configure(
+                text="Brak danych do przygotowania podsumowania AI.",
+            )
+            self.confidence_value_label.configure(
+                text="Brak oceny",
+                foreground=self.status_colors.info_fg,
+            )
+            self.risk_value_label.configure(
+                text="Brak oceny",
+                foreground=self.status_colors.info_fg,
+            )
             self.summary_caption.configure(
                 text="ℹ INFORMACJA",
             )
@@ -750,6 +808,17 @@ class CentralDecisionPanel(
         }
         style = level_styles[view.style_key]
 
+        self.ai_summary_label.configure(
+            text=view.assistant_summary,
+        )
+        self.confidence_value_label.configure(
+            text=view.confidence_label,
+            foreground=style["color"],
+        )
+        self.risk_value_label.configure(
+            text=view.risk_label,
+            foreground=style["color"],
+        )
         self.title_label.configure(
             text=view.title_text,
             foreground=style["color"],

@@ -9,6 +9,11 @@ RC1.30.0b.1:
 - pozostaje niezależna od motywu i kolorów,
 - przygotowuje kompletny model tekstowy panelu,
 - zachowuje dotychczasowy wygląd i komunikaty.
+
+RC1.30.0b.2b:
+- udostępnia pola Explainability Engine dla UI,
+- przekazuje podsumowanie AI, poziom pewności i poziom ryzyka,
+- zachowuje zgodność z dotychczasowym API prezentera.
 """
 
 from __future__ import annotations
@@ -34,6 +39,9 @@ class DecisionPanelView:
     summary_text: str
     priorities: tuple[str, str, str]
     assistant_comment: str
+    assistant_summary: str
+    confidence_label: str
+    risk_label: str
 
 
 class DecisionPanelPresenter:
@@ -67,6 +75,19 @@ class DecisionPanelPresenter:
             else "🔴 GŁÓWNY PROBLEM"
         )
 
+        assistant_summary = (
+            recommendation.assistant_summary.strip()
+            or self.build_assistant_comment(recommendation)
+        )
+        confidence_label = (
+            recommendation.confidence_label.strip()
+            or "Brak oceny"
+        )
+        risk_label = (
+            recommendation.risk_label.strip()
+            or "Brak oceny"
+        )
+
         return DecisionPanelView(
             level=level,
             style_key=style_key,
@@ -84,6 +105,9 @@ class DecisionPanelPresenter:
             assistant_comment=self.build_assistant_comment(
                 recommendation
             ),
+            assistant_summary=assistant_summary,
+            confidence_label=confidence_label,
+            risk_label=risk_label,
         )
 
     @staticmethod
