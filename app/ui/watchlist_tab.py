@@ -1,12 +1,21 @@
-"""Widok tabeli Watchlisty.
+"""Widok Watchlisty.
 
-RC1.26.0a.1
-------------
+RC1.26.2.1
+----------
 
-Moduł odpowiada wyłącznie za budowę interfejsu Watchlisty.
+Moduł odpowiada za interfejs użytkownika Watchlisty.
 
-Logika operacji, filtrowania, odświeżania i sortowania pozostaje
-tymczasowo w MainWindow i jest wywoływana przez przekazane callbacki.
+WatchlistTab jest właścicielem:
+- budowy interfejsu,
+- konfiguracji tabeli,
+- konfiguracji tagów,
+- sortowania,
+- odświeżania widoku,
+- obsługi zaznaczenia pozycji.
+
+Operacje biznesowe (dodawanie, edycja, import, włączanie,
+wyłączanie i usuwanie pozycji) pozostają realizowane przez
+MainWindow za pomocą przekazanych callbacków.
 """
 
 from __future__ import annotations
