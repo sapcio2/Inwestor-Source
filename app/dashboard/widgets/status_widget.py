@@ -155,27 +155,3 @@ class StatusWidget(
 
         self._last_result = result
         self._render_status(result)
-
-        status = result.get("status", "UNKNOWN")
-        message = result.get(
-            "message",
-            "Brak informacji o statusie dnia.",
-        )
-
-        if status == "OK":
-            self.status_var.set("✓ Wszystko w porządku")
-            self.status_label.configure(
-                foreground=self.status_colors.ok_fg,
-            )
-        elif status == "CRITICAL":
-            self.status_var.set("⛔ Wymaga pilnej uwagi")
-            self.status_label.configure(
-                foreground=self.status_colors.critical_fg,
-            )
-        else:
-            self.status_var.set("⚠ Wymaga uwagi")
-            self.status_label.configure(
-                foreground=self.status_colors.attention_fg,
-            )
-
-        self.message_var.set(message)
