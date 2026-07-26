@@ -201,19 +201,9 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
             )
         )
 
-        recommendations = cash_plan.get(
-            "recommendations"
+        purchase_recommendations = list(
+            cash_plan.get("recommendations", [])
         )
-
-        if recommendations:
-            purchase_recommendations = list(
-                recommendations
-            )
-        else:
-            purchase_recommendations = [
-                PurchaseRecommendation(**row)
-                for row in cash_plan.get("rows", [])
-            ]
 
         purchase_recommendations = [
             recommendation
