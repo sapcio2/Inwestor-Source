@@ -24,7 +24,10 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING, Any
 
-from app.core.services.purchase_service import purchase_service
+from app.core.services.purchase_service import (
+    PurchaseRecommendation,
+    purchase_service,
+)
 from app.dashboard.widgets.scrollable_frame import ScrollableFrame
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 
@@ -238,7 +241,7 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
 
             self._build_purchase_card(
                 row_number=row_number,
-                row=row,
+                recommendation=PurchaseRecommendation(**row),
                 running_cash=running_cash,
             )
 
@@ -259,52 +262,49 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
         self,
         *,
         row_number: int,
-        row: dict,
+        recommendation: PurchaseRecommendation,
         running_cash: float,
     ) -> None:
         """Buduje kompletną kartę propozycji zakupu."""
 
         quantity = self._as_int(
-            row.get("quantity")
+            recommendation.quantity
         )
         amount = self._as_float(
-            row.get("amount_pln")
+            recommendation.amount_pln
         )
         projected_weight = self._as_float(
-            row.get("projected_weight")
+            recommendation.projected_weight
         )
 
         technical_score = self._optional_score(
-            row.get("technical_score")
+            recommendation.technical_score
         )
         buy_strength = self._optional_score(
-            row.get("buy_strength")
+            recommendation.buy_strength
         )
 
         risk = str(
-            row.get("risk", "UNKNOWN")
+            recommendation.risk or "UNKNOWN"
         ).strip().upper()
 
-        recommendation = str(
-            row.get(
-                "recommendation",
-                "BRAK ANALIZY",
-            )
+        recommendation_text = str(
+            recommendation.recommendation or "BRAK ANALIZY"
         ).strip().upper()
 
         action = str(
-            row.get("action", "OBSERWUJ")
+            recommendation.action or "OBSERWUJ"
         ).strip().upper()
 
         signal = str(
-            row.get("signal", "BRAK SYGNAŁU")
+            recommendation.signal or "BRAK SYGNAŁU"
         ).strip()
 
         reason = self._first_text(
-            row.get("reasons")
+            recommendation.reasons
         )
         warning = self._first_text(
-            row.get("warnings")
+            recommendation.warnings
         )
 
         card = tk.Frame(
@@ -325,14 +325,14 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
 
         self._build_header(
             parent=card,
-            row=row,
+            recommendation=recommendation,
             priority=row_number + 1,
             action=action,
         )
 
         self._build_recommendation(
             parent=card,
-            recommendation=recommendation,
+            recommendation=recommendation_text,
         )
 
         self._build_metrics(
@@ -374,18 +374,18 @@ class PurchaseWidget(DashboardThemeMixin, ttk.LabelFrame):
         self,
         *,
         parent: tk.Frame,
-        row: dict,
+        recommendation: PurchaseRecommendation,
         priority: int,
         action: str,
     ) -> None:
         """Buduje nagłówek z tickerem, nazwą i priorytetem."""
 
         ticker = str(
-            row.get("ticker", "")
+            recommendation.ticker or ""
         ).strip() or "BRAK TICKERA"
 
         name = str(
-            row.get("name", "")
+            recommendation.name or ""
         ).strip()
 
         header = tk.Frame(
