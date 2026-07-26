@@ -721,7 +721,6 @@ class MainWindow(tk.Tk):
             on_enable=self.enable_selected_watch,
             on_disable=self.disable_selected_watch,
             on_delete=self.delete_selected_watch,
-            on_refresh=self.refresh_watchlist,
         )
         self.watchlist_tab.pack(
             fill="both",

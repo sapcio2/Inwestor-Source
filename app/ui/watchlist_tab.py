@@ -72,7 +72,6 @@ class WatchlistTab(ttk.Frame):
         on_enable: Callable[[], None],
         on_disable: Callable[[], None],
         on_delete: Callable[[], None],
-        on_refresh: Callable[[], None],
     ) -> None:
         super().__init__(parent)
 
@@ -82,7 +81,6 @@ class WatchlistTab(ttk.Frame):
         self.on_enable = on_enable
         self.on_disable = on_disable
         self.on_delete = on_delete
-        self.on_refresh = on_refresh
 
         self.market_var = tk.StringVar(value="Wszystkie")
         self.group_var = tk.StringVar(value="Wszystkie")
@@ -157,7 +155,7 @@ class WatchlistTab(ttk.Frame):
         ttk.Button(
             refresh_group,
             text="🔄 Odśwież",
-            command=self.on_refresh,
+            command=self.refresh,
         ).pack(side="left")
 
     def _build_filters(self) -> None:
@@ -182,7 +180,7 @@ class WatchlistTab(ttk.Frame):
         market_combo.pack(side="left", padx=(6, 18))
         market_combo.bind(
             "<<ComboboxSelected>>",
-            lambda _event: self.on_refresh(),
+            lambda _event: self.refresh(),
         )
 
         ttk.Label(
@@ -203,7 +201,7 @@ class WatchlistTab(ttk.Frame):
         self.group_combo.pack(side="left", padx=(6, 18))
         self.group_combo.bind(
             "<<ComboboxSelected>>",
-            lambda _event: self.on_refresh(),
+            lambda _event: self.refresh(),
         )
 
         ttk.Label(
@@ -225,7 +223,7 @@ class WatchlistTab(ttk.Frame):
         status_combo.pack(side="left", padx=(6, 18))
         status_combo.bind(
             "<<ComboboxSelected>>",
-            lambda _event: self.on_refresh(),
+            lambda _event: self.refresh(),
         )
 
         ttk.Label(
@@ -241,7 +239,7 @@ class WatchlistTab(ttk.Frame):
         search_entry.pack(side="left", padx=(6, 0))
         search_entry.bind(
             "<KeyRelease>",
-            lambda _event: self.on_refresh(),
+            lambda _event: self.refresh(),
         )
 
     def _build_tree(self) -> None:
