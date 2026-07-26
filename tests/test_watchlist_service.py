@@ -8,6 +8,97 @@ from app.database.migrations import migrate, TARGET_SCHEMA_VERSION
 
 
 class WatchlistServiceTest(unittest.TestCase):
+
+    def test_get_item_maps_watchlist_row(self):
+        service = WatchlistService()
+
+        row = {
+            "id": 1,
+            "ticker": "ABC",
+            "name": "ABC SA",
+            "market": "GPW",
+            "currency": "PLN",
+            "group_name": "WIG20",
+            "current_price": 101.25,
+            "quote_time": "2026-07-26T12:00:00",
+            "buy1": 95.0,
+            "buy2": 90.0,
+            "buy3": 85.0,
+            "fair_value": 120.0,
+            "fair_value_source": "valuation_engine",
+            "stop_loss": 80.0,
+            "take_profit": 140.0,
+            "target_weight": 5.0,
+            "notes": "test",
+            "enabled": 1,
+        }
+
+        with patch(
+            "app.core.services.watchlist_service.signal",
+            return_value="KUP1",
+        ):
+            item = service._row_to_item(row)
+
+        self.assertEqual(item.ticker, "ABC")
+        self.assertEqual(item.current_price, 101.25)
+        self.assertEqual(item.signal, "KUP1")
+        self.assertEqual(
+            item.fair_value_source,
+            "VALUATION_ENGINE",
+        )
+
+    def test_get_items_respects_enabled_only(self):
+        service = WatchlistService()
+
+        connection = MagicMock()
+
+        row = {
+            "id": 1,
+            "ticker": "ABC",
+            "name": "ABC SA",
+            "market": "GPW",
+            "currency": "PLN",
+            "group_name": "",
+            "current_price": 100.0,
+            "quote_time": "",
+            "buy1": None,
+            "buy2": None,
+            "buy3": None,
+            "fair_value": None,
+            "fair_value_source": "",
+            "stop_loss": None,
+            "take_profit": None,
+            "target_weight": None,
+            "notes": "",
+            "enabled": 1,
+        }
+
+        connection.execute.return_value.fetchall.return_value = [row]
+
+        with (
+            patch(
+                "app.core.services.watchlist_service.connect",
+                return_value=connection,
+            ),
+            patch(
+                "app.core.services.watchlist_service.signal",
+                return_value="CZEKAJ",
+            ),
+        ):
+            enabled_items = service.get_items()
+            all_items = service.get_items(enabled_only=False)
+
+        self.assertEqual(len(enabled_items), 1)
+        self.assertEqual(len(all_items), 1)
+
+        sql_enabled = connection.execute.call_args_list[0][0][0]
+        sql_all = connection.execute.call_args_list[1][0][0]
+
+        self.assertIn("WHERE w.enabled = 1", sql_enabled)
+        self.assertNotIn("WHERE w.enabled = 1", sql_all)
+
+        connection.close.assert_called()
+
     def test_get_markets(self):
         service = WatchlistService()
 
