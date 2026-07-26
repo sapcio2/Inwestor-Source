@@ -40,8 +40,18 @@ class PurchaseRecommendation:
     """Typowana rekomendacja zakupu wykorzystywana przez warstwę UI."""
 
     ticker: str
+    name: str
+
+    quantity: int
     shares: int
+
     amount: float
+    amount_pln: float
+
+    projected_weight: float
+
+    action: str
+    signal: str
 
     technical_score: int | None
     buy_strength: int
@@ -126,11 +136,39 @@ class PurchaseService:
             recommendations.append(
                 PurchaseRecommendation(
                     ticker=ticker,
+                    name=str(enriched_row.get("name", "")),
+                    quantity=int(
+                        enriched_row.get("quantity", 0)
+                    ),
                     shares=int(
                         enriched_row.get("shares", 0)
                     ),
                     amount=float(
                         enriched_row.get("amount", 0.0)
+                    ),
+                    amount_pln=float(
+                        enriched_row.get(
+                            "amount_pln",
+                            enriched_row.get("amount", 0.0),
+                        )
+                    ),
+                    projected_weight=float(
+                        enriched_row.get(
+                            "projected_weight",
+                            0.0,
+                        )
+                    ),
+                    action=str(
+                        enriched_row.get(
+                            "action",
+                            "OBSERWUJ",
+                        )
+                    ),
+                    signal=str(
+                        enriched_row.get(
+                            "signal",
+                            "",
+                        )
                     ),
                     technical_score=enriched_row.get(
                         "technical_score"
