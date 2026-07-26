@@ -10,6 +10,9 @@ from app.core.services.recommendation_level import (
 from app.dashboard.presenters.decision_panel_presenter import (
     decision_panel_presenter,
 )
+from app.dashboard.styles.decision_panel_style import (
+    DecisionPanelStyles,
+)
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.central_decision_engine import (
     central_decision_engine,
@@ -39,6 +42,10 @@ class CentralDecisionPanel(
 
         self._recommendation_level: str | None = None
         self.presenter = decision_panel_presenter
+        self.decision_styles = DecisionPanelStyles(
+            self.status_colors,
+            self.cards,
+        )
 
         self.columnconfigure(0, weight=1)
 
@@ -100,7 +107,7 @@ class CentralDecisionPanel(
             anchor="w",
             justify="left",
             padx=self.spacing.panel,
-            pady=self.spacing.card_y,
+            pady=self.spacing.compact,
             borderwidth=0,
             foreground=self.cards.assistant_fg,
             background=self.cards.assistant_bg,
@@ -546,30 +553,15 @@ class CentralDecisionPanel(
             font=self.fonts.small_bold,
         )
 
-        level_styles = {
-            RecommendationLevel.BUY: (
-                self.status_colors.ok_fg,
-                self.status_colors.ok_bg,
-            ),
-            RecommendationLevel.WAIT: (
-                self.status_colors.attention_fg,
-                self.status_colors.attention_bg,
-            ),
-            RecommendationLevel.STOP: (
-                self.status_colors.critical_fg,
-                self.status_colors.critical_bg,
-            ),
-        }
-
-        summary_foreground, summary_background = (
-            level_styles.get(
-                self._recommendation_level,
-                (
-                    self.status_colors.info_fg,
-                    self.status_colors.info_bg,
-                ),
+        style = self.decision_styles.get(
+            self.presenter._style_key(
+                self._recommendation_level
+                or "INFO"
             )
         )
+
+        summary_foreground = style.foreground
+        summary_background = style.background
 
         self.summary_label.configure(
             font=self.fonts.section_title,
@@ -788,60 +780,44 @@ class CentralDecisionPanel(
         view = self.presenter.present(recommendation)
         self._recommendation_level = view.level
 
-        level_styles = {
-            "ok": {
-                "color": self.status_colors.ok_fg,
-                "background": self.status_colors.ok_bg,
-            },
-            "attention": {
-                "color": self.status_colors.attention_fg,
-                "background": self.status_colors.attention_bg,
-            },
-            "critical": {
-                "color": self.status_colors.critical_fg,
-                "background": self.status_colors.critical_bg,
-            },
-            "info": {
-                "color": self.status_colors.info_fg,
-                "background": self.status_colors.info_bg,
-            },
-        }
-        style = level_styles[view.style_key]
+        style = self.decision_styles.get(
+            view.style_key
+        )
 
         self.ai_summary_label.configure(
             text=view.assistant_summary,
         )
         self.confidence_value_label.configure(
             text=view.confidence_label,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.risk_value_label.configure(
             text=view.risk_label,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.title_label.configure(
             text=view.title_text,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.score_label.configure(
             text=view.score_text,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.score_status_label.configure(
             text=view.score_status,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.focus_ticker_label.configure(
             text=view.focus_ticker,
-            foreground=style["color"],
+            foreground=style.foreground,
         )
         self.summary_caption.configure(
             text=view.summary_caption,
         )
         self.summary_label.configure(
             text=view.summary_text,
-            foreground=style["color"],
-            background=style["background"],
+            foreground=style.foreground,
+            background=style.background,
         )
 
         for index, priority in enumerate(self.priority_labels):
