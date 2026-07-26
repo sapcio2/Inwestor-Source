@@ -115,7 +115,6 @@ class PurchaseService:
             for insight in ranking.insights
         }
 
-        enriched_rows = []
         recommendations: list[PurchaseRecommendation] = []
 
         for row in purchase_plan.get("rows", []):
@@ -131,8 +130,6 @@ class PurchaseService:
                 row=enriched_row,
                 insight=insight,
             )
-
-            enriched_rows.append(enriched_row)
 
             recommendations.append(
                 PurchaseRecommendation(
@@ -207,7 +204,7 @@ class PurchaseService:
                 )
             )
 
-        purchase_plan["rows"] = enriched_rows
+        purchase_plan.pop("rows", None)
         purchase_plan["recommendations"] = recommendations
         purchase_plan["portfolio_score"] = ranking.portfolio_score
         purchase_plan["portfolio_priority"] = ranking.priority
@@ -224,9 +221,8 @@ class PurchaseService:
         Dodaje dane Portfolio Intelligence do pojedynczego
         wiersza planu zakupów.
 
-        Gdy dla tickera nie ma analizy, zwracane są bezpieczne
-        wartości domyślne. Dzięki temu dotychczasowy interfejs
-        pozostaje zgodny z nowym modelem danych.
+        Gdy dla tickera nie ma analizy, stosowane są bezpieczne
+        wartości domyślne potrzebne do utworzenia rekomendacji.
         """
 
         if insight is None:
