@@ -43,6 +43,12 @@ class WatchlistItem:
     fair_value: float | None
     fair_value_source: str
 
+    margin_of_safety_pct: float | None
+    upside_pct: float | None
+    valuation_confidence: int | None
+    valuation_rating: str
+    valuation_created_at: str
+
     stop_loss: float | None
     take_profit: float | None
     target_weight: float | None
@@ -79,10 +85,23 @@ class WatchlistService:
                 SELECT
                     w.*,
                     COALESCE(q.price, 0.0) AS current_price,
-                    COALESCE(q.quote_time, '') AS quote_time
+                    COALESCE(q.quote_time, '') AS quote_time,
+                    v.margin_of_safety_pct,
+                    v.upside_pct,
+                    v.confidence AS valuation_confidence,
+                    COALESCE(v.rating, '') AS valuation_rating,
+                    COALESCE(v.created_at, '') AS valuation_created_at
                 FROM watchlist w
                 LEFT JOIN quotes q
                     ON q.ticker = w.ticker
+                LEFT JOIN valuation_snapshots v
+                    ON v.id = (
+                        SELECT vv.id
+                        FROM valuation_snapshots vv
+                        WHERE vv.ticker = w.ticker
+                        ORDER BY vv.created_at DESC, vv.id DESC
+                        LIMIT 1
+                    )
                 {where_clause}
                 ORDER BY w.ticker
                 """
@@ -110,10 +129,23 @@ class WatchlistService:
                 SELECT
                     w.*,
                     COALESCE(q.price, 0.0) AS current_price,
-                    COALESCE(q.quote_time, '') AS quote_time
+                    COALESCE(q.quote_time, '') AS quote_time,
+                    v.margin_of_safety_pct,
+                    v.upside_pct,
+                    v.confidence AS valuation_confidence,
+                    COALESCE(v.rating, '') AS valuation_rating,
+                    COALESCE(v.created_at, '') AS valuation_created_at
                 FROM watchlist w
                 LEFT JOIN quotes q
                     ON q.ticker = w.ticker
+                LEFT JOIN valuation_snapshots v
+                    ON v.id = (
+                        SELECT vv.id
+                        FROM valuation_snapshots vv
+                        WHERE vv.ticker = w.ticker
+                        ORDER BY vv.created_at DESC, vv.id DESC
+                        LIMIT 1
+                    )
                 WHERE w.ticker = ?
                 """,
                 (normalized_ticker,),
@@ -442,6 +474,21 @@ class WatchlistService:
             fair_value_source=fair_value_source.normalize(
                 row["fair_value_source"]
             ),
+            margin_of_safety_pct=self._optional_float(
+                row["margin_of_safety_pct"]
+            ),
+            upside_pct=self._optional_float(
+                row["upside_pct"]
+            ),
+            valuation_confidence=self._optional_int(
+                row["valuation_confidence"]
+            ),
+            valuation_rating=str(
+                row["valuation_rating"] or ""
+            ),
+            valuation_created_at=str(
+                row["valuation_created_at"] or ""
+            ),
             stop_loss=self._optional_float(
                 row["stop_loss"]
             ),
@@ -474,6 +521,17 @@ class WatchlistService:
             return None
 
         return float(value)
+
+    @staticmethod
+    def _optional_int(
+        value,
+    ) -> int | None:
+        """Zamienia wartość SQLite na int albo None."""
+
+        if value is None:
+            return None
+
+        return int(value)
 
 
 watchlist_service = WatchlistService()

@@ -26,6 +26,11 @@ class WatchlistServiceTest(unittest.TestCase):
             "buy3": 85.0,
             "fair_value": 120.0,
             "fair_value_source": "valuation_engine",
+            "margin_of_safety_pct": 18.75,
+            "upside_pct": 22.50,
+            "valuation_confidence": 82,
+            "valuation_rating": "ATRAKCYJNA",
+            "valuation_created_at": "2026-07-26T10:30:00",
             "stop_loss": 80.0,
             "take_profit": 140.0,
             "target_weight": 5.0,
@@ -45,6 +50,23 @@ class WatchlistServiceTest(unittest.TestCase):
         self.assertEqual(
             item.fair_value_source,
             "VALUATION_ENGINE",
+        )
+        self.assertEqual(
+            item.margin_of_safety_pct,
+            18.75,
+        )
+        self.assertEqual(item.upside_pct, 22.50)
+        self.assertEqual(
+            item.valuation_confidence,
+            82,
+        )
+        self.assertEqual(
+            item.valuation_rating,
+            "ATRAKCYJNA",
+        )
+        self.assertEqual(
+            item.valuation_created_at,
+            "2026-07-26T10:30:00",
         )
 
     def test_get_items_respects_enabled_only(self):
@@ -66,6 +88,11 @@ class WatchlistServiceTest(unittest.TestCase):
             "buy3": None,
             "fair_value": None,
             "fair_value_source": "",
+            "margin_of_safety_pct": None,
+            "upside_pct": None,
+            "valuation_confidence": None,
+            "valuation_rating": "",
+            "valuation_created_at": "",
             "stop_loss": None,
             "take_profit": None,
             "target_weight": None,
@@ -98,6 +125,36 @@ class WatchlistServiceTest(unittest.TestCase):
         self.assertNotIn("WHERE w.enabled = 1", sql_all)
 
         connection.close.assert_called()
+
+
+    def test_get_item_uses_latest_valuation_snapshot(self):
+        service = WatchlistService()
+
+        connection = MagicMock()
+        connection.execute.return_value.fetchone.return_value = None
+
+        with patch(
+            "app.core.services.watchlist_service.connect",
+            return_value=connection,
+        ):
+            result = service.get_item(" abc ")
+
+        self.assertIsNone(result)
+
+        sql = connection.execute.call_args[0][0]
+        parameters = connection.execute.call_args[0][1]
+
+        self.assertIn(
+            "LEFT JOIN valuation_snapshots v",
+            sql,
+        )
+        self.assertIn(
+            "ORDER BY vv.created_at DESC, vv.id DESC",
+            sql,
+        )
+        self.assertIn("LIMIT 1", sql)
+        self.assertEqual(parameters, ("ABC",))
+        connection.close.assert_called_once_with()
 
     def test_get_markets(self):
         service = WatchlistService()
