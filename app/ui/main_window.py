@@ -728,17 +728,6 @@ class MainWindow(tk.Tk):
             expand=True,
         )
 
-        # Tymczasowe aliasy zgodności.
-        #
-        # Kolejne etapy RC1.26 przeniosą logikę z MainWindow
-        # bez konieczności zmieniania jej w tym commicie.
-        self.watch_tree = self.watchlist_tab.tree
-        self.watch_market_var = self.watchlist_tab.market_var
-        self.watch_group_var = self.watchlist_tab.group_var
-        self.watch_status_var = self.watchlist_tab.status_var
-        self.watch_search_var = self.watchlist_tab.search_var
-        self.watch_group_combo = self.watchlist_tab.group_combo
-
         self.watchlist_tab.configure_tags(
                 self.current_theme,
             )
