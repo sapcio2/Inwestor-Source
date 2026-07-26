@@ -20,6 +20,11 @@ RC1.15.2a dodaje:
 - focus_action,
 - confidence,
 - portfolio_score.
+
+RC1.30.0a dodaje warstwę wyjaśniania decyzji:
+- assistant_summary,
+- confidence_label,
+- risk_label.
 """
 
 from __future__ import annotations
@@ -72,6 +77,11 @@ class DailyRecommendation:
     focus_action: str = ""
     confidence: int = 0
     portfolio_score: int = 0
+
+    # Pola RC1.30.0a — czytelne wyjaśnienie decyzji.
+    assistant_summary: str = ""
+    confidence_label: str = "Bardzo niska"
+    risk_label: str = "Umiarkowane"
 
 
 class CentralDecisionEngine:
@@ -152,6 +162,32 @@ class CentralDecisionEngine:
             portfolio_context=portfolio_context,
         )
 
+        confidence = int(
+            portfolio_context["confidence"]
+        )
+        confidence_label = self._build_confidence_label(
+            confidence
+        )
+        risk_label = self._build_risk_label(
+            level=level,
+            priority_type=str(
+                portfolio_context["priority_type"]
+            ),
+            warnings=warnings,
+        )
+        assistant_summary = self._build_assistant_summary(
+            level=level,
+            focus_ticker=str(
+                portfolio_context["ticker"]
+            ),
+            focus_reason=str(
+                portfolio_context["reason"]
+            ),
+            next_action=next_action,
+            confidence_label=confidence_label,
+            risk_label=risk_label,
+        )
+
         return DailyRecommendation(
             level=level,
             score=score,
@@ -172,12 +208,13 @@ class CentralDecisionEngine:
             focus_action=str(
                 portfolio_context["action"]
             ),
-            confidence=int(
-                portfolio_context["confidence"]
-            ),
+            confidence=confidence,
             portfolio_score=int(
                 portfolio_context["portfolio_score"]
             ),
+            assistant_summary=assistant_summary,
+            confidence_label=confidence_label,
+            risk_label=risk_label,
         )
 
     @staticmethod
@@ -409,6 +446,109 @@ class CentralDecisionEngine:
             "confidence": 0,
             "portfolio_score": portfolio_score,
         }
+
+    @staticmethod
+    def _build_confidence_label(
+        confidence: int,
+    ) -> str:
+        """Zamienia liczbową pewność analizy na czytelną etykietę."""
+
+        confidence = max(0, min(int(confidence), 100))
+
+        if confidence >= 90:
+            return "Bardzo wysoka"
+
+        if confidence >= 75:
+            return "Wysoka"
+
+        if confidence >= 55:
+            return "Średnia"
+
+        if confidence >= 35:
+            return "Niska"
+
+        return "Bardzo niska"
+
+    @staticmethod
+    def _build_risk_label(
+        *,
+        level: str,
+        priority_type: str,
+        warnings: list[str],
+    ) -> str:
+        """Buduje opis ryzyka z faktycznych sygnałów rekomendacji."""
+
+        if (
+            priority_type == PortfolioPriority.RISK
+            or level == RecommendationLevel.STOP
+        ):
+            return "Wysokie"
+
+        if (
+            priority_type == PortfolioPriority.REDUCE
+            or warnings
+        ):
+            return "Podwyższone"
+
+        if (
+            priority_type == PortfolioPriority.BUY
+            and level == RecommendationLevel.BUY
+        ):
+            return "Niskie"
+
+        return "Umiarkowane"
+
+    @staticmethod
+    def _build_assistant_summary(
+        *,
+        level: str,
+        focus_ticker: str,
+        focus_reason: str,
+        next_action: str,
+        confidence_label: str,
+        risk_label: str,
+    ) -> str:
+        """Składa krótkie wyjaśnienie decyzji w naturalnym języku."""
+
+        ticker = focus_ticker.strip()
+        reason = focus_reason.strip().rstrip(".")
+        action = next_action.strip()
+
+        if ticker:
+            opening = (
+                f"Dzisiaj największą uwagę warto poświęcić "
+                f"spółce {ticker}."
+            )
+        elif level == RecommendationLevel.BUY:
+            opening = (
+                "Warunki pozwalają dziś aktywnie szukać "
+                "okazji inwestycyjnych."
+            )
+        elif level == RecommendationLevel.STOP:
+            opening = (
+                "Dzisiejsze warunki przemawiają za ochroną "
+                "kapitału i ograniczeniem nowych decyzji."
+            )
+        else:
+            opening = (
+                "Dzisiejsza sytuacja wymaga cierpliwości i "
+                "selektywnego podejścia."
+            )
+
+        parts = [opening]
+
+        if reason:
+            parts.append(f"{reason}.")
+
+        parts.append(
+            f"Pewność analizy jest {confidence_label.lower()}, "
+            f"a ryzyko oceniono jako {risk_label.lower()}."
+        )
+
+        if action:
+            parts.append(action)
+
+        return " ".join(parts)
 
     @staticmethod
     def _build_summary(
