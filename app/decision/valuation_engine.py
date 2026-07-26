@@ -7,6 +7,7 @@ import math
 import sqlite3
 from typing import Any
 
+from app.core.services import fair_value_source
 from app.decision.helpers import fetch_one, safe_float
 
 
@@ -578,6 +579,20 @@ def save_valuation(
             data["confidence"],
             data["rating"],
             json.dumps(data, ensure_ascii=False),
+        ),
+    )
+    connection.execute(
+        """
+        UPDATE watchlist
+        SET
+            fair_value = ?,
+            fair_value_source = ?
+        WHERE ticker = ?
+        """,
+        (
+            data["fair_value"],
+            fair_value_source.VALUATION_ENGINE,
+            data["ticker"],
         ),
     )
     connection.commit()

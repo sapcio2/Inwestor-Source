@@ -73,6 +73,66 @@ class ValuationEngineTests(unittest.TestCase):
         rows = valuation_history(self.conn, "ABC")
         self.assertEqual(len(rows), 1)
 
+    def test_save_valuation_updates_existing_watchlist_item(self):
+        self.conn.execute(
+            """
+            INSERT INTO watchlist(
+                ticker,
+                name,
+                market,
+                currency,
+                fair_value,
+                fair_value_source
+            )
+            VALUES(
+                'ABC',
+                'ABC SA',
+                'GPW',
+                'PLN',
+                10.0,
+                'MANUAL'
+            )
+            """
+        )
+        self.conn.commit()
+
+        result = value_company(self.conn, "ABC")
+        save_valuation(self.conn, result)
+
+        row = self.conn.execute(
+            """
+            SELECT
+                fair_value,
+                fair_value_source
+            FROM watchlist
+            WHERE ticker = 'ABC'
+            """
+        ).fetchone()
+
+        self.assertIsNotNone(row)
+        self.assertAlmostEqual(
+            row["fair_value"],
+            result.fair_value,
+        )
+        self.assertEqual(
+            row["fair_value_source"],
+            "VALUATION_ENGINE",
+        )
+
+    def test_save_valuation_does_not_add_watchlist_item(self):
+        result = value_company(self.conn, "ABC")
+        save_valuation(self.conn, result)
+
+        row = self.conn.execute(
+            """
+            SELECT id
+            FROM watchlist
+            WHERE ticker = 'ABC'
+            """
+        ).fetchone()
+
+        self.assertIsNone(row)
+
 
 if __name__ == "__main__":
     unittest.main()
