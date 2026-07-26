@@ -83,12 +83,14 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
     def test_registry_contains_main_gpw_groups(self):
         self.assertEqual(
             get_group_names(),
-            ("mWIG40", "WIG20"),
+            ("mWIG40", "sWIG80", "WIG20"),
         )
         self.assertEqual(get_group("wig20").name, "WIG20")
         self.assertEqual(len(get_group("WIG20").companies), 20)
         self.assertEqual(get_group("mwig40").name, "mWIG40")
         self.assertEqual(len(get_group("MWIG40").companies), 40)
+        self.assertEqual(get_group("swig80").name, "sWIG80")
+        self.assertEqual(len(get_group("SWIG80").companies), 80)
 
     def test_unknown_group_raises_clear_error(self):
         with self.assertRaisesRegex(ValueError, "Nieznana grupa"):
