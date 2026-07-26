@@ -63,6 +63,28 @@ class PurchaseRecommendation:
     warnings: list[str]
 
 
+    def as_dict(self) -> dict:
+        """Zwraca reprezentację zgodną z dotychczasowym API PurchaseWidget."""
+
+        return {
+            "ticker": self.ticker,
+            "name": self.name,
+            "quantity": self.quantity,
+            "shares": self.shares,
+            "amount": self.amount,
+            "amount_pln": self.amount_pln,
+            "projected_weight": self.projected_weight,
+            "action": self.action,
+            "signal": self.signal,
+            "technical_score": self.technical_score,
+            "buy_strength": self.buy_strength,
+            "risk": self.risk,
+            "recommendation": self.recommendation,
+            "reasons": list(self.reasons),
+            "warnings": list(self.warnings),
+        }
+
+
 class PurchaseService:
     """Udostępnia rozszerzony plan zakupów dla dashboardu."""
 
