@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.priority_engine import PriorityEngine
+from app.intelligence.status_item import DashboardStatus
 
 if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
@@ -39,7 +40,7 @@ class StatusWidget(
         )
 
         self.priority_engine = priority_engine or PriorityEngine()
-        self._last_result = None
+        self._last_result: DashboardStatus | None = None
 
         self.status_var = tk.StringVar()
         self.message_var = tk.StringVar()
@@ -109,14 +110,18 @@ class StatusWidget(
         if self._last_result is not None:
             self._render_status(self._last_result)
 
-    def _render_status(self, result) -> None:
+    def _render_status(
+        self,
+        result: DashboardStatus | None,
+    ) -> None:
         """Prezentuje przekazany status dnia."""
 
-        status = result.get("status", "UNKNOWN")
-        message = result.get(
-            "message",
-            "Brak informacji o statusie dnia.",
-        )
+        if result is None:
+            status = "UNKNOWN"
+            message = "Brak informacji o statusie dnia."
+        else:
+            status = result.status
+            message = result.message
 
         if status == "OK":
             self.status_var.set("✓ Wszystko w porządku")

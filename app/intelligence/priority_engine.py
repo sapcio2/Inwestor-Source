@@ -10,7 +10,7 @@ wymagają uwagi użytkownika.
 """
 
 from app.intelligence.status_builder import StatusBuilder
-from app.intelligence.status_item import StatusItem
+from app.intelligence.status_item import DashboardStatus, StatusItem
 
 
 class PriorityEngine:
@@ -34,7 +34,7 @@ class PriorityEngine:
             reverse=True,
         )
 
-    def build_status(self) -> dict:
+    def build_status(self) -> DashboardStatus:
         """Buduje zbiorczy status dnia dla interfejsu."""
 
         built_items = self.status_builder.build()
@@ -46,11 +46,11 @@ class PriorityEngine:
         )
 
         if not items:
-            return {
-                "status": "OK",
-                "message": "Brak zdarzeń wymagających uwagi.",
-                "items": [],
-            }
+            return DashboardStatus(
+                status="OK",
+                message="Brak zdarzeń wymagających uwagi.",
+                items=(),
+            )
 
         attention_items = [
             item
@@ -59,19 +59,19 @@ class PriorityEngine:
         ]
 
         if not attention_items:
-            return {
-                "status": "OK",
-                "message": "Brak zdarzeń wymagających uwagi.",
-                "items": items,
-            }
+            return DashboardStatus(
+                status="OK",
+                message="Brak zdarzeń wymagających uwagi.",
+                items=tuple(items),
+            )
 
         highest_level = self._highest_level(attention_items)
 
-        return {
-            "status": highest_level,
-            "message": self._summary_message(attention_items),
-            "items": items,
-        }
+        return DashboardStatus(
+            status=highest_level,
+            message=self._summary_message(attention_items),
+            items=tuple(items),
+        )
 
     @staticmethod
     def _highest_level(items: list[StatusItem]) -> str:

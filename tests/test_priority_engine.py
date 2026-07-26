@@ -12,12 +12,12 @@ class PriorityEngineTests(unittest.TestCase):
 
         result = engine.build_status()
 
-        self.assertEqual(result["status"], "OK")
+        self.assertEqual(result.status, "OK")
         self.assertEqual(
-            result["message"],
+            result.message,
             "Brak zdarzeń wymagających uwagi.",
         )
-        self.assertGreaterEqual(len(result["items"]), 1)
+        self.assertGreaterEqual(len(result.items), 1)
 
     def test_adds_and_sorts_items_by_priority(self):
         engine = PriorityEngine()
@@ -40,17 +40,17 @@ class PriorityEngineTests(unittest.TestCase):
 
         result = engine.build_status()
 
-        self.assertEqual(result["status"], "WARNING")
+        self.assertEqual(result.status, "WARNING")
         self.assertEqual(
-            result["message"],
+            result.message,
             "Jedna sprawa wymaga uwagi.",
         )
-        self.assertIn(high_priority, result["items"])
-        self.assertIn(low_priority, result["items"])
+        self.assertIn(high_priority, result.items)
+        self.assertIn(low_priority, result.items)
 
         self.assertLess(
-            result["items"].index(high_priority),
-            result["items"].index(low_priority),
+            result.items.index(high_priority),
+            result.items.index(low_priority),
         )
 
     def test_single_item_uses_singular_message(self):
@@ -67,7 +67,7 @@ class PriorityEngineTests(unittest.TestCase):
         result = engine.build_status()
 
         self.assertEqual(
-            result["message"],
+            result.message,
             "Brak zdarzeń wymagających uwagi."
         )
 

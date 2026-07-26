@@ -49,6 +49,7 @@ from app.intelligence.portfolio_intelligence import (
     portfolio_intelligence,
 )
 from app.intelligence.priority_engine import PriorityEngine
+from app.intelligence.status_item import DashboardStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +64,7 @@ class DashboardData:
     recommendation: DailyRecommendation | None = None
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
-    status: dict[str, Any] = field(default_factory=dict)
+    status: DashboardStatus | None = None
 
     errors: tuple[str, ...] = ()
 
@@ -151,7 +152,7 @@ class DashboardIntelligence:
         recommendation: DailyRecommendation | None = None
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
-        status: dict[str, Any] = {}
+        status: DashboardStatus | None = None
 
         try:
             summary = self.portfolio_service.get_summary()
@@ -250,9 +251,7 @@ class DashboardIntelligence:
             )
 
         try:
-            status = dict(
-                self.priority_engine.build_status()
-            )
+            status = self.priority_engine.build_status()
         except Exception as exc:
             errors.append(
                 self._format_error(

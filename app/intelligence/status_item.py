@@ -13,6 +13,15 @@ StatusLevel = Literal["CRITICAL", "WARNING", "INFO", "OK"]
 
 
 @dataclass(frozen=True, slots=True)
+class DashboardStatus:
+    """Zbiorczy status dnia przekazywany do Dashboardu."""
+
+    status: StatusLevel
+    message: str
+    items: tuple["StatusItem", ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class StatusItem:
     """Pojedynczy komunikat wygenerowany przez Priority Engine."""
 
