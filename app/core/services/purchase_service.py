@@ -105,6 +105,7 @@ class PurchaseService:
         }
 
         enriched_rows = []
+        recommendations: list[PurchaseRecommendation] = []
 
         for row in purchase_plan.get("rows", []):
             enriched_row = dict(row)
@@ -122,7 +123,53 @@ class PurchaseService:
 
             enriched_rows.append(enriched_row)
 
+            recommendations.append(
+                PurchaseRecommendation(
+                    ticker=ticker,
+                    shares=int(
+                        enriched_row.get("shares", 0)
+                    ),
+                    amount=float(
+                        enriched_row.get("amount", 0.0)
+                    ),
+                    technical_score=enriched_row.get(
+                        "technical_score"
+                    ),
+                    buy_strength=int(
+                        enriched_row.get(
+                            "buy_strength",
+                            0,
+                        )
+                    ),
+                    risk=str(
+                        enriched_row.get(
+                            "risk",
+                            "UNKNOWN",
+                        )
+                    ),
+                    recommendation=str(
+                        enriched_row.get(
+                            "recommendation",
+                            "",
+                        )
+                    ),
+                    reasons=list(
+                        enriched_row.get(
+                            "reasons",
+                            [],
+                        )
+                    ),
+                    warnings=list(
+                        enriched_row.get(
+                            "warnings",
+                            [],
+                        )
+                    ),
+                )
+            )
+
         purchase_plan["rows"] = enriched_rows
+        purchase_plan["recommendations"] = recommendations
         purchase_plan["portfolio_score"] = ranking.portfolio_score
         purchase_plan["portfolio_priority"] = ranking.priority
 
