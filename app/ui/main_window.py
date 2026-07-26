@@ -464,7 +464,9 @@ class MainWindow(tk.Tk):
             )
 
         if hasattr(self, "watch_tree"):
-            self._configure_watchlist_tags()
+            self.watchlist_tab.configure_tags(
+                self.current_theme,
+            )
 
         self._broadcast_theme_change(selected_mode)
 
@@ -739,67 +741,10 @@ class MainWindow(tk.Tk):
         self.watch_group_combo = self.watchlist_tab.group_combo
 
         self._watch_sort_reverse = {}
-        self._configure_watchlist_tags()
-
-
-    def _configure_watchlist_tags(self):
-        """Konfiguruje semantyczne kolory wierszy Watchlisty."""
-
-        if not hasattr(self, "watch_tree"):
-            return
-
-        if self.theme_manager.mode == "dark":
-            colors = {
-                "watch_buy_strong": {
-                    "foreground": "#72E39A",
-                    "background": "#173A27",
-                },
-                "watch_buy": {
-                    "foreground": "#A4E7B8",
-                    "background": "#234734",
-                },
-                "watch_near": {
-                    "foreground": "#FFE09A",
-                    "background": "#51451F",
-                },
-                "watch_wait": {
-                    "foreground": "#FFC27A",
-                    "background": "#51351E",
-                },
-                "watch_expensive": {
-                    "foreground": "#FFAAAA",
-                    "background": "#512626",
-                },
-            }
-        else:
-            colors = {
-                "watch_buy_strong": {
-                    "foreground": "#075E2C",
-                    "background": "#C8EFD6",
-                },
-                "watch_buy": {
-                    "foreground": "#176B38",
-                    "background": "#E0F3E5",
-                },
-                "watch_near": {
-                    "foreground": "#7A5200",
-                    "background": "#FFF3C4",
-                },
-                "watch_wait": {
-                    "foreground": "#8A4300",
-                    "background": "#FFE0B3",
-                },
-                "watch_expensive": {
-                    "foreground": "#8A1C1C",
-                    "background": "#F8D0D0",
-                },
-            }
-
-        for tag_name, options in colors.items():
-            self.watch_tree.tag_configure(
-                tag_name,
-                **options,
+        self.watchlist_tab.configure_tags(
+                self.current_theme,
             )
+
 
     def _watch_opportunity_tag(self, price, buy1):
         """Zwraca semantyczny tag okazji zakupowej."""
