@@ -35,7 +35,7 @@ class StatusWidgetTests(unittest.TestCase):
             "Brak zdarzeń wymagających uwagi.",
         )
 
-    def test_widget_displays_up_to_three_status_item_titles(self):
+    def test_widget_displays_up_to_three_status_items(self):
         widget = StatusWidget(
             self.root,
             priority_engine=PriorityEngine(),
@@ -46,7 +46,7 @@ class StatusWidgetTests(unittest.TestCase):
             message="Cztery sprawy wymagają uwagi.",
             items=(
                 StatusItem(
-                    level="WARNING",
+                    level="CRITICAL",
                     title="Pierwszy alert",
                     message="Pierwszy komunikat.",
                     priority=90,
@@ -64,7 +64,7 @@ class StatusWidgetTests(unittest.TestCase):
                     priority=70,
                 ),
                 StatusItem(
-                    level="INFO",
+                    level="OK",
                     title="Czwarty alert",
                     message="Czwarty komunikat.",
                     priority=60,
@@ -77,14 +77,30 @@ class StatusWidgetTests(unittest.TestCase):
         self.assertEqual(
             widget.details_var.get(),
             (
-                "• Pierwszy alert\n"
-                "• Drugi alert\n"
-                "• Trzeci alert"
+                "⛔ Pierwszy alert\n"
+                "   Pierwszy komunikat.\n\n"
+                "⚠ Drugi alert\n"
+                "   Drugi komunikat.\n\n"
+                "ℹ Trzeci alert\n"
+                "   Trzeci komunikat."
             ),
         )
         self.assertNotIn(
             "Czwarty alert",
             widget.details_var.get(),
+        )
+
+    def test_format_item_uses_ok_icon(self):
+        item = StatusItem(
+            level="OK",
+            title="Portfel",
+            message="Brak nowych ostrzeżeń.",
+            priority=10,
+        )
+
+        self.assertEqual(
+            StatusWidget._format_item(item),
+            "✓ Portfel\n   Brak nowych ostrzeżeń.",
         )
 
 

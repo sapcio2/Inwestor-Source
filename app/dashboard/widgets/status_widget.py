@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from app.dashboard.widgets.theme_support import DashboardThemeMixin
 from app.intelligence.priority_engine import PriorityEngine
-from app.intelligence.status_item import DashboardStatus
+from app.intelligence.status_item import DashboardStatus, StatusItem
 
 if TYPE_CHECKING:
     from app.intelligence.dashboard_intelligence import DashboardData
@@ -25,6 +25,13 @@ class StatusWidget(
     ttk.LabelFrame,
 ):
     """Widget prezentujący Status Dnia."""
+
+    _LEVEL_ICONS = {
+        "CRITICAL": "⛔",
+        "WARNING": "⚠",
+        "INFO": "ℹ",
+        "OK": "✓",
+    }
 
     def __init__(
         self,
@@ -130,6 +137,17 @@ class StatusWidget(
         if self._last_result is not None:
             self._render_status(self._last_result)
 
+    @classmethod
+    def _format_item(cls, item: StatusItem) -> str:
+        """Buduje czytelny, dwuwierszowy opis pojedynczego statusu."""
+
+        icon = cls._LEVEL_ICONS.get(item.level, "•")
+
+        return (
+            f"{icon} {item.title}\n"
+            f"   {item.message}"
+        )
+
     def _render_status(
         self,
         result: DashboardStatus | None,
@@ -164,8 +182,8 @@ class StatusWidget(
         if result is None or not result.items:
             self.details_var.set("")
         else:
-            details = "\n".join(
-                f"• {item.title}"
+            details = "\n\n".join(
+                self._format_item(item)
                 for item in result.items[:3]
             )
             self.details_var.set(details)
