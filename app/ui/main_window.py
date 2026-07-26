@@ -52,6 +52,7 @@ from app.core.services.refresh_events import RefreshEvent
 from app.core.services.watchlist_service import watchlist_service
 from app.ui.dialogs.watchlist_dialog import WatchlistDialog
 from app.ui.dialogs.import_group_dialog import ImportGroupDialog
+from app.ui.watchlist_tab import WatchlistTab
 
 class MainWindow(tk.Tk):
     def __init__(self):
@@ -706,203 +707,39 @@ class MainWindow(tk.Tk):
             ("Rachunek","Spółka","Ticker","Akcje","Śr.cena","Kurs","Waluta","FX","Wartość PLN","Zysk PLN","Zwrot %"))
 
     def _watchlist(self):
-        p = self.tabs["Watchlista"]
+        """Buduje wydzielony interfejs Watchlisty."""
 
-        bar = ttk.Frame(p)
-        bar.pack(fill="x", pady=(0, 6))
+        page = self.tabs["Watchlista"]
 
-        edit_group = ttk.Frame(bar)
-        edit_group.pack(side="left")
-
-        ttk.Button(
-            edit_group,
-            text="➕ Dodaj",
-            command=self.add_watch,
-        ).pack(side="left")
-
-        ttk.Button(
-            edit_group,
-            text="✏ Edytuj",
-            command=self.edit_selected_watch,
-        ).pack(side="left", padx=(6, 0))
-
-        ttk.Button(
-            edit_group,
-            text="📥 Import grupy…",
-            command=self.import_watchlist_group,
-        ).pack(side="left", padx=(6, 0))
-
-        state_group = ttk.Frame(bar)
-        state_group.pack(side="left", padx=(20, 0))
-
-        ttk.Button(
-            state_group,
-            text="▶ Włącz",
-            command=self.enable_selected_watch,
-        ).pack(side="left")
-
-        ttk.Button(
-            state_group,
-            text="⏸ Wyłącz",
-            command=self.disable_selected_watch,
-        ).pack(side="left", padx=(6, 0))
-
-        delete_group = ttk.Frame(bar)
-        delete_group.pack(side="left", padx=(20, 0))
-
-        ttk.Button(
-            delete_group,
-            text="🗑 Usuń",
-            command=self.delete_selected_watch,
-        ).pack(side="left")
-
-        refresh_group = ttk.Frame(bar)
-        refresh_group.pack(side="left", padx=(20, 0))
-
-        ttk.Button(
-            refresh_group,
-            text="🔄 Odśwież",
-            command=self.refresh_watchlist,
-        ).pack(side="left")
-
-        filters = ttk.Frame(p)
-        filters.pack(fill="x", pady=(0, 8))
-
-        self.watch_market_var = tk.StringVar(value="Wszystkie")
-        self.watch_group_var = tk.StringVar(value="Wszystkie")
-        self.watch_status_var = tk.StringVar(value="Wszystkie")
-        self.watch_search_var = tk.StringVar()
-
-        ttk.Label(
-            filters,
-            text="Rynek:",
-        ).pack(side="left")
-
-        market_combo = ttk.Combobox(
-            filters,
-            textvariable=self.watch_market_var,
-            values=(
-                "Wszystkie",
-                *watchlist_service.get_markets(),
-            ),
-            state="readonly",
-            width=12,
+        self.watchlist_tab = WatchlistTab(
+            page,
+            on_add=self.add_watch,
+            on_edit=self.edit_selected_watch,
+            on_import_group=self.import_watchlist_group,
+            on_enable=self.enable_selected_watch,
+            on_disable=self.disable_selected_watch,
+            on_delete=self.delete_selected_watch,
+            on_refresh=self.refresh_watchlist,
+            on_sort=self._sort_watchlist_column,
         )
-        market_combo.pack(side="left", padx=(6, 18))
-        market_combo.bind(
-            "<<ComboboxSelected>>",
-            lambda _event: self.refresh_watchlist(),
+        self.watchlist_tab.pack(
+            fill="both",
+            expand=True,
         )
 
-        ttk.Label(
-            filters,
-            text="Grupa:",
-        ).pack(side="left")
-
-        self.watch_group_combo = ttk.Combobox(
-            filters,
-            textvariable=self.watch_group_var,
-            values=(
-                "Wszystkie",
-                *watchlist_service.get_groups(),
-            ),
-            state="readonly",
-            width=14,
-        )
-        self.watch_group_combo.pack(side="left", padx=(6, 18))
-        self.watch_group_combo.bind(
-            "<<ComboboxSelected>>",
-            lambda _event: self.refresh_watchlist(),
-        )
-
-        ttk.Label(
-            filters,
-            text="Status:",
-        ).pack(side="left")
-
-        status_combo = ttk.Combobox(
-            filters,
-            textvariable=self.watch_status_var,
-            values=("Wszystkie", "Aktywne", "Wyłączone"),
-            state="readonly",
-            width=12,
-        )
-        status_combo.pack(side="left", padx=(6, 18))
-        status_combo.bind(
-            "<<ComboboxSelected>>",
-            lambda _event: self.refresh_watchlist(),
-        )
-
-        ttk.Label(
-            filters,
-            text="Szukaj:",
-        ).pack(side="left")
-
-        search_entry = ttk.Entry(
-            filters,
-            textvariable=self.watch_search_var,
-            width=28,
-        )
-        search_entry.pack(side="left", padx=(6, 0))
-        search_entry.bind(
-            "<KeyRelease>",
-            lambda _event: self.refresh_watchlist(),
-        )
-
-        self.watch_tree = self.make_tree(
-            p,
-            (
-                "ticker",
-                "name",
-                "group",
-                "price",
-                "delta",
-                "b1",
-                "b2",
-                "b3",
-                "stop",
-                "take",
-                "weight",
-                "sig",
-                "status",
-            ),
-            (
-                "Ticker",
-                "Spółka",
-                "Grupa",
-                "Kurs",
-                "Od Kup1",
-                "Kup1",
-                "Kup2",
-                "Kup3",
-                "Stop",
-                "Take",
-                "Udział %",
-                "Sygnał",
-                "Status",
-            ),
-        )
+        # Tymczasowe aliasy zgodności.
+        #
+        # Kolejne etapy RC1.26 przeniosą logikę z MainWindow
+        # bez konieczności zmieniania jej w tym commicie.
+        self.watch_tree = self.watchlist_tab.tree
+        self.watch_market_var = self.watchlist_tab.market_var
+        self.watch_group_var = self.watchlist_tab.group_var
+        self.watch_status_var = self.watchlist_tab.status_var
+        self.watch_search_var = self.watchlist_tab.search_var
+        self.watch_group_combo = self.watchlist_tab.group_combo
 
         self._watch_sort_reverse = {}
         self._configure_watchlist_tags()
-
-        for column in self.watch_tree["columns"]:
-            heading_text = self.watch_tree.heading(
-                column,
-                "text",
-            )
-            self.watch_tree.heading(
-                column,
-                text=heading_text,
-                command=lambda selected=column: (
-                    self._sort_watchlist_column(selected)
-                ),
-            )
-
-        self.watch_tree.bind(
-            "<Double-1>",
-            lambda _event: self.edit_selected_watch(),
-        )
 
 
     def _configure_watchlist_tags(self):

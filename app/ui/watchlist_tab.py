@@ -1,0 +1,309 @@
+"""Widok tabeli Watchlisty.
+
+RC1.26.0a.1
+------------
+
+Moduł odpowiada wyłącznie za budowę interfejsu Watchlisty.
+
+Logika operacji, filtrowania, odświeżania i sortowania pozostaje
+tymczasowo w MainWindow i jest wywoływana przez przekazane callbacki.
+"""
+
+from __future__ import annotations
+
+import tkinter as tk
+from collections.abc import Callable
+from tkinter import ttk
+
+from app.core.services.watchlist_service import watchlist_service
+
+
+class WatchlistTab(ttk.Frame):
+    """Kontener interfejsu Watchlisty."""
+
+    COLUMNS = (
+        "ticker",
+        "name",
+        "group",
+        "price",
+        "delta",
+        "b1",
+        "b2",
+        "b3",
+        "stop",
+        "take",
+        "weight",
+        "sig",
+        "status",
+    )
+
+    HEADINGS = (
+        "Ticker",
+        "Spółka",
+        "Grupa",
+        "Kurs",
+        "Od Kup1",
+        "Kup1",
+        "Kup2",
+        "Kup3",
+        "Stop",
+        "Take",
+        "Udział %",
+        "Sygnał",
+        "Status",
+    )
+
+    def __init__(
+        self,
+        parent,
+        *,
+        on_add: Callable[[], None],
+        on_edit: Callable[[], None],
+        on_import_group: Callable[[], None],
+        on_enable: Callable[[], None],
+        on_disable: Callable[[], None],
+        on_delete: Callable[[], None],
+        on_refresh: Callable[[], None],
+        on_sort: Callable[[str], None],
+    ) -> None:
+        super().__init__(parent)
+
+        self.on_add = on_add
+        self.on_edit = on_edit
+        self.on_import_group = on_import_group
+        self.on_enable = on_enable
+        self.on_disable = on_disable
+        self.on_delete = on_delete
+        self.on_refresh = on_refresh
+        self.on_sort = on_sort
+
+        self.market_var = tk.StringVar(value="Wszystkie")
+        self.group_var = tk.StringVar(value="Wszystkie")
+        self.status_var = tk.StringVar(value="Wszystkie")
+        self.search_var = tk.StringVar()
+
+        self.group_combo: ttk.Combobox
+        self.tree: ttk.Treeview
+
+        self._build()
+
+    def _build(self) -> None:
+        """Buduje pasek narzędzi, filtry i tabelę."""
+
+        self._build_toolbar()
+        self._build_filters()
+        self._build_tree()
+
+    def _build_toolbar(self) -> None:
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 6))
+
+        edit_group = ttk.Frame(bar)
+        edit_group.pack(side="left")
+
+        ttk.Button(
+            edit_group,
+            text="➕ Dodaj",
+            command=self.on_add,
+        ).pack(side="left")
+
+        ttk.Button(
+            edit_group,
+            text="✏ Edytuj",
+            command=self.on_edit,
+        ).pack(side="left", padx=(6, 0))
+
+        ttk.Button(
+            edit_group,
+            text="📥 Import grupy…",
+            command=self.on_import_group,
+        ).pack(side="left", padx=(6, 0))
+
+        state_group = ttk.Frame(bar)
+        state_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            state_group,
+            text="▶ Włącz",
+            command=self.on_enable,
+        ).pack(side="left")
+
+        ttk.Button(
+            state_group,
+            text="⏸ Wyłącz",
+            command=self.on_disable,
+        ).pack(side="left", padx=(6, 0))
+
+        delete_group = ttk.Frame(bar)
+        delete_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            delete_group,
+            text="🗑 Usuń",
+            command=self.on_delete,
+        ).pack(side="left")
+
+        refresh_group = ttk.Frame(bar)
+        refresh_group.pack(side="left", padx=(20, 0))
+
+        ttk.Button(
+            refresh_group,
+            text="🔄 Odśwież",
+            command=self.on_refresh,
+        ).pack(side="left")
+
+    def _build_filters(self) -> None:
+        filters = ttk.Frame(self)
+        filters.pack(fill="x", pady=(0, 8))
+
+        ttk.Label(
+            filters,
+            text="Rynek:",
+        ).pack(side="left")
+
+        market_combo = ttk.Combobox(
+            filters,
+            textvariable=self.market_var,
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_markets(),
+            ),
+            state="readonly",
+            width=12,
+        )
+        market_combo.pack(side="left", padx=(6, 18))
+        market_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.on_refresh(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Grupa:",
+        ).pack(side="left")
+
+        self.group_combo = ttk.Combobox(
+            filters,
+            textvariable=self.group_var,
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_groups(),
+            ),
+            state="readonly",
+            width=14,
+        )
+        self.group_combo.pack(side="left", padx=(6, 18))
+        self.group_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.on_refresh(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Status:",
+        ).pack(side="left")
+
+        status_combo = ttk.Combobox(
+            filters,
+            textvariable=self.status_var,
+            values=(
+                "Wszystkie",
+                "Aktywne",
+                "Wyłączone",
+            ),
+            state="readonly",
+            width=12,
+        )
+        status_combo.pack(side="left", padx=(6, 18))
+        status_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.on_refresh(),
+        )
+
+        ttk.Label(
+            filters,
+            text="Szukaj:",
+        ).pack(side="left")
+
+        search_entry = ttk.Entry(
+            filters,
+            textvariable=self.search_var,
+            width=28,
+        )
+        search_entry.pack(side="left", padx=(6, 0))
+        search_entry.bind(
+            "<KeyRelease>",
+            lambda _event: self.on_refresh(),
+        )
+
+    def _build_tree(self) -> None:
+        table = ttk.Frame(self)
+        table.pack(fill="both", expand=True)
+
+        self.tree = ttk.Treeview(
+            table,
+            columns=self.COLUMNS,
+            show="headings",
+        )
+
+        for column, heading in zip(
+            self.COLUMNS,
+            self.HEADINGS,
+        ):
+            self.tree.heading(
+                column,
+                text=heading,
+                command=lambda selected=column: self.on_sort(selected),
+            )
+            self.tree.column(
+                column,
+                width=110,
+                anchor="center",
+                stretch=True,
+            )
+
+        self.tree.column("ticker", width=80)
+        self.tree.column("name", width=190, anchor="w")
+        self.tree.column("group", width=120)
+        self.tree.column("sig", width=130)
+        self.tree.column("status", width=95)
+
+        vertical_scrollbar = ttk.Scrollbar(
+            table,
+            orient="vertical",
+            command=self.tree.yview,
+        )
+        horizontal_scrollbar = ttk.Scrollbar(
+            table,
+            orient="horizontal",
+            command=self.tree.xview,
+        )
+
+        self.tree.configure(
+            yscrollcommand=vertical_scrollbar.set,
+            xscrollcommand=horizontal_scrollbar.set,
+        )
+
+        self.tree.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+        )
+        vertical_scrollbar.grid(
+            row=0,
+            column=1,
+            sticky="ns",
+        )
+        horizontal_scrollbar.grid(
+            row=1,
+            column=0,
+            sticky="ew",
+        )
+
+        table.rowconfigure(0, weight=1)
+        table.columnconfigure(0, weight=1)
+
+        self.tree.bind(
+            "<Double-1>",
+            lambda _event: self.on_edit(),
+        )
