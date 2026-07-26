@@ -655,6 +655,8 @@ class WatchlistTab(ttk.Frame):
             "stop",
             "take",
             "weight",
+            "margin",
+            "upside",
         }
 
         reverse = self._watch_sort_reverse.get(
