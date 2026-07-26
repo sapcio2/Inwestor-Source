@@ -19,6 +19,7 @@ obu silników według symbolu ticker.
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from app.core.services.portfolio_service import (
     PortfolioPosition,
@@ -32,6 +33,24 @@ from app.intelligence.portfolio_intelligence import (
     PortfolioRanking,
     portfolio_intelligence,
 )
+
+
+@dataclass(slots=True)
+class PurchaseRecommendation:
+    """Typowana rekomendacja zakupu wykorzystywana przez warstwę UI."""
+
+    ticker: str
+    shares: int
+    amount: float
+
+    technical_score: int | None
+    buy_strength: int
+
+    risk: str
+    recommendation: str
+
+    reasons: list[str]
+    warnings: list[str]
 
 
 class PurchaseService:
