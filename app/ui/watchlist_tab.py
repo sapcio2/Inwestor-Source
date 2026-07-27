@@ -90,10 +90,14 @@ class WatchlistTab(ttk.Frame):
 
         self.market_var = tk.StringVar(value="Wszystkie")
         self.group_var = tk.StringVar(value="Wszystkie")
+        self.sector_var = tk.StringVar(value="Wszystkie")
+        self.index_var = tk.StringVar(value="Wszystkie")
         self.status_var = tk.StringVar(value="Wszystkie")
         self.search_var = tk.StringVar()
 
         self.group_combo: ttk.Combobox
+        self.sector_combo: ttk.Combobox
+        self.index_combo: ttk.Combobox
         self.opportunities_label: ttk.Label
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
@@ -170,13 +174,16 @@ class WatchlistTab(ttk.Frame):
         filters = ttk.Frame(self)
         filters.pack(fill="x", pady=(0, 8))
 
+        primary_filters = ttk.Frame(filters)
+        primary_filters.pack(fill="x", pady=(0, 6))
+
         ttk.Label(
-            filters,
+            primary_filters,
             text="Rynek:",
         ).pack(side="left")
 
         market_combo = ttk.Combobox(
-            filters,
+            primary_filters,
             textvariable=self.market_var,
             values=(
                 "Wszystkie",
@@ -192,12 +199,12 @@ class WatchlistTab(ttk.Frame):
         )
 
         ttk.Label(
-            filters,
+            primary_filters,
             text="Grupa:",
         ).pack(side="left")
 
         self.group_combo = ttk.Combobox(
-            filters,
+            primary_filters,
             textvariable=self.group_var,
             values=(
                 "Wszystkie",
@@ -213,12 +220,57 @@ class WatchlistTab(ttk.Frame):
         )
 
         ttk.Label(
-            filters,
+            primary_filters,
+            text="Sektor:",
+        ).pack(side="left")
+
+        self.sector_combo = ttk.Combobox(
+            primary_filters,
+            textvariable=self.sector_var,
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_sectors(),
+            ),
+            state="readonly",
+            width=16,
+        )
+        self.sector_combo.pack(side="left", padx=(6, 18))
+        self.sector_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.refresh(),
+        )
+
+        ttk.Label(
+            primary_filters,
+            text="Indeks:",
+        ).pack(side="left")
+
+        self.index_combo = ttk.Combobox(
+            primary_filters,
+            textvariable=self.index_var,
+            values=(
+                "Wszystkie",
+                *watchlist_service.get_indexes(),
+            ),
+            state="readonly",
+            width=14,
+        )
+        self.index_combo.pack(side="left", padx=(6, 0))
+        self.index_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.refresh(),
+        )
+
+        secondary_filters = ttk.Frame(filters)
+        secondary_filters.pack(fill="x")
+
+        ttk.Label(
+            secondary_filters,
             text="Status:",
         ).pack(side="left")
 
         status_combo = ttk.Combobox(
-            filters,
+            secondary_filters,
             textvariable=self.status_var,
             values=(
                 "Wszystkie",
@@ -235,14 +287,14 @@ class WatchlistTab(ttk.Frame):
         )
 
         ttk.Label(
-            filters,
+            secondary_filters,
             text="Szukaj:",
         ).pack(side="left")
 
         search_entry = ttk.Entry(
-            filters,
+            secondary_filters,
             textvariable=self.search_var,
-            width=28,
+            width=34,
         )
         search_entry.pack(side="left", padx=(6, 0))
         search_entry.bind(
@@ -426,6 +478,8 @@ class WatchlistTab(ttk.Frame):
 
         market_filter = self.market_var.get().strip()
         group_filter = self.group_var.get().strip()
+        sector_filter = self.sector_var.get().strip()
+        index_filter = self.index_var.get().strip()
         status_filter = self.status_var.get().strip()
         search_filter = self.search_var.get().strip().lower()
 
@@ -433,11 +487,30 @@ class WatchlistTab(ttk.Frame):
             "Wszystkie",
             *watchlist_service.get_groups(),
         )
+        available_sectors = (
+            "Wszystkie",
+            *watchlist_service.get_sectors(),
+        )
+        available_indexes = (
+            "Wszystkie",
+            *watchlist_service.get_indexes(),
+        )
+
         self.group_combo.configure(values=available_groups)
+        self.sector_combo.configure(values=available_sectors)
+        self.index_combo.configure(values=available_indexes)
 
         if group_filter not in available_groups:
             group_filter = "Wszystkie"
             self.group_var.set(group_filter)
+
+        if sector_filter not in available_sectors:
+            sector_filter = "Wszystkie"
+            self.sector_var.set(sector_filter)
+
+        if index_filter not in available_indexes:
+            index_filter = "Wszystkie"
+            self.index_var.set(index_filter)
 
         for item in watchlist_service.get_items(
             enabled_only=False,
@@ -454,6 +527,18 @@ class WatchlistTab(ttk.Frame):
             ):
                 continue
 
+            if (
+                sector_filter != "Wszystkie"
+                and item.sector.casefold() != sector_filter.casefold()
+            ):
+                continue
+
+            if (
+                index_filter != "Wszystkie"
+                and item.index_name.upper() != index_filter.upper()
+            ):
+                continue
+
             if status_filter == "Aktywne" and not item.enabled:
                 continue
 
@@ -461,7 +546,8 @@ class WatchlistTab(ttk.Frame):
                 continue
 
             searchable_text = (
-                f"{item.ticker} {item.name} {item.group_name}"
+                f"{item.ticker} {item.name} {item.group_name} "
+                f"{item.sector} {item.index_name}"
             ).lower()
 
             if (
