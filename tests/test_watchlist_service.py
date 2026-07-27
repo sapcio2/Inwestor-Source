@@ -392,6 +392,16 @@ class WatchlistServiceTest(unittest.TestCase):
                 "get_currencies",
                 return_value=["PLN", "USD"],
             ),
+            patch.object(
+                service,
+                "get_sectors",
+                return_value=["Banki", "Handel"],
+            ),
+            patch.object(
+                service,
+                "get_indexes",
+                return_value=["MWIG40", "WIG20"],
+            ),
         ):
             result = service.get_available_filters()
 
@@ -401,9 +411,55 @@ class WatchlistServiceTest(unittest.TestCase):
                 "markets": ["GPW", "USA"],
                 "groups": ["Dywidendowe", "Wzrostowe"],
                 "currencies": ["PLN", "USD"],
+                "sectors": ["Banki", "Handel"],
+                "indexes": ["MWIG40", "WIG20"],
             },
         )
 
+
+    def test_get_sectors(self):
+        service = WatchlistService()
+
+        connection = MagicMock()
+        connection.execute.return_value.fetchall.return_value = [
+            {"sector": "Banki"},
+            {"sector": "Handel"},
+        ]
+
+        with patch(
+            "app.core.services.watchlist_service.connect",
+            return_value=connection,
+        ):
+            result = service.get_sectors()
+
+        self.assertEqual(
+            result,
+            ["Banki", "Handel"],
+        )
+        connection.execute.assert_called_once()
+        connection.close.assert_called_once()
+
+    def test_get_indexes(self):
+        service = WatchlistService()
+
+        connection = MagicMock()
+        connection.execute.return_value.fetchall.return_value = [
+            {"index_name": "MWIG40"},
+            {"index_name": "WIG20"},
+        ]
+
+        with patch(
+            "app.core.services.watchlist_service.connect",
+            return_value=connection,
+        ):
+            result = service.get_indexes()
+
+        self.assertEqual(
+            result,
+            ["MWIG40", "WIG20"],
+        )
+        connection.execute.assert_called_once()
+        connection.close.assert_called_once()
 
     def test_get_groups(self):
         service = WatchlistService()

@@ -377,6 +377,50 @@ class WatchlistService:
         finally:
             connection.close()
 
+    def get_sectors(self) -> list[str]:
+        """Zwraca posortowaną listę sektorów użytych w watchliście."""
+
+        connection = connect()
+
+        try:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT TRIM(sector) AS sector
+                FROM watchlist
+                WHERE TRIM(sector) <> ''
+                ORDER BY sector COLLATE NOCASE
+                """
+            ).fetchall()
+
+            return [
+                row["sector"]
+                for row in rows
+            ]
+        finally:
+            connection.close()
+
+    def get_indexes(self) -> list[str]:
+        """Zwraca posortowaną listę indeksów użytych w watchliście."""
+
+        connection = connect()
+
+        try:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT UPPER(TRIM(index_name)) AS index_name
+                FROM watchlist
+                WHERE TRIM(index_name) <> ''
+                ORDER BY index_name
+                """
+            ).fetchall()
+
+            return [
+                row["index_name"]
+                for row in rows
+            ]
+        finally:
+            connection.close()
+
     def available_groups(self) -> list[str]:
         """Zwraca nazwy gotowych grup możliwych do importu."""
 
@@ -412,6 +456,8 @@ class WatchlistService:
             "markets": self.get_markets(),
             "groups": self.get_groups(),
             "currencies": self.get_currencies(),
+            "sectors": self.get_sectors(),
+            "indexes": self.get_indexes(),
         }
 
     def count_actionable_signals(self) -> int:
