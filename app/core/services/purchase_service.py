@@ -90,12 +90,17 @@ class PurchaseService:
         if summary is None:
             summary = portfolio_service.get_summary()
 
+        # Aktywne zlecenia mogą czasowo obniżyć dostępne środki
+        # poniżej zera. Taka sytuacja oznacza brak środków na kolejne
+        # zakupy, ale nie powinna zatrzymywać uruchamiania aplikacji.
+        planner_cash = max(0.0, float(summary.available_cash))
+
         connection = connect()
 
         try:
             purchase_plan = build_cash_plan(
                 connection=connection,
-                available_cash=summary.available_cash,
+                available_cash=planner_cash,
                 reserve_pct=25.0,
                 max_position_pct=12.0,
             )
