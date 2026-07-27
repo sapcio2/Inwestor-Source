@@ -584,6 +584,123 @@ class WatchlistServiceTest(unittest.TestCase):
             connection.close()
 
 
+    def test_migration_404_adds_watchlist_sector_and_index(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+
+        connection.executescript(
+            """
+            CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT INTO schema_migrations(
+                version,
+                applied_at,
+                description
+            )
+            VALUES(
+                403,
+                '2026-01-01T00:00:00',
+                'Stan przed migracją 404'
+            );
+
+            CREATE TABLE watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL DEFAULT '',
+                market TEXT NOT NULL DEFAULT '',
+                currency TEXT NOT NULL DEFAULT '',
+                buy1 REAL,
+                buy2 REAL,
+                buy3 REAL,
+                stop_loss REAL,
+                take_profit REAL,
+                target_weight REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                group_name TEXT NOT NULL DEFAULT '',
+                fair_value REAL,
+                fair_value_source TEXT NOT NULL DEFAULT ''
+            );
+
+            INSERT INTO watchlist(
+                ticker,
+                name,
+                market,
+                currency
+            )
+            VALUES(
+                'DNP',
+                'Dino',
+                'GPW',
+                'PLN'
+            );
+
+            CREATE TABLE automation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE analytics_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE valuation_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE capital_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
+
+        try:
+            result = migrate(connection)
+
+            columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(watchlist)"
+                ).fetchall()
+            }
+
+            row = connection.execute(
+                """
+                SELECT sector, index_name
+                FROM watchlist
+                WHERE ticker = 'DNP'
+                """
+            ).fetchone()
+
+            version = connection.execute(
+                """
+                SELECT MAX(version) AS version
+                FROM schema_migrations
+                """
+            ).fetchone()["version"]
+
+            self.assertEqual(result, TARGET_SCHEMA_VERSION)
+            self.assertEqual(version, TARGET_SCHEMA_VERSION)
+            self.assertEqual(TARGET_SCHEMA_VERSION, 404)
+
+            self.assertIn("sector", columns)
+            self.assertIn("index_name", columns)
+
+            self.assertIsNotNone(row)
+            self.assertEqual(row["sector"], "")
+            self.assertEqual(row["index_name"], "")
+
+        finally:
+            connection.close()
+
+
     def test_migration_403_removes_quotes_instrument_foreign_key(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
@@ -624,6 +741,25 @@ class WatchlistServiceTest(unittest.TestCase):
                 source TEXT NOT NULL,
                 provider_ticker TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY(ticker) REFERENCES instruments(ticker)
+            );
+
+            CREATE TABLE watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL DEFAULT '',
+                market TEXT NOT NULL DEFAULT '',
+                currency TEXT NOT NULL DEFAULT '',
+                buy1 REAL,
+                buy2 REAL,
+                buy3 REAL,
+                stop_loss REAL,
+                take_profit REAL,
+                target_weight REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                group_name TEXT NOT NULL DEFAULT '',
+                fair_value REAL,
+                fair_value_source TEXT NOT NULL DEFAULT ''
             );
 
             INSERT INTO instruments(

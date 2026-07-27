@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 403
+TARGET_SCHEMA_VERSION = 404
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -462,6 +462,16 @@ def migrate(connection: sqlite3.Connection) -> int:
             FROM quotes_legacy_403;
 
             DROP TABLE quotes_legacy_403;
+            """
+        ),
+        404: (
+            "Inwestor 4.0: sektor i indeks pozycji Watchlisty",
+            """
+            ALTER TABLE watchlist
+            ADD COLUMN sector TEXT NOT NULL DEFAULT '';
+
+            ALTER TABLE watchlist
+            ADD COLUMN index_name TEXT NOT NULL DEFAULT '';
             """
         )
     }
