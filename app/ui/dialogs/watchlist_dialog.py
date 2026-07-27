@@ -50,6 +50,12 @@ class WatchlistDialog(tk.Toplevel):
         self.group_var = tk.StringVar(
             value=item.group_name if item else ""
         )
+        self.sector_var = tk.StringVar(
+            value=item.sector if item else ""
+        )
+        self.index_name_var = tk.StringVar(
+            value=item.index_name if item else ""
+        )
 
         self.buy1_var = tk.StringVar(
             value=self._format_value(
@@ -183,6 +189,22 @@ class WatchlistDialog(tk.Toplevel):
             variable=self.group_var,
             values=self._groups,
             state="normal",
+        )
+
+        self._add_entry(
+            basic_frame,
+            row=5,
+            label="Sektor:",
+            variable=self.sector_var,
+            width=32,
+        )
+
+        self._add_entry(
+            basic_frame,
+            row=6,
+            label="Indeks:",
+            variable=self.index_name_var,
+            width=32,
         )
 
         levels_frame = ttk.LabelFrame(
@@ -442,6 +464,8 @@ class WatchlistDialog(tk.Toplevel):
         market = self.market_var.get().strip().upper() or "GPW"
         currency = self.currency_var.get().strip().upper() or "PLN"
         group_name = self.group_var.get().strip()
+        sector = self.sector_var.get().strip()
+        index_name = self.index_name_var.get().strip()
 
         try:
             buy1 = self._parse_optional_number(
@@ -487,6 +511,8 @@ class WatchlistDialog(tk.Toplevel):
             "market": market,
             "currency": currency,
             "group_name": group_name,
+            "sector": sector,
+            "index_name": index_name,
             "buy1": buy1,
             "buy2": buy2,
             "buy3": buy3,
