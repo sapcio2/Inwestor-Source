@@ -19,6 +19,8 @@ class WatchlistServiceTest(unittest.TestCase):
             "market": "GPW",
             "currency": "PLN",
             "group_name": "WIG20",
+            "sector": "Handel",
+            "index_name": "WIG20",
             "current_price": 101.25,
             "quote_time": "2026-07-26T12:00:00",
             "buy1": 95.0,
@@ -69,6 +71,9 @@ class WatchlistServiceTest(unittest.TestCase):
             "2026-07-26T10:30:00",
         )
 
+        self.assertEqual(item.sector, "Handel")
+        self.assertEqual(item.index_name, "WIG20")
+
     def test_get_items_respects_enabled_only(self):
         service = WatchlistService()
 
@@ -81,6 +86,8 @@ class WatchlistServiceTest(unittest.TestCase):
             "market": "GPW",
             "currency": "PLN",
             "group_name": "",
+            "sector": "",
+            "index_name": "",
             "current_price": 100.0,
             "quote_time": "",
             "buy1": None,

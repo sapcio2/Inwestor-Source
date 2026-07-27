@@ -32,6 +32,8 @@ class WatchlistItem:
     market: str
     currency: str
     group_name: str
+    sector: str
+    index_name: str
 
     current_price: float
     quote_time: str
@@ -166,6 +168,8 @@ class WatchlistService:
         market: str,
         currency: str,
         group_name: str = "",
+        sector: str = "",
+        index_name: str = "",
         buy1: float | None = None,
         buy2: float | None = None,
         buy3: float | None = None,
@@ -188,6 +192,8 @@ class WatchlistService:
         normalized_market = str(market).strip().upper()
         normalized_currency = str(currency).strip().upper()
         normalized_group_name = str(group_name).strip()
+        normalized_sector = str(sector).strip()
+        normalized_index_name = str(index_name).strip()
         normalized_notes = str(notes).strip()
 
         connection = connect()
@@ -201,6 +207,8 @@ class WatchlistService:
                     market,
                     currency,
                     group_name,
+                    sector,
+                    index_name,
                     buy1,
                     buy2,
                     buy3,
@@ -212,12 +220,14 @@ class WatchlistService:
                     notes,
                     enabled
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(ticker) DO UPDATE SET
                     name = excluded.name,
                     market = excluded.market,
                     currency = excluded.currency,
                     group_name = excluded.group_name,
+                    sector = excluded.sector,
+                    index_name = excluded.index_name,
                     buy1 = excluded.buy1,
                     buy2 = excluded.buy2,
                     buy3 = excluded.buy3,
@@ -235,6 +245,8 @@ class WatchlistService:
                     normalized_market,
                     normalized_currency,
                     normalized_group_name,
+                    normalized_sector,
+                    normalized_index_name,
                     buy1,
                     buy2,
                     buy3,
@@ -502,6 +514,8 @@ class WatchlistService:
             market=str(row["market"]),
             currency=str(row["currency"]),
             group_name=str(row["group_name"]),
+            sector=str(row["sector"] or ""),
+            index_name=str(row["index_name"] or ""),
             current_price=current_price,
             quote_time=str(row["quote_time"]),
             buy1=self._optional_float(row["buy1"]),
