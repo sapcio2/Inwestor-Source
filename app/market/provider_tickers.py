@@ -28,7 +28,8 @@ def resolve_provider_ticker(
         return ticker if ticker.endswith(".WA") else ticker + ".WA"
 
     if market in {"USA", "US", "NASDAQ", "NYSE"}:
-        return ticker.removesuffix(".US")
+        provider_ticker = ticker.removesuffix(".US")
+        return provider_ticker.replace(".", "-")
 
     if market in {"GERMANY", "DE", "XETRA"}:
         return ticker if ticker.endswith(".DE") else ticker + ".DE"

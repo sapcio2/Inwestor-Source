@@ -12,6 +12,8 @@ class ProviderTickerTests(unittest.TestCase):
     def test_suffix_mapping(self):
         self.assertEqual(resolve_provider_ticker("DNP", "DNP.PL", "GPW"), "DNP.WA")
         self.assertEqual(resolve_provider_ticker("MSFT", "MSFT.US", "USA"), "MSFT")
+        self.assertEqual(resolve_provider_ticker("BRK.B", "", "USA"), "BRK-B")
+        self.assertEqual(resolve_provider_ticker("BF.B", "", "USA"), "BF-B")
         self.assertEqual(resolve_provider_ticker("CEBS", "CEBS.DE", "GERMANY"), "CEBS.DE")
         self.assertEqual(resolve_provider_ticker("ABC", "", "GPW"), "ABC.WA")
         self.assertEqual(
