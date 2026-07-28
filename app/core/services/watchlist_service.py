@@ -505,6 +505,23 @@ class WatchlistService:
         try:
             importer = WatchlistGroupImporter(connection)
             result = importer.import_group(group_name)
+
+            index_name = self._index_name_for_group(group_name)
+
+            if index_name:
+                connection.execute(
+                    """
+                    UPDATE watchlist
+                    SET index_name = ?
+                    WHERE group_name = ?
+                      AND TRIM(COALESCE(index_name, '')) = ''
+                    """,
+                    (
+                        index_name,
+                        str(group_name).strip(),
+                    ),
+                )
+
             connection.commit()
             return result
         except Exception:
@@ -512,6 +529,22 @@ class WatchlistService:
             raise
         finally:
             connection.close()
+
+    @staticmethod
+    def _index_name_for_group(group_name: str) -> str:
+        """Zwraca nazwę indeksu dla grup reprezentujących indeks."""
+
+        normalized = str(group_name or "").strip().upper()
+
+        index_names = {
+            "WIG20": "WIG20",
+            "MWIG40": "MWIG40",
+            "SWIG80": "SWIG80",
+            "S&P500": "S&P500",
+            "NASDAQ100": "NASDAQ100",
+        }
+
+        return index_names.get(normalized, "")
 
     def get_available_filters(self) -> dict[str, list[str]]:
         """Zwraca komplet dostępnych filtrów Watchlisty."""

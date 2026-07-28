@@ -47,6 +47,9 @@ class WatchlistTab(ttk.Frame):
         "margin",
         "upside",
         "rating",
+        "dividend",
+        "ex_date",
+        "payment_date",
         "sig",
         "status",
     )
@@ -68,6 +71,9 @@ class WatchlistTab(ttk.Frame):
         "Margin %",
         "Upside %",
         "Rating",
+        "Dywidenda %",
+        "Ex-Day",
+        "Wypłata",
         "Sygnał",
         "Status",
     )
@@ -360,6 +366,9 @@ class WatchlistTab(ttk.Frame):
         self.tree.column("margin", width=90)
         self.tree.column("upside", width=90)
         self.tree.column("rating", width=110)
+        self.tree.column("dividend", width=105)
+        self.tree.column("ex_date", width=105)
+        self.tree.column("payment_date", width=105)
         self.tree.column("sig", width=130)
         self.tree.column("status", width=95)
 
@@ -427,6 +436,30 @@ class WatchlistTab(ttk.Frame):
 
         return str(values[0]).strip().upper()
 
+
+    @staticmethod
+    def _format_dividend_yield(
+        value: float | None,
+    ) -> str:
+        """Formatuje stopę dywidendy do prezentacji w tabeli."""
+
+        if value is None:
+            return "—"
+
+        return f"{value:.2f}%"
+
+    @staticmethod
+    def _format_dividend_date(
+        value: str | None,
+    ) -> str:
+        """Formatuje datę dywidendy lub zwraca znak braku danych."""
+
+        normalized = str(value or "").strip()
+
+        if not normalized:
+            return "—"
+
+        return normalized[:10]
 
     def refresh(self) -> None:
         """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
@@ -613,6 +646,15 @@ class WatchlistTab(ttk.Frame):
                         item.valuation_rating
                         if item.valuation_rating
                         else "—"
+                    ),
+                    self._format_dividend_yield(
+                        item.dividend_yield
+                    ),
+                    self._format_dividend_date(
+                        item.next_dividend_ex_date
+                    ),
+                    self._format_dividend_date(
+                        item.next_dividend_payment_date
                     ),
                     item.signal,
                     status,
@@ -812,6 +854,7 @@ class WatchlistTab(ttk.Frame):
             "weight",
             "margin",
             "upside",
+            "dividend",
         }
 
         reverse = self._watch_sort_reverse.get(
