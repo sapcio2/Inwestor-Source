@@ -3,6 +3,7 @@
 from app.data.watchlist_groups.models import GroupDefinition
 from app.data.watchlist_groups.mwig40 import MWIG40
 from app.data.watchlist_groups.swig80 import SWIG80
+from app.data.watchlist_groups.technology import TECHNOLOGY
 from app.data.watchlist_groups.wig20 import WIG20
 
 
@@ -10,6 +11,7 @@ _GROUPS = {
     WIG20.name.upper(): WIG20,
     MWIG40.name.upper(): MWIG40,
     SWIG80.name.upper(): SWIG80,
+    TECHNOLOGY.name.upper(): TECHNOLOGY,
 }
 
 
