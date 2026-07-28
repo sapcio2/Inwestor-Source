@@ -6,11 +6,10 @@ from app.ui.main_window import MainWindow
 
 
 class MainWindowWatchlistGroupImportTest(unittest.TestCase):
-    def test_import_group_cancel_does_not_start_import(self):
+    def test_import_group_cancel_does_not_start_preview(self):
         window = MagicMock()
-
-        dialog = MagicMock()
-        dialog.show.return_value = None
+        group_dialog = MagicMock()
+        group_dialog.show.return_value = None
 
         with (
             patch(
@@ -20,8 +19,12 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
             ),
             patch(
                 "app.ui.main_window.ImportGroupDialog",
-                return_value=dialog,
-            ) as dialog_class,
+                return_value=group_dialog,
+            ) as group_dialog_class,
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.preview_group_sync",
+            ) as preview_group_sync,
             patch(
                 "app.ui.main_window."
                 "watchlist_service.import_group",
@@ -29,11 +32,12 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
         ):
             MainWindow.import_watchlist_group(window)
 
-        dialog_class.assert_called_once_with(
+        group_dialog_class.assert_called_once_with(
             window,
             groups=["WIG20"],
         )
-        dialog.show.assert_called_once_with()
+        group_dialog.show.assert_called_once_with()
+        preview_group_sync.assert_not_called()
         import_group.assert_not_called()
         window.refresh_watchlist.assert_not_called()
 
@@ -48,14 +52,19 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
             ),
             patch(
                 "app.ui.main_window.ImportGroupDialog",
-            ) as dialog_class,
+            ) as group_dialog_class,
+            patch(
+                "app.ui.main_window."
+                "WatchlistSyncPreviewDialog",
+            ) as preview_dialog_class,
             patch(
                 "app.ui.main_window.messagebox.showwarning",
             ) as showwarning,
         ):
             MainWindow.import_watchlist_group(window)
 
-        dialog_class.assert_not_called()
+        group_dialog_class.assert_not_called()
+        preview_dialog_class.assert_not_called()
         showwarning.assert_called_once_with(
             "Import grupy",
             "Brak dostępnych grup do importu.",
@@ -63,11 +72,59 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
         )
         window.refresh_watchlist.assert_not_called()
 
+    def test_preview_cancel_does_not_import_group(self):
+        window = MagicMock()
+        group_dialog = MagicMock()
+        group_dialog.show.return_value = "WIG20"
+
+        preview = SimpleNamespace(group_name="WIG20")
+        preview_dialog = MagicMock()
+        preview_dialog.show.return_value = False
+
+        with (
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.available_groups",
+                return_value=["WIG20"],
+            ),
+            patch(
+                "app.ui.main_window.ImportGroupDialog",
+                return_value=group_dialog,
+            ),
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.preview_group_sync",
+                return_value=preview,
+            ) as preview_group_sync,
+            patch(
+                "app.ui.main_window."
+                "WatchlistSyncPreviewDialog",
+                return_value=preview_dialog,
+            ) as preview_dialog_class,
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.import_group",
+            ) as import_group,
+        ):
+            MainWindow.import_watchlist_group(window)
+
+        preview_group_sync.assert_called_once_with("WIG20")
+        preview_dialog_class.assert_called_once_with(
+            window,
+            preview=preview,
+        )
+        preview_dialog.show.assert_called_once_with()
+        import_group.assert_not_called()
+        window.refresh_watchlist.assert_not_called()
+
     def test_import_group_refreshes_watchlist_and_shows_summary(self):
         window = MagicMock()
+        group_dialog = MagicMock()
+        group_dialog.show.return_value = "WIG20"
 
-        dialog = MagicMock()
-        dialog.show.return_value = "WIG20"
+        preview = SimpleNamespace(group_name="WIG20")
+        preview_dialog = MagicMock()
+        preview_dialog.show.return_value = True
 
         result = SimpleNamespace(
             group_name="WIG20",
@@ -84,8 +141,18 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
             ),
             patch(
                 "app.ui.main_window.ImportGroupDialog",
-                return_value=dialog,
+                return_value=group_dialog,
             ),
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.preview_group_sync",
+                return_value=preview,
+            ) as preview_group_sync,
+            patch(
+                "app.ui.main_window."
+                "WatchlistSyncPreviewDialog",
+                return_value=preview_dialog,
+            ) as preview_dialog_class,
             patch(
                 "app.ui.main_window."
                 "watchlist_service.import_group",
@@ -97,6 +164,12 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
         ):
             MainWindow.import_watchlist_group(window)
 
+        preview_group_sync.assert_called_once_with("WIG20")
+        preview_dialog_class.assert_called_once_with(
+            window,
+            preview=preview,
+        )
+        preview_dialog.show.assert_called_once_with()
         import_group.assert_called_once_with("WIG20")
         window.refresh_watchlist.assert_called_once_with()
         showinfo.assert_called_once_with(
@@ -110,11 +183,10 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
             parent=window,
         )
 
-    def test_import_group_error_does_not_refresh_watchlist(self):
+    def test_preview_error_does_not_open_preview_dialog(self):
         window = MagicMock()
-
-        dialog = MagicMock()
-        dialog.show.return_value = "WIG20"
+        group_dialog = MagicMock()
+        group_dialog.show.return_value = "WIG20"
 
         with (
             patch(
@@ -124,7 +196,64 @@ class MainWindowWatchlistGroupImportTest(unittest.TestCase):
             ),
             patch(
                 "app.ui.main_window.ImportGroupDialog",
-                return_value=dialog,
+                return_value=group_dialog,
+            ),
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.preview_group_sync",
+                side_effect=RuntimeError("Błąd podglądu"),
+            ),
+            patch(
+                "app.ui.main_window."
+                "WatchlistSyncPreviewDialog",
+            ) as preview_dialog_class,
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.import_group",
+            ) as import_group,
+            patch(
+                "app.ui.main_window.messagebox.showerror",
+            ) as showerror,
+        ):
+            MainWindow.import_watchlist_group(window)
+
+        showerror.assert_called_once_with(
+            "Podgląd importu grupy",
+            "Błąd podglądu",
+            parent=window,
+        )
+        preview_dialog_class.assert_not_called()
+        import_group.assert_not_called()
+        window.refresh_watchlist.assert_not_called()
+
+    def test_import_group_error_does_not_refresh_watchlist(self):
+        window = MagicMock()
+        group_dialog = MagicMock()
+        group_dialog.show.return_value = "WIG20"
+
+        preview = SimpleNamespace(group_name="WIG20")
+        preview_dialog = MagicMock()
+        preview_dialog.show.return_value = True
+
+        with (
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.available_groups",
+                return_value=["WIG20"],
+            ),
+            patch(
+                "app.ui.main_window.ImportGroupDialog",
+                return_value=group_dialog,
+            ),
+            patch(
+                "app.ui.main_window."
+                "watchlist_service.preview_group_sync",
+                return_value=preview,
+            ),
+            patch(
+                "app.ui.main_window."
+                "WatchlistSyncPreviewDialog",
+                return_value=preview_dialog,
             ),
             patch(
                 "app.ui.main_window."

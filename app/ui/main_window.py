@@ -52,6 +52,9 @@ from app.core.services.refresh_events import RefreshEvent
 from app.core.services.watchlist_service import watchlist_service
 from app.ui.dialogs.watchlist_dialog import WatchlistDialog
 from app.ui.dialogs.import_group_dialog import ImportGroupDialog
+from app.ui.dialogs.watchlist_sync_preview_dialog import (
+    WatchlistSyncPreviewDialog,
+)
 from app.ui.watchlist_tab import WatchlistTab
 
 class MainWindow(tk.Tk):
@@ -995,6 +998,26 @@ class MainWindow(tk.Tk):
         group_name = dialog.show()
 
         if group_name is None:
+            return
+
+        try:
+            preview = watchlist_service.preview_group_sync(
+                group_name
+            )
+        except (ValueError, RuntimeError) as exc:
+            messagebox.showerror(
+                "Podgląd importu grupy",
+                str(exc),
+                parent=self,
+            )
+            return
+
+        preview_dialog = WatchlistSyncPreviewDialog(
+            self,
+            preview=preview,
+        )
+
+        if not preview_dialog.show():
             return
 
         try:
