@@ -1008,5 +1008,47 @@ class WatchlistServiceTest(unittest.TestCase):
             connection.close()
 
 
+    def test_row_to_item_defaults_missing_dividend_data(self):
+        service = WatchlistService()
+
+        row = {
+            "id": 1,
+            "ticker": "ABC",
+            "name": "ABC SA",
+            "market": "GPW",
+            "currency": "PLN",
+            "group_name": "",
+            "sector": "",
+            "index_name": "",
+            "current_price": 100.0,
+            "quote_time": "",
+            "buy1": None,
+            "buy2": None,
+            "buy3": None,
+            "fair_value": None,
+            "fair_value_source": "",
+            "margin_of_safety_pct": None,
+            "upside_pct": None,
+            "valuation_confidence": None,
+            "valuation_rating": "",
+            "valuation_created_at": "",
+            "stop_loss": None,
+            "take_profit": None,
+            "target_weight": None,
+            "notes": "",
+            "enabled": 1,
+        }
+
+        with patch(
+            "app.core.services.watchlist_service.signal",
+            return_value="CZEKAJ",
+        ):
+            item = service._row_to_item(row)
+
+        self.assertIsNone(item.dividend_yield)
+        self.assertEqual(item.next_dividend_ex_date, "")
+        self.assertEqual(item.next_dividend_payment_date, "")
+
+
 if __name__ == "__main__":
     unittest.main()

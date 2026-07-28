@@ -55,6 +55,10 @@ class WatchlistItem:
     valuation_rating: str
     valuation_created_at: str
 
+    dividend_yield: float | None
+    next_dividend_ex_date: str
+    next_dividend_payment_date: str
+
     stop_loss: float | None
     take_profit: float | None
     target_weight: float | None
@@ -96,10 +100,29 @@ class WatchlistService:
                     v.upside_pct,
                     v.confidence AS valuation_confidence,
                     COALESCE(v.rating, '') AS valuation_rating,
-                    COALESCE(v.created_at, '') AS valuation_created_at
+                    COALESCE(v.created_at, '') AS valuation_created_at,
+                    f.dividend_yield,
+                    COALESCE(d.ex_date, '') AS next_dividend_ex_date,
+                    COALESCE(
+                        d.payment_date,
+                        ''
+                    ) AS next_dividend_payment_date
                 FROM watchlist w
                 LEFT JOIN quotes q
                     ON q.ticker = w.ticker
+                LEFT JOIN fundamentals f
+                    ON f.ticker = w.ticker
+                LEFT JOIN dividend_history_external d
+                    ON d.id = (
+                        SELECT dd.id
+                        FROM dividend_history_external dd
+                        WHERE dd.ticker = w.ticker
+                          AND date(dd.ex_date) >= date('now')
+                        ORDER BY
+                            date(dd.ex_date) ASC,
+                            dd.id DESC
+                        LIMIT 1
+                    )
                 LEFT JOIN valuation_snapshots v
                     ON v.id = (
                         SELECT vv.id
@@ -140,10 +163,29 @@ class WatchlistService:
                     v.upside_pct,
                     v.confidence AS valuation_confidence,
                     COALESCE(v.rating, '') AS valuation_rating,
-                    COALESCE(v.created_at, '') AS valuation_created_at
+                    COALESCE(v.created_at, '') AS valuation_created_at,
+                    f.dividend_yield,
+                    COALESCE(d.ex_date, '') AS next_dividend_ex_date,
+                    COALESCE(
+                        d.payment_date,
+                        ''
+                    ) AS next_dividend_payment_date
                 FROM watchlist w
                 LEFT JOIN quotes q
                     ON q.ticker = w.ticker
+                LEFT JOIN fundamentals f
+                    ON f.ticker = w.ticker
+                LEFT JOIN dividend_history_external d
+                    ON d.id = (
+                        SELECT dd.id
+                        FROM dividend_history_external dd
+                        WHERE dd.ticker = w.ticker
+                          AND date(dd.ex_date) >= date('now')
+                        ORDER BY
+                            date(dd.ex_date) ASC,
+                            dd.id DESC
+                        LIMIT 1
+                    )
                 LEFT JOIN valuation_snapshots v
                     ON v.id = (
                         SELECT vv.id
@@ -610,6 +652,28 @@ class WatchlistService:
             valuation_created_at=str(
                 row["valuation_created_at"] or ""
             ),
+            dividend_yield=self._optional_float(
+                self._row_value(
+                    row,
+                    "dividend_yield",
+                )
+            ),
+            next_dividend_ex_date=str(
+                self._row_value(
+                    row,
+                    "next_dividend_ex_date",
+                    "",
+                )
+                or ""
+            ),
+            next_dividend_payment_date=str(
+                self._row_value(
+                    row,
+                    "next_dividend_payment_date",
+                    "",
+                )
+                or ""
+            ),
             stop_loss=self._optional_float(
                 row["stop_loss"]
             ),
@@ -623,6 +687,19 @@ class WatchlistService:
             enabled=bool(row["enabled"]),
             signal=signal(current_price, row),
         )
+
+    @staticmethod
+    def _row_value(
+        row,
+        key: str,
+        default=None,
+    ):
+        """Bezpiecznie odczytuje opcjonalną kolumnę wiersza."""
+
+        try:
+            return row[key]
+        except (KeyError, IndexError):
+            return default
 
     @staticmethod
     def _normalize_ticker(
