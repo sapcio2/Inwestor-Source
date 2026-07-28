@@ -1,7 +1,7 @@
 import sqlite3
 import unittest
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from app.core.services.watchlist_service import WatchlistService
 from app.database.migrations import migrate, TARGET_SCHEMA_VERSION
@@ -312,6 +312,64 @@ class WatchlistServiceTest(unittest.TestCase):
 
         self.assertEqual(result, ["WIG20", "mWIG40"])
         get_group_names.assert_called_once_with()
+
+    def test_preview_group_sync_uses_sync_service(self):
+        service = WatchlistService()
+        connection = Mock()
+        sync_service = Mock()
+        expected_preview = Mock()
+
+        sync_service.preview_group.return_value = expected_preview
+
+        with (
+            patch(
+                "app.core.services.watchlist_service.connect",
+                return_value=connection,
+            ),
+            patch(
+                "app.core.services.watchlist_service."
+                "WatchlistGroupSyncService",
+                return_value=sync_service,
+            ) as sync_service_class,
+        ):
+            result = service.preview_group_sync("WIG20")
+
+        self.assertIs(result, expected_preview)
+        sync_service_class.assert_called_once_with(connection)
+        sync_service.preview_group.assert_called_once_with("WIG20")
+        connection.close.assert_called_once_with()
+        connection.commit.assert_not_called()
+        connection.rollback.assert_not_called()
+
+    def test_preview_group_sync_closes_connection_on_error(self):
+        service = WatchlistService()
+        connection = Mock()
+        sync_service = Mock()
+
+        sync_service.preview_group.side_effect = RuntimeError(
+            "Błąd podglądu synchronizacji"
+        )
+
+        with (
+            patch(
+                "app.core.services.watchlist_service.connect",
+                return_value=connection,
+            ),
+            patch(
+                "app.core.services.watchlist_service."
+                "WatchlistGroupSyncService",
+                return_value=sync_service,
+            ),
+        ):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Błąd podglądu synchronizacji",
+            ):
+                service.preview_group_sync("WIG20")
+
+        connection.close.assert_called_once_with()
+        connection.commit.assert_not_called()
+        connection.rollback.assert_not_called()
 
     def test_import_group_uses_one_transaction(self):
         service = WatchlistService()

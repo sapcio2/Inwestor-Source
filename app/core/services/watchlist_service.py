@@ -18,6 +18,10 @@ from app.core.services.watchlist_group_importer import (
     ImportResult,
     WatchlistGroupImporter,
 )
+from app.core.services.watchlist_group_sync_service import (
+    SyncPreview,
+    WatchlistGroupSyncService,
+)
 from app.data.watchlist_groups import get_group_names
 
 
@@ -425,6 +429,24 @@ class WatchlistService:
         """Zwraca nazwy gotowych grup możliwych do importu."""
 
         return list(get_group_names())
+
+    def preview_group_sync(
+        self,
+        group_name: str,
+    ) -> SyncPreview:
+        """
+        Zwraca podgląd synchronizacji gotowej grupy.
+
+        Operacja jest tylko do odczytu i nie zapisuje zmian w bazie.
+        """
+
+        connection = connect()
+
+        try:
+            sync_service = WatchlistGroupSyncService(connection)
+            return sync_service.preview_group(group_name)
+        finally:
+            connection.close()
 
     def import_group(
         self,
