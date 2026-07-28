@@ -1,12 +1,15 @@
 """Okno wyboru grupy importowanej do Watchlisty.
 
-RC1.27.1b.1
+RC1.27.1b.2
 ------------
 
 Grupy są prezentowane w dwupoziomowym drzewku:
 - GPW,
 - USA,
 - Pozostałe.
+
+Każda konkretna grupa otrzymuje ikonę oraz dynamiczny licznik
+instrumentów pobrany z rejestru grup Watchlisty.
 
 Nagłówki kategorii służą wyłącznie do organizacji listy.
 Do importu można wybrać wyłącznie konkretną grupę.
@@ -17,6 +20,8 @@ from __future__ import annotations
 import tkinter as tk
 from collections.abc import Iterable
 from tkinter import messagebox, ttk
+
+from app.data.watchlist_groups import get_group
 
 
 class ImportGroupDialog(tk.Toplevel):
@@ -41,6 +46,19 @@ class ImportGroupDialog(tk.Toplevel):
         "Pozostałe",
     )
 
+    INDEX_GROUPS = (
+        "WIG20",
+        "mWIG40",
+        "sWIG80",
+        "S&P500",
+        "NASDAQ100",
+    )
+
+    GROUP_ICONS = {
+        "Technology": "💻",
+        "Dividend": "💰",
+    }
+
     def __init__(
         self,
         parent,
@@ -54,6 +72,7 @@ class ImportGroupDialog(tk.Toplevel):
         self._group_categories = self._categorize_groups(
             self._groups,
         )
+        self._first_group_item: str | None = None
 
         self.title("Importuj grupę do Watchlisty")
         self.resizable(False, False)
@@ -141,6 +160,64 @@ class ImportGroupDialog(tk.Toplevel):
             if buckets[category]
         )
 
+    @classmethod
+    def _group_icon(
+        cls,
+        group_name: str,
+    ) -> str:
+        """Zwraca ikonę odpowiadającą rodzajowi grupy."""
+
+        normalized = str(group_name).strip().casefold()
+
+        if normalized in {
+            name.casefold()
+            for name in cls.INDEX_GROUPS
+        }:
+            return "📈"
+
+        for name, icon in cls.GROUP_ICONS.items():
+            if normalized == name.casefold():
+                return icon
+
+        return "📁"
+
+    @staticmethod
+    def _group_company_count(
+        group_name: str,
+    ) -> int | None:
+        """Zwraca dynamiczną liczbę instrumentów w grupie."""
+
+        try:
+            definition = get_group(group_name)
+        except (TypeError, ValueError):
+            return None
+
+        companies = getattr(definition, "companies", None)
+
+        if companies is None:
+            return None
+
+        try:
+            return len(companies)
+        except TypeError:
+            return None
+
+    @classmethod
+    def _group_label(
+        cls,
+        group_name: str,
+        company_count: int | None,
+    ) -> str:
+        """Buduje czytelną etykietę grupy z ikoną i licznikiem."""
+
+        icon = cls._group_icon(group_name)
+        normalized_name = str(group_name).strip()
+
+        if company_count is None:
+            return f"{icon} {normalized_name}"
+
+        return f"{icon} {normalized_name} ({company_count})"
+
     def _build(self) -> None:
         container = ttk.Frame(
             self,
@@ -173,8 +250,8 @@ class ImportGroupDialog(tk.Toplevel):
         )
         self.tree.column(
             "#0",
-            width=310,
-            minwidth=260,
+            width=330,
+            minwidth=280,
             stretch=True,
         )
 
@@ -244,7 +321,9 @@ class ImportGroupDialog(tk.Toplevel):
             padx=(0, 8),
         )
 
-        if not self._groups:
+        if self._groups:
+            self.after_idle(self._select_first_group)
+        else:
             self.after_idle(
                 self._show_no_groups_warning,
             )
@@ -260,12 +339,35 @@ class ImportGroupDialog(tk.Toplevel):
             )
 
             for group_name in group_names:
-                self.tree.insert(
+                company_count = self._group_company_count(
+                    group_name,
+                )
+                item_id = self.tree.insert(
                     category_id,
                     "end",
-                    text=group_name,
+                    text=self._group_label(
+                        group_name,
+                        company_count,
+                    ),
                     values=(group_name,),
                 )
+
+                if self._first_group_item is None:
+                    self._first_group_item = item_id
+
+    def _select_first_group(self) -> None:
+        """Zaznacza pierwszą dostępną grupę i aktywuje import."""
+
+        item_id = self._first_group_item
+
+        if item_id is None or not self.tree.exists(item_id):
+            return
+
+        self.tree.selection_set(item_id)
+        self.tree.focus(item_id)
+        self.tree.see(item_id)
+        self._on_selection_changed()
+        self.tree.focus_set()
 
     @staticmethod
     def _category_label(category: str) -> str:
@@ -287,11 +389,15 @@ class ImportGroupDialog(tk.Toplevel):
         if self.tree.parent(item_id) == "":
             return None
 
-        group_name = self.tree.item(
+        values = self.tree.item(
             item_id,
-            "text",
+            "values",
         )
-        normalized = str(group_name).strip()
+
+        if not values:
+            return None
+
+        normalized = str(values[0]).strip()
 
         if normalized not in self._groups:
             return None
@@ -351,7 +457,7 @@ class ImportGroupDialog(tk.Toplevel):
         return self.result
 
     def _center_over_parent(self, parent) -> None:
-        width = max(self.winfo_reqwidth(), 370)
+        width = max(self.winfo_reqwidth(), 390)
         height = max(self.winfo_reqheight(), 330)
 
         try:
