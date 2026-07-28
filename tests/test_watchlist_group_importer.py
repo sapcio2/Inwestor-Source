@@ -86,6 +86,7 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
             (
                 "Dividend",
                 "mWIG40",
+                "NASDAQ100",
                 "S&P500",
                 "sWIG80",
                 "Technology",
@@ -113,6 +114,37 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
                 "USD",
             ),
         )
+        self.assertTrue(
+            all(
+                company.market == "USA"
+                and company.currency == "USD"
+                for company in definition.companies
+            )
+        )
+
+    def test_registry_contains_nasdaq100_group(self):
+        definition = get_group("nasdaq100")
+        tickers = tuple(
+            company.ticker
+            for company in definition.companies
+        )
+
+        self.assertEqual(definition.name, "NASDAQ100")
+        self.assertEqual(len(definition.companies), 103)
+        self.assertEqual(len(set(tickers)), 103)
+        self.assertIn("ALAB", tickers)
+        self.assertIn("CRWV", tickers)
+        self.assertIn("NBIS", tickers)
+        self.assertIn("RKLB", tickers)
+        self.assertIn("SNDK", tickers)
+        self.assertIn("SPCX", tickers)
+        self.assertIn("TER", tickers)
+        self.assertNotIn("CHTR", tickers)
+        self.assertNotIn("CTSH", tickers)
+        self.assertNotIn("INSM", tickers)
+        self.assertNotIn("TEAM", tickers)
+        self.assertNotIn("VRSK", tickers)
+        self.assertNotIn("ZS", tickers)
         self.assertTrue(
             all(
                 company.market == "USA"
