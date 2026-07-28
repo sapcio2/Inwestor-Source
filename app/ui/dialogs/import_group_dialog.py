@@ -1,18 +1,49 @@
-"""Okno wyboru gotowej grupy Watchlisty."""
+"""Okno wyboru grupy importowanej do Watchlisty.
+
+RC1.27.1b.1
+------------
+
+Grupy są prezentowane w dwupoziomowym drzewku:
+- GPW,
+- USA,
+- Pozostałe.
+
+Nagłówki kategorii służą wyłącznie do organizacji listy.
+Do importu można wybrać wyłącznie konkretną grupę.
+"""
 
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Iterable
 from tkinter import messagebox, ttk
-from typing import Iterable
 
 
 class ImportGroupDialog(tk.Toplevel):
-    """Modalne okno wyboru grupy do importu."""
+    """Modalne okno wyboru grupy Watchlisty."""
+
+    GPW_GROUPS = (
+        "WIG20",
+        "mWIG40",
+        "sWIG80",
+    )
+
+    USA_GROUPS = (
+        "Technology",
+        "Dividend",
+        "S&P500",
+        "NASDAQ100",
+    )
+
+    CATEGORY_ORDER = (
+        "GPW",
+        "USA",
+        "Pozostałe",
+    )
 
     def __init__(
         self,
-        parent: tk.Misc,
+        parent,
         *,
         groups: Iterable[str] = (),
     ) -> None:
@@ -20,161 +51,286 @@ class ImportGroupDialog(tk.Toplevel):
 
         self.result: str | None = None
         self._groups = self._normalized_values(groups)
+        self._group_categories = self._categorize_groups(
+            self._groups,
+        )
 
-        self.title("Import grupy Watchlisty")
+        self.title("Importuj grupę do Watchlisty")
         self.resizable(False, False)
         self.transient(parent)
 
-        initial_group = self._groups[0] if self._groups else ""
-        self.group_var = tk.StringVar(value=initial_group)
+        self.tree: ttk.Treeview
+        self.import_button: ttk.Button
 
-        self._build_ui()
-        self._configure_window(parent)
+        self._build()
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+
+        self.update_idletasks()
+        self._center_over_parent(parent)
 
     @staticmethod
     def _normalized_values(
         values: Iterable[str],
     ) -> tuple[str, ...]:
-        """Usuwa puste wartości i duplikaty, zachowując kolejność."""
+        """Czyści, usuwa duplikaty i zachowuje kolejność grup."""
 
-        result: list[str] = []
+        normalized: list[str] = []
+        seen: set[str] = set()
 
         for value in values:
-            normalized = str(value).strip()
+            text = str(value).strip()
 
-            if normalized and normalized not in result:
-                result.append(normalized)
+            if not text:
+                continue
 
-        return tuple(result)
+            key = text.casefold()
 
-    def _build_ui(self) -> None:
-        container = ttk.Frame(self, padding=16)
-        container.grid(row=0, column=0, sticky="nsew")
-        container.columnconfigure(0, weight=1)
+            if key in seen:
+                continue
+
+            seen.add(key)
+            normalized.append(text)
+
+        return tuple(normalized)
+
+    @classmethod
+    def _category_for_group(
+        cls,
+        group_name: str,
+    ) -> str:
+        """Zwraca kategorię prezentacyjną wskazanej grupy."""
+
+        normalized = str(group_name).strip().casefold()
+
+        if normalized in {
+            name.casefold()
+            for name in cls.GPW_GROUPS
+        }:
+            return "GPW"
+
+        if normalized in {
+            name.casefold()
+            for name in cls.USA_GROUPS
+        }:
+            return "USA"
+
+        return "Pozostałe"
+
+    @classmethod
+    def _categorize_groups(
+        cls,
+        groups: Iterable[str],
+    ) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """Buduje uporządkowaną, dwupoziomową strukturę grup."""
+
+        buckets = {
+            category: []
+            for category in cls.CATEGORY_ORDER
+        }
+
+        for group_name in cls._normalized_values(groups):
+            category = cls._category_for_group(group_name)
+            buckets[category].append(group_name)
+
+        return tuple(
+            (
+                category,
+                tuple(buckets[category]),
+            )
+            for category in cls.CATEGORY_ORDER
+            if buckets[category]
+        )
+
+    def _build(self) -> None:
+        container = ttk.Frame(
+            self,
+            padding=16,
+        )
+        container.pack(
+            fill="both",
+            expand=True,
+        )
 
         ttk.Label(
             container,
-            text="Wybierz gotową grupę spółek do dodania "
-                 "do Watchlisty.",
-            wraplength=340,
-            justify="left",
-        ).grid(
+            text="Wybierz grupę do importu:",
+        ).pack(
+            anchor="w",
+            pady=(0, 8),
+        )
+
+        tree_frame = ttk.Frame(container)
+        tree_frame.pack(
+            fill="both",
+            expand=True,
+        )
+
+        self.tree = ttk.Treeview(
+            tree_frame,
+            show="tree",
+            selectmode="browse",
+            height=11,
+        )
+        self.tree.column(
+            "#0",
+            width=310,
+            minwidth=260,
+            stretch=True,
+        )
+
+        scrollbar = ttk.Scrollbar(
+            tree_frame,
+            orient="vertical",
+            command=self.tree.yview,
+        )
+        self.tree.configure(
+            yscrollcommand=scrollbar.set,
+        )
+
+        self.tree.grid(
             row=0,
             column=0,
-            sticky="w",
+            sticky="nsew",
         )
-
-        selection_frame = ttk.LabelFrame(
-            container,
-            text="Dostępne grupy",
-            padding=10,
-        )
-        selection_frame.grid(
-            row=1,
-            column=0,
-            sticky="ew",
-            pady=(14, 0),
-        )
-        selection_frame.columnconfigure(1, weight=1)
-
-        ttk.Label(
-            selection_frame,
-            text="Grupa:",
-        ).grid(
-            row=0,
-            column=0,
-            sticky="w",
-            padx=(0, 12),
-        )
-
-        self.group_combo = ttk.Combobox(
-            selection_frame,
-            textvariable=self.group_var,
-            values=self._groups,
-            state="readonly",
-            width=28,
-        )
-        self.group_combo.grid(
+        scrollbar.grid(
             row=0,
             column=1,
-            sticky="ew",
+            sticky="ns",
         )
 
-        if not self._groups:
-            self.group_combo.configure(state="disabled")
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
 
-        button_frame = ttk.Frame(container)
-        button_frame.grid(
-            row=2,
-            column=0,
-            sticky="e",
-            pady=(16, 0),
+        self.tree.tag_configure(
+            "category",
+            font=("TkDefaultFont", 10, "bold"),
         )
 
-        self.import_button = ttk.Button(
-            button_frame,
-            text="Importuj",
-            command=self._accept,
-        )
-        self.import_button.pack(side="left")
+        self._populate_tree()
 
-        if not self._groups:
-            self.import_button.configure(state="disabled")
+        self.tree.bind(
+            "<<TreeviewSelect>>",
+            self._on_selection_changed,
+        )
+        self.tree.bind(
+            "<Double-1>",
+            self._on_double_click,
+        )
+        self.tree.bind(
+            "<Return>",
+            self._on_return,
+        )
+
+        buttons = ttk.Frame(container)
+        buttons.pack(
+            fill="x",
+            pady=(14, 0),
+        )
 
         ttk.Button(
-            button_frame,
+            buttons,
             text="Anuluj",
             command=self._cancel,
-        ).pack(side="left", padx=(8, 0))
+        ).pack(side="right")
 
-        self.bind("<Return>", lambda _event: self._accept())
-        self.bind("<Escape>", lambda _event: self._cancel())
-        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.import_button = ttk.Button(
+            buttons,
+            text="Importuj",
+            command=self._accept,
+            state="disabled",
+        )
+        self.import_button.pack(
+            side="right",
+            padx=(0, 8),
+        )
 
-    def _configure_window(self, parent: tk.Misc) -> None:
-        self.update_idletasks()
+        if not self._groups:
+            self.after_idle(
+                self._show_no_groups_warning,
+            )
 
-        parent_x = parent.winfo_rootx()
-        parent_y = parent.winfo_rooty()
-        parent_width = parent.winfo_width()
-        parent_height = parent.winfo_height()
+    def _populate_tree(self) -> None:
+        for category, group_names in self._group_categories:
+            category_id = self.tree.insert(
+                "",
+                "end",
+                text=self._category_label(category),
+                open=True,
+                tags=("category",),
+            )
 
-        width = self.winfo_reqwidth()
-        height = self.winfo_reqheight()
+            for group_name in group_names:
+                self.tree.insert(
+                    category_id,
+                    "end",
+                    text=group_name,
+                    values=(group_name,),
+                )
 
-        x = parent_x + max((parent_width - width) // 2, 0)
-        y = parent_y + max((parent_height - height) // 2, 0)
+    @staticmethod
+    def _category_label(category: str) -> str:
+        labels = {
+            "GPW": "🇵🇱 GPW",
+            "USA": "🇺🇸 USA",
+            "Pozostałe": "📁 Pozostałe",
+        }
+        return labels.get(category, category)
 
-        self.geometry(f"+{x}+{y}")
-        self.grab_set()
+    def _selected_group(self) -> str | None:
+        selection = self.tree.selection()
 
-        if self._groups:
-            self.group_combo.focus_set()
-        else:
-            self.after_idle(self._show_no_groups_warning)
+        if not selection:
+            return None
+
+        item_id = selection[0]
+
+        if self.tree.parent(item_id) == "":
+            return None
+
+        group_name = self.tree.item(
+            item_id,
+            "text",
+        )
+        normalized = str(group_name).strip()
+
+        if normalized not in self._groups:
+            return None
+
+        return normalized
+
+    def _on_selection_changed(self, _event=None) -> None:
+        state = (
+            "normal"
+            if self._selected_group() is not None
+            else "disabled"
+        )
+        self.import_button.configure(state=state)
+
+    def _on_double_click(self, _event=None) -> None:
+        if self._selected_group() is not None:
+            self._accept()
+
+    def _on_return(self, _event=None) -> str:
+        if self._selected_group() is not None:
+            self._accept()
+
+        return "break"
 
     def _show_no_groups_warning(self) -> None:
         messagebox.showwarning(
-            "Import grupy",
+            "Brak grup",
             "Brak dostępnych grup do importu.",
             parent=self,
         )
+        self._cancel()
 
     def _accept(self) -> None:
-        group_name = self.group_var.get().strip()
+        group_name = self._selected_group()
 
-        if not group_name:
+        if group_name is None:
             messagebox.showwarning(
-                "Import grupy",
-                "Wybierz grupę do importu.",
-                parent=self,
-            )
-            return
-
-        if group_name not in self._groups:
-            messagebox.showerror(
-                "Import grupy",
-                "Wybrana grupa nie jest dostępna.",
+                "Brak wyboru",
+                "Wybierz konkretną grupę z listy.",
                 parent=self,
             )
             return
@@ -187,7 +343,31 @@ class ImportGroupDialog(tk.Toplevel):
         self.destroy()
 
     def show(self) -> str | None:
-        """Czeka na zamknięcie dialogu i zwraca nazwę grupy."""
+        """Wyświetla okno modalnie i zwraca wybraną grupę."""
 
+        self.grab_set()
+        self.focus_set()
         self.wait_window()
         return self.result
+
+    def _center_over_parent(self, parent) -> None:
+        width = max(self.winfo_reqwidth(), 370)
+        height = max(self.winfo_reqheight(), 330)
+
+        try:
+            parent.update_idletasks()
+            x = (
+                parent.winfo_rootx()
+                + (parent.winfo_width() - width) // 2
+            )
+            y = (
+                parent.winfo_rooty()
+                + (parent.winfo_height() - height) // 2
+            )
+        except tk.TclError:
+            x = self.winfo_screenwidth() // 2 - width // 2
+            y = self.winfo_screenheight() // 2 - height // 2
+
+        self.geometry(
+            f"{width}x{height}+{max(x, 0)}+{max(y, 0)}"
+        )
