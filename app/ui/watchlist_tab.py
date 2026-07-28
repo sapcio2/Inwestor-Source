@@ -34,6 +34,8 @@ class WatchlistTab(ttk.Frame):
         "ticker",
         "name",
         "group",
+        "sector",
+        "index",
         "price",
         "delta",
         "b1",
@@ -53,6 +55,8 @@ class WatchlistTab(ttk.Frame):
         "Ticker",
         "Spółka",
         "Grupa",
+        "Sektor",
+        "Indeks",
         "Kurs",
         "Od Kup1",
         "Kup1",
@@ -351,6 +355,8 @@ class WatchlistTab(ttk.Frame):
         self.tree.column("ticker", width=80)
         self.tree.column("name", width=190, anchor="w")
         self.tree.column("group", width=120)
+        self.tree.column("sector", width=150, anchor="w")
+        self.tree.column("index", width=100)
         self.tree.column("margin", width=90)
         self.tree.column("upside", width=90)
         self.tree.column("rating", width=110)
@@ -580,6 +586,8 @@ class WatchlistTab(ttk.Frame):
                     item.ticker,
                     item.name,
                     item.group_name or "—",
+                    item.sector or "—",
+                    item.index_name or "—",
                     current_price,
                     self._watch_buy_delta(
                         item.current_price,
