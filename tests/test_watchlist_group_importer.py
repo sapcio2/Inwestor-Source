@@ -83,7 +83,13 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
     def test_registry_contains_main_gpw_groups(self):
         self.assertEqual(
             get_group_names(),
-            ("mWIG40", "sWIG80", "Technology", "WIG20"),
+            (
+                "Dividend",
+                "mWIG40",
+                "sWIG80",
+                "Technology",
+                "WIG20",
+            ),
         )
         self.assertEqual(get_group("wig20").name, "WIG20")
         self.assertEqual(len(get_group("WIG20").companies), 20)
@@ -91,6 +97,28 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
         self.assertEqual(len(get_group("MWIG40").companies), 40)
         self.assertEqual(get_group("swig80").name, "sWIG80")
         self.assertEqual(len(get_group("SWIG80").companies), 80)
+
+    def test_registry_contains_dividend_group(self):
+        definition = get_group("dividend")
+
+        self.assertEqual(definition.name, "Dividend")
+        self.assertEqual(len(definition.companies), 20)
+        self.assertEqual(
+            definition.companies[0],
+            GroupCompany(
+                "JNJ",
+                "Johnson & Johnson",
+                "USA",
+                "USD",
+            ),
+        )
+        self.assertTrue(
+            all(
+                company.market == "USA"
+                and company.currency == "USD"
+                for company in definition.companies
+            )
+        )
 
     def test_registry_contains_technology_group(self):
         definition = get_group("technology")
