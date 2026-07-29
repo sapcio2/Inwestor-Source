@@ -164,6 +164,95 @@ class WatchlistServiceTest(unittest.TestCase):
         connection.close.assert_called_once_with()
 
 
+    def test_get_intelligence_uses_active_items_by_default(self):
+        service = WatchlistService()
+        items = [
+            SimpleNamespace(ticker="AAA"),
+            SimpleNamespace(ticker="BBB"),
+        ]
+        expected_ranking = SimpleNamespace(
+            insights=[],
+            best_opportunity=None,
+        )
+
+        with (
+            patch.object(
+                service,
+                "get_items",
+                return_value=items,
+            ) as get_items,
+            patch(
+                "app.core.services.watchlist_service."
+                "watchlist_intelligence.rank_items",
+                return_value=expected_ranking,
+            ) as rank_items,
+        ):
+            result = service.get_intelligence()
+
+        self.assertIs(result, expected_ranking)
+        get_items.assert_called_once_with(
+            enabled_only=True,
+        )
+        rank_items.assert_called_once_with(items)
+
+    def test_get_intelligence_can_include_disabled_items(self):
+        service = WatchlistService()
+        items = [
+            SimpleNamespace(ticker="AAA"),
+        ]
+        expected_ranking = SimpleNamespace(
+            insights=[],
+            best_opportunity=None,
+        )
+
+        with (
+            patch.object(
+                service,
+                "get_items",
+                return_value=items,
+            ) as get_items,
+            patch(
+                "app.core.services.watchlist_service."
+                "watchlist_intelligence.rank_items",
+                return_value=expected_ranking,
+            ) as rank_items,
+        ):
+            result = service.get_intelligence(
+                enabled_only=False,
+            )
+
+        self.assertIs(result, expected_ranking)
+        get_items.assert_called_once_with(
+            enabled_only=False,
+        )
+        rank_items.assert_called_once_with(items)
+
+    def test_get_intelligence_handles_empty_watchlist(self):
+        service = WatchlistService()
+        expected_ranking = SimpleNamespace(
+            insights=[],
+            best_opportunity=None,
+            strongest_signal=None,
+            average_score=0,
+        )
+
+        with (
+            patch.object(
+                service,
+                "get_items",
+                return_value=[],
+            ),
+            patch(
+                "app.core.services.watchlist_service."
+                "watchlist_intelligence.rank_items",
+                return_value=expected_ranking,
+            ) as rank_items,
+        ):
+            result = service.get_intelligence()
+
+        self.assertIs(result, expected_ranking)
+        rank_items.assert_called_once_with([])
+
     def test_get_best_opportunities_orders_items(self):
         service = WatchlistService()
 

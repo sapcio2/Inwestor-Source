@@ -23,6 +23,10 @@ from app.core.services.watchlist_group_sync_service import (
     WatchlistGroupSyncService,
 )
 from app.data.watchlist_groups import get_group_names
+from app.intelligence.watchlist_intelligence import (
+    WatchlistRanking,
+    watchlist_intelligence,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,6 +321,25 @@ class WatchlistService:
             )
 
         return item
+
+    def get_intelligence(
+        self,
+        *,
+        enabled_only: bool = True,
+    ) -> WatchlistRanking:
+        """
+        Zwraca ranking Watchlist Intelligence.
+
+        Dane wejściowe pochodzą z tego samego źródła co pozostałe
+        funkcje WatchlistService. Domyślnie analizowane są wyłącznie
+        aktywne pozycje Watchlisty.
+        """
+
+        items = self.get_items(
+            enabled_only=enabled_only,
+        )
+
+        return watchlist_intelligence.rank_items(items)
 
     def get_best_opportunities(
         self,
