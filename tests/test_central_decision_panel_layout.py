@@ -25,14 +25,14 @@ class CentralDecisionPanelLayoutTests(unittest.TestCase):
         if hasattr(self, "root"):
             self.root.destroy()
 
-    def test_panel_uses_ai_command_center_title(self):
+    def test_panel_uses_current_decision_center_title(self):
         self.assertEqual(
             self.panel.cget("text"),
-            "🤖 AI Command Center",
+            "🎯 CENTRUM DECYZJI",
         )
         self.assertEqual(
             self.panel.command_title_label.cget("text"),
-            "🤖 AI COMMAND CENTER",
+            "",
         )
 
     def test_layout_contains_explainability_fields(self):

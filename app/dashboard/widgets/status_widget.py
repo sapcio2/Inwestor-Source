@@ -182,7 +182,12 @@ class StatusWidget(
 
         self.message_var.set(message)
 
-        self.details_var.set("")
+        items = () if result is None else result.items
+        details = "\n\n".join(
+            self._format_item(item)
+            for item in items[:3]
+        )
+        self.details_var.set(details)
 
     def refresh(
         self,
