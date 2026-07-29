@@ -52,6 +52,7 @@ class WatchlistSyncPreviewDialog(tk.Toplevel):
         "name": "nazwa",
         "market": "rynek",
         "currency": "waluta",
+        "sector": "sektor",
         "group_name": "grupa",
     }
 

@@ -25,6 +25,7 @@ def create_connection():
             market TEXT NOT NULL DEFAULT '',
             currency TEXT NOT NULL DEFAULT '',
             group_name TEXT NOT NULL DEFAULT '',
+            sector TEXT NOT NULL DEFAULT '',
             buy1 REAL,
             buy2 REAL,
             buy3 REAL,
@@ -48,6 +49,7 @@ def insert_existing(connection, **overrides):
         "market": "GPW",
         "currency": "PLN",
         "group_name": "WIG20",
+        "sector": "Consumer Cyclical",
     }
     data.update(overrides)
 
@@ -58,14 +60,16 @@ def insert_existing(connection, **overrides):
             name,
             market,
             currency,
-            group_name
+            group_name,
+            sector
         )
         VALUES(
             :ticker,
             :name,
             :market,
             :currency,
-            :group_name
+            :group_name,
+            :sector
         )
         """,
         data,
@@ -144,6 +148,7 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
             name="",
             market="",
             currency="",
+            sector="",
             group_name="Inna grupa",
         )
 
@@ -152,7 +157,21 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
         self.assertEqual(preview.updated, 1)
         self.assertEqual(
             preview.companies[0].changed_fields,
-            ("name", "market", "currency", "group_name"),
+            ("name", "market", "currency", "sector", "group_name"),
+        )
+
+    def test_missing_sector_is_reported_as_update(self):
+        insert_existing(
+            self.connection,
+            sector="",
+        )
+
+        preview = self.service.preview_definition(self.definition)
+
+        self.assertEqual(preview.updated, 1)
+        self.assertEqual(
+            preview.companies[0].changed_fields,
+            ("sector",),
         )
 
     def test_non_empty_custom_catalog_fields_are_preserved(self):
@@ -161,6 +180,7 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
             name="Moja nazwa",
             market="MÓJ RYNEK",
             currency="EUR",
+            sector="Mój sektor",
             group_name="WIG20",
         )
 
@@ -203,12 +223,13 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
             name="",
             market="",
             currency="",
+            sector="",
             group_name="Stara grupa",
         )
         before = tuple(
             self.connection.execute(
                 """
-                SELECT ticker, name, market, currency, group_name
+                SELECT ticker, name, market, currency, group_name, sector
                 FROM watchlist
                 ORDER BY ticker
                 """
@@ -220,7 +241,7 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
         after = tuple(
             self.connection.execute(
                 """
-                SELECT ticker, name, market, currency, group_name
+                SELECT ticker, name, market, currency, group_name, sector
                 FROM watchlist
                 ORDER BY ticker
                 """

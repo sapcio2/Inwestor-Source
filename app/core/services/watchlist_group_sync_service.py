@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from app.data.company_catalog import get_company
 from app.data.watchlist_groups import get_group
 from app.data.watchlist_groups.models import (
     GroupCompany,
@@ -140,7 +141,8 @@ class WatchlistGroupSyncService:
                 name,
                 market,
                 currency,
-                group_name
+                group_name,
+                sector
             FROM watchlist
             """
         ).fetchall()
@@ -201,6 +203,13 @@ class WatchlistGroupSyncService:
         """
 
         fields: list[str] = []
+        ticker = self._normalize_ticker(company.ticker)
+        company_info = get_company(ticker)
+        catalog_sector = (
+            self._normalize_text(company_info.sector)
+            if company_info is not None
+            else ""
+        )
 
         if (
             not self._normalize_text(existing_row["name"])
@@ -219,6 +228,12 @@ class WatchlistGroupSyncService:
             and self._normalize_text(company.currency)
         ):
             fields.append("currency")
+
+        if (
+            not self._normalize_text(existing_row["sector"])
+            and catalog_sector
+        ):
+            fields.append("sector")
 
         if (
             self._normalize_text(existing_row["group_name"]).casefold()
