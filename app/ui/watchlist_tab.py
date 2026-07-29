@@ -461,48 +461,72 @@ class WatchlistTab(ttk.Frame):
 
         return normalized[:10]
 
+    @staticmethod
+    def _format_intelligence_panel(
+        ranking,
+        *,
+        limit: int = 5,
+    ) -> str:
+        """Formatuje ranking AI dla panelu najlepszych okazji."""
+
+        insights = list(
+            getattr(ranking, "insights", ())
+        )[:max(0, limit)]
+
+        if not insights:
+            return "Brak danych do analizy AI."
+
+        lines = []
+
+        for position, insight in enumerate(
+            insights,
+            start=1,
+        ):
+            margin = (
+                f"{insight.margin_of_safety_pct:.1f}%"
+                if insight.margin_of_safety_pct is not None
+                else "—"
+            )
+            upside = (
+                f"{insight.upside_pct:.1f}%"
+                if insight.upside_pct is not None
+                else "—"
+            )
+            action = str(insight.action or "CZEKAJ").strip()
+            priority = str(insight.priority or "NORMALNY").strip()
+
+            lines.append(
+                f"{position}. {insight.ticker}  •  "
+                f"AI Score {insight.score}/100  •  "
+                f"{action}  •  {priority}  •  "
+                f"Margin {margin}  •  "
+                f"Upside {upside}  •  "
+                f"Pewność {insight.confidence}%"
+            )
+
+        average_score = getattr(
+            ranking,
+            "average_score",
+            None,
+        )
+
+        if average_score is not None:
+            lines.append(
+                f"Średni AI Score Watchlisty: {average_score}/100"
+            )
+
+        return "\n".join(lines)
+
     def refresh(self) -> None:
         """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
 
-        best_opportunities = (
-            watchlist_service.get_best_opportunities(
-                limit=5,
-            )
-        )
-
-        if best_opportunities:
-            opportunity_lines = []
-
-            for item in best_opportunities:
-                margin = (
-                    f"{item.margin_of_safety_pct:.1f}%"
-                    if item.margin_of_safety_pct is not None
-                    else "—"
-                )
-                upside = (
-                    f"{item.upside_pct:.1f}%"
-                    if item.upside_pct is not None
-                    else "—"
-                )
-                rating = item.valuation_rating or "—"
-
-                opportunity_lines.append(
-                    f"{item.ticker}  •  "
-                    f"Margin {margin}  •  "
-                    f"Upside {upside}  •  "
-                    f"{rating}"
-                )
-
-            opportunities_text = "\n".join(
-                opportunity_lines
-            )
-        else:
-            opportunities_text = (
-                "Brak dostępnych wycen."
-            )
+        intelligence = watchlist_service.get_intelligence()
 
         self.opportunities_label.configure(
-            text=opportunities_text,
+            text=self._format_intelligence_panel(
+                intelligence,
+                limit=5,
+            ),
         )
 
         self.tree.delete(
