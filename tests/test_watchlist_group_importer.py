@@ -26,6 +26,7 @@ def create_connection():
             market TEXT NOT NULL DEFAULT '',
             currency TEXT NOT NULL DEFAULT '',
             group_name TEXT NOT NULL DEFAULT '',
+            sector TEXT NOT NULL DEFAULT '',
             buy1 REAL,
             buy2 REAL,
             buy3 REAL,
@@ -49,6 +50,7 @@ def insert_existing(connection, **overrides):
         "market": "GPW",
         "currency": "PLN",
         "group_name": "Kółka",
+        "sector": "Consumer Cyclical",
         "buy1": 44.0,
         "buy2": 42.0,
         "buy3": 38.0,
@@ -65,12 +67,12 @@ def insert_existing(connection, **overrides):
     connection.execute(
         """
         INSERT INTO watchlist(
-            ticker, name, market, currency, group_name,
+            ticker, name, market, currency, group_name, sector,
             buy1, buy2, buy3, fair_value, fair_value_source,
             stop_loss, take_profit, target_weight, notes, enabled
         )
         VALUES(
-            :ticker, :name, :market, :currency, :group_name,
+            :ticker, :name, :market, :currency, :group_name, :sector,
             :buy1, :buy2, :buy3, :fair_value, :fair_value_source,
             :stop_loss, :take_profit, :target_weight, :notes, :enabled
         )
@@ -223,7 +225,25 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         self.assertEqual(row["market"], "GPW")
         self.assertEqual(row["currency"], "PLN")
         self.assertEqual(row["group_name"], "WIG20")
+        self.assertEqual(row["sector"], "Consumer Cyclical")
         self.assertEqual(row["enabled"], 1)
+
+    def test_imports_sector_from_company_catalog(self):
+        definition = GroupDefinition(
+            name="Technology",
+            companies=(
+                GroupCompany("AAPL", "Apple", "USA", "USD"),
+            ),
+        )
+
+        result = self.importer.import_definition(definition)
+
+        row = self.connection.execute(
+            "SELECT * FROM watchlist WHERE ticker = 'AAPL'"
+        ).fetchone()
+
+        self.assertEqual(result.added, 1)
+        self.assertEqual(row["sector"], "Technology")
 
     def test_existing_company_keeps_investor_settings(self):
         insert_existing(self.connection)
@@ -255,6 +275,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
             name="",
             market="",
             currency="",
+            sector="",
         )
 
         self.importer.import_definition(self.definition)
@@ -266,6 +287,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         self.assertEqual(row["name"], "Allegro")
         self.assertEqual(row["market"], "GPW")
         self.assertEqual(row["currency"], "PLN")
+        self.assertEqual(row["sector"], "Consumer Cyclical")
 
     def test_does_not_replace_existing_catalog_fields(self):
         insert_existing(
@@ -273,6 +295,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
             name="Moja nazwa",
             market="MÓJ RYNEK",
             currency="EUR",
+            sector="Mój sektor",
         )
 
         self.importer.import_definition(self.definition)
@@ -284,6 +307,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         self.assertEqual(row["name"], "Moja nazwa")
         self.assertEqual(row["market"], "MÓJ RYNEK")
         self.assertEqual(row["currency"], "EUR")
+        self.assertEqual(row["sector"], "Mój sektor")
         self.assertEqual(row["group_name"], "WIG20")
 
     def test_skips_already_matching_company(self):
@@ -305,6 +329,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
             ticker="DNP",
             name="Dino Polska",
             group_name="WIG20",
+            sector="Consumer Defensive",
         )
 
         definition = GroupDefinition(

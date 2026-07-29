@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.data.company_catalog import get_company
 from app.data.watchlist_groups import get_group
 from app.data.watchlist_groups.models import GroupDefinition
 
@@ -81,6 +82,12 @@ class WatchlistGroupImporter:
         for company in companies:
             ticker = self._normalize_ticker(company.ticker)
             current = existing.get(ticker)
+            company_info = get_company(ticker)
+            catalog_sector = (
+                company_info.sector
+                if company_info is not None
+                else ""
+            )
 
             if current is None:
                 added += 1
@@ -90,6 +97,7 @@ class WatchlistGroupImporter:
                 catalog_name=company.name,
                 catalog_market=company.market,
                 catalog_currency=company.currency,
+                catalog_sector=catalog_sector,
             ):
                 updated += 1
             else:
@@ -103,6 +111,7 @@ class WatchlistGroupImporter:
                     str(company.market).strip().upper(),
                     str(company.currency).strip().upper(),
                     str(definition.name).strip(),
+                    str(catalog_sector).strip(),
                 )
             )
 
@@ -114,9 +123,10 @@ class WatchlistGroupImporter:
                     name,
                     market,
                     currency,
-                    group_name
+                    group_name,
+                    sector
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(ticker) DO UPDATE SET
                     name = CASE
                         WHEN TRIM(watchlist.name) = ''
@@ -133,7 +143,12 @@ class WatchlistGroupImporter:
                         THEN excluded.currency
                         ELSE watchlist.currency
                     END,
-                    group_name = excluded.group_name
+                    group_name = excluded.group_name,
+                    sector = CASE
+                        WHEN TRIM(watchlist.sector) = ''
+                        THEN excluded.sector
+                        ELSE watchlist.sector
+                    END
                 """,
                 rows_to_save,
             )
@@ -174,7 +189,8 @@ class WatchlistGroupImporter:
                 name,
                 market,
                 currency,
-                group_name
+                group_name,
+                sector
             FROM watchlist
             WHERE ticker IN ({placeholders})
             """,
@@ -194,6 +210,7 @@ class WatchlistGroupImporter:
         catalog_name: str,
         catalog_market: str,
         catalog_currency: str,
+        catalog_sector: str,
     ) -> bool:
         """Sprawdza, czy import zmieni metadane istniejącej pozycji."""
 
@@ -201,12 +218,14 @@ class WatchlistGroupImporter:
         current_market = str(current["market"]).strip()
         current_currency = str(current["currency"]).strip()
         current_group = str(current["group_name"]).strip()
+        current_sector = str(current["sector"]).strip()
 
         return any(
             (
                 not current_name and bool(str(catalog_name).strip()),
                 not current_market and bool(str(catalog_market).strip()),
                 not current_currency and bool(str(catalog_currency).strip()),
+                not current_sector and bool(str(catalog_sector).strip()),
                 current_group != str(group_name).strip(),
             )
         )
