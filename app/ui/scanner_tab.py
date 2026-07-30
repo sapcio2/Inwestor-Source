@@ -8,9 +8,8 @@ from tkinter import filedialog, messagebox, ttk
 from app.config import REPORTS_DIR
 from app.database.db import connect, init_schema
 from app.services.logging_service import log_exception
+from app.ui.scanner_universe_dialog import ScannerUniverseDialog
 from app.services.scanner import (
-    UNIVERSE_PATH,
-    ensure_universe_file,
     export_results_csv,
     load_results,
     run_scan,
@@ -319,13 +318,10 @@ class ScannerTab(ttk.Frame):
         self.metrics["updated"].set(updated)
 
     def open_universe(self):
-        path = ensure_universe_file()
-        messagebox.showinfo(
-            "Lista skanera",
-            "Lista spółek znajduje się w pliku:\n"
-            f"{path}\n\n"
-            "Otwórz go w LibreOffice Calc. Po zapisaniu uruchom skaner ponownie.",
-        )
+        dialog = ScannerUniverseDialog(self)
+        self.wait_window(dialog)
+        if dialog.saved:
+            self.status_var.set("Lista spółek została zapisana. Uruchom skaner ponownie.")
 
     def export_csv(self):
         rows = getattr(self, "current_rows", [])

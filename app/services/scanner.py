@@ -72,29 +72,77 @@ def ensure_universe_file() -> Path:
     return UNIVERSE_PATH
 
 
-def read_universe() -> list[dict[str, str]]:
+def _normalize_universe_row(row: dict[str, object]) -> dict[str, str]:
+    ticker = str(row.get("ticker", "") or "").strip().upper()
+    name = str(row.get("name", "") or "").strip() or ticker
+    market = str(row.get("market", "") or "").strip().upper()
+    currency = str(row.get("currency", "") or "").strip().upper()
+    provider_ticker = str(row.get("provider_ticker", "") or "").strip()
+    enabled_value = str(row.get("enabled", "1") or "1").strip().lower()
+    enabled = "1" if enabled_value in {"1", "true", "tak", "yes"} else "0"
+
+    if not ticker:
+        raise ValueError("Ticker nie może być pusty.")
+    if not provider_ticker:
+        raise ValueError(f"Ticker dostawcy nie może być pusty dla {ticker}.")
+
+    return {
+        "ticker": ticker,
+        "name": name,
+        "market": market,
+        "currency": currency,
+        "provider_ticker": provider_ticker,
+        "enabled": enabled,
+    }
+
+
+def read_universe_all() -> list[dict[str, str]]:
     ensure_universe_file()
     with UNIVERSE_PATH.open("r", newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file, delimiter=";")
         rows = []
-        for row in reader:
-            enabled = str(row.get("enabled", "1")).strip().lower()
-            if enabled not in {"1", "true", "tak", "yes"}:
+        for raw_row in reader:
+            try:
+                rows.append(_normalize_universe_row(raw_row))
+            except ValueError:
                 continue
-            provider = str(row.get("provider_ticker", "")).strip()
-            ticker = str(row.get("ticker", "")).strip().upper()
-            if not ticker or not provider:
-                continue
-            rows.append(
-                {
-                    "ticker": ticker,
-                    "name": str(row.get("name", "")).strip() or ticker,
-                    "market": str(row.get("market", "")).strip().upper(),
-                    "currency": str(row.get("currency", "")).strip().upper(),
-                    "provider_ticker": provider,
-                }
-            )
     return rows
+
+
+def write_universe(rows: list[dict[str, object]]) -> Path:
+    normalized = []
+    seen = set()
+    for row in rows:
+        item = _normalize_universe_row(row)
+        key = item["ticker"].upper()
+        if key in seen:
+            raise ValueError(f"Ticker {item['ticker']} występuje na liście więcej niż raz.")
+        seen.add(key)
+        normalized.append(item)
+
+    normalized.sort(key=lambda item: (item["market"], item["name"].casefold(), item["ticker"]))
+    UNIVERSE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = UNIVERSE_PATH.with_suffix(".csv.tmp")
+    with temporary_path.open("w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=UNIVERSE_HEADERS, delimiter=";")
+        writer.writeheader()
+        writer.writerows(normalized)
+    temporary_path.replace(UNIVERSE_PATH)
+    return UNIVERSE_PATH
+
+
+def read_universe() -> list[dict[str, str]]:
+    return [
+        {
+            "ticker": row["ticker"],
+            "name": row["name"],
+            "market": row["market"],
+            "currency": row["currency"],
+            "provider_ticker": row["provider_ticker"],
+        }
+        for row in read_universe_all()
+        if row["enabled"] == "1"
+    ]
 
 
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
