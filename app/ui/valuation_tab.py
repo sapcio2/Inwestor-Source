@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import json
 import tkinter as tk
+from datetime import datetime
 from tkinter import messagebox, ttk
+
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
 
 from app.database.db import connect, init_schema
 from app.decision.valuation_engine import (
@@ -12,6 +16,34 @@ from app.decision.valuation_engine import (
     value_portfolio,
 )
 from app.services.logging_service import LOG_PATH, log_exception
+
+
+
+def _history_chart_points(rows):
+    """Zwraca chronologiczne punkty historii wartości godziwej."""
+
+    points = []
+
+    for row in rows:
+        created_at = str(row.get("created_at") or "").strip()
+
+        try:
+            timestamp = datetime.fromisoformat(created_at)
+        except (TypeError, ValueError):
+            continue
+
+        try:
+            fair_value = float(row.get("fair_value") or 0.0)
+        except (TypeError, ValueError):
+            continue
+
+        if fair_value <= 0:
+            continue
+
+        points.append((timestamp, fair_value))
+
+    points.sort(key=lambda point: point[0])
+    return points
 
 
 class ValuationTab(ttk.Frame):
@@ -164,12 +196,22 @@ class ValuationTab(ttk.Frame):
             text="Historia zapisanych wycen",
             padding=7,
         )
-        lower.add(history_frame, weight=2)
-        self.history_tree = ttk.Treeview(
+        lower.add(history_frame, weight=3)
+
+        history_pane = ttk.Panedwindow(
             history_frame,
+            orient="vertical",
+        )
+        history_pane.pack(fill="both", expand=True)
+
+        history_table_frame = ttk.Frame(history_pane)
+        history_pane.add(history_table_frame, weight=2)
+
+        self.history_tree = ttk.Treeview(
+            history_table_frame,
             columns=("date", "ticker", "price", "fair", "margin", "confidence"),
             show="headings",
-            height=8,
+            height=6,
         )
         for col, heading, width in [
             ("date", "Data", 135),
@@ -181,7 +223,50 @@ class ValuationTab(ttk.Frame):
         ]:
             self.history_tree.heading(col, text=heading)
             self.history_tree.column(col, width=width, anchor="center")
-        self.history_tree.pack(fill="both", expand=True)
+
+        history_scroll = ttk.Scrollbar(
+            history_table_frame,
+            orient="vertical",
+            command=self.history_tree.yview,
+        )
+        self.history_tree.configure(
+            yscrollcommand=history_scroll.set,
+        )
+        self.history_tree.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+        )
+        history_scroll.grid(
+            row=0,
+            column=1,
+            sticky="ns",
+        )
+        history_table_frame.rowconfigure(0, weight=1)
+        history_table_frame.columnconfigure(0, weight=1)
+
+        chart_frame = ttk.LabelFrame(
+            history_pane,
+            text="Historia wartości godziwej",
+            padding=4,
+        )
+        history_pane.add(chart_frame, weight=3)
+
+        self.history_figure = Figure(
+            figsize=(5.2, 2.7),
+            dpi=100,
+        )
+        self.history_canvas = FigureCanvasTkAgg(
+            self.history_figure,
+            master=chart_frame,
+        )
+        self.history_canvas.get_tk_widget().pack(
+            fill="both",
+            expand=True,
+        )
+        self._draw_empty_history_chart(
+            "Wybierz spółkę, aby wyświetlić wykres."
+        )
 
     def refresh(self):
         self.ensure_connection()
@@ -251,6 +336,7 @@ class ValuationTab(ttk.Frame):
             return
         row = self.rows[int(selected[0])]
         self.current_valuation = row
+        self.refresh_history_chart(row["ticker"])
 
         self.methods_tree.delete(*self.methods_tree.get_children())
         for method in row["methods"]:
@@ -333,8 +419,75 @@ class ValuationTab(ttk.Frame):
             log_exception("Zapis wyceny", exc)
             messagebox.showerror("Wycena spółek", str(exc))
 
+    def _draw_empty_history_chart(self, message):
+        self.history_figure.clear()
+        axis = self.history_figure.add_subplot(111)
+        axis.text(
+            0.5,
+            0.5,
+            message,
+            ha="center",
+            va="center",
+            transform=axis.transAxes,
+            wrap=True,
+        )
+        axis.set_axis_off()
+        self.history_figure.tight_layout()
+        self.history_canvas.draw_idle()
+
+    def refresh_history_chart(self, ticker):
+        normalized_ticker = str(ticker or "").strip().upper()
+
+        if not normalized_ticker:
+            self._draw_empty_history_chart(
+                "Wybierz spółkę, aby wyświetlić wykres."
+            )
+            return
+
+        rows = valuation_history(
+            self.connection,
+            ticker=normalized_ticker,
+            limit=500,
+        )
+        points = _history_chart_points(rows)
+
+        if not points:
+            self._draw_empty_history_chart(
+                f"Brak zapisanej historii Fair Value dla {normalized_ticker}."
+            )
+            return
+
+        dates = [point[0] for point in points]
+        fair_values = [point[1] for point in points]
+
+        self.history_figure.clear()
+        axis = self.history_figure.add_subplot(111)
+        axis.plot(
+            dates,
+            fair_values,
+            marker="o",
+            linewidth=1.8,
+            label="Fair Value",
+        )
+        axis.set_title(
+            f"{normalized_ticker} — historia wartości godziwej"
+        )
+        axis.set_ylabel("Fair Value")
+        axis.grid(True, alpha=0.3)
+        axis.legend(loc="best")
+        axis.tick_params(
+            axis="x",
+            labelrotation=30,
+        )
+        self.history_figure.autofmt_xdate()
+        self.history_figure.tight_layout()
+        self.history_canvas.draw_idle()
+
     def refresh_history(self):
-        self.history_tree.delete(*self.history_tree.get_children())
+        self.history_tree.delete(
+            *self.history_tree.get_children()
+        )
+
         for row in valuation_history(self.connection):
             self.history_tree.insert(
                 "",
@@ -347,4 +500,13 @@ class ValuationTab(ttk.Frame):
                     f"{row['margin_of_safety_pct']:+.2f}",
                     f"{row['confidence']}%",
                 ),
+            )
+
+        if self.current_valuation:
+            self.refresh_history_chart(
+                self.current_valuation["ticker"]
+            )
+        else:
+            self._draw_empty_history_chart(
+                "Wybierz spółkę, aby wyświetlić wykres."
             )
