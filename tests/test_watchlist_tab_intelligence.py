@@ -16,8 +16,6 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
         priority,
         margin,
         upside,
-        technical_score=None,
-        valuation_rating="",
         reasons=None,
         warnings=None,
     ):
@@ -29,8 +27,6 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
             priority=priority,
             margin_of_safety_pct=margin,
             upside_pct=upside,
-            technical_score=technical_score,
-            valuation_rating=valuation_rating,
             reasons=list(reasons or []),
             warnings=list(warnings or []),
         )
@@ -41,7 +37,7 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
         self.assertEqual(WatchlistTab._score_stars(40), "★★☆☆☆")
         self.assertEqual(WatchlistTab._score_stars(0), "★☆☆☆☆")
 
-    def test_formats_ranked_ai_opportunities(self):
+    def test_formats_compact_ai_opportunities(self):
         ranking = SimpleNamespace(
             insights=[
                 self._insight(
@@ -52,12 +48,7 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
                     priority="WYSOKI",
                     margin=24.5,
                     upside=31.2,
-                    technical_score=78,
-                    valuation_rating="ATRAKCYJNA",
-                    reasons=[
-                        "Wysoki margines bezpieczeństwa.",
-                        "Mocny wynik techniczny.",
-                    ],
+                    reasons=["Wysoki margines bezpieczeństwa."],
                     warnings=["Podwyższona zmienność."],
                 ),
                 self._insight(
@@ -68,36 +59,26 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
                     priority="NORMALNY",
                     margin=12.0,
                     upside=18.4,
-                    technical_score=None,
-                    valuation_rating="NEUTRALNA",
                 ),
             ],
             average_score=72,
         )
 
-        result = WatchlistTab._format_intelligence_panel(
-            ranking,
-            limit=5,
-        )
+        result = WatchlistTab._format_intelligence_panel(ranking)
 
         self.assertIn("1. ★★★★★ AAA", result)
-        self.assertIn("AI Score 91/100", result)
-        self.assertIn("Priorytet WYSOKI", result)
+        self.assertIn("AI 91/100", result)
+        self.assertIn("KUP", result)
+        self.assertIn("WYSOKI", result)
         self.assertIn("Margin 24.5%", result)
         self.assertIn("Upside 31.2%", result)
         self.assertIn("Pewność 84%", result)
-        self.assertIn("Technika 78/100", result)
-        self.assertIn("Wycena ATRAKCYJNA", result)
         self.assertIn("✓ Wysoki margines bezpieczeństwa.", result)
         self.assertIn("⚠ Podwyższona zmienność.", result)
         self.assertIn("2. ★★★★☆ BBB", result)
-        self.assertIn("Technika —", result)
-        self.assertIn(
-            "Średni AI Score Watchlisty: 72/100",
-            result,
-        )
+        self.assertIn("Średni AI Score Watchlisty: 72/100", result)
 
-    def test_limits_number_of_displayed_insights(self):
+    def test_default_limit_keeps_panel_compact(self):
         ranking = SimpleNamespace(
             insights=[
                 self._insight(
@@ -114,10 +95,7 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
             average_score=75,
         )
 
-        result = WatchlistTab._format_intelligence_panel(
-            ranking,
-            limit=3,
-        )
+        result = WatchlistTab._format_intelligence_panel(ranking)
 
         self.assertIn("T1", result)
         self.assertIn("T2", result)
@@ -135,15 +113,10 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
                     priority="WYSOKI",
                     margin=20.0,
                     upside=25.0,
-                    reasons=[
-                        "Powód pierwszy.",
-                        "Powód drugi.",
-                        "Powód trzeci.",
-                    ],
+                    reasons=["Powód pierwszy.", "Powód drugi."],
                     warnings=[
                         "Ostrzeżenie pierwsze.",
                         "Ostrzeżenie drugie.",
-                        "Ostrzeżenie trzecie.",
                     ],
                 ),
             ],
@@ -152,17 +125,15 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
 
         result = WatchlistTab._format_intelligence_panel(
             ranking,
-            explanation_limit=2,
+            explanation_limit=1,
         )
 
         self.assertIn("Powód pierwszy.", result)
-        self.assertIn("Powód drugi.", result)
-        self.assertNotIn("Powód trzeci.", result)
+        self.assertNotIn("Powód drugi.", result)
         self.assertIn("Ostrzeżenie pierwsze.", result)
-        self.assertIn("Ostrzeżenie drugie.", result)
-        self.assertNotIn("Ostrzeżenie trzecie.", result)
+        self.assertNotIn("Ostrzeżenie drugie.", result)
 
-    def test_handles_missing_margin_and_upside(self):
+    def test_omits_empty_explanation_line(self):
         ranking = SimpleNamespace(
             insights=[
                 self._insight(
@@ -182,13 +153,10 @@ class WatchlistTabIntelligenceTests(unittest.TestCase):
 
         self.assertIn("Margin —", result)
         self.assertIn("Upside —", result)
-        self.assertIn("Brak dodatkowego uzasadnienia.", result)
+        self.assertNotIn("Brak dodatkowego uzasadnienia.", result)
 
     def test_handles_empty_ranking(self):
-        ranking = SimpleNamespace(
-            insights=[],
-            average_score=0,
-        )
+        ranking = SimpleNamespace(insights=[], average_score=0)
 
         result = WatchlistTab._format_intelligence_panel(ranking)
 

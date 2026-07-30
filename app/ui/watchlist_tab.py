@@ -474,10 +474,10 @@ class WatchlistTab(ttk.Frame):
     def _format_intelligence_panel(
         ranking,
         *,
-        limit: int = 5,
-        explanation_limit: int = 2,
+        limit: int = 3,
+        explanation_limit: int = 1,
     ) -> str:
-        """Formatuje ranking AI wraz z uzasadnieniami."""
+        """Formatuje zwarty ranking AI bez zasłaniania tabeli."""
 
         insights = list(
             getattr(ranking, "insights", ())
@@ -486,7 +486,7 @@ class WatchlistTab(ttk.Frame):
         if not insights:
             return "Brak danych do analizy AI."
 
-        blocks = []
+        lines = []
 
         for position, insight in enumerate(
             insights,
@@ -502,64 +502,55 @@ class WatchlistTab(ttk.Frame):
                 if insight.upside_pct is not None
                 else "—"
             )
-            action = str(insight.action or "CZEKAJ").strip()
+            action = str(
+                insight.action or "CZEKAJ"
+            ).strip()
             priority = str(
                 insight.priority or "NORMALNY"
             ).strip()
-            valuation_rating = str(
-                getattr(insight, "valuation_rating", "") or "—"
-            ).strip()
-            technical_score = getattr(
-                insight,
-                "technical_score",
-                None,
-            )
-            technical_text = (
-                f"{technical_score}/100"
-                if technical_score is not None
-                else "—"
+
+            lines.append(
+                f"{position}. "
+                f"{WatchlistTab._score_stars(insight.score)} "
+                f"{insight.ticker}  •  "
+                f"AI {insight.score}/100  •  "
+                f"{action}  •  {priority}  •  "
+                f"Margin {margin}  •  "
+                f"Upside {upside}  •  "
+                f"Pewność {insight.confidence}%"
             )
 
-            block_lines = [
-                (
-                    f"{position}. "
-                    f"{WatchlistTab._score_stars(insight.score)} "
-                    f"{insight.ticker}  •  "
-                    f"AI Score {insight.score}/100  •  "
-                    f"{action}  •  Priorytet {priority}"
-                ),
-                (
-                    f"   Margin {margin}  •  "
-                    f"Upside {upside}  •  "
-                    f"Pewność {insight.confidence}%  •  "
-                    f"Technika {technical_text}  •  "
-                    f"Wycena {valuation_rating}"
-                ),
+            reasons = [
+                str(reason).strip()
+                for reason in getattr(
+                    insight,
+                    "reasons",
+                    (),
+                )
+                if str(reason).strip()
+            ]
+            warnings = [
+                str(warning).strip()
+                for warning in getattr(
+                    insight,
+                    "warnings",
+                    (),
+                )
+                if str(warning).strip()
             ]
 
-            reasons = list(
-                getattr(insight, "reasons", ())
-            )[:max(0, explanation_limit)]
-            warnings = list(
-                getattr(insight, "warnings", ())
-            )[:max(0, explanation_limit)]
+            details = []
 
-            for reason in reasons:
-                normalized = str(reason).strip()
-                if normalized:
-                    block_lines.append(f"   ✓ {normalized}")
+            for reason in reasons[:max(0, explanation_limit)]:
+                details.append(f"✓ {reason}")
 
-            for warning in warnings:
-                normalized = str(warning).strip()
-                if normalized:
-                    block_lines.append(f"   ⚠ {normalized}")
+            for warning in warnings[:max(0, explanation_limit)]:
+                details.append(f"⚠ {warning}")
 
-            if not reasons and not warnings:
-                block_lines.append(
-                    "   Brak dodatkowego uzasadnienia."
+            if details:
+                lines.append(
+                    "   " + "  |  ".join(details)
                 )
-
-            blocks.append("\n".join(block_lines))
 
         average_score = getattr(
             ranking,
@@ -568,11 +559,12 @@ class WatchlistTab(ttk.Frame):
         )
 
         if average_score is not None:
-            blocks.append(
-                f"Średni AI Score Watchlisty: {average_score}/100"
+            lines.append(
+                f"Średni AI Score Watchlisty: "
+                f"{average_score}/100"
             )
 
-        return "\n\n".join(blocks)
+        return "\n".join(lines)
 
     def refresh(self) -> None:
         """Odświeża tabelę z uwzględnieniem aktywnych filtrów."""
@@ -582,7 +574,8 @@ class WatchlistTab(ttk.Frame):
         self.opportunities_label.configure(
             text=self._format_intelligence_panel(
                 intelligence,
-                limit=5,
+                limit=3,
+                explanation_limit=1,
             ),
         )
 
