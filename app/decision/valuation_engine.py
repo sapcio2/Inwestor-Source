@@ -599,26 +599,76 @@ def save_valuation(
     return int(cursor.lastrowid)
 
 
-def valuation_history(connection: sqlite3.Connection, ticker: str = ""):
-    if ticker:
-        return connection.execute(
+def _valuation_snapshot_source(valuation_json: str) -> str:
+    """Zwraca źródło snapshotu zapisane w valuation_json."""
+
+    try:
+        data = json.loads(valuation_json or "{}")
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return fair_value_source.VALUATION_ENGINE
+
+    source = str(data.get("source") or "").strip().upper()
+    return source or fair_value_source.VALUATION_ENGINE
+
+
+def valuation_history(
+    connection: sqlite3.Connection,
+    ticker: str = "",
+    limit: int | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Zwraca historię wycen przygotowaną dla GUI, wykresów i analiz.
+
+    Zachowuje zgodność z dotychczasowym użyciem ``row["column"]``,
+    a dodatkowo udostępnia pole ``source`` odczytane z valuation_json.
+    Stare snapshoty bez jawnego źródła są traktowane jako
+    ``VALUATION_ENGINE``.
+    """
+
+    normalized_ticker = str(ticker or "").strip().upper()
+    default_limit = 200 if normalized_ticker else 500
+
+    if limit is None:
+        safe_limit = default_limit
+    else:
+        try:
+            safe_limit = int(limit)
+        except (TypeError, ValueError):
+            safe_limit = default_limit
+        safe_limit = max(1, min(safe_limit, 5000))
+
+    if normalized_ticker:
+        rows = connection.execute(
             """
             SELECT *
             FROM valuation_snapshots
-            WHERE ticker=?
-            ORDER BY created_at DESC,id DESC
-            LIMIT 200
+            WHERE UPPER(TRIM(ticker)) = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
             """,
-            (ticker,),
+            (normalized_ticker, safe_limit),
         ).fetchall()
-    return connection.execute(
-        """
-        SELECT *
-        FROM valuation_snapshots
-        ORDER BY created_at DESC,id DESC
-        LIMIT 500
-        """
-    ).fetchall()
+    else:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM valuation_snapshots
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (safe_limit,),
+        ).fetchall()
+
+    history: list[dict[str, Any]] = []
+
+    for row in rows:
+        item = dict(row)
+        item["source"] = _valuation_snapshot_source(
+            str(item.get("valuation_json") or "")
+        )
+        history.append(item)
+
+    return history
 
 
 def latest_valuation(connection: sqlite3.Connection, ticker: str):
