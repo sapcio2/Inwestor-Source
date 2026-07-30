@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from app.database.db import connect
 from app.services.watchlist import signal
-from app.core.services import fair_value_source
+from app.core.services import fair_value_source as fair_value_source_module
 from app.core.services.watchlist_group_importer import (
     ImportResult,
     WatchlistGroupImporter,
@@ -21,6 +21,9 @@ from app.core.services.watchlist_group_importer import (
 from app.core.services.watchlist_group_sync_service import (
     SyncPreview,
     WatchlistGroupSyncService,
+)
+from app.core.services.manual_valuation_snapshot import (
+    save_manual_valuation_snapshot,
 )
 from app.data.watchlist_groups import get_group_names
 from app.intelligence.watchlist_intelligence import (
@@ -309,6 +312,19 @@ class WatchlistService:
                     int(enabled),
                 ),
             )
+            if (
+                fair_value is not None
+                and fair_value > 0
+                and fair_value_source == fair_value_source_module.MANUAL
+            ):
+                save_manual_valuation_snapshot(
+                    connection,
+                    ticker=normalized_ticker,
+                    name=normalized_name,
+                    currency=normalized_currency,
+                    fair_value=fair_value,
+                )
+
             connection.commit()
         finally:
             connection.close()
@@ -690,7 +706,7 @@ class WatchlistService:
             fair_value=self._optional_float(
                 row["fair_value"]
             ),
-            fair_value_source=fair_value_source.normalize(
+            fair_value_source=fair_value_source_module.normalize(
                 row["fair_value_source"]
             ),
             margin_of_safety_pct=self._optional_float(
