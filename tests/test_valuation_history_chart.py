@@ -6,6 +6,8 @@ from datetime import datetime
 from app.ui.valuation_tab import (
     _history_chart_points,
     _history_chart_series,
+    _history_chart_snapshot_rows,
+    _history_snapshot_details,
 )
 
 
@@ -146,6 +148,68 @@ class ValuationHistoryChartSeriesTests(unittest.TestCase):
         ]
 
         self.assertEqual(_history_chart_series(rows), [])
+
+
+class ValuationHistorySnapshotDetailsTests(unittest.TestCase):
+    def test_snapshot_rows_keep_metadata_and_sort_by_date(self):
+        rows = [
+            {
+                "created_at": "2026-07-30T10:00:00",
+                "fair_value": 42.0,
+                "current_price": 40.0,
+                "source": "MANUAL",
+            },
+            {
+                "created_at": "2026-07-28T10:00:00",
+                "fair_value": 38.0,
+                "current_price": 36.0,
+                "source": "VALUATION_ENGINE",
+            },
+        ]
+
+        snapshots = _history_chart_snapshot_rows(rows)
+
+        self.assertEqual(
+            snapshots[0]["_chart_timestamp"],
+            datetime(2026, 7, 28, 10, 0),
+        )
+        self.assertEqual(snapshots[1]["source"], "MANUAL")
+
+    def test_details_include_core_snapshot_fields(self):
+        details = _history_snapshot_details(
+            {
+                "created_at": "2026-07-30T10:15:00",
+                "fair_value": 42.5,
+                "current_price": 38.25,
+                "margin_of_safety_pct": 11.11,
+                "confidence": 87,
+                "source": "MANUAL",
+            }
+        )
+
+        self.assertIn("2026-07-30 10:15", details)
+        self.assertIn("Fair Value: 42.50", details)
+        self.assertIn("Market Price: 38.25", details)
+        self.assertIn("Margin of Safety: 11.11%", details)
+        self.assertIn("Źródło: MANUAL", details)
+        self.assertIn("Pewność: 87%", details)
+
+    def test_details_use_safe_fallbacks(self):
+        details = _history_snapshot_details(
+            {
+                "created_at": "",
+                "fair_value": None,
+                "current_price": "abc",
+                "margin_of_safety_pct": None,
+                "confidence": None,
+                "source": "",
+            }
+        )
+
+        self.assertIn("Data: —", details)
+        self.assertIn("Fair Value: —", details)
+        self.assertIn("Market Price: —", details)
+        self.assertIn("Źródło: VALUATION_ENGINE", details)
 
 
 if __name__ == "__main__":

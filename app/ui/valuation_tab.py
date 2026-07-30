@@ -48,10 +48,10 @@ def _history_chart_points(rows):
 
 
 
-def _history_chart_series(rows):
-    """Zwraca chronologiczne serie Fair Value i kursu rynkowego."""
+def _history_chart_snapshot_rows(rows):
+    """Normalizuje i porządkuje snapshoty używane przez wykres."""
 
-    series = []
+    snapshots = []
 
     for row in rows:
         created_at = str(row.get("created_at") or "").strip()
@@ -74,16 +74,63 @@ def _history_chart_series(rows):
         if fair_value <= 0 and market_price <= 0:
             continue
 
-        series.append(
-            (
-                timestamp,
-                fair_value if fair_value > 0 else None,
-                market_price if market_price > 0 else None,
-            )
+        snapshot = dict(row)
+        snapshot["_chart_timestamp"] = timestamp
+        snapshot["_chart_fair_value"] = fair_value if fair_value > 0 else None
+        snapshot["_chart_market_price"] = (
+            market_price if market_price > 0 else None
         )
+        snapshots.append(snapshot)
 
-    series.sort(key=lambda point: point[0])
-    return series
+    snapshots.sort(key=lambda item: item["_chart_timestamp"])
+    return snapshots
+
+
+def _history_chart_series(rows):
+    """Zwraca chronologiczne serie Fair Value i kursu rynkowego."""
+
+    return [
+        (
+            snapshot["_chart_timestamp"],
+            snapshot["_chart_fair_value"],
+            snapshot["_chart_market_price"],
+        )
+        for snapshot in _history_chart_snapshot_rows(rows)
+    ]
+
+
+def _history_snapshot_details(row):
+    """Buduje czytelny opis pojedynczego snapshotu wyceny."""
+
+    created_at = str(row.get("created_at") or "").strip()
+    try:
+        timestamp = datetime.fromisoformat(created_at)
+        date_text = timestamp.strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        date_text = created_at or "—"
+
+    def format_number(value, digits=2):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return "—"
+        return f"{number:.{digits}f}"
+
+    fair_value = format_number(row.get("fair_value"))
+    market_price = format_number(row.get("current_price"))
+    margin = format_number(row.get("margin_of_safety_pct"))
+    confidence = format_number(row.get("confidence"), digits=0)
+    source = str(row.get("source") or "VALUATION_ENGINE").strip()
+    source = source or "VALUATION_ENGINE"
+
+    return (
+        f"Data: {date_text}   |   "
+        f"Fair Value: {fair_value}   |   "
+        f"Market Price: {market_price}   |   "
+        f"Margin of Safety: {margin}%   |   "
+        f"Źródło: {source}   |   "
+        f"Pewność: {confidence}%"
+    )
 
 
 class ValuationTab(ttk.Frame):
@@ -304,6 +351,24 @@ class ValuationTab(ttk.Frame):
             fill="both",
             expand=True,
         )
+        self.history_snapshot_var = tk.StringVar(
+            value="Kliknij punkt na wykresie, aby zobaczyć szczegóły snapshotu."
+        )
+        ttk.Label(
+            chart_frame,
+            textvariable=self.history_snapshot_var,
+            anchor="w",
+            justify="left",
+            wraplength=760,
+        ).pack(
+            fill="x",
+            padx=6,
+            pady=(3, 2),
+        )
+        self.history_canvas.mpl_connect(
+            "pick_event",
+            self._on_history_point_pick,
+        )
         self._draw_empty_history_chart(
             "Wybierz spółkę, aby wyświetlić wykres."
         )
@@ -475,6 +540,28 @@ class ValuationTab(ttk.Frame):
         self.history_figure.tight_layout()
         self.history_canvas.draw_idle()
 
+    def _show_history_snapshot(self, snapshot):
+        self.history_snapshot_var.set(
+            _history_snapshot_details(snapshot)
+        )
+
+    def _on_history_point_pick(self, event):
+        snapshots = getattr(
+            event.artist,
+            "_valuation_snapshots",
+            None,
+        )
+        indices = list(getattr(event, "ind", ()) or ())
+
+        if not snapshots or not indices:
+            return
+
+        index = int(indices[0])
+        if index < 0 or index >= len(snapshots):
+            return
+
+        self._show_history_snapshot(snapshots[index])
+
     def refresh_history_chart(self, ticker):
         normalized_ticker = str(ticker or "").strip().upper()
 
@@ -489,7 +576,19 @@ class ValuationTab(ttk.Frame):
             ticker=normalized_ticker,
             limit=500,
         )
-        series = _history_chart_series(rows)
+        snapshots = _history_chart_snapshot_rows(rows)
+        series = [
+            (
+                snapshot["_chart_timestamp"],
+                snapshot["_chart_fair_value"],
+                snapshot["_chart_market_price"],
+            )
+            for snapshot in snapshots
+        ]
+
+        self.history_snapshot_var.set(
+            "Kliknij punkt na wykresie, aby zobaczyć szczegóły snapshotu."
+        )
 
         if not series:
             self._draw_empty_history_chart(
@@ -505,23 +604,27 @@ class ValuationTab(ttk.Frame):
         axis = self.history_figure.add_subplot(111)
 
         if any(value is not None for value in fair_values):
-            axis.plot(
+            fair_line, = axis.plot(
                 dates,
                 fair_values,
                 marker="o",
                 linewidth=1.8,
                 label="Fair Value",
+                picker=6,
             )
+            fair_line._valuation_snapshots = snapshots
 
         if any(value is not None for value in market_prices):
-            axis.plot(
+            market_line, = axis.plot(
                 dates,
                 market_prices,
                 marker="o",
                 linewidth=1.5,
                 linestyle="--",
                 label="Market Price",
+                picker=6,
             )
+            market_line._valuation_snapshots = snapshots
 
         axis.set_title(
             f"{normalized_ticker} — Fair Value vs Market Price"
