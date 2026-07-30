@@ -5,6 +5,7 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
+from matplotlib import dates as mdates
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
@@ -44,6 +45,45 @@ def _history_chart_points(rows):
 
     points.sort(key=lambda point: point[0])
     return points
+
+
+
+def _history_chart_series(rows):
+    """Zwraca chronologiczne serie Fair Value i kursu rynkowego."""
+
+    series = []
+
+    for row in rows:
+        created_at = str(row.get("created_at") or "").strip()
+
+        try:
+            timestamp = datetime.fromisoformat(created_at)
+        except (TypeError, ValueError):
+            continue
+
+        try:
+            fair_value = float(row.get("fair_value") or 0.0)
+        except (TypeError, ValueError):
+            fair_value = 0.0
+
+        try:
+            market_price = float(row.get("current_price") or 0.0)
+        except (TypeError, ValueError):
+            market_price = 0.0
+
+        if fair_value <= 0 and market_price <= 0:
+            continue
+
+        series.append(
+            (
+                timestamp,
+                fair_value if fair_value > 0 else None,
+                market_price if market_price > 0 else None,
+            )
+        )
+
+    series.sort(key=lambda point: point[0])
+    return series
 
 
 class ValuationTab(ttk.Frame):
@@ -449,37 +489,55 @@ class ValuationTab(ttk.Frame):
             ticker=normalized_ticker,
             limit=500,
         )
-        points = _history_chart_points(rows)
+        series = _history_chart_series(rows)
 
-        if not points:
+        if not series:
             self._draw_empty_history_chart(
-                f"Brak zapisanej historii Fair Value dla {normalized_ticker}."
+                f"Brak zapisanej historii wyceny dla {normalized_ticker}."
             )
             return
 
-        dates = [point[0] for point in points]
-        fair_values = [point[1] for point in points]
+        dates = [point[0] for point in series]
+        fair_values = [point[1] for point in series]
+        market_prices = [point[2] for point in series]
 
         self.history_figure.clear()
         axis = self.history_figure.add_subplot(111)
-        axis.plot(
-            dates,
-            fair_values,
-            marker="o",
-            linewidth=1.8,
-            label="Fair Value",
-        )
+
+        if any(value is not None for value in fair_values):
+            axis.plot(
+                dates,
+                fair_values,
+                marker="o",
+                linewidth=1.8,
+                label="Fair Value",
+            )
+
+        if any(value is not None for value in market_prices):
+            axis.plot(
+                dates,
+                market_prices,
+                marker="o",
+                linewidth=1.5,
+                linestyle="--",
+                label="Market Price",
+            )
+
         axis.set_title(
-            f"{normalized_ticker} — historia wartości godziwej"
+            f"{normalized_ticker} — Fair Value vs Market Price"
         )
-        axis.set_ylabel("Fair Value")
+        axis.set_ylabel("Wartość / kurs")
         axis.grid(True, alpha=0.3)
-        axis.legend(loc="best")
-        axis.tick_params(
-            axis="x",
-            labelrotation=30,
+        axis.margins(x=0.04, y=0.12)
+        axis.relim()
+        axis.autoscale_view()
+        axis.xaxis.set_major_locator(
+            mdates.AutoDateLocator(minticks=3, maxticks=7)
         )
-        self.history_figure.autofmt_xdate()
+        axis.xaxis.set_major_formatter(
+            mdates.ConciseDateFormatter(axis.xaxis.get_major_locator())
+        )
+        axis.legend(loc="best")
         self.history_figure.tight_layout()
         self.history_canvas.draw_idle()
 
