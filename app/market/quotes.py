@@ -3,6 +3,7 @@ from datetime import datetime
 import yfinance as yf
 from app.market.provider_tickers import resolve_provider_ticker
 from app.config import load_config
+from app.core.services.manual_valuation_snapshot import refresh_manual_valuation_snapshots
 
 def provider_ticker(ticker: str, ticker_full: str = "", market: str = "") -> str:
     return resolve_provider_ticker(ticker, ticker_full, market)
@@ -54,6 +55,7 @@ def load_quote_targets(conn):
 def refresh_all(conn):
     now=datetime.now().isoformat(timespec="seconds")
     updated=0; failed=[]
+    updated_tickers=set()
     for item in load_quote_targets(conn):
         symbol=provider_ticker(item["ticker"],item["ticker_full"],item["market"])
         try:
@@ -72,6 +74,7 @@ def refresh_all(conn):
                     source=excluded.source
             """,(item["ticker"],symbol,now,price,item["currency"]))
             updated+=1
+            updated_tickers.add(item["ticker"])
         except Exception:
             failed.append(f"{item['ticker']} → {symbol}")
 
@@ -89,5 +92,14 @@ def refresh_all(conn):
                 """,(pair,now,rate))
         except Exception:
             failed.append(f"{pair} → {symbol}")
+    manual_result = refresh_manual_valuation_snapshots(
+        conn,
+        tickers=updated_tickers,
+    )
+
     conn.commit()
-    return {"updated":updated,"failed":failed}
+    return {
+        "updated": updated,
+        "failed": failed,
+        "manual_snapshots": manual_result["created"],
+    }
