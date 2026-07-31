@@ -12,6 +12,11 @@ import pandas as pd
 import yfinance as yf
 
 from app.config import USER_SCANNER_PATH, load_config
+from app.core.services.scanner_universe_import_service import (
+    default_provider_ticker,
+)
+from app.core.services.watchlist_service import WatchlistService
+from app.data.watchlist_groups import get_group, get_group_names
 
 UNIVERSE_PATH = USER_SCANNER_PATH
 
@@ -143,6 +148,79 @@ def read_universe() -> list[dict[str, str]]:
         for row in read_universe_all()
         if row["enabled"] == "1"
     ]
+
+
+SCAN_PROFILE_ALL = "Wszystkie"
+SCAN_PROFILE_GPW = "GPW"
+SCAN_PROFILE_USA = "USA"
+SCAN_PROFILE_WATCHLIST = "Aktywna Watchlista"
+
+
+def get_scan_profile_names() -> tuple[str, ...]:
+    return (
+        SCAN_PROFILE_ALL,
+        SCAN_PROFILE_GPW,
+        SCAN_PROFILE_USA,
+        *get_group_names(),
+        SCAN_PROFILE_WATCHLIST,
+    )
+
+
+def _group_company_to_universe_row(company) -> dict[str, str]:
+    ticker = str(company.ticker).strip().upper()
+    market = str(company.market).strip().upper()
+    return {
+        "ticker": ticker,
+        "name": str(company.name).strip() or ticker,
+        "market": market,
+        "currency": str(company.currency).strip().upper(),
+        "provider_ticker": default_provider_ticker(ticker, market),
+    }
+
+
+def resolve_scan_universe(
+    profile: str = SCAN_PROFILE_ALL,
+) -> list[dict[str, str]]:
+    normalized_profile = str(profile or SCAN_PROFILE_ALL).strip()
+
+    if normalized_profile == SCAN_PROFILE_ALL:
+        return read_universe()
+
+    if normalized_profile in {SCAN_PROFILE_GPW, SCAN_PROFILE_USA}:
+        return [
+            row
+            for row in read_universe()
+            if row["market"] == normalized_profile
+        ]
+
+    if normalized_profile == SCAN_PROFILE_WATCHLIST:
+        items = WatchlistService().get_items(enabled_only=True)
+        return [
+            {
+                "ticker": str(item.ticker).strip().upper(),
+                "name": (
+                    str(item.name).strip()
+                    or str(item.ticker).strip().upper()
+                ),
+                "market": str(item.market).strip().upper(),
+                "currency": str(item.currency).strip().upper(),
+                "provider_ticker": default_provider_ticker(
+                    item.ticker,
+                    item.market,
+                ),
+            }
+            for item in items
+        ]
+
+    definition = get_group(normalized_profile)
+    return [
+        _group_company_to_universe_row(company)
+        for company in definition.companies
+    ]
+
+
+def scan_profile_size(profile: str) -> int:
+    return len(resolve_scan_universe(profile))
 
 
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
@@ -287,8 +365,9 @@ def _prepare_frame(raw: pd.DataFrame, symbol: str) -> pd.DataFrame:
 def run_scan(
     connection: sqlite3.Connection,
     period: str = "1y",
+    profile: str = SCAN_PROFILE_ALL,
 ) -> dict[str, Any]:
-    universe = read_universe()
+    universe = resolve_scan_universe(profile)
     if not universe:
         raise ValueError("Lista skanera jest pusta.")
 
@@ -442,6 +521,7 @@ def run_scan(
         "total": len(universe),
         "success": len(results),
         "scan_time": now,
+        "profile": profile,
     }
 
 

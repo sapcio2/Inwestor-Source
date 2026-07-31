@@ -11,8 +11,10 @@ from app.services.logging_service import log_exception
 from app.ui.scanner_universe_dialog import ScannerUniverseDialog
 from app.services.scanner import (
     export_results_csv,
+    get_scan_profile_names,
     load_results,
     run_scan,
+    scan_profile_size,
 )
 
 
@@ -26,6 +28,31 @@ class ScannerTab(ttk.Frame):
     def _build(self):
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=(0, 8))
+
+        ttk.Label(
+            toolbar,
+            text="Profil:",
+        ).pack(side="left", padx=(0, 4))
+
+        self.profile_var = tk.StringVar(value="Wszystkie")
+        self.profile_combo = ttk.Combobox(
+            toolbar,
+            textvariable=self.profile_var,
+            values=get_scan_profile_names(),
+            state="readonly",
+            width=22,
+        )
+        self.profile_combo.pack(side="left", padx=(0, 6))
+        self.profile_combo.bind(
+            "<<ComboboxSelected>>",
+            lambda _event: self.update_profile_count(),
+        )
+
+        self.profile_count_var = tk.StringVar(value="")
+        ttk.Label(
+            toolbar,
+            textvariable=self.profile_count_var,
+        ).pack(side="left", padx=(0, 10))
 
         self.scan_button = ttk.Button(
             toolbar,
@@ -200,6 +227,19 @@ class ScannerTab(ttk.Frame):
         container.rowconfigure(0, weight=1)
         container.columnconfigure(0, weight=1)
 
+        self.update_profile_count()
+
+    def update_profile_count(self):
+        try:
+            count = scan_profile_size(self.profile_var.get())
+        except Exception as exc:
+            self.profile_count_var.set("—")
+            self.status_var.set(f"Błąd profilu: {exc}")
+            return
+
+        suffix = "instrument" if count == 1 else "instrumentów"
+        self.profile_count_var.set(f"{count} {suffix}")
+
     def ensure_connection(self):
         try:
             self.connection.execute("SELECT 1").fetchone()
@@ -208,15 +248,43 @@ class ScannerTab(ttk.Frame):
             init_schema(self.connection)
 
     def start_scan(self):
-        self.scan_button.configure(state="disabled")
-        self.status_var.set("Skanowanie rynku…")
-        threading.Thread(target=self._scan_worker, daemon=True).start()
+        profile = self.profile_var.get()
 
-    def _scan_worker(self):
+        try:
+            count = scan_profile_size(profile)
+        except Exception as exc:
+            messagebox.showerror(
+                "Skaner rynku",
+                f"Nie udało się przygotować profilu.\n\n{exc}",
+            )
+            return
+
+        if count == 0:
+            messagebox.showinfo(
+                "Skaner rynku",
+                "Wybrany profil nie zawiera instrumentów.",
+            )
+            return
+
+        self.scan_button.configure(state="disabled")
+        self.profile_combo.configure(state="disabled")
+        self.status_var.set(
+            f"Skanowanie profilu {profile} ({count})…"
+        )
+        threading.Thread(
+            target=self._scan_worker,
+            args=(profile,),
+            daemon=True,
+        ).start()
+
+    def _scan_worker(self, profile):
         connection = connect()
         init_schema(connection)
         try:
-            result = run_scan(connection)
+            result = run_scan(
+                connection,
+                profile=profile,
+            )
             connection.close()
             self.after(0, lambda: self._scan_success(result))
         except Exception as exc:
@@ -225,8 +293,10 @@ class ScannerTab(ttk.Frame):
 
     def _scan_success(self, result):
         self.scan_button.configure(state="normal")
+        self.profile_combo.configure(state="readonly")
         self.status_var.set(
-            f"Gotowe: {result['success']}/{result['total']} instrumentów"
+            f"Gotowe [{result['profile']}]: "
+            f"{result['success']}/{result['total']} instrumentów"
         )
         self.refresh_results()
 
@@ -242,6 +312,7 @@ class ScannerTab(ttk.Frame):
 
     def _scan_error(self, error):
         self.scan_button.configure(state="normal")
+        self.profile_combo.configure(state="readonly")
         self.status_var.set("Błąd skanera")
         messagebox.showerror("Skaner rynku", error)
 
