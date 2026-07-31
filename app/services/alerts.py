@@ -332,7 +332,9 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 c.ticker,c.name,c.combined_score,c.combined_rating,
                 s.price,s.ema200,s.volume_ratio,s.trend,s.scan_time
             FROM combined_scores c
-            LEFT JOIN scanner_results s ON s.ticker=c.ticker
+            LEFT JOIN scanner_results s
+              ON UPPER(s.ticker)=UPPER(c.ticker)
+             AND UPPER(s.market)=UPPER(c.market)
             """
         ).fetchall()
         minimum = settings["combined_score_min"]

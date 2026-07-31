@@ -53,14 +53,32 @@ def _prepare_history(symbol: str, period: str) -> pd.DataFrame:
 def _provider_symbol(
     connection: sqlite3.Connection,
     ticker: str,
+    market: str = "",
 ) -> tuple[str, str]:
+    normalized_market = str(market or "").strip().upper()
     row = connection.execute(
         """
         SELECT provider_ticker,name
         FROM scanner_results
-        WHERE ticker=?
+        WHERE UPPER(ticker)=UPPER(?)
+          AND (
+                UPPER(market)=?
+                OR (
+                    ?=''
+                    AND (
+                        SELECT COUNT(*)
+                        FROM scanner_results collision
+                        WHERE UPPER(collision.ticker)=UPPER(?)
+                    )=1
+                )
+          )
         """,
-        (ticker,),
+        (
+            ticker,
+            normalized_market,
+            normalized_market,
+            ticker,
+        ),
     ).fetchone()
     if row and row["provider_ticker"]:
         return row["provider_ticker"], row["name"]
@@ -158,8 +176,13 @@ def run_backtest(
     stop_loss_pct: float,
     take_profit_pct: float,
     commission_pct: float,
+    market: str = "",
 ) -> dict[str, Any]:
-    symbol, name = _provider_symbol(connection, ticker)
+    symbol, name = _provider_symbol(
+        connection,
+        ticker,
+        market,
+    )
     frame = _prepare_history(symbol, period)
 
     cash = float(initial_capital)
