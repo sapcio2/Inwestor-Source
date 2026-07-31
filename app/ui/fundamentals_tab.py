@@ -33,10 +33,11 @@ class FundamentalsEditor(tk.Toplevel):
         ("beta", "Beta"),
     ]
 
-    def __init__(self, parent, connection, ticker):
+    def __init__(self, parent, connection, ticker, market=""):
         super().__init__(parent)
         self.connection = connection
         self.ticker = ticker
+        self.market = str(market or "").strip().upper()
         self.result = False
         self.title(f"Dane fundamentalne — {ticker}")
         self.resizable(False, False)
@@ -147,8 +148,9 @@ class FundamentalsEditor(tk.Toplevel):
             SELECT ticker,name,market,currency
             FROM instruments
             WHERE ticker=?
+              AND (? = "" OR UPPER(market)=?)
             """,
-            (self.ticker,),
+            (self.ticker, self.market, self.market),
         ).fetchone()
 
         if instrument is None:
@@ -156,9 +158,10 @@ class FundamentalsEditor(tk.Toplevel):
                 """
                 SELECT ticker,name,market,currency,provider_ticker
                 FROM scanner_results
-                WHERE ticker=?
+                WHERE UPPER(ticker)=UPPER(?)
+                  AND (? = "" OR UPPER(market)=?)
                 """,
-                (self.ticker,),
+                (self.ticker, self.market, self.market),
             ).fetchone()
             if scanner is None:
                 messagebox.showerror(
@@ -421,7 +424,13 @@ class FundamentalsTab(ttk.Frame):
             return
 
         ticker = self.tree.item(selected[0], "values")[1]
-        dialog = FundamentalsEditor(self, self.connection, ticker)
+        market = self.tree.item(selected[0], "values")[3]
+        dialog = FundamentalsEditor(
+            self,
+            self.connection,
+            ticker,
+            market,
+        )
         self.wait_window(dialog)
         if dialog.result:
             self.refresh()
@@ -450,7 +459,9 @@ class FundamentalsTab(ttk.Frame):
                 c.combined_score,
                 c.combined_rating
             FROM fundamentals f
-            LEFT JOIN scanner_results s ON s.ticker=f.ticker
+            LEFT JOIN scanner_results s
+              ON UPPER(s.ticker)=UPPER(f.ticker)
+             AND UPPER(s.market)=UPPER(f.market)
             LEFT JOIN combined_scores c ON c.ticker=f.ticker
             WHERE f.fundamental_score >= ?
         """
