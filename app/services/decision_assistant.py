@@ -140,14 +140,17 @@ def analyze_decision(
     available_cash: float,
     max_position_pct: float,
     event_buffer_days: int = 7,
+    market: str | None = None,
 ) -> dict[str, Any]:
+    normalized_market = str(market or "").strip().upper()
     instrument = connection.execute(
         """
         SELECT ticker,name,market,currency
         FROM instruments
         WHERE ticker=?
+          AND (? = '' OR UPPER(market) = ?)
         """,
-        (ticker,),
+        (ticker, normalized_market, normalized_market),
     ).fetchone()
 
     if instrument is None:
@@ -156,8 +159,9 @@ def analyze_decision(
             SELECT ticker,name,market,currency
             FROM watchlist
             WHERE ticker=?
+              AND (? = '' OR UPPER(market) = ?)
             """,
-            (ticker,),
+            (ticker, normalized_market, normalized_market),
         ).fetchone()
 
     if instrument is None:
@@ -166,8 +170,9 @@ def analyze_decision(
             SELECT ticker,name,market,currency
             FROM scanner_results
             WHERE ticker=?
+              AND (? = '' OR UPPER(market) = ?)
             """,
-            (ticker,),
+            (ticker, normalized_market, normalized_market),
         ).fetchone()
 
     if instrument is None:
@@ -177,14 +182,17 @@ def analyze_decision(
         "SELECT price,quote_time FROM quotes WHERE ticker=?",
         (ticker,),
     ).fetchone()
+    instrument_market = str(instrument["market"] or "").strip().upper()
+
     scanner = connection.execute(
         """
         SELECT price,score,scan_signal,trend,rsi,ema20,ema50,ema200,
                support,resistance,volume_ratio,scan_time
         FROM scanner_results
-        WHERE ticker=?
+        WHERE UPPER(market)=?
+          AND UPPER(ticker)=UPPER(?)
         """,
-        (ticker,),
+        (instrument_market, ticker),
     ).fetchone()
     fundamentals = connection.execute(
         """
