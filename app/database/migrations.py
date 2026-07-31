@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 405
+TARGET_SCHEMA_VERSION = 406
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -500,6 +500,83 @@ def migrate(connection: sqlite3.Connection) -> int:
             CREATE INDEX idx_scanner_results_ticker ON scanner_results(ticker);
             CREATE INDEX idx_scanner_results_score ON scanner_results(score DESC, market, ticker);
             """
+        ),
+        406: (
+            "Inwestor 4.0: wielorynkowa tożsamość Watchlisty",
+            """
+            ALTER TABLE watchlist RENAME TO watchlist_legacy_406;
+
+            CREATE TABLE watchlist (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                market TEXT NOT NULL DEFAULT '',
+                currency TEXT NOT NULL DEFAULT '',
+                buy1 REAL,
+                buy2 REAL,
+                buy3 REAL,
+                stop_loss REAL,
+                take_profit REAL,
+                target_weight REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                group_name TEXT NOT NULL DEFAULT '',
+                fair_value REAL,
+                fair_value_source TEXT NOT NULL DEFAULT '',
+                sector TEXT NOT NULL DEFAULT '',
+                index_name TEXT NOT NULL DEFAULT '',
+                UNIQUE(market, ticker)
+            );
+
+            INSERT INTO watchlist(
+                id,
+                ticker,
+                name,
+                market,
+                currency,
+                buy1,
+                buy2,
+                buy3,
+                stop_loss,
+                take_profit,
+                target_weight,
+                notes,
+                enabled,
+                group_name,
+                fair_value,
+                fair_value_source,
+                sector,
+                index_name
+            )
+            SELECT
+                id,
+                UPPER(TRIM(ticker)),
+                name,
+                UPPER(TRIM(market)),
+                UPPER(TRIM(currency)),
+                buy1,
+                buy2,
+                buy3,
+                stop_loss,
+                take_profit,
+                target_weight,
+                notes,
+                enabled,
+                group_name,
+                fair_value,
+                fair_value_source,
+                sector,
+                index_name
+            FROM watchlist_legacy_406;
+
+            DROP TABLE watchlist_legacy_406;
+
+            CREATE INDEX idx_watchlist_ticker
+            ON watchlist(ticker);
+
+            CREATE INDEX idx_watchlist_enabled_market
+            ON watchlist(enabled, market, ticker);
+            """
         )
     }
 
@@ -532,6 +609,18 @@ def migrate(connection: sqlite3.Connection) -> int:
             ).fetchone()
 
             if scanner_results_exists:
+                connection.executescript(sql)
+        elif version == 406:
+            watchlist_exists = connection.execute(
+                """
+                SELECT 1
+                FROM sqlite_master
+                WHERE type='table'
+                  AND name='watchlist'
+                """
+            ).fetchone()
+
+            if watchlist_exists:
                 connection.executescript(sql)
         else:
             connection.executescript(sql)

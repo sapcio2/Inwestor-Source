@@ -98,7 +98,7 @@ def init_schema(conn):
 
     CREATE TABLE IF NOT EXISTS watchlist (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ticker TEXT NOT NULL UNIQUE,
+        ticker TEXT NOT NULL,
         name TEXT NOT NULL DEFAULT '',
         market TEXT NOT NULL DEFAULT '',
         currency TEXT NOT NULL DEFAULT '',
@@ -109,7 +109,8 @@ def init_schema(conn):
         take_profit REAL,
         target_weight REAL,
         notes TEXT NOT NULL DEFAULT '',
-        enabled INTEGER NOT NULL DEFAULT 1
+        enabled INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(market, ticker)
     );
 
     CREATE TABLE IF NOT EXISTS company_notes (
