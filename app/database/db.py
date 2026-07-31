@@ -271,7 +271,7 @@ def init_schema(conn):
     ON alert_history(alert_key,event_time);
 
     CREATE TABLE IF NOT EXISTS fundamentals (
-        ticker TEXT PRIMARY KEY,
+        ticker TEXT NOT NULL,
         name TEXT NOT NULL,
         market TEXT NOT NULL,
         currency TEXT NOT NULL DEFAULT '',
@@ -317,7 +317,7 @@ def init_schema(conn):
     );
 
     CREATE TABLE IF NOT EXISTS scanner_results (
-        ticker TEXT PRIMARY KEY,
+        ticker TEXT NOT NULL,
         name TEXT NOT NULL,
         market TEXT NOT NULL,
         currency TEXT NOT NULL,
@@ -338,8 +338,15 @@ def init_schema(conn):
         upside_resistance_pct REAL NOT NULL,
         trend TEXT NOT NULL,
         score INTEGER NOT NULL,
-        scan_signal TEXT NOT NULL
+        scan_signal TEXT NOT NULL,
+        PRIMARY KEY(market, ticker)
     );
+
+    CREATE INDEX IF NOT EXISTS idx_scanner_results_ticker
+    ON scanner_results(ticker);
+
+    CREATE INDEX IF NOT EXISTS idx_scanner_results_score
+    ON scanner_results(score DESC, market, ticker);
 
     CREATE TABLE IF NOT EXISTS scanner_runs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

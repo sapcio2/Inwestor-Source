@@ -478,7 +478,7 @@ def run_scan(
                 :volume_ratio,:support,:resistance,:distance_support_pct,
                 :upside_resistance_pct,:trend,:score,:scan_signal
             )
-            ON CONFLICT(ticker) DO UPDATE SET
+            ON CONFLICT(market, ticker) DO UPDATE SET
                 name=excluded.name,
                 market=excluded.market,
                 currency=excluded.currency,

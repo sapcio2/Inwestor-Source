@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 404
+TARGET_SCHEMA_VERSION = 405
 
 
 def _current_version(connection: sqlite3.Connection) -> int:
@@ -473,6 +473,33 @@ def migrate(connection: sqlite3.Connection) -> int:
             ALTER TABLE watchlist
             ADD COLUMN index_name TEXT NOT NULL DEFAULT '';
             """
+        ),
+        405: (
+            "Inwestor 4.0: wielorynkowa tożsamość wyników skanera",
+            """
+            ALTER TABLE scanner_results RENAME TO scanner_results_legacy_405;
+            CREATE TABLE scanner_results (
+                ticker TEXT NOT NULL, name TEXT NOT NULL, market TEXT NOT NULL,
+                currency TEXT NOT NULL, provider_ticker TEXT NOT NULL,
+                scan_time TEXT NOT NULL, price REAL NOT NULL, ema20 REAL NOT NULL,
+                ema50 REAL NOT NULL, ema200 REAL NOT NULL, rsi REAL NOT NULL,
+                macd REAL NOT NULL, macd_signal REAL NOT NULL, atr REAL NOT NULL,
+                volume_ratio REAL NOT NULL, support REAL NOT NULL,
+                resistance REAL NOT NULL, distance_support_pct REAL NOT NULL,
+                upside_resistance_pct REAL NOT NULL, trend TEXT NOT NULL,
+                score INTEGER NOT NULL, scan_signal TEXT NOT NULL,
+                PRIMARY KEY(market, ticker)
+            );
+            INSERT INTO scanner_results SELECT
+                ticker,name,UPPER(TRIM(market)),currency,provider_ticker,scan_time,
+                price,ema20,ema50,ema200,rsi,macd,macd_signal,atr,volume_ratio,
+                support,resistance,distance_support_pct,upside_resistance_pct,
+                trend,score,scan_signal
+            FROM scanner_results_legacy_405;
+            DROP TABLE scanner_results_legacy_405;
+            CREATE INDEX idx_scanner_results_ticker ON scanner_results(ticker);
+            CREATE INDEX idx_scanner_results_score ON scanner_results(score DESC, market, ticker);
+            """
         )
     }
 
@@ -493,6 +520,18 @@ def migrate(connection: sqlite3.Connection) -> int:
             ).fetchone()
 
             if quotes_exists:
+                connection.executescript(sql)
+        elif version == 405:
+            scanner_results_exists = connection.execute(
+                """
+                SELECT 1
+                FROM sqlite_master
+                WHERE type='table'
+                  AND name='scanner_results'
+                """
+            ).fetchone()
+
+            if scanner_results_exists:
                 connection.executescript(sql)
         else:
             connection.executescript(sql)
