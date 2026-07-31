@@ -12,6 +12,7 @@ Etap 1:
 
 from dataclasses import dataclass, field
 
+from app.core.instrument_identity import instrument_key
 from app.core.services.portfolio_service import PortfolioPosition
 from app.core.services.portfolio_thresholds import (
     PortfolioThresholds,
@@ -268,17 +269,20 @@ class PortfolioIntelligence:
         """
 
         trends = {
-            str(ticker).strip().upper(): str(trend).strip().upper()
-            for ticker, trend in (trends or {}).items()
+            str(key).strip().upper(): str(trend).strip().upper()
+            for key, trend in (trends or {}).items()
         }
 
         upcoming_events = {
-            str(ticker).strip().upper()
-            for ticker in (upcoming_events or set())
+            str(key).strip().upper()
+            for key in (upcoming_events or set())
         }
 
-        scans = scanner_service.get_scans(
-            position.ticker
+        scans = scanner_service.get_scans_by_identity(
+            (
+                position.market,
+                position.ticker,
+            )
             for position in positions
         )
 
@@ -286,9 +290,16 @@ class PortfolioIntelligence:
 
         for position in positions:
             ticker = position.ticker.strip().upper()
-            scan = scans.get(ticker)
+            identity = instrument_key(
+                ticker,
+                position.market,
+            )
+            scan = scans.get(identity)
 
-            trend_override = trends.get(ticker)
+            trend_override = trends.get(
+                identity,
+                trends.get(ticker),
+            )
 
             insights.append(
                 self.analyze_position(
@@ -296,7 +307,8 @@ class PortfolioIntelligence:
                     scan=scan,
                     trend=trend_override,
                     has_upcoming_event=(
-                        ticker in upcoming_events
+                        identity in upcoming_events
+                        or ticker in upcoming_events
                     ),
                 )
             )

@@ -22,6 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from app.core.instrument_identity import instrument_key
 from app.core.services.scanner_service import (
     ScannerSnapshot,
     scanner_service,
@@ -149,25 +150,38 @@ class WatchlistIntelligence:
         """
 
         if scans is None:
-            scans = scanner_service.get_scans(
-                item.ticker
+            scans = scanner_service.get_scans_by_identity(
+                (
+                    item.market,
+                    item.ticker,
+                )
                 for item in items
             )
 
         normalized_scans = {
-            str(ticker).strip().upper(): scan
-            for ticker, scan in scans.items()
+            str(key).strip().upper(): scan
+            for key, scan in scans.items()
         }
 
-        insights = [
-            self.analyze_item(
-                item,
-                scan=normalized_scans.get(
-                    item.ticker.strip().upper()
-                ),
+        insights = []
+
+        for item in items:
+            ticker = item.ticker.strip().upper()
+            identity = instrument_key(
+                ticker,
+                item.market,
             )
-            for item in items
-        ]
+            scan = normalized_scans.get(
+                identity,
+                normalized_scans.get(ticker),
+            )
+
+            insights.append(
+                self.analyze_item(
+                    item,
+                    scan=scan,
+                )
+            )
 
         insights.sort(
             key=lambda insight: (
