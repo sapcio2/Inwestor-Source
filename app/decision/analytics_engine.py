@@ -526,10 +526,12 @@ def analyze_position(
         "SELECT * FROM fundamentals WHERE ticker=?",
         (ticker,),
     )
+    market = str(position["market"] or "").strip().upper()
+
     scanner = fetch_one(
         connection,
-        "SELECT * FROM scanner_results WHERE ticker=?",
-        (ticker,),
+        "SELECT * FROM scanner_results WHERE UPPER(market)=? AND UPPER(ticker)=UPPER(?)",
+        (market, ticker),
     )
     watch = fetch_one(
         connection,

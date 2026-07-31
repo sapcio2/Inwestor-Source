@@ -134,8 +134,8 @@ def scan_opportunities(connection: sqlite3.Connection) -> dict[str, Any]:
         )
         scanner = fetch_one(
             connection,
-            "SELECT * FROM scanner_results WHERE ticker=?",
-            (ticker,),
+            "SELECT * FROM scanner_results WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)",
+            (instrument["market"], ticker),
         )
         fundamental = fetch_one(
             connection,
