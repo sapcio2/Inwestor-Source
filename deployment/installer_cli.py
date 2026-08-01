@@ -6,7 +6,9 @@ from pathlib import Path
 import sys
 
 from app.services.installer_service import (
+    InstallAction,
     InstallMode,
+    InstallerService,
     installer_report,
     require_system_privileges,
 )
@@ -15,8 +17,8 @@ from app.services.installer_service import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Diagnostyka i przygotowanie "
-            "instalacji Inwestora 4.0."
+            "Instalacja i diagnostyka "
+            "Inwestora 4.0."
         )
     )
     parser.add_argument(
@@ -28,14 +30,47 @@ def build_parser() -> argparse.ArgumentParser:
         default=InstallMode.USER.value,
     )
     parser.add_argument(
-        "--json",
-        action="store_true",
+        "--action",
+        choices=[
+            item.value
+            for item in InstallAction
+        ],
+        default=None,
+        help=(
+            "Akcja instalatora. Bez tego argumentu "
+            "uruchamiana jest diagnostyka zgodna "
+            "z wcześniejszą wersją CLI."
+        ),
+    )
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=Path.cwd(),
+    )
+    parser.add_argument(
+        "--application-dir",
+        type=Path,
+        default=None,
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--home",
         type=Path,
         default=None,
         help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--skip-dependencies",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--diagnostics-only",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
     )
     return parser
 
@@ -49,9 +84,49 @@ def main(
         require_system_privileges(
             args.mode
         )
-        report = installer_report(
-            args.mode,
+
+        if (
+            args.diagnostics_only
+            or args.action is None
+        ):
+            report = installer_report(
+                args.mode,
+                home=args.home,
+            )
+
+            if args.json:
+                print(
+                    json.dumps(
+                        report.to_dict(),
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            else:
+                print(
+                    "READY: "
+                    + (
+                        "YES"
+                        if report.ready
+                        else "NO"
+                    )
+                )
+
+            return 0 if report.ready else 2
+
+        service = InstallerService(
+            args.source,
+            mode=args.mode,
             home=args.home,
+            application_dir=(
+                args.application_dir
+            ),
+        )
+        result = service.install(
+            args.action,
+            install_dependencies=(
+                not args.skip_dependencies
+            ),
         )
     except Exception as exc:
         print(
@@ -63,62 +138,30 @@ def main(
     if args.json:
         print(
             json.dumps(
-                report.to_dict(),
+                result.to_dict(),
                 ensure_ascii=False,
                 indent=2,
             )
         )
-        return 0 if report.ready else 2
-
-    print("===== INSTALLER DIAGNOSTICS =====")
-    print(f"Tryb: {report.mode}")
-    print(
-        "System: "
-        f"{report.distribution}"
-    )
-    print(
-        "Python: "
-        f"{report.python_version}"
-    )
-    print()
-
-    for check in report.checks:
-        status = "OK" if check.ok else "BRAK"
-        requirement = (
-            "wymagane"
-            if check.required
-            else "opcjonalne"
+    else:
+        print("INSTALLATION OK")
+        print(
+            f"Akcja: {result.action}"
         )
         print(
-            f"{check.name:28} "
-            f"{status:6} "
-            f"({requirement}) "
-            f"{check.details}"
+            "Katalog programu: "
+            f"{result.application_dir}"
+        )
+        print(
+            "Walidacja: "
+            + (
+                "OK"
+                if result.validation.ok
+                else "BŁĄD"
+            )
         )
 
-    print()
-    print(
-        "Katalog programu: "
-        f"{report.paths.application_dir}"
-    )
-    print(
-        "Launcher: "
-        f"{report.paths.launcher_path}"
-    )
-    print(
-        "Desktop: "
-        f"{report.paths.desktop_path}"
-    )
-    print(
-        "Ikona: "
-        f"{report.paths.icon_path}"
-    )
-    print()
-    print(
-        "READY: "
-        + ("YES" if report.ready else "NO")
-    )
-    return 0 if report.ready else 2
+    return 0
 
 
 if __name__ == "__main__":

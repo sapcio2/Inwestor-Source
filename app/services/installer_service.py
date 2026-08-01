@@ -4,17 +4,26 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
 import importlib.util
+import json
 import os
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 
 class InstallMode(str, Enum):
     USER = "user"
     SYSTEM = "system"
+
+
+class InstallAction(str, Enum):
+    INSTALL = "install"
+    UPGRADE = "upgrade"
+    REPAIR = "repair"
+    VALIDATE = "validate"
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +60,46 @@ class InstallerReport:
             key: str(value)
             for key, value in asdict(self.paths).items()
         }
+        return data
+
+
+@dataclass(frozen=True, slots=True)
+class InstallationValidation:
+    ok: bool
+    application_exists: bool
+    main_exists: bool
+    requirements_exists: bool
+    release_info_exists: bool
+    venv_python_exists: bool
+    details: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class InstallationResult:
+    action: str
+    mode: str
+    source_dir: Path
+    application_dir: Path
+    backup_dir: Path | None
+    validation: InstallationValidation
+    changed: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        for key in (
+            "source_dir",
+            "application_dir",
+            "backup_dir",
+        ):
+            value = data[key]
+            data[key] = (
+                str(value)
+                if value is not None
+                else None
+            )
         return data
 
 
@@ -188,33 +237,18 @@ def environment_checks() -> tuple[
     EnvironmentCheck,
     ...,
 ]:
-    checks = [
+    return (
         EnvironmentCheck(
             name="python_version",
             ok=sys.version_info >= (3, 11),
             required=True,
             details=platform.python_version(),
         ),
-        _module_check(
-            "venv",
-            required=True,
-        ),
-        _module_check(
-            "tkinter",
-            required=True,
-        ),
-        _module_check(
-            "sqlite3",
-            required=True,
-        ),
-        _module_check(
-            "ensurepip",
-            required=True,
-        ),
-        _command_check(
-            "xdg-open",
-            required=False,
-        ),
+        _module_check("venv", required=True),
+        _module_check("tkinter", required=True),
+        _module_check("sqlite3", required=True),
+        _module_check("ensurepip", required=True),
+        _command_check("xdg-open", required=False),
         _command_check(
             "update-desktop-database",
             required=False,
@@ -227,8 +261,7 @@ def environment_checks() -> tuple[
             "gtk-update-icon-cache",
             required=False,
         ),
-    ]
-    return tuple(checks)
+    )
 
 
 def installer_report(
@@ -236,10 +269,7 @@ def installer_report(
     *,
     home: Path | None = None,
 ) -> InstallerReport:
-    paths = install_paths(
-        mode,
-        home=home,
-    )
+    paths = install_paths(mode, home=home)
     checks = environment_checks()
     ready = all(
         check.ok
@@ -280,18 +310,9 @@ def render_desktop_entry(
     icon_path: Path,
 ) -> str:
     rendered = (
-        template.replace(
-            "@NAME@",
-            name,
-        )
-        .replace(
-            "@EXEC@",
-            str(Path(exec_path)),
-        )
-        .replace(
-            "@ICON@",
-            str(Path(icon_path)),
-        )
+        template.replace("@NAME@", name)
+        .replace("@EXEC@", str(Path(exec_path)))
+        .replace("@ICON@", str(Path(icon_path)))
     )
 
     if "@" in rendered:
@@ -329,3 +350,412 @@ def validate_desktop_entry(
         or "OK"
     )
     return process.returncode == 0, output
+
+
+class InstallerService:
+    """Transakcyjny silnik instalacji i aktualizacji."""
+
+    REQUIRED_RELEASE_PATHS = (
+        "app",
+        "main.py",
+        "requirements.txt",
+        "release_info.json",
+        "start_release.sh",
+    )
+
+    def __init__(
+        self,
+        source_dir: Path,
+        *,
+        mode: InstallMode | str = InstallMode.USER,
+        home: Path | None = None,
+        application_dir: Path | None = None,
+        python_executable: str | Path | None = None,
+    ) -> None:
+        self.source_dir = Path(
+            source_dir
+        ).expanduser().resolve()
+        self.mode = InstallMode(mode)
+        self.paths = install_paths(
+            self.mode,
+            home=home,
+        )
+
+        if application_dir is not None:
+            self.paths = InstallPaths(
+                application_dir=Path(
+                    application_dir
+                ).expanduser().resolve(),
+                launcher_path=self.paths.launcher_path,
+                desktop_path=self.paths.desktop_path,
+                icon_path=self.paths.icon_path,
+                user_data_dir=self.paths.user_data_dir,
+                user_config_dir=self.paths.user_config_dir,
+                user_state_dir=self.paths.user_state_dir,
+            )
+
+        self.python_executable = str(
+            python_executable or sys.executable
+        )
+
+    def install(
+        self,
+        action: InstallAction | str = InstallAction.INSTALL,
+        *,
+        install_dependencies: bool = True,
+    ) -> InstallationResult:
+        normalized_action = InstallAction(action)
+        require_system_privileges(self.mode)
+
+        if normalized_action is InstallAction.VALIDATE:
+            validation = self.validate_installation()
+            return InstallationResult(
+                action=normalized_action.value,
+                mode=self.mode.value,
+                source_dir=self.source_dir,
+                application_dir=(
+                    self.paths.application_dir
+                ),
+                backup_dir=None,
+                validation=validation,
+                changed=False,
+            )
+
+        self._validate_source_release()
+
+        destination = self.paths.application_dir
+        destination.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        if (
+            normalized_action
+            is InstallAction.INSTALL
+            and destination.exists()
+        ):
+            raise FileExistsError(
+                "Aplikacja jest już zainstalowana. "
+                "Użyj akcji upgrade albo repair."
+            )
+
+        backup_dir: Path | None = None
+
+        with tempfile.TemporaryDirectory(
+            prefix="inwestor_install_",
+            dir=str(destination.parent),
+        ) as temporary_root:
+            temporary_root_path = Path(
+                temporary_root
+            )
+            staged = (
+                temporary_root_path
+                / "staged"
+            )
+            shutil.copytree(
+                self.source_dir,
+                staged,
+                ignore=shutil.ignore_patterns(
+                    "__pycache__",
+                    "*.pyc",
+                    "*.pyo",
+                    ".venv",
+                ),
+            )
+
+            self._validate_staged_release(
+                staged
+            )
+
+            if install_dependencies:
+                self._prepare_runtime(staged)
+
+            staged_validation = (
+                self.validate_installation(
+                    staged
+                )
+            )
+
+            if not staged_validation.ok:
+                raise RuntimeError(
+                    "Walidacja przygotowanej "
+                    "instalacji nie powiodła się: "
+                    + "; ".join(
+                        staged_validation.details
+                    )
+                )
+
+            backup_dir = self._swap_installation(
+                staged,
+                destination,
+            )
+
+        validation = self.validate_installation()
+
+        if not validation.ok:
+            self._rollback_after_failed_validation(
+                destination,
+                backup_dir,
+            )
+            raise RuntimeError(
+                "Końcowa walidacja instalacji "
+                "nie powiodła się."
+            )
+
+        if backup_dir is not None:
+            shutil.rmtree(
+                backup_dir,
+                ignore_errors=True,
+            )
+
+        self._ensure_user_directories()
+
+        return InstallationResult(
+            action=normalized_action.value,
+            mode=self.mode.value,
+            source_dir=self.source_dir,
+            application_dir=destination,
+            backup_dir=backup_dir,
+            validation=validation,
+            changed=True,
+        )
+
+    def validate_installation(
+        self,
+        root: Path | None = None,
+    ) -> InstallationValidation:
+        application = (
+            Path(root)
+            if root is not None
+            else self.paths.application_dir
+        )
+
+        checks = {
+            "application_exists": (
+                application.is_dir()
+            ),
+            "main_exists": (
+                application / "main.py"
+            ).is_file(),
+            "requirements_exists": (
+                application / "requirements.txt"
+            ).is_file(),
+            "release_info_exists": (
+                application / "release_info.json"
+            ).is_file(),
+            "venv_python_exists": (
+                application / ".venv/bin/python"
+            ).is_file(),
+        }
+
+        details = tuple(
+            name
+            for name, ok in checks.items()
+            if not ok
+        )
+
+        return InstallationValidation(
+            ok=all(checks.values()),
+            details=details,
+            **checks,
+        )
+
+    def _validate_source_release(self) -> None:
+        if not self.source_dir.is_dir():
+            raise FileNotFoundError(
+                "Katalog wydania nie istnieje: "
+                f"{self.source_dir}"
+            )
+
+        missing = [
+            relative
+            for relative
+            in self.REQUIRED_RELEASE_PATHS
+            if not (
+                self.source_dir / relative
+            ).exists()
+        ]
+
+        if missing:
+            raise FileNotFoundError(
+                "Niekompletne wydanie. Brak: "
+                + ", ".join(missing)
+            )
+
+        info_path = (
+            self.source_dir
+            / "release_info.json"
+        )
+
+        try:
+            info = json.loads(
+                info_path.read_text(
+                    encoding="utf-8"
+                )
+            )
+        except Exception as exc:
+            raise ValueError(
+                "Nieprawidłowy release_info.json."
+            ) from exc
+
+        if (
+            info.get("format")
+            != "inwestor-release"
+        ):
+            raise ValueError(
+                "Nieprawidłowy format wydania."
+            )
+
+    def _validate_staged_release(
+        self,
+        staged: Path,
+    ) -> None:
+        if (
+            staged.resolve()
+            == self.paths.application_dir.resolve()
+        ):
+            raise RuntimeError(
+                "Staging nie może wskazywać "
+                "katalogu docelowego."
+            )
+
+        if (
+            staged / ".git"
+        ).exists() or (
+            staged / "tests"
+        ).exists():
+            raise RuntimeError(
+                "Wydanie zawiera elementy "
+                "deweloperskie."
+            )
+
+    def _prepare_runtime(
+        self,
+        staged: Path,
+    ) -> None:
+        venv_dir = staged / ".venv"
+
+        subprocess.run(
+            [
+                self.python_executable,
+                "-m",
+                "venv",
+                str(venv_dir),
+            ],
+            check=True,
+        )
+
+        python_path = (
+            venv_dir / "bin/python"
+        )
+
+        subprocess.run(
+            [
+                str(python_path),
+                "-m",
+                "pip",
+                "install",
+                "--upgrade",
+                "pip",
+            ],
+            check=True,
+        )
+
+        subprocess.run(
+            [
+                str(python_path),
+                "-m",
+                "pip",
+                "install",
+                "-r",
+                str(
+                    staged
+                    / "requirements.txt"
+                ),
+            ],
+            check=True,
+        )
+
+    @staticmethod
+    def _swap_installation(
+        staged: Path,
+        destination: Path,
+    ) -> Path | None:
+        backup = destination.with_name(
+            destination.name
+            + ".install-old"
+        )
+
+        if backup.exists():
+            shutil.rmtree(
+                backup,
+                ignore_errors=True,
+            )
+
+        had_destination = destination.exists()
+
+        try:
+            if had_destination:
+                destination.replace(backup)
+
+            staged.replace(destination)
+        except Exception:
+            if destination.exists():
+                shutil.rmtree(
+                    destination,
+                    ignore_errors=True,
+                )
+
+            if backup.exists():
+                backup.replace(destination)
+
+            raise
+
+        return backup if had_destination else None
+
+    @staticmethod
+    def _rollback_after_failed_validation(
+        destination: Path,
+        backup: Path | None,
+    ) -> None:
+        if destination.exists():
+            shutil.rmtree(
+                destination,
+                ignore_errors=True,
+            )
+
+        if backup is not None and backup.exists():
+            backup.replace(destination)
+
+    def _ensure_user_directories(
+        self,
+    ) -> None:
+        for directory in (
+            self.paths.user_data_dir,
+            self.paths.user_config_dir,
+            self.paths.user_state_dir,
+            (
+                self.paths.user_data_dir
+                / "reports"
+            ),
+            (
+                self.paths.user_data_dir
+                / "backup"
+            ),
+            (
+                self.paths.user_data_dir
+                / "xtb"
+            ),
+            (
+                self.paths.user_data_dir
+                / "exports"
+            ),
+            (
+                self.paths.user_state_dir
+                / "logs"
+            ),
+        ):
+            directory.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
