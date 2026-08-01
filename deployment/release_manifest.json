@@ -26,7 +26,8 @@
     "deployment/build_release_cli.py",
     "deployment/installer_cli.py",
     "deployment/debian_package_cli.py",
-    "deployment/offline_bundle_cli.py"
+    "deployment/offline_bundle_cli.py",
+    "deployment/appdir_cli.py"
   ],
   "exclude": [
     ".git",
