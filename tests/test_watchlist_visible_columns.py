@@ -54,6 +54,9 @@ class WatchlistVisibleColumnsTests(unittest.TestCase):
         tab = SimpleNamespace(
             tree=tree,
             _visible_columns=(),
+            _save_visible_columns=Mock(
+                return_value=True,
+            ),
         )
 
         result = WatchlistTab._apply_visible_columns(
@@ -72,6 +75,7 @@ class WatchlistVisibleColumnsTests(unittest.TestCase):
         tree.configure.assert_called_once_with(
             displaycolumns=result,
         )
+        tab._save_visible_columns.assert_called_once_with()
 
     def test_configure_columns_applies_dialog_result(self):
         tab = SimpleNamespace(

@@ -96,6 +96,7 @@ class WatchlistTab(ttk.Frame):
 
     CONFIG_SECTION = "ui"
     CONFIG_KEY = "watchlist_filters"
+    COLUMNS_CONFIG_KEY = "watchlist_visible_columns"
 
     FILTER_DEFAULTS = {
         "market": "Wszystkie",
@@ -257,9 +258,7 @@ class WatchlistTab(ttk.Frame):
         self.results_label: ttk.Label
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
-        self._visible_columns = tuple(
-            self.DEFAULT_VISIBLE_COLUMNS
-        )
+        self._visible_columns = self._load_visible_columns()
 
         self._build()
 
@@ -477,6 +476,73 @@ class WatchlistTab(ttk.Frame):
 
         return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
 
+    @classmethod
+    def _load_visible_columns(
+        cls,
+    ) -> tuple[str, ...]:
+        """Odczytuje zapamiętany zestaw widocznych kolumn."""
+
+        try:
+            config = load_config()
+        except Exception:
+            return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
+
+        if not isinstance(config, dict):
+            return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
+
+        ui_config = config.get(cls.CONFIG_SECTION, {})
+
+        if not isinstance(ui_config, dict):
+            return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
+
+        saved = ui_config.get(cls.COLUMNS_CONFIG_KEY)
+
+        if not isinstance(saved, (list, tuple)):
+            return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
+
+        return cls.normalize_visible_columns(saved)
+
+    def _save_visible_columns(self) -> bool:
+        """
+        Zapisuje widoczne kolumny bez naruszania innych ustawień.
+
+        Plik konfiguracji jest zapisywany tylko wtedy, gdy wybór
+        rzeczywiście się zmienił.
+        """
+
+        try:
+            config = load_config()
+        except Exception:
+            config = {}
+
+        if not isinstance(config, dict):
+            config = {}
+
+        ui_config = config.get(self.CONFIG_SECTION)
+
+        if not isinstance(ui_config, dict):
+            ui_config = {}
+            config[self.CONFIG_SECTION] = ui_config
+
+        current = list(
+            WatchlistTab.normalize_visible_columns(
+                self._visible_columns
+            )
+        )
+        previous = ui_config.get(self.COLUMNS_CONFIG_KEY)
+
+        if previous == current:
+            return False
+
+        ui_config[self.COLUMNS_CONFIG_KEY] = current
+
+        try:
+            save_config(config)
+        except Exception:
+            return False
+
+        return True
+
     def _apply_visible_columns(
         self,
         columns,
@@ -486,6 +552,7 @@ class WatchlistTab(ttk.Frame):
         normalized = WatchlistTab.normalize_visible_columns(columns)
         self._visible_columns = normalized
         self.tree.configure(displaycolumns=normalized)
+        self._save_visible_columns()
 
         return normalized
 
