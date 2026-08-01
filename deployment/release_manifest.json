@@ -29,7 +29,8 @@
     "deployment/offline_bundle_cli.py",
     "deployment/appdir_cli.py",
     "deployment/appdir_selftest_cli.py",
-    "deployment/embedded_python_cli.py"
+    "deployment/embedded_python_cli.py",
+    "deployment/appimage_cli.py"
   ],
   "exclude": [
     ".git",
