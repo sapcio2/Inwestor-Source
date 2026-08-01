@@ -4,9 +4,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 import hashlib
 import json
-import os
 import shutil
-import stat
+import subprocess
 from typing import Any
 
 
@@ -14,6 +13,7 @@ from typing import Any
 class DebianPackageResult:
     package_name: str
     version: str
+    display_version: str
     architecture: str
     package_root: Path
     installed_size_kib: int
@@ -25,6 +25,30 @@ class DebianPackageResult:
             self.package_root
         )
         return data
+
+
+@dataclass(frozen=True, slots=True)
+class DebianBuildResult:
+    package: DebianPackageResult
+    deb_path: Path
+    sha256_path: Path
+    sha256: str
+    archive_size_bytes: int
+    info_output: str
+    contents_output: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "package": self.package.to_dict(),
+            "deb_path": str(self.deb_path),
+            "sha256_path": str(self.sha256_path),
+            "sha256": self.sha256,
+            "archive_size_bytes": (
+                self.archive_size_bytes
+            ),
+            "info_output": self.info_output,
+            "contents_output": self.contents_output,
+        }
 
 
 class DebianPackageBuilder:
@@ -60,8 +84,9 @@ class DebianPackageBuilder:
         self,
     ) -> DebianPackageResult:
         info = self._load_release_info()
+        display_version = str(info["version"])
         version = self._debian_version(
-            str(info["version"])
+            display_version
         )
 
         package_root = (
@@ -109,6 +134,7 @@ class DebianPackageBuilder:
         self._write_launcher(bin_dir)
         self._write_desktop_entry(
             applications_dir,
+            display_version=display_version,
         )
         self._copy_icon(icons_dir)
         self._copy_documentation(doc_dir)
@@ -140,10 +166,101 @@ class DebianPackageBuilder:
         return DebianPackageResult(
             package_name=self.PACKAGE_NAME,
             version=version,
+            display_version=display_version,
             architecture=self.architecture,
             package_root=package_root,
             installed_size_kib=installed_size,
             file_count=file_count,
+        )
+
+    def build_deb(
+        self,
+    ) -> DebianBuildResult:
+        package = self.build_structure()
+        dpkg_deb = shutil.which("dpkg-deb")
+
+        if dpkg_deb is None:
+            raise RuntimeError(
+                "Brak narzędzia dpkg-deb."
+            )
+
+        safe_display_version = (
+            package.display_version.strip()
+            .replace(" ", "_")
+            .replace("/", "-")
+        )
+        deb_path = (
+            self.output_dir.parent
+            / (
+                "Inwestor_4_"
+                f"{safe_display_version}_"
+                f"{package.architecture}.deb"
+            )
+        )
+
+        if deb_path.exists():
+            deb_path.unlink()
+
+        subprocess.run(
+            [
+                dpkg_deb,
+                "--build",
+                "--root-owner-group",
+                str(package.package_root),
+                str(deb_path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+        if not deb_path.is_file():
+            raise RuntimeError(
+                "dpkg-deb nie utworzył pakietu."
+            )
+
+        info_output = subprocess.check_output(
+            [
+                dpkg_deb,
+                "--info",
+                str(deb_path),
+            ],
+            text=True,
+        )
+        contents_output = subprocess.check_output(
+            [
+                dpkg_deb,
+                "--contents",
+                str(deb_path),
+            ],
+            text=True,
+        )
+
+        self._validate_built_package(
+            package,
+            info_output=info_output,
+            contents_output=contents_output,
+        )
+
+        digest = self._sha256(deb_path)
+        sha256_path = deb_path.with_suffix(
+            deb_path.suffix + ".sha256"
+        )
+        sha256_path.write_text(
+            f"{digest}  {deb_path.name}\n",
+            encoding="utf-8",
+        )
+
+        return DebianBuildResult(
+            package=package,
+            deb_path=deb_path,
+            sha256_path=sha256_path,
+            sha256=digest,
+            archive_size_bytes=(
+                deb_path.stat().st_size
+            ),
+            info_output=info_output,
+            contents_output=contents_output,
         )
 
     def _load_release_info(
@@ -247,6 +364,8 @@ class DebianPackageBuilder:
     def _write_desktop_entry(
         self,
         applications_dir: Path,
+        *,
+        display_version: str,
     ) -> None:
         template = (
             self.release_dir
@@ -259,7 +378,7 @@ class DebianPackageBuilder:
         desktop = (
             template.replace(
                 "@NAME@",
-                "Inwestor 4.0 RC1",
+                f"Inwestor {display_version}",
             )
             .replace(
                 "@EXEC@",
@@ -351,19 +470,23 @@ class DebianPackageBuilder:
             "postinst": (
                 "#!/bin/sh\n"
                 "set -e\n"
-                "if command -v "
-                "update-desktop-database "
+                "if [ ! -x /opt/inwestor/.venv/bin/python ]; then\n"
+                "  python3 -m venv /opt/inwestor/.venv\n"
+                "fi\n"
+                "/opt/inwestor/.venv/bin/python "
+                "-m pip install --upgrade pip\n"
+                "/opt/inwestor/.venv/bin/python "
+                "-m pip install -r "
+                "/opt/inwestor/requirements.txt\n"
+                "if command -v update-desktop-database "
                 ">/dev/null 2>&1; then\n"
                 "  update-desktop-database "
-                "/usr/share/applications "
-                "|| true\n"
+                "/usr/share/applications || true\n"
                 "fi\n"
-                "if command -v "
-                "gtk-update-icon-cache "
+                "if command -v gtk-update-icon-cache "
                 ">/dev/null 2>&1; then\n"
-                "  gtk-update-icon-cache "
-                "-f -t /usr/share/icons/hicolor "
-                "|| true\n"
+                "  gtk-update-icon-cache -f -t "
+                "/usr/share/icons/hicolor || true\n"
                 "fi\n"
                 "exit 0\n"
             ),
@@ -375,19 +498,15 @@ class DebianPackageBuilder:
             "postrm": (
                 "#!/bin/sh\n"
                 "set -e\n"
-                "if command -v "
-                "update-desktop-database "
+                "if command -v update-desktop-database "
                 ">/dev/null 2>&1; then\n"
                 "  update-desktop-database "
-                "/usr/share/applications "
-                "|| true\n"
+                "/usr/share/applications || true\n"
                 "fi\n"
-                "if command -v "
-                "gtk-update-icon-cache "
+                "if command -v gtk-update-icon-cache "
                 ">/dev/null 2>&1; then\n"
-                "  gtk-update-icon-cache "
-                "-f -t /usr/share/icons/hicolor "
-                "|| true\n"
+                "  gtk-update-icon-cache -f -t "
+                "/usr/share/icons/hicolor || true\n"
                 "fi\n"
                 "exit 0\n"
             ),
@@ -432,6 +551,45 @@ class DebianPackageBuilder:
             encoding="utf-8",
         )
 
+    def _validate_built_package(
+        self,
+        package: DebianPackageResult,
+        *,
+        info_output: str,
+        contents_output: str,
+    ) -> None:
+        expected_info = (
+            f" Package: {self.PACKAGE_NAME}"
+        )
+        if expected_info not in info_output:
+            raise RuntimeError(
+                "Pakiet ma nieprawidłową nazwę."
+            )
+
+        if (
+            f" Version: {package.version}"
+            not in info_output
+        ):
+            raise RuntimeError(
+                "Pakiet ma nieprawidłową wersję."
+            )
+
+        required_contents = (
+            "./opt/inwestor/main.py",
+            "./usr/bin/inwestor",
+            "./usr/share/applications/"
+            "inwestor.desktop",
+            "./usr/share/icons/hicolor/"
+            "scalable/apps/inwestor.svg",
+        )
+
+        for required in required_contents:
+            if required not in contents_output:
+                raise RuntimeError(
+                    "Brak pliku w pakiecie: "
+                    f"{required}"
+                )
+
     @staticmethod
     def _installed_size_kib(
         package_root: Path,
@@ -464,3 +622,18 @@ class DebianPackageBuilder:
                 or character in ".+~"
             )
         )
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        digest = hashlib.sha256()
+
+        with path.open("rb") as stream:
+            for chunk in iter(
+                lambda: stream.read(
+                    1024 * 1024
+                ),
+                b"",
+            ):
+                digest.update(chunk)
+
+        return digest.hexdigest()

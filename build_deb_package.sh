@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-echo "===== BUILD DEBIAN PACKAGE STRUCTURE ====="
+echo "===== BUILD DEBIAN PACKAGE ====="
 
 if [[ ! -d dist/Inwestor_4_Release ]]; then
     echo "Brak dist/Inwestor_4_Release."

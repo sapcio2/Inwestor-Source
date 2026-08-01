@@ -13,7 +13,7 @@ from app.services.debian_package_builder import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Buduje strukturę pakietu Debian "
+            "Buduje pakiet Debian "
             "dla Inwestora 4.0."
         )
     )
@@ -36,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
         default="amd64",
     )
     parser.add_argument(
+        "--structure-only",
+        action="store_true",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
     )
@@ -47,12 +51,45 @@ def main(
 ) -> int:
     args = build_parser().parse_args(argv)
 
+    builder = DebianPackageBuilder(
+        args.release_dir,
+        output_dir=args.output_dir,
+        architecture=args.architecture,
+    )
+
     try:
-        result = DebianPackageBuilder(
-            args.release_dir,
-            output_dir=args.output_dir,
-            architecture=args.architecture,
-        ).build_structure()
+        if args.structure_only:
+            result = builder.build_structure()
+
+            if args.json:
+                print(
+                    json.dumps(
+                        result.to_dict(),
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+            else:
+                print(
+                    "DEBIAN PACKAGE STRUCTURE OK"
+                )
+                print(
+                    f"Pakiet: {result.package_name}"
+                )
+                print(
+                    f"Wersja: {result.version}"
+                )
+                print(
+                    "Architektura: "
+                    f"{result.architecture}"
+                )
+                print(
+                    "Katalog: "
+                    f"{result.package_root}"
+                )
+            return 0
+
+        result = builder.build_deb()
     except Exception as exc:
         print(
             f"BŁĄD: {exc}",
@@ -69,27 +106,29 @@ def main(
             )
         )
     else:
-        print("DEBIAN PACKAGE STRUCTURE OK")
+        print("DEBIAN PACKAGE OK")
         print(
-            f"Pakiet: {result.package_name}"
+            "Pakiet: "
+            f"{result.deb_path}"
         )
         print(
-            f"Wersja: {result.version}"
+            "Wersja: "
+            f"{result.package.version}"
         )
         print(
             "Architektura: "
-            f"{result.architecture}"
+            f"{result.package.architecture}"
         )
         print(
-            "Katalog: "
-            f"{result.package_root}"
+            "Rozmiar: "
+            f"{result.archive_size_bytes} B"
         )
         print(
-            "Installed-Size: "
-            f"{result.installed_size_kib} KiB"
+            f"SHA256: {result.sha256}"
         )
         print(
-            f"Pliki: {result.file_count}"
+            "Plik SHA256: "
+            f"{result.sha256_path}"
         )
 
     return 0

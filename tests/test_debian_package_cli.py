@@ -34,6 +34,7 @@ class DebianPackageCliTests(
                     "/tmp/release",
                     "--output-dir",
                     "/tmp/out",
+                    "--structure-only",
                 ]
             )
 
@@ -53,7 +54,9 @@ class DebianPackageCliTests(
         )
 
         with patch("sys.stderr"):
-            code = main([])
+            code = main(
+                ["--structure-only"]
+            )
 
         self.assertEqual(code, 1)
 
