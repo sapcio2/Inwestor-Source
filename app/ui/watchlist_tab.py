@@ -32,6 +32,7 @@ class WatchlistTab(ttk.Frame):
 
     COLUMNS = (
         "ticker",
+        "market",
         "name",
         "group",
         "sector",
@@ -56,6 +57,7 @@ class WatchlistTab(ttk.Frame):
 
     HEADINGS = (
         "Ticker",
+        "Rynek",
         "Spółka",
         "Grupa",
         "Sektor",
@@ -359,6 +361,7 @@ class WatchlistTab(ttk.Frame):
             )
 
         self.tree.column("ticker", width=80)
+        self.tree.column("market", width=80)
         self.tree.column("name", width=190, anchor="w")
         self.tree.column("group", width=120)
         self.tree.column("sector", width=150, anchor="w")
@@ -413,8 +416,10 @@ class WatchlistTab(ttk.Frame):
         )
 
 
-    def get_selected_ticker(self):
-        """Zwraca ticker aktualnie zaznaczonego wiersza."""
+    def get_selected_identity(
+        self,
+    ) -> tuple[str, str] | None:
+        """Zwraca ``(market, ticker)`` zaznaczonego instrumentu."""
 
         selection = self.tree.selection()
 
@@ -431,13 +436,28 @@ class WatchlistTab(ttk.Frame):
             "values",
         )
 
-        if not values:
+        if not values or len(values) < 2:
             return None
 
-        return str(values[0]).strip().upper()
+        ticker = str(values[0]).strip().upper()
+        market = str(values[1]).strip().upper()
 
+        if not ticker or not market:
+            return None
 
-    @staticmethod
+        return market, ticker
+
+    def get_selected_ticker(self):
+        """Zwraca ticker dla zachowania zgodności starszego API."""
+
+        identity = self.get_selected_identity()
+
+        if identity is None:
+            return None
+
+        _market, ticker = identity
+        return ticker
+
     def _format_dividend_yield(
         value: float | None,
     ) -> str:
@@ -659,7 +679,8 @@ class WatchlistTab(ttk.Frame):
                 continue
 
             searchable_text = (
-                f"{item.ticker} {item.name} {item.group_name} "
+                f"{item.ticker} {item.market} {item.name} "
+                f"{item.group_name} "
                 f"{item.sector} {item.index_name}"
             ).lower()
 
@@ -691,6 +712,7 @@ class WatchlistTab(ttk.Frame):
                 "end",
                 values=(
                     item.ticker,
+                    item.market,
                     item.name,
                     item.group_name or "—",
                     item.sector or "—",

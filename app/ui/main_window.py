@@ -1054,17 +1054,22 @@ class MainWindow(tk.Tk):
         self.edit_watch(ticker=ticker)
 
     def enable_selected_watch(self):
-        """Włącza zaznaczoną pozycję Watchlisty."""
+        """Włącza zaznaczony instrument Watchlisty."""
 
-        ticker = self.watchlist_tab.get_selected_ticker()
+        identity = self.watchlist_tab.get_selected_identity()
 
-        if ticker is None:
+        if identity is None:
             return
 
-        if not watchlist_service.enable(ticker):
+        market, ticker = identity
+
+        if not watchlist_service.enable_by_identity(
+            market=market,
+            ticker=ticker,
+        ):
             messagebox.showwarning(
                 "Watchlista",
-                f"Nie znaleziono pozycji {ticker}.",
+                f"Nie znaleziono pozycji {market}:{ticker}.",
                 parent=self,
             )
             return
@@ -1072,17 +1077,22 @@ class MainWindow(tk.Tk):
         self.refresh_watchlist()
 
     def disable_selected_watch(self):
-        """Wyłącza zaznaczoną pozycję Watchlisty."""
+        """Wyłącza zaznaczony instrument Watchlisty."""
 
-        ticker = self.watchlist_tab.get_selected_ticker()
+        identity = self.watchlist_tab.get_selected_identity()
 
-        if ticker is None:
+        if identity is None:
             return
 
-        if not watchlist_service.disable(ticker):
+        market, ticker = identity
+
+        if not watchlist_service.disable_by_identity(
+            market=market,
+            ticker=ticker,
+        ):
             messagebox.showwarning(
                 "Watchlista",
-                f"Nie znaleziono pozycji {ticker}.",
+                f"Nie znaleziono pozycji {market}:{ticker}.",
                 parent=self,
             )
             return
@@ -1090,17 +1100,19 @@ class MainWindow(tk.Tk):
         self.refresh_watchlist()
 
     def delete_selected_watch(self):
-        """Usuwa zaznaczoną pozycję Watchlisty po potwierdzeniu."""
+        """Usuwa zaznaczony instrument po potwierdzeniu."""
 
-        ticker = self.watchlist_tab.get_selected_ticker()
+        identity = self.watchlist_tab.get_selected_identity()
 
-        if ticker is None:
+        if identity is None:
             return
+
+        market, ticker = identity
 
         confirmed = messagebox.askyesno(
             "Usuń z Watchlisty",
             (
-                f"Czy na pewno usunąć {ticker} "
+                f"Czy na pewno usunąć {market}:{ticker} "
                 "z Watchlisty?"
             ),
             parent=self,
@@ -1109,10 +1121,13 @@ class MainWindow(tk.Tk):
         if not confirmed:
             return
 
-        if not watchlist_service.delete(ticker):
+        if not watchlist_service.delete_by_identity(
+            market=market,
+            ticker=ticker,
+        ):
             messagebox.showwarning(
                 "Watchlista",
-                f"Nie znaleziono pozycji {ticker}.",
+                f"Nie znaleziono pozycji {market}:{ticker}.",
                 parent=self,
             )
             return
