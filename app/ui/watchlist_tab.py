@@ -24,6 +24,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import messagebox, ttk
 
+from app.config import load_config, save_config
 from app.core.services.watchlist_service import watchlist_service
 
 
@@ -80,6 +81,18 @@ class WatchlistTab(ttk.Frame):
         "Status",
     )
 
+
+    CONFIG_SECTION = "ui"
+    CONFIG_KEY = "watchlist_filters"
+
+    FILTER_DEFAULTS = {
+        "market": "Wszystkie",
+        "group": "Wszystkie",
+        "sector": "Wszystkie",
+        "index_name": "Wszystkie",
+        "status": "Wszystkie",
+        "search": "",
+    }
 
     FILTER_PRESETS = (
         (
@@ -203,12 +216,26 @@ class WatchlistTab(ttk.Frame):
         self.on_disable = on_disable
         self.on_delete = on_delete
 
-        self.market_var = tk.StringVar(value="Wszystkie")
-        self.group_var = tk.StringVar(value="Wszystkie")
-        self.sector_var = tk.StringVar(value="Wszystkie")
-        self.index_var = tk.StringVar(value="Wszystkie")
-        self.status_var = tk.StringVar(value="Wszystkie")
-        self.search_var = tk.StringVar()
+        saved_filters = self._load_filter_state()
+
+        self.market_var = tk.StringVar(
+            value=saved_filters["market"],
+        )
+        self.group_var = tk.StringVar(
+            value=saved_filters["group"],
+        )
+        self.sector_var = tk.StringVar(
+            value=saved_filters["sector"],
+        )
+        self.index_var = tk.StringVar(
+            value=saved_filters["index_name"],
+        )
+        self.status_var = tk.StringVar(
+            value=saved_filters["status"],
+        )
+        self.search_var = tk.StringVar(
+            value=saved_filters["search"],
+        )
 
         self.market_combo: ttk.Combobox
         self.group_combo: ttk.Combobox
@@ -220,6 +247,115 @@ class WatchlistTab(ttk.Frame):
         self._watch_sort_reverse: dict[str, bool] = {}
 
         self._build()
+
+    @classmethod
+    def _normalized_filter_state(
+        cls,
+        value,
+    ) -> dict[str, str]:
+        """Zwraca bezpieczny, kompletny stan filtrów."""
+
+        source = value if isinstance(value, dict) else {}
+        result = dict(cls.FILTER_DEFAULTS)
+
+        for key in result:
+            raw_value = source.get(key, result[key])
+
+            if not isinstance(raw_value, str):
+                continue
+
+            normalized = raw_value.strip()
+
+            if key == "search":
+                result[key] = normalized
+            elif normalized:
+                result[key] = normalized
+
+        valid_statuses = {
+            "Wszystkie",
+            "Aktywne",
+            "Wyłączone",
+        }
+
+        if result["status"] not in valid_statuses:
+            result["status"] = "Wszystkie"
+
+        return result
+
+    @classmethod
+    def _load_filter_state(
+        cls,
+    ) -> dict[str, str]:
+        """Odczytuje zapamiętane filtry z konfiguracji użytkownika."""
+
+        try:
+            config = load_config()
+        except Exception:
+            return dict(cls.FILTER_DEFAULTS)
+
+        if not isinstance(config, dict):
+            return dict(cls.FILTER_DEFAULTS)
+
+        ui_config = config.get(cls.CONFIG_SECTION, {})
+
+        if not isinstance(ui_config, dict):
+            return dict(cls.FILTER_DEFAULTS)
+
+        return cls._normalized_filter_state(
+            ui_config.get(cls.CONFIG_KEY, {}),
+        )
+
+    def _current_filter_state(self) -> dict[str, str]:
+        """Zwraca aktualne wartości kontrolek filtrujących."""
+
+        return self._normalized_filter_state(
+            {
+                "market": self.market_var.get(),
+                "group": self.group_var.get(),
+                "sector": self.sector_var.get(),
+                "index_name": self.index_var.get(),
+                "status": self.status_var.get(),
+                "search": self.search_var.get(),
+            }
+        )
+
+    def _save_filter_state(self) -> bool:
+        """
+        Zapisuje filtry bez naruszania innych ustawień aplikacji.
+
+        Plik jest zapisywany tylko wtedy, gdy stan faktycznie się zmienił.
+        """
+
+        try:
+            config = load_config()
+        except Exception:
+            config = {}
+
+        if not isinstance(config, dict):
+            config = {}
+
+        ui_config = config.get(self.CONFIG_SECTION)
+
+        if not isinstance(ui_config, dict):
+            ui_config = {}
+            config[self.CONFIG_SECTION] = ui_config
+
+        state = self._current_filter_state()
+        previous = self._normalized_filter_state(
+            ui_config.get(self.CONFIG_KEY, {}),
+        )
+
+        if previous == state and self.CONFIG_KEY in ui_config:
+            return False
+
+        ui_config[self.CONFIG_KEY] = state
+
+        try:
+            save_config(config)
+        except Exception:
+            return False
+
+        return True
 
     def _build(self) -> None:
         """Buduje pasek narzędzi, filtry i tabelę."""
@@ -1029,6 +1165,7 @@ class WatchlistTab(ttk.Frame):
         self.results_label.configure(
             text=f"Widoczne: {visible_count} / {len(items)}",
         )
+        self._save_filter_state()
 
 
     def configure_tags(self, theme_mode: str) -> None:
