@@ -1,0 +1,43 @@
+{
+  "format": "inwestor-release",
+  "format_version": 1,
+  "application": "Inwestor 4.0",
+  "version_source": "app/config.py",
+  "entrypoint": "main.py",
+  "launcher": "start_release.sh",
+  "requirements": "requirements.txt",
+  "runtime_directories": [
+    "~/.local/share/inwestor",
+    "~/.config/inwestor",
+    "~/.local/state/inwestor"
+  ],
+  "include": [
+    "app",
+    "data",
+    "desktop",
+    "config.json",
+    "main.py",
+    "requirements.txt",
+    "start_release.sh",
+    "install_release.sh",
+    "migrate_from_2.0.sh",
+    "README.md",
+    "docs/RC1.34_BACKUP_MIGRATION.md"
+  ],
+  "exclude": [
+    ".git",
+    ".venv",
+    ".venv_from_3_10_backup",
+    "tests",
+    "tools",
+    "__pycache__",
+    "*.pyc",
+    "*.pyo",
+    "*.bak",
+    "*.bak_*",
+    "*.tmp",
+    "*.zip",
+    "dist",
+    "logs"
+  ]
+}
