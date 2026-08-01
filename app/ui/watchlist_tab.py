@@ -1163,6 +1163,7 @@ class WatchlistTab(ttk.Frame):
         _market, ticker = identity
         return ticker
 
+    @staticmethod
     def _format_dividend_yield(
         value: float | None,
     ) -> str:
