@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+import hashlib
 import json
 from pathlib import PurePosixPath
 import shutil
 import sqlite3
 import stat
 import tempfile
+import uuid
 import zipfile
 from typing import Any
 
@@ -295,6 +297,80 @@ def _backup_current_profile() -> Path:
     return destination
 
 
+def _database_schema_version(path: Path) -> int:
+    if not path.exists():
+        return 0
+    connection = sqlite3.connect(path)
+    try:
+        row = connection.execute(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
+        ).fetchone()
+        return int(row[0] or 0)
+    except sqlite3.Error:
+        return 0
+    finally:
+        connection.close()
+
+
+def _create_database_snapshot(source: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source_connection = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    destination_connection = sqlite3.connect(destination)
+    try:
+        source_connection.backup(destination_connection)
+        destination_connection.commit()
+        integrity = destination_connection.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0]
+        if str(integrity).lower() != "ok":
+            raise ValueError("Snapshot bazy nie przeszedł kontroli integralności.")
+    finally:
+        destination_connection.close()
+        source_connection.close()
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _archive_file_entry(archive, source: Path, archive_path: str):
+    archive.write(source, archive_path)
+    data = source.read_bytes()
+    return {
+        "path": archive_path,
+        "size_bytes": len(data),
+        "sha256": _sha256_bytes(data),
+    }
+
+
+def _archive_tree_entries(archive, source: Path, prefix: str):
+    if not source.exists():
+        return []
+    entries = []
+    for item in sorted(source.rglob("*")):
+        if item.is_file():
+            archive_path = str(Path(prefix) / item.relative_to(source))
+            entries.append(_archive_file_entry(archive, item, archive_path))
+    return entries
+
+
+def _validate_created_profile(path: Path) -> None:
+    manifest = inspect_profile(path)
+    with zipfile.ZipFile(path, "r") as archive:
+        names = set(archive.namelist())
+        for item in manifest.get("files", ()):
+            archive_path = str(item.get("path", ""))
+            if archive_path not in names:
+                raise ValueError(
+                    f"Profil nie zawiera zadeklarowanego pliku: {archive_path}"
+                )
+            data = archive.read(archive_path)
+            if len(data) != int(item.get("size_bytes", -1)):
+                raise ValueError(f"Nieprawidłowy rozmiar pliku: {archive_path}")
+            if _sha256_bytes(data) != str(item.get("sha256", "")):
+                raise ValueError(f"Nieprawidłowa suma kontrolna: {archive_path}")
+
+
 def export_profile(
     destination: Path,
     include_reports: bool = True,
@@ -303,59 +379,80 @@ def export_profile(
     include_logs: bool = False,
 ) -> dict[str, Any]:
     ensure_user_directories()
-    destination = destination.with_suffix(".inv")
+    destination = Path(destination).with_suffix(".inv")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    temporary.unlink(missing_ok=True)
+    files = []
 
-    manifest = {
-        "format": "inwestor-profile",
-        "format_version": 1,
-        "app_version": VERSION,
-        "created_at": datetime.now().isoformat(timespec="seconds"),
-        "includes": {
-            "database": DB_PATH.exists(),
-            "config": USER_CONFIG_PATH.exists(),
-            "scanner_universe": USER_SCANNER_PATH.exists(),
-            "reports": include_reports,
-            "backups": include_backups,
-            "xtb": include_xtb,
-            "logs": include_logs,
-        },
-    }
+    try:
+        with tempfile.TemporaryDirectory(prefix="inwestor_export_") as temp_dir:
+            snapshot_path = Path(temp_dir) / "inwestor.db"
+            with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as archive:
+                if DB_PATH.exists():
+                    _create_database_snapshot(DB_PATH, snapshot_path)
+                    files.append(_archive_file_entry(
+                        archive, snapshot_path, "profile/data/inwestor.db"
+                    ))
+                if USER_CONFIG_PATH.exists():
+                    files.append(_archive_file_entry(
+                        archive, USER_CONFIG_PATH, "profile/config/config.json"
+                    ))
+                if USER_SCANNER_PATH.exists():
+                    files.append(_archive_file_entry(
+                        archive,
+                        USER_SCANNER_PATH,
+                        "profile/data/scanner_universe.csv",
+                    ))
+                if include_reports:
+                    files.extend(_archive_tree_entries(
+                        archive, REPORTS_DIR, "profile/data/reports"
+                    ))
+                if include_backups:
+                    files.extend(_archive_tree_entries(
+                        archive, BACKUP_DIR, "profile/data/backup"
+                    ))
+                if include_xtb:
+                    files.extend(_archive_tree_entries(
+                        archive, XTB_DIR, "profile/data/xtb"
+                    ))
+                if include_logs:
+                    files.extend(_archive_tree_entries(
+                        archive, USER_STATE_DIR, "profile/state"
+                    ))
 
-    with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(
-            PROFILE_MANIFEST,
-            json.dumps(manifest, ensure_ascii=False, indent=2),
-        )
+                manifest = {
+                    "format": "inwestor-profile",
+                    "format_version": 1,
+                    "app_version": VERSION,
+                    "created_at": datetime.now().isoformat(timespec="seconds"),
+                    "profile_id": str(uuid.uuid4()),
+                    "database_schema_version": (
+                        _database_schema_version(snapshot_path)
+                        if snapshot_path.exists() else 0
+                    ),
+                    "includes": {
+                        "database": DB_PATH.exists(),
+                        "config": USER_CONFIG_PATH.exists(),
+                        "scanner_universe": USER_SCANNER_PATH.exists(),
+                        "reports": include_reports,
+                        "backups": include_backups,
+                        "xtb": include_xtb,
+                        "logs": include_logs,
+                    },
+                    "file_count": len(files),
+                    "files": files,
+                }
+                archive.writestr(
+                    PROFILE_MANIFEST,
+                    json.dumps(manifest, ensure_ascii=False, indent=2),
+                )
 
-        if DB_PATH.exists():
-            archive.write(DB_PATH, "profile/data/inwestor.db")
-        if USER_CONFIG_PATH.exists():
-            archive.write(USER_CONFIG_PATH, "profile/config/config.json")
-        if USER_SCANNER_PATH.exists():
-            archive.write(
-                USER_SCANNER_PATH,
-                "profile/data/scanner_universe.csv",
-            )
-
-        def add_tree(source: Path, prefix: str):
-            if not source.exists():
-                return
-            for path in source.rglob("*"):
-                if path.is_file():
-                    archive.write(
-                        path,
-                        str(Path(prefix) / path.relative_to(source)),
-                    )
-
-        if include_reports:
-            add_tree(REPORTS_DIR, "profile/data/reports")
-        if include_backups:
-            add_tree(BACKUP_DIR, "profile/data/backup")
-        if include_xtb:
-            add_tree(XTB_DIR, "profile/data/xtb")
-        if include_logs:
-            add_tree(USER_STATE_DIR, "profile/state")
+        _validate_created_profile(temporary)
+        temporary.replace(destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
 
     return {
         "path": str(destination),
@@ -363,42 +460,60 @@ def export_profile(
         "manifest": manifest,
     }
 
-
 def _validated_archive_members(
     archive: zipfile.ZipFile,
 ) -> list[zipfile.ZipInfo]:
-    # Walidacja archiwum przed rozpakowaniem.
     members = archive.infolist()
 
     if len(members) > MAX_PROFILE_MEMBERS:
-        raise ValueError("Profil zawiera zbyt wiele plików.")
+        raise ValueError(
+            "Profil zawiera zbyt wiele plików."
+        )
 
     total_size = sum(
         max(0, int(member.file_size))
         for member in members
     )
+
     if total_size > MAX_PROFILE_UNCOMPRESSED_BYTES:
-        raise ValueError("Profil jest zbyt duży po rozpakowaniu.")
+        raise ValueError(
+            "Profil jest zbyt duży po rozpakowaniu."
+        )
 
     for member in members:
         name = str(member.filename or "")
-        if not name or "\\" in name or name.startswith("/"):
-            raise ValueError(
-                f"Niebezpieczna ścieżka w profilu: {name!r}"
-            )
 
-        archive_path = PurePosixPath(name)
         if (
-            archive_path.is_absolute()
-            or ".." in archive_path.parts
-            or any(part in {"", "."} for part in archive_path.parts)
-            or (archive_path.parts and ":" in archive_path.parts[0])
+            not name
+            or "\\" in name
+            or name.startswith("/")
         ):
             raise ValueError(
                 f"Niebezpieczna ścieżka w profilu: {name!r}"
             )
 
-        mode = (int(member.external_attr) >> 16) & 0o170000
+        archive_path = PurePosixPath(name)
+
+        if (
+            archive_path.is_absolute()
+            or ".." in archive_path.parts
+            or any(
+                part in {"", "."}
+                for part in archive_path.parts
+            )
+            or (
+                archive_path.parts
+                and ":" in archive_path.parts[0]
+            )
+        ):
+            raise ValueError(
+                f"Niebezpieczna ścieżka w profilu: {name!r}"
+            )
+
+        mode = (
+            int(member.external_attr) >> 16
+        ) & 0o170000
+
         if mode == stat.S_IFLNK:
             raise ValueError(
                 f"Profil zawiera link symboliczny: {name!r}"
@@ -411,12 +526,17 @@ def _safe_extract_archive(
     archive: zipfile.ZipFile,
     destination: Path,
 ) -> None:
-    # Rozpakowanie tylko wcześniej zweryfikowanych plików.
-    destination.mkdir(parents=True, exist_ok=True)
+    destination.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
     root = destination.resolve()
+    members = _validated_archive_members(archive)
 
-    for member in _validated_archive_members(archive):
-        relative = Path(*PurePosixPath(member.filename).parts)
+    for member in members:
+        relative = Path(
+            *PurePosixPath(member.filename).parts
+        )
         target = (root / relative).resolve()
 
         try:
@@ -428,10 +548,17 @@ def _safe_extract_archive(
             ) from exc
 
         if member.is_dir():
-            target.mkdir(parents=True, exist_ok=True)
+            target.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
             continue
 
-        target.parent.mkdir(parents=True, exist_ok=True)
+        target.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
         with archive.open(member, "r") as source:
             with target.open("wb") as output:
                 shutil.copyfileobj(source, output)
