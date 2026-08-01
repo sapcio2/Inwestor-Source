@@ -97,6 +97,35 @@ class WatchlistTab(ttk.Frame):
     CONFIG_SECTION = "ui"
     CONFIG_KEY = "watchlist_filters"
     COLUMNS_CONFIG_KEY = "watchlist_visible_columns"
+    COLUMN_WIDTHS_CONFIG_KEY = "watchlist_column_widths"
+
+    MIN_COLUMN_WIDTH = 50
+    MAX_COLUMN_WIDTH = 600
+
+    DEFAULT_COLUMN_WIDTHS = {
+        "ticker": 80,
+        "market": 80,
+        "name": 190,
+        "group": 120,
+        "sector": 150,
+        "index": 100,
+        "price": 110,
+        "delta": 90,
+        "b1": 110,
+        "b2": 110,
+        "b3": 110,
+        "stop": 100,
+        "take": 100,
+        "weight": 90,
+        "margin": 90,
+        "upside": 90,
+        "rating": 110,
+        "dividend": 105,
+        "ex_date": 105,
+        "payment_date": 105,
+        "sig": 130,
+        "status": 95,
+    }
 
     FILTER_DEFAULTS = {
         "market": "Wszystkie",
@@ -259,6 +288,7 @@ class WatchlistTab(ttk.Frame):
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
         self._visible_columns = self._load_visible_columns()
+        self._column_widths = self._load_column_widths()
 
         self._build()
 
@@ -542,6 +572,123 @@ class WatchlistTab(ttk.Frame):
             return False
 
         return True
+
+    @classmethod
+    def normalize_column_widths(
+        cls,
+        widths,
+    ) -> dict[str, int]:
+        """Normalizuje szerokości znanych kolumn."""
+
+        source = widths if isinstance(widths, dict) else {}
+        result = dict(cls.DEFAULT_COLUMN_WIDTHS)
+
+        for column in cls.COLUMNS:
+            value = source.get(column)
+
+            if isinstance(value, bool):
+                continue
+
+            try:
+                width = int(value)
+            except (TypeError, ValueError):
+                continue
+
+            result[column] = max(
+                cls.MIN_COLUMN_WIDTH,
+                min(cls.MAX_COLUMN_WIDTH, width),
+            )
+
+        return result
+
+    @classmethod
+    def _load_column_widths(
+        cls,
+    ) -> dict[str, int]:
+        """Odczytuje zapisane szerokości kolumn."""
+
+        try:
+            config = load_config()
+        except Exception:
+            return dict(cls.DEFAULT_COLUMN_WIDTHS)
+
+        if not isinstance(config, dict):
+            return dict(cls.DEFAULT_COLUMN_WIDTHS)
+
+        ui_config = config.get(cls.CONFIG_SECTION, {})
+
+        if not isinstance(ui_config, dict):
+            return dict(cls.DEFAULT_COLUMN_WIDTHS)
+
+        return cls.normalize_column_widths(
+            ui_config.get(cls.COLUMN_WIDTHS_CONFIG_KEY, {}),
+        )
+
+    def _save_column_widths(self) -> bool:
+        """Zapisuje szerokości bez naruszania innych ustawień."""
+
+        current = WatchlistTab.normalize_column_widths(
+            self._column_widths
+        )
+
+        try:
+            config = load_config()
+        except Exception:
+            config = {}
+
+        if not isinstance(config, dict):
+            config = {}
+
+        ui_config = config.get(self.CONFIG_SECTION)
+
+        if not isinstance(ui_config, dict):
+            ui_config = {}
+            config[self.CONFIG_SECTION] = ui_config
+
+        previous = ui_config.get(self.COLUMN_WIDTHS_CONFIG_KEY)
+
+        if previous == current:
+            return False
+
+        ui_config[self.COLUMN_WIDTHS_CONFIG_KEY] = current
+
+        try:
+            save_config(config)
+        except Exception:
+            return False
+
+        return True
+
+    def _capture_column_widths(self) -> dict[str, int]:
+        """Odczytuje aktualne szerokości z kontrolki Treeview."""
+
+        captured = {}
+
+        for column in self.COLUMNS:
+            captured[column] = self.tree.column(
+                column,
+                option="width",
+            )
+
+        self._column_widths = WatchlistTab.normalize_column_widths(
+            captured
+        )
+
+        return dict(self._column_widths)
+
+    def _on_tree_button_release(self, event) -> None:
+        """Zapisuje szerokości po zakończeniu zmiany separatora."""
+
+        if self.tree.identify_region(event.x, event.y) != "separator":
+            return
+
+        self.after_idle(self._capture_and_save_column_widths)
+
+    def _capture_and_save_column_widths(self) -> bool:
+        """Przechwytuje i zapisuje bieżące szerokości."""
+
+        self._capture_column_widths()
+        return self._save_column_widths()
 
     def _apply_visible_columns(
         self,
@@ -901,20 +1048,14 @@ class WatchlistTab(ttk.Frame):
                 stretch=True,
             )
 
-        self.tree.column("ticker", width=80)
-        self.tree.column("market", width=80)
-        self.tree.column("name", width=190, anchor="w")
-        self.tree.column("group", width=120)
-        self.tree.column("sector", width=150, anchor="w")
-        self.tree.column("index", width=100)
-        self.tree.column("margin", width=90)
-        self.tree.column("upside", width=90)
-        self.tree.column("rating", width=110)
-        self.tree.column("dividend", width=105)
-        self.tree.column("ex_date", width=105)
-        self.tree.column("payment_date", width=105)
-        self.tree.column("sig", width=130)
-        self.tree.column("status", width=95)
+        for column, width in self._column_widths.items():
+            self.tree.column(
+                column,
+                width=width,
+            )
+
+        self.tree.column("name", anchor="w")
+        self.tree.column("sector", anchor="w")
 
         vertical_scrollbar = ttk.Scrollbar(
             table,
@@ -950,6 +1091,12 @@ class WatchlistTab(ttk.Frame):
 
         table.rowconfigure(0, weight=1)
         table.columnconfigure(0, weight=1)
+
+        self.tree.bind(
+            "<ButtonRelease-1>",
+            self._on_tree_button_release,
+            add="+",
+        )
 
         self.tree.bind(
             "<Double-1>",
