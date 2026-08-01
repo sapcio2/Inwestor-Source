@@ -36,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="amd64",
     )
     parser.add_argument(
+        "--wheelhouse",
+        type=Path,
+        default=Path("dist/offline_wheels"),
+    )
+    parser.add_argument(
         "--structure-only",
         action="store_true",
     )
@@ -55,6 +60,7 @@ def main(
         args.release_dir,
         output_dir=args.output_dir,
         architecture=args.architecture,
+        wheelhouse_dir=args.wheelhouse,
     )
 
     try:

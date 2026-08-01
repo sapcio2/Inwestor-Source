@@ -57,7 +57,8 @@ class DebianPackageBuilder:
     SECTION = "office"
     PRIORITY = "optional"
     DEPENDS = (
-        "python3 (>= 3.11), "
+        "python3 (>= 3.13), "
+        "python3 (<< 3.14), "
         "python3-venv, "
         "python3-tk, "
         "python3-pip, "
@@ -71,6 +72,7 @@ class DebianPackageBuilder:
         *,
         output_dir: Path,
         architecture: str = "amd64",
+        wheelhouse_dir: Path | None = None,
     ) -> None:
         self.release_dir = Path(
             release_dir
@@ -79,9 +81,16 @@ class DebianPackageBuilder:
             output_dir
         ).resolve()
         self.architecture = architecture
+        self.wheelhouse_dir = (
+            Path(wheelhouse_dir).resolve()
+            if wheelhouse_dir is not None
+            else None
+        )
 
     def build_structure(
         self,
+        *,
+        require_offline: bool = False,
     ) -> DebianPackageResult:
         info = self._load_release_info()
         display_version = str(info["version"])
@@ -131,6 +140,15 @@ class DebianPackageBuilder:
             )
 
         self._copy_release(app_dir)
+        if self.wheelhouse_dir is not None:
+            self._copy_offline_wheelhouse(
+                app_dir
+            )
+        elif require_offline:
+            raise FileNotFoundError(
+                "Nie wskazano wheelhouse. "
+                "Uruchom build_offline_dependencies.sh."
+            )
         self._write_launcher(bin_dir)
         self._write_desktop_entry(
             applications_dir,
@@ -176,7 +194,9 @@ class DebianPackageBuilder:
     def build_deb(
         self,
     ) -> DebianBuildResult:
-        package = self.build_structure()
+        package = self.build_structure(
+            require_offline=True
+        )
         dpkg_deb = shutil.which("dpkg-deb")
 
         if dpkg_deb is None:
@@ -347,6 +367,17 @@ class DebianPackageBuilder:
             if script.exists():
                 script.chmod(0o755)
 
+    def _copy_offline_wheelhouse(self, app_dir: Path) -> None:
+        if self.wheelhouse_dir is None:
+            raise FileNotFoundError(
+                "Nie wskazano wheelhouse. Uruchom build_offline_dependencies.sh."
+            )
+        from app.services.offline_dependency_bundle import OfflineDependencyBundle
+        ok, errors = OfflineDependencyBundle.validate(self.wheelhouse_dir)
+        if not ok:
+            raise ValueError("Nieprawidłowy wheelhouse: " + ", ".join(errors))
+        shutil.copytree(self.wheelhouse_dir, app_dir / "vendor/wheels")
+
     @staticmethod
     def _write_launcher(
         bin_dir: Path,
@@ -474,10 +505,9 @@ class DebianPackageBuilder:
                 "  python3 -m venv /opt/inwestor/.venv\n"
                 "fi\n"
                 "/opt/inwestor/.venv/bin/python "
-                "-m pip install --upgrade pip\n"
-                "/opt/inwestor/.venv/bin/python "
-                "-m pip install -r "
-                "/opt/inwestor/requirements.txt\n"
+                "-m pip install --no-index "
+                "--find-links /opt/inwestor/vendor/wheels "
+                "-r /opt/inwestor/requirements.txt\n"
                 "if command -v update-desktop-database "
                 ">/dev/null 2>&1; then\n"
                 "  update-desktop-database "

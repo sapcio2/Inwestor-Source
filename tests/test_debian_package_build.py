@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 import json
 import shutil
 import tempfile
@@ -16,6 +17,52 @@ from app.services.debian_package_builder import (
 class DebianPackageBuildTests(
     unittest.TestCase
 ):
+    def _wheelhouse(
+        self,
+        root: Path,
+    ) -> Path:
+        wheelhouse = root / "wheelhouse"
+        wheelhouse.mkdir()
+
+        wheel = (
+            wheelhouse
+            / "sample-1.0-py3-none-any.whl"
+        )
+        wheel.write_bytes(b"wheel")
+
+        digest = hashlib.sha256(
+            wheel.read_bytes()
+        ).hexdigest()
+
+        (
+            wheelhouse
+            / "wheelhouse_manifest.json"
+        ).write_text(
+            json.dumps(
+                {
+                    "format": (
+                        "inwestor-offline-wheelhouse"
+                    ),
+                    "format_version": 1,
+                    "python_version": "3.13",
+                    "python_tag": "cp313",
+                    "architecture": "x86_64",
+                    "wheels": [
+                        {
+                            "name": wheel.name,
+                            "size_bytes": (
+                                wheel.stat().st_size
+                            ),
+                            "sha256": digest,
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        return wheelhouse
+
     def _release(
         self,
         root: Path,
@@ -67,6 +114,9 @@ class DebianPackageBuildTests(
             result = DebianPackageBuilder(
                 self._release(root),
                 output_dir=root / "dist/debian",
+                wheelhouse_dir=(
+                    self._wheelhouse(root)
+                ),
             ).build_deb()
 
             self.assertTrue(
@@ -86,6 +136,9 @@ class DebianPackageBuildTests(
             result = DebianPackageBuilder(
                 self._release(root),
                 output_dir=root / "dist/debian",
+                wheelhouse_dir=(
+                    self._wheelhouse(root)
+                ),
             ).build_deb()
 
             self.assertIn(
@@ -107,6 +160,9 @@ class DebianPackageBuildTests(
             structure = DebianPackageBuilder(
                 self._release(root),
                 output_dir=root / "dist/debian",
+                wheelhouse_dir=(
+                    self._wheelhouse(root)
+                ),
             ).build_structure()
 
             postinst = (
@@ -121,7 +177,19 @@ class DebianPackageBuildTests(
                 postinst,
             )
             self.assertIn(
-                "pip install -r",
+                "--no-index",
+                postinst,
+            )
+            self.assertIn(
+                "--find-links",
+                postinst,
+            )
+            self.assertIn(
+                "/opt/inwestor/vendor/wheels",
+                postinst,
+            )
+            self.assertNotIn(
+                "pip install --upgrade pip",
                 postinst,
             )
 
