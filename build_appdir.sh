@@ -12,4 +12,8 @@ if [[ ! -d dist/Inwestor_4_Release ]]; then
     ./build_release.sh
 fi
 
-exec python -m deployment.appdir_cli "$@"
+python -m deployment.appdir_cli "$@"
+
+echo
+echo "===== EMBEDDED PYTHON ====="
+./build_embedded_python.sh

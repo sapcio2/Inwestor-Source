@@ -522,20 +522,29 @@ class AppDirRuntimeValidator:
             )
         )
 
+        metadata = (
+            self.appdir_path
+            / "usr/lib/inwestor/"
+            "embedded_python_info.json"
+        )
+
+        embedded = (
+            stdlib.is_dir()
+            and metadata.is_file()
+            and (stdlib / "encodings").is_dir()
+            and (stdlib / "lib-dynload").is_dir()
+        )
+
         return [
             RuntimeCheck(
                 name="embedded_stdlib",
-                ok=stdlib.is_dir(),
+                ok=embedded,
                 detail=(
                     str(stdlib)
-                    if stdlib.is_dir()
-                    else (
-                        "Standard library nie jest jeszcze "
-                        "osadzona; interpreter korzysta "
-                        "z bibliotek systemowych."
-                    )
+                    if embedded
+                    else "Standard library nie jest w pełni osadzona."
                 ),
-                severity="warning",
+                severity="error",
             )
         ]
 

@@ -12,13 +12,19 @@ from app.services.appdir_runtime_validator import (
 class AppDirRuntimeValidatorTests(
     unittest.TestCase
 ):
-    def _appdir(self, root: Path) -> Path:
+    def _appdir(
+        self,
+        root: Path,
+        *,
+        embedded_stdlib: bool = True,
+    ) -> Path:
         appdir = root / "AppDir"
         application = (
             appdir
             / "usr/lib/inwestor/application"
         )
         application.mkdir(parents=True)
+
         (application / "main.py").write_text(
             "print('ok')\n",
             encoding="utf-8",
@@ -26,7 +32,10 @@ class AppDirRuntimeValidatorTests(
         (application / "app").mkdir()
         (
             application / "app/__init__.py"
-        ).write_text("", encoding="utf-8")
+        ).write_text(
+            "",
+            encoding="utf-8",
+        )
 
         python = appdir / "usr/bin/python3"
         python.parent.mkdir(parents=True)
@@ -61,11 +70,17 @@ class AppDirRuntimeValidatorTests(
         )
         apprun.chmod(0o755)
 
-        metadata = (
-            appdir
-            / "usr/lib/inwestor/appdir_info.json"
+        runtime_dir = (
+            appdir / "usr/lib/inwestor"
         )
-        metadata.write_text(
+        runtime_dir.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        (
+            runtime_dir / "appdir_info.json"
+        ).write_text(
             json.dumps(
                 {
                     "format": "inwestor-appdir",
@@ -76,6 +91,42 @@ class AppDirRuntimeValidatorTests(
             ),
             encoding="utf-8",
         )
+
+        if embedded_stdlib:
+            version = (
+                f"{os.sys.version_info.major}."
+                f"{os.sys.version_info.minor}"
+            )
+            stdlib = (
+                appdir
+                / "usr/lib"
+                / f"python{version}"
+            )
+            (stdlib / "encodings").mkdir(
+                parents=True
+            )
+            (stdlib / "lib-dynload").mkdir()
+
+            (
+                runtime_dir
+                / "embedded_python_info.json"
+            ).write_text(
+                json.dumps(
+                    {
+                        "format": (
+                            "inwestor-embedded-python"
+                        ),
+                        "format_version": 1,
+                        "python_version": (
+                            f"{version}.0"
+                        ),
+                        "stdlib": str(stdlib),
+                        "libpython": None,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
         return appdir
 
     def test_missing_paths_are_reported(self):
@@ -88,26 +139,44 @@ class AppDirRuntimeValidatorTests(
         self.assertFalse(report.ok)
         self.assertTrue(report.errors)
 
-    def test_valid_minimal_runtime_passes(self):
+    def test_valid_minimal_embedded_runtime_passes(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             report = AppDirRuntimeValidator(
                 self._appdir(Path(tmp)),
                 imports=("json", "sqlite3"),
             ).validate()
 
-        self.assertTrue(report.ok)
+        self.assertTrue(
+            report.ok,
+            msg=[
+                (
+                    check.name,
+                    check.detail,
+                )
+                for check in report.errors
+            ],
+        )
 
-    def test_external_stdlib_is_warning(self):
+    def test_missing_embedded_stdlib_is_error(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             report = AppDirRuntimeValidator(
-                self._appdir(Path(tmp)),
+                self._appdir(
+                    Path(tmp),
+                    embedded_stdlib=False,
+                ),
                 imports=("json",),
             ).validate()
 
         names = {
-            warning.name
-            for warning in report.warnings
+            error.name
+            for error in report.errors
         }
+
+        self.assertFalse(report.ok)
         self.assertIn(
             "embedded_stdlib",
             names,
