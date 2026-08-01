@@ -22,7 +22,8 @@
     "install_release.sh",
     "migrate_from_2.0.sh",
     "README.md",
-    "docs/RC1.34_BACKUP_MIGRATION.md"
+    "docs/RC1.34_BACKUP_MIGRATION.md",
+    "deployment/build_release_cli.py"
   ],
   "exclude": [
     ".git",

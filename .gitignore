@@ -53,3 +53,6 @@ grep_*.txt
 tools/backups/
 *.bak
 *.bak_*
+
+# Artefakty wydania
+dist/
