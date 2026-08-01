@@ -15,9 +15,18 @@ class MigrationWizardProfileIntegrationTests(unittest.TestCase):
         self.assertIn("if not dialog.show():", self.source)
 
     def test_restore_reuses_dialog_wizard(self):
-        self.assertIn("wizard = dialog.wizard", self.source)
-        self.assertIn("state = wizard.execute()", self.source)
-
+        self.assertIn(
+            "wizard = dialog.wizard",
+            self.source,
+        )
+        self.assertIn(
+            "progress_dialog = MigrationProgressDialog(",
+            self.source,
+        )
+        self.assertIn(
+            "state = progress_dialog.show()",
+            self.source,
+        )
 
 if __name__ == "__main__":
     unittest.main()

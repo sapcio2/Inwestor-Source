@@ -24,6 +24,9 @@ from app.services.profile_manager import (
     profile_paths,
     profile_statistics,
 )
+from app.ui.dialogs.migration_progress_dialog import (
+    MigrationProgressDialog,
+)
 from app.ui.dialogs.migration_wizard_dialog import (
     MigrationWizardDialog,
 )
@@ -817,11 +820,19 @@ class ProfileTab(ttk.Frame):
 
         self._set_busy(
             True,
-            "Walidacja i przywracanie profilu…",
+            "Przywracanie profilu w tle…",
         )
 
         try:
-            state = wizard.execute()
+            progress_dialog = MigrationProgressDialog(
+                self,
+                wizard=wizard,
+            )
+            state = progress_dialog.show()
+
+            if state is None:
+                return
+
             result = state.restore_result
 
             if self.reconnect_callback:
