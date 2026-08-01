@@ -107,10 +107,12 @@ class WatchlistTab(ttk.Frame):
         self.status_var = tk.StringVar(value="Wszystkie")
         self.search_var = tk.StringVar()
 
+        self.market_combo: ttk.Combobox
         self.group_combo: ttk.Combobox
         self.sector_combo: ttk.Combobox
         self.index_combo: ttk.Combobox
         self.opportunities_label: ttk.Label
+        self.results_label: ttk.Label
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
 
@@ -194,7 +196,7 @@ class WatchlistTab(ttk.Frame):
             text="Rynek:",
         ).pack(side="left")
 
-        market_combo = ttk.Combobox(
+        self.market_combo = ttk.Combobox(
             primary_filters,
             textvariable=self.market_var,
             values=(
@@ -204,8 +206,8 @@ class WatchlistTab(ttk.Frame):
             state="readonly",
             width=12,
         )
-        market_combo.pack(side="left", padx=(6, 18))
-        market_combo.bind(
+        self.market_combo.pack(side="left", padx=(6, 18))
+        self.market_combo.bind(
             "<<ComboboxSelected>>",
             lambda _event: self.refresh(),
         )
@@ -312,6 +314,100 @@ class WatchlistTab(ttk.Frame):
         search_entry.bind(
             "<KeyRelease>",
             lambda _event: self.refresh(),
+        )
+
+        ttk.Button(
+            secondary_filters,
+            text="Wyczyść filtry",
+            command=self._reset_filters,
+        ).pack(side="left", padx=(12, 0))
+
+        self.results_label = ttk.Label(
+            secondary_filters,
+            text="Widoczne: 0 / 0",
+            style="Muted.TLabel",
+        )
+        self.results_label.pack(side="right")
+
+    def _reset_filters(self) -> None:
+        """Przywraca domyślne wartości wszystkich filtrów."""
+
+        self.market_var.set("Wszystkie")
+        self.group_var.set("Wszystkie")
+        self.sector_var.set("Wszystkie")
+        self.index_var.set("Wszystkie")
+        self.status_var.set("Wszystkie")
+        self.search_var.set("")
+        self.refresh()
+
+    @staticmethod
+    def _matches_filters(
+        item,
+        *,
+        market: str = "Wszystkie",
+        group: str = "Wszystkie",
+        sector: str = "Wszystkie",
+        index_name: str = "Wszystkie",
+        status: str = "Wszystkie",
+        search: str = "",
+    ) -> bool:
+        """Sprawdza, czy pozycja spełnia wszystkie aktywne filtry."""
+
+        normalized_market = str(market or "Wszystkie").strip()
+        normalized_group = str(group or "Wszystkie").strip()
+        normalized_sector = str(sector or "Wszystkie").strip()
+        normalized_index = str(index_name or "Wszystkie").strip()
+        normalized_status = str(status or "Wszystkie").strip()
+        normalized_search = str(search or "").strip().casefold()
+
+        if (
+            normalized_market != "Wszystkie"
+            and str(item.market).strip().casefold()
+            != normalized_market.casefold()
+        ):
+            return False
+
+        if (
+            normalized_group != "Wszystkie"
+            and str(item.group_name).strip().casefold()
+            != normalized_group.casefold()
+        ):
+            return False
+
+        if (
+            normalized_sector != "Wszystkie"
+            and str(item.sector).strip().casefold()
+            != normalized_sector.casefold()
+        ):
+            return False
+
+        if (
+            normalized_index != "Wszystkie"
+            and str(item.index_name).strip().casefold()
+            != normalized_index.casefold()
+        ):
+            return False
+
+        if normalized_status == "Aktywne" and not item.enabled:
+            return False
+
+        if normalized_status == "Wyłączone" and item.enabled:
+            return False
+
+        searchable_text = " ".join(
+            (
+                str(item.ticker),
+                str(item.market),
+                str(item.name),
+                str(item.group_name),
+                str(item.sector),
+                str(item.index_name),
+            )
+        ).casefold()
+
+        return (
+            not normalized_search
+            or normalized_search in searchable_text
         )
 
     def _build_opportunities_panel(self) -> None:
@@ -616,6 +712,10 @@ class WatchlistTab(ttk.Frame):
         status_filter = self.status_var.get().strip()
         search_filter = self.search_var.get().strip().lower()
 
+        available_markets = (
+            "Wszystkie",
+            *watchlist_service.get_markets(),
+        )
         available_groups = (
             "Wszystkie",
             *watchlist_service.get_groups(),
@@ -629,66 +729,68 @@ class WatchlistTab(ttk.Frame):
             *watchlist_service.get_indexes(),
         )
 
+        self.market_combo.configure(values=available_markets)
         self.group_combo.configure(values=available_groups)
         self.sector_combo.configure(values=available_sectors)
         self.index_combo.configure(values=available_indexes)
 
-        if group_filter not in available_groups:
-            group_filter = "Wszystkie"
-            self.group_var.set(group_filter)
+        filter_definitions = (
+            (
+                market_filter,
+                available_markets,
+                self.market_var,
+            ),
+            (
+                group_filter,
+                available_groups,
+                self.group_var,
+            ),
+            (
+                sector_filter,
+                available_sectors,
+                self.sector_var,
+            ),
+            (
+                index_filter,
+                available_indexes,
+                self.index_var,
+            ),
+        )
 
-        if sector_filter not in available_sectors:
-            sector_filter = "Wszystkie"
-            self.sector_var.set(sector_filter)
+        normalized_filters = []
 
-        if index_filter not in available_indexes:
-            index_filter = "Wszystkie"
-            self.index_var.set(index_filter)
+        for selected, available, variable in filter_definitions:
+            if selected not in available:
+                selected = "Wszystkie"
+                variable.set(selected)
 
-        for item in watchlist_service.get_items(
+            normalized_filters.append(selected)
+
+        (
+            market_filter,
+            group_filter,
+            sector_filter,
+            index_filter,
+        ) = normalized_filters
+
+        items = watchlist_service.get_items(
             enabled_only=False,
-        ):
-            if (
-                market_filter != "Wszystkie"
-                and item.market.upper() != market_filter.upper()
+        )
+        visible_count = 0
+
+        for item in items:
+            if not self._matches_filters(
+                item,
+                market=market_filter,
+                group=group_filter,
+                sector=sector_filter,
+                index_name=index_filter,
+                status=status_filter,
+                search=search_filter,
             ):
                 continue
 
-            if (
-                group_filter != "Wszystkie"
-                and item.group_name != group_filter
-            ):
-                continue
-
-            if (
-                sector_filter != "Wszystkie"
-                and item.sector.casefold() != sector_filter.casefold()
-            ):
-                continue
-
-            if (
-                index_filter != "Wszystkie"
-                and item.index_name.upper() != index_filter.upper()
-            ):
-                continue
-
-            if status_filter == "Aktywne" and not item.enabled:
-                continue
-
-            if status_filter == "Wyłączone" and item.enabled:
-                continue
-
-            searchable_text = (
-                f"{item.ticker} {item.market} {item.name} "
-                f"{item.group_name} "
-                f"{item.sector} {item.index_name}"
-            ).lower()
-
-            if (
-                search_filter
-                and search_filter not in searchable_text
-            ):
-                continue
+            visible_count += 1
 
             current_price = (
                 f"{item.current_price:.2f}"
@@ -761,6 +863,11 @@ class WatchlistTab(ttk.Frame):
                     else ()
                 ),
             )
+
+
+        self.results_label.configure(
+            text=f"Widoczne: {visible_count} / {len(items)}",
+        )
 
 
     def configure_tags(self, theme_mode: str) -> None:
