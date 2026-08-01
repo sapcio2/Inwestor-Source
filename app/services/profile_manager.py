@@ -3,8 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 import json
+from pathlib import PurePosixPath
 import shutil
 import sqlite3
+import stat
 import tempfile
 import zipfile
 from typing import Any
@@ -29,6 +31,9 @@ from app.config import (
 
 
 PROFILE_MANIFEST = "manifest.json"
+SUPPORTED_PROFILE_FORMAT_VERSIONS = {1}
+MAX_PROFILE_MEMBERS = 50_000
+MAX_PROFILE_UNCOMPRESSED_BYTES = 4 * 1024 * 1024 * 1024
 
 EMPTY_PROFILE_TABLES = {
     "schema_migrations",
@@ -359,15 +364,122 @@ def export_profile(
     }
 
 
+def _validated_archive_members(
+    archive: zipfile.ZipFile,
+) -> list[zipfile.ZipInfo]:
+    # Walidacja archiwum przed rozpakowaniem.
+    members = archive.infolist()
+
+    if len(members) > MAX_PROFILE_MEMBERS:
+        raise ValueError("Profil zawiera zbyt wiele plików.")
+
+    total_size = sum(
+        max(0, int(member.file_size))
+        for member in members
+    )
+    if total_size > MAX_PROFILE_UNCOMPRESSED_BYTES:
+        raise ValueError("Profil jest zbyt duży po rozpakowaniu.")
+
+    for member in members:
+        name = str(member.filename or "")
+        if not name or "\\" in name or name.startswith("/"):
+            raise ValueError(
+                f"Niebezpieczna ścieżka w profilu: {name!r}"
+            )
+
+        archive_path = PurePosixPath(name)
+        if (
+            archive_path.is_absolute()
+            or ".." in archive_path.parts
+            or any(part in {"", "."} for part in archive_path.parts)
+            or (archive_path.parts and ":" in archive_path.parts[0])
+        ):
+            raise ValueError(
+                f"Niebezpieczna ścieżka w profilu: {name!r}"
+            )
+
+        mode = (int(member.external_attr) >> 16) & 0o170000
+        if mode == stat.S_IFLNK:
+            raise ValueError(
+                f"Profil zawiera link symboliczny: {name!r}"
+            )
+
+    return members
+
+
+def _safe_extract_archive(
+    archive: zipfile.ZipFile,
+    destination: Path,
+) -> None:
+    # Rozpakowanie tylko wcześniej zweryfikowanych plików.
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve()
+
+    for member in _validated_archive_members(archive):
+        relative = Path(*PurePosixPath(member.filename).parts)
+        target = (root / relative).resolve()
+
+        try:
+            target.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(
+                "Niebezpieczna ścieżka w profilu: "
+                f"{member.filename!r}"
+            ) from exc
+
+        if member.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member, "r") as source:
+            with target.open("wb") as output:
+                shutil.copyfileobj(source, output)
+
+
 def inspect_profile(source: Path) -> dict[str, Any]:
-    with zipfile.ZipFile(source, "r") as archive:
-        if PROFILE_MANIFEST not in archive.namelist():
-            raise ValueError("To nie jest prawidłowy profil Inwestora.")
-        manifest = json.loads(
-            archive.read(PROFILE_MANIFEST).decode("utf-8")
+    source = Path(source)
+
+    if not source.is_file():
+        raise FileNotFoundError(
+            f"Nie znaleziono profilu: {source}"
         )
+    if not zipfile.is_zipfile(source):
+        raise ValueError(
+            "To nie jest prawidłowe archiwum profilu."
+        )
+
+    with zipfile.ZipFile(source, "r") as archive:
+        _validated_archive_members(archive)
+
+        if PROFILE_MANIFEST not in archive.namelist():
+            raise ValueError(
+                "Profil nie zawiera manifest.json."
+            )
+
+        try:
+            manifest = json.loads(
+                archive.read(PROFILE_MANIFEST).decode("utf-8")
+            )
+        except Exception as exc:
+            raise ValueError(
+                "Nieprawidłowy manifest profilu."
+            ) from exc
+
+        if not isinstance(manifest, dict):
+            raise ValueError("Nieprawidłowy manifest profilu.")
         if manifest.get("format") != "inwestor-profile":
             raise ValueError("Nieobsługiwany format profilu.")
+        if manifest.get("format_version") not in SUPPORTED_PROFILE_FORMAT_VERSIONS:
+            raise ValueError(
+                "Nieobsługiwana wersja formatu profilu: "
+                f"{manifest.get('format_version')!r}."
+            )
+        if not isinstance(manifest.get("includes"), dict):
+            raise ValueError(
+                "Manifest profilu nie zawiera prawidłowej sekcji includes."
+            )
+
         return manifest
 
 
@@ -389,7 +501,7 @@ def import_profile(
     with tempfile.TemporaryDirectory(prefix="inwestor_profile_") as temp_dir:
         temp_root = Path(temp_dir)
         with zipfile.ZipFile(source, "r") as archive:
-            archive.extractall(temp_root)
+            _safe_extract_archive(archive, temp_root)
 
         profile_root = temp_root / "profile"
         source_db = profile_root / "data" / "inwestor.db"
