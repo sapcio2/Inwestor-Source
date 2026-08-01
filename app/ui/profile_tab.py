@@ -5,80 +5,133 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from app.config import (
+    BACKUP_DIR,
     EXPORTS_DIR,
     USER_DATA_DIR,
     USER_CONFIG_DIR,
     USER_STATE_DIR,
 )
-from app.database.db import connect, init_schema
-from app.services.logging_service import LOG_PATH, log_exception
+from app.services.logging_service import (
+    LOG_PATH,
+    log_exception,
+)
 from app.services.profile_manager import (
+    database_profile_state,
     detect_legacy_installations,
     export_profile,
     import_profile,
     migrate_from_legacy,
     profile_paths,
     profile_statistics,
-    database_profile_state,
+)
+from app.ui.backup_center_model import (
+    collect_backup_records,
+    default_backup_filename,
+    format_backup_timestamp,
 )
 
 
 class ProfileTab(ttk.Frame):
-    def __init__(self, parent, connection, reconnect_callback=None):
+    def __init__(
+        self,
+        parent,
+        connection,
+        reconnect_callback=None,
+    ):
         super().__init__(parent, padding=16)
         self.connection = connection
         self.reconnect_callback = reconnect_callback
+        self._action_buttons: list[ttk.Button] = []
+        self._busy = False
         self._build()
         self.refresh()
 
     def _build(self):
         ttk.Label(
             self,
-            text="Profil i przenoszenie danych",
+            text="Centrum backupów i migracji",
             style="Title.TLabel",
-        ).pack(anchor="w", pady=(0, 12))
+        ).pack(anchor="w", pady=(0, 8))
 
-        intro = ttk.Label(
+        ttk.Label(
             self,
             text=(
-                "Inwestor 2.1 przechowuje program oddzielnie od danych. "
-                "Dzięki temu możesz aktualizować aplikację bez kopiowania bazy "
-                "i przenosić cały profil jednym plikiem .inv."
+                "Pełny profil Inwestora możesz zapisać "
+                "w jednym pliku .inv i odtworzyć na innym "
+                "komputerze lub serwerze."
             ),
             wraplength=1000,
             justify="left",
-        )
-        intro.pack(anchor="w", pady=(0, 12))
+        ).pack(anchor="w", pady=(0, 12))
 
-        actions = ttk.LabelFrame(self, text="Eksport i import", padding=12)
+        actions = ttk.LabelFrame(
+            self,
+            text="Główne operacje",
+            padding=12,
+        )
         actions.pack(fill="x", pady=6)
 
-        ttk.Button(
+        self.export_button = ttk.Button(
             actions,
-            text="Eksportuj profil .inv",
+            text="Utwórz backup .inv",
             command=self.export,
             style="Accent.TButton",
-        ).grid(row=0, column=0, padx=5, pady=5)
+        )
+        self.export_button.grid(
+            row=0,
+            column=0,
+            padx=5,
+            pady=5,
+        )
 
-        ttk.Button(
+        self.import_button = ttk.Button(
             actions,
-            text="Importuj profil .inv",
+            text="Przywróć backup .inv",
             command=self.import_file,
-        ).grid(row=0, column=1, padx=5, pady=5)
+        )
+        self.import_button.grid(
+            row=0,
+            column=1,
+            padx=5,
+            pady=5,
+        )
 
-        ttk.Button(
+        self.legacy_button = ttk.Button(
             actions,
             text="Migruj z Inwestora 2.0 / 1.9",
             command=self.migrate_legacy,
-        ).grid(row=0, column=2, padx=5, pady=5)
+        )
+        self.legacy_button.grid(
+            row=0,
+            column=2,
+            padx=5,
+            pady=5,
+        )
 
-        ttk.Button(
+        self.refresh_button = ttk.Button(
             actions,
             text="Odśwież",
             command=self.refresh,
-        ).grid(row=0, column=3, padx=5, pady=5)
+        )
+        self.refresh_button.grid(
+            row=0,
+            column=3,
+            padx=5,
+            pady=5,
+        )
 
-        options = ttk.LabelFrame(self, text="Zakres eksportu", padding=12)
+        self._action_buttons = [
+            self.export_button,
+            self.import_button,
+            self.legacy_button,
+            self.refresh_button,
+        ]
+
+        options = ttk.LabelFrame(
+            self,
+            text="Zakres backupu",
+            padding=12,
+        )
         options.pack(fill="x", pady=6)
 
         self.include_reports = tk.BooleanVar(value=True)
@@ -88,7 +141,7 @@ class ProfileTab(ttk.Frame):
 
         for index, (label, variable) in enumerate([
             ("Raporty", self.include_reports),
-            ("Backupy", self.include_backups),
+            ("Archiwalne backupy", self.include_backups),
             ("Pliki XTB", self.include_xtb),
             ("Logi", self.include_logs),
         ]):
@@ -96,11 +149,42 @@ class ProfileTab(ttk.Frame):
                 options,
                 text=label,
                 variable=variable,
-            ).grid(row=0, column=index, padx=12, pady=5, sticky="w")
+            ).grid(
+                row=0,
+                column=index,
+                padx=12,
+                pady=5,
+                sticky="w",
+            )
+
+        progress_frame = ttk.LabelFrame(
+            self,
+            text="Status operacji",
+            padding=12,
+        )
+        progress_frame.pack(fill="x", pady=6)
+
+        self.status_var = tk.StringVar(
+            value="Gotowy"
+        )
+        ttk.Label(
+            progress_frame,
+            textvariable=self.status_var,
+        ).pack(anchor="w")
+
+        self.progress = ttk.Progressbar(
+            progress_frame,
+            mode="indeterminate",
+        )
+        self.progress.pack(
+            fill="x",
+            pady=(8, 0),
+        )
 
         metrics = ttk.Frame(self)
         metrics.pack(fill="x", pady=8)
         self.metrics = {}
+
         for index, (key, label) in enumerate([
             ("db", "Baza"),
             ("reports", "Raporty"),
@@ -108,25 +192,116 @@ class ProfileTab(ttk.Frame):
             ("xtb", "Pliki XTB"),
             ("total", "Łączny rozmiar"),
         ]):
-            box = ttk.LabelFrame(metrics, text=label, padding=10)
-            box.grid(row=0, column=index, padx=4, sticky="nsew")
-            metrics.columnconfigure(index, weight=1)
-            var = tk.StringVar(value="—")
-            ttk.Label(box, textvariable=var, style="Metric.TLabel").pack()
-            self.metrics[key] = var
+            box = ttk.LabelFrame(
+                metrics,
+                text=label,
+                padding=10,
+            )
+            box.grid(
+                row=0,
+                column=index,
+                padx=4,
+                sticky="nsew",
+            )
+            metrics.columnconfigure(
+                index,
+                weight=1,
+            )
+            variable = tk.StringVar(value="—")
+            ttk.Label(
+                box,
+                textvariable=variable,
+                style="Metric.TLabel",
+            ).pack()
+            self.metrics[key] = variable
 
-        paths_box = ttk.LabelFrame(self, text="Lokalizacje danych", padding=12)
+        history_box = ttk.LabelFrame(
+            self,
+            text="Ostatnie backupy",
+            padding=12,
+        )
+        history_box.pack(fill="x", pady=6)
+
+        self.history_tree = ttk.Treeview(
+            history_box,
+            columns=(
+                "date",
+                "name",
+                "size",
+                "path",
+            ),
+            show="headings",
+            height=5,
+        )
+        self.history_tree.heading(
+            "date",
+            text="Data",
+        )
+        self.history_tree.heading(
+            "name",
+            text="Plik",
+        )
+        self.history_tree.heading(
+            "size",
+            text="Rozmiar",
+        )
+        self.history_tree.heading(
+            "path",
+            text="Lokalizacja",
+        )
+        self.history_tree.column(
+            "date",
+            width=150,
+            anchor="w",
+        )
+        self.history_tree.column(
+            "name",
+            width=260,
+            anchor="w",
+        )
+        self.history_tree.column(
+            "size",
+            width=100,
+            anchor="e",
+        )
+        self.history_tree.column(
+            "path",
+            width=520,
+            anchor="w",
+        )
+        self.history_tree.pack(fill="x")
+
+        paths_box = ttk.LabelFrame(
+            self,
+            text="Lokalizacje danych",
+            padding=12,
+        )
         paths_box.pack(fill="x", pady=6)
+
         self.paths_tree = ttk.Treeview(
             paths_box,
             columns=("name", "path"),
             show="headings",
-            height=8,
+            height=6,
         )
-        self.paths_tree.heading("name", text="Element")
-        self.paths_tree.heading("path", text="Ścieżka")
-        self.paths_tree.column("name", width=150, anchor="w")
-        self.paths_tree.column("path", width=850, anchor="w")
+        self.paths_tree.heading(
+            "name",
+            text="Element",
+        )
+        self.paths_tree.heading(
+            "path",
+            text="Ścieżka",
+        )
+        self.paths_tree.column(
+            "name",
+            width=150,
+            anchor="w",
+        )
+        self.paths_tree.column(
+            "path",
+            width=850,
+            anchor="w",
+        )
         self.paths_tree.pack(fill="x")
 
         self.message = tk.StringVar(value="")
@@ -142,83 +317,235 @@ class ProfileTab(ttk.Frame):
         value = float(value)
         units = ["B", "KB", "MB", "GB"]
         index = 0
-        while value >= 1024 and index < len(units) - 1:
+
+        while (
+            value >= 1024
+            and index < len(units) - 1
+        ):
             value /= 1024
             index += 1
+
         return f"{value:.1f} {units[index]}"
+
+    def _set_busy(
+        self,
+        busy: bool,
+        message: str = "",
+    ) -> None:
+        self._busy = bool(busy)
+        state = (
+            "disabled"
+            if self._busy
+            else "normal"
+        )
+
+        for button in self._action_buttons:
+            button.configure(state=state)
+
+        if self._busy:
+            self.progress.start(12)
+        else:
+            self.progress.stop()
+
+        self.status_var.set(
+            message
+            or (
+                "Operacja w toku…"
+                if self._busy
+                else "Gotowy"
+            )
+        )
+        self.update_idletasks()
+
+    def _refresh_history(self) -> None:
+        self.history_tree.delete(
+            *self.history_tree.get_children()
+        )
+
+        records = collect_backup_records(
+            (
+                EXPORTS_DIR,
+                BACKUP_DIR,
+            ),
+            limit=10,
+        )
+
+        for record in records:
+            self.history_tree.insert(
+                "",
+                "end",
+                values=(
+                    format_backup_timestamp(
+                        record.modified_at
+                    ),
+                    record.name,
+                    self.human_size(
+                        record.size_bytes
+                    ),
+                    str(record.path),
+                ),
+            )
 
     def refresh(self):
         stats = profile_statistics()
+
         self.metrics["db"].set(
-            self.human_size(stats["database_size"])
+            self.human_size(
+                stats["database_size"]
+            )
             if stats["database_exists"]
             else "brak"
         )
         self.metrics["reports"].set(
-            f"{stats['report_count']} / {self.human_size(stats['reports_size'])}"
+            f"{stats['report_count']} / "
+            f"{self.human_size(stats['reports_size'])}"
         )
         self.metrics["backups"].set(
-            f"{stats['backup_count']} / {self.human_size(stats['backup_size'])}"
+            f"{stats['backup_count']} / "
+            f"{self.human_size(stats['backup_size'])}"
         )
         self.metrics["xtb"].set(
-            f"{stats['xtb_count']} / {self.human_size(stats['xtb_size'])}"
+            f"{stats['xtb_count']} / "
+            f"{self.human_size(stats['xtb_size'])}"
         )
-        self.metrics["total"].set(self.human_size(stats["total_size"]))
+        self.metrics["total"].set(
+            self.human_size(stats["total_size"])
+        )
 
-        self.paths_tree.delete(*self.paths_tree.get_children())
+        self.paths_tree.delete(
+            *self.paths_tree.get_children()
+        )
+
         for name, path in profile_paths().items():
-            self.paths_tree.insert("", "end", values=(name, path))
+            self.paths_tree.insert(
+                "",
+                "end",
+                values=(name, path),
+            )
+
+        self._refresh_history()
 
     def export(self):
-        EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
-        destination = filedialog.asksaveasfilename(
-            title="Eksport profilu Inwestora",
-            initialdir=str(EXPORTS_DIR),
-            initialfile="Moj_Portfel.inv",
-            defaultextension=".inv",
-            filetypes=[("Profil Inwestora", "*.inv")],
+        EXPORTS_DIR.mkdir(
+            parents=True,
+            exist_ok=True,
         )
+        destination = filedialog.asksaveasfilename(
+            title="Utwórz backup Inwestora",
+            initialdir=str(EXPORTS_DIR),
+            initialfile=default_backup_filename(),
+            defaultextension=".inv",
+            filetypes=[
+                ("Backup Inwestora", "*.inv"),
+            ],
+        )
+
         if not destination:
             return
+
+        self._set_busy(
+            True,
+            "Tworzenie i weryfikacja backupu…",
+        )
 
         try:
             result = export_profile(
                 Path(destination),
-                include_reports=self.include_reports.get(),
-                include_backups=self.include_backups.get(),
-                include_xtb=self.include_xtb.get(),
-                include_logs=self.include_logs.get(),
+                include_reports=(
+                    self.include_reports.get()
+                ),
+                include_backups=(
+                    self.include_backups.get()
+                ),
+                include_xtb=(
+                    self.include_xtb.get()
+                ),
+                include_logs=(
+                    self.include_logs.get()
+                ),
             )
+
+            manifest = result.get(
+                "manifest",
+                {},
+            )
+            schema = manifest.get(
+                "database_schema_version",
+                "—",
+            )
+            file_count = manifest.get(
+                "file_count",
+                "—",
+            )
+
             self.message.set(
-                f"Wyeksportowano profil: {result['path']}"
+                "Backup utworzony: "
+                f"{result['path']} | "
+                f"schema {schema} | "
+                f"{file_count} plików"
             )
+            self.status_var.set(
+                "Backup utworzony poprawnie"
+            )
+
             messagebox.showinfo(
-                "Profil",
-                f"Profil zapisano:\n{result['path']}\n\n"
-                f"Rozmiar: {self.human_size(result['size_bytes'])}",
+                "Backup profilu",
+                "Backup został utworzony "
+                "i zweryfikowany.\n\n"
+                f"Plik:\n{result['path']}\n\n"
+                f"Rozmiar: "
+                f"{self.human_size(result['size_bytes'])}\n"
+                f"Schema: {schema}\n"
+                f"Liczba plików: {file_count}",
             )
             self.refresh()
+
         except Exception as exc:
-            log_exception("Eksport profilu", exc)
+            log_exception(
+                "Eksport profilu",
+                exc,
+            )
+            self.status_var.set(
+                "Błąd tworzenia backupu"
+            )
             messagebox.showerror(
-                "Profil",
-                f"{exc}\n\nSzczegóły zapisano w:\n{LOG_PATH}",
+                "Backup profilu",
+                f"{exc}\n\n"
+                f"Szczegóły zapisano w:\n"
+                f"{LOG_PATH}",
+            )
+
+        finally:
+            self._set_busy(
+                False,
+                self.status_var.get(),
             )
 
     def import_file(self):
         source = filedialog.askopenfilename(
-            title="Import profilu Inwestora",
-            filetypes=[("Profil Inwestora", "*.inv"), ("Wszystkie", "*.*")],
+            title="Przywróć backup Inwestora",
+            filetypes=[
+                ("Backup Inwestora", "*.inv"),
+                ("Wszystkie", "*.*"),
+            ],
         )
+
         if not source:
             return
 
         if not messagebox.askyesno(
-            "Import profilu",
-            "Import zastąpi aktualną bazę danych. "
-            "Przed importem zostanie utworzony backup profilu.\n\nKontynuować?",
+            "Przywracanie profilu",
+            "Przywracanie zastąpi aktualną bazę "
+            "danych. Przed operacją zostanie "
+            "utworzony backup bezpieczeństwa.\n\n"
+            "Kontynuować?",
         ):
             return
+
+        self._set_busy(
+            True,
+            "Walidacja i przywracanie profilu…",
+        )
 
         try:
             result = import_profile(
@@ -229,46 +556,93 @@ class ProfileTab(ttk.Frame):
                 import_xtb=True,
                 create_preimport_backup=True,
             )
+
             if self.reconnect_callback:
                 self.reconnect_callback()
-            self.message.set(
-                f"Zaimportowano: {', '.join(result['imported'])}"
+
+            migration = result.get(
+                "migration",
+                {},
             )
+            schema_before = migration.get(
+                "schema_before",
+            )
+            schema_after = migration.get(
+                "schema_after",
+            )
+
+            migration_text = (
+                f"\nMigracja schematu: "
+                f"{schema_before} → {schema_after}"
+                if migration.get("executed")
+                else "\nMigracja schematu: nie była potrzebna"
+            )
+
+            self.message.set(
+                "Przywrócono: "
+                f"{', '.join(result['imported'])}"
+            )
+            self.status_var.set(
+                "Profil przywrócony poprawnie"
+            )
+
             messagebox.showinfo(
-                "Profil",
-                "Profil został zaimportowany.\n\n"
-                f"Backup przed importem:\n{result['preimport_backup'] or 'brak'}",
+                "Przywracanie profilu",
+                "Profil został przywrócony.\n\n"
+                f"Backup bezpieczeństwa:\n"
+                f"{result['preimport_backup'] or 'brak'}"
+                f"{migration_text}",
             )
             self.refresh()
+
         except Exception as exc:
-            log_exception("Import profilu", exc)
+            log_exception(
+                "Import profilu",
+                exc,
+            )
+            self.status_var.set(
+                "Błąd przywracania profilu"
+            )
             messagebox.showerror(
-                "Profil",
-                f"{exc}\n\nSzczegóły zapisano w:\n{LOG_PATH}",
+                "Przywracanie profilu",
+                f"{exc}\n\n"
+                f"Szczegóły zapisano w:\n"
+                f"{LOG_PATH}",
+            )
+
+        finally:
+            self._set_busy(
+                False,
+                self.status_var.get(),
             )
 
     def migrate_legacy(self):
         candidates = detect_legacy_installations()
+
         if not candidates:
             messagebox.showinfo(
                 "Migracja",
-                "Nie znaleziono bazy w ~/Inwestor_2.0 ani ~/Inwestor_1.9.",
+                "Nie znaleziono bazy w "
+                "~/Inwestor_2.0 ani ~/Inwestor_1.9.",
             )
             return
 
         candidate = candidates[0]
+
         if len(candidates) > 1:
             labels = "\n".join(
-                f"• {item['label']}: {item['path']}"
+                f"• {item['label']}: "
+                f"{item['path']}"
                 for item in candidates
             )
-            use_20 = messagebox.askyesno(
+            use_latest = messagebox.askyesno(
                 "Migracja",
                 "Znaleziono kilka wersji:\n\n"
                 f"{labels}\n\n"
                 "Wybrać najnowszą znalezioną wersję?",
             )
-            if not use_20:
+
+            if not use_latest:
                 return
 
         destination_state = database_profile_state(
@@ -276,15 +650,25 @@ class ProfileTab(ttk.Frame):
         )
         overwrite = False
 
-        if destination_state["exists"] and not destination_state["is_empty"]:
+        if (
+            destination_state["exists"]
+            and not destination_state["is_empty"]
+        ):
             overwrite = messagebox.askyesno(
                 "Migracja",
-                "Docelowa baza zawiera dane. Przed nadpisaniem zostanie "
+                "Docelowa baza zawiera dane. "
+                "Przed nadpisaniem zostanie "
                 "utworzony backup bazy.\n\n"
                 "Nadpisać ją bazą ze starej wersji?",
             )
+
             if not overwrite:
                 return
+
+        self._set_busy(
+            True,
+            "Migracja danych ze starej wersji…",
+        )
 
         try:
             result = migrate_from_legacy(
@@ -296,24 +680,48 @@ class ProfileTab(ttk.Frame):
                 automatic_empty_overwrite=True,
                 create_database_backup=True,
             )
+
             if self.reconnect_callback:
                 self.reconnect_callback()
+
             self.message.set(
-                f"Migracja zakończona z {candidate['label']}."
+                "Migracja zakończona z "
+                f"{candidate['label']}."
             )
+            self.status_var.set(
+                "Migracja zakończona poprawnie"
+            )
+
             messagebox.showinfo(
                 "Migracja",
                 "Migracja zakończona.\n\n"
-                f"Przeniesiono: {', '.join(result['migrated'])}\n"
-                f"Automatyczne zastąpienie pustej bazy: "
+                f"Przeniesiono: "
+                f"{', '.join(result['migrated'])}\n"
+                "Automatyczne zastąpienie pustej "
+                "bazy: "
                 f"{'tak' if result['automatic_empty_overwrite'] else 'nie'}\n"
-                f"Backup poprzedniej bazy: "
+                "Backup poprzedniej bazy: "
                 f"{result['database_backup'] or 'nie był potrzebny'}",
             )
             self.refresh()
+
         except Exception as exc:
-            log_exception("Migracja profilu", exc)
+            log_exception(
+                "Migracja profilu",
+                exc,
+            )
+            self.status_var.set(
+                "Błąd migracji"
+            )
             messagebox.showerror(
                 "Migracja",
-                f"{exc}\n\nSzczegóły zapisano w:\n{LOG_PATH}",
+                f"{exc}\n\n"
+                f"Szczegóły zapisano w:\n"
+                f"{LOG_PATH}",
+            )
+
+        finally:
+            self._set_busy(
+                False,
+                self.status_var.get(),
             )
