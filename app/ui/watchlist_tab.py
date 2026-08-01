@@ -80,6 +80,109 @@ class WatchlistTab(ttk.Frame):
         "Status",
     )
 
+
+    FILTER_PRESETS = (
+        (
+            "Wszystkie",
+            {
+                "market": "Wszystkie",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "Wszystkie",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "GPW",
+            {
+                "market": "GPW",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "Wszystkie",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "USA",
+            {
+                "market": "USA",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "Wszystkie",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "WIG20",
+            {
+                "market": "GPW",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "WIG20",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "mWIG40",
+            {
+                "market": "GPW",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "MWIG40",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "sWIG80",
+            {
+                "market": "GPW",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "SWIG80",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "NASDAQ100",
+            {
+                "market": "USA",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "NASDAQ100",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "S&P500",
+            {
+                "market": "USA",
+                "group": "Wszystkie",
+                "sector": "Wszystkie",
+                "index_name": "S&P500",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+        (
+            "Dywidendowe",
+            {
+                "market": "Wszystkie",
+                "group": "Dividend",
+                "sector": "Wszystkie",
+                "index_name": "Wszystkie",
+                "status": "Wszystkie",
+                "search": "",
+            },
+        ),
+    )
+
     def __init__(
         self,
         parent,
@@ -122,6 +225,7 @@ class WatchlistTab(ttk.Frame):
         """Buduje pasek narzędzi, filtry i tabelę."""
 
         self._build_toolbar()
+        self._build_filter_presets()
         self._build_filters()
         self._build_opportunities_panel()
         self._build_tree()
@@ -183,6 +287,63 @@ class WatchlistTab(ttk.Frame):
             text="🔄 Odśwież",
             command=self.refresh,
         ).pack(side="left")
+
+    def _build_filter_presets(self) -> None:
+        """Buduje pasek szybkich presetów filtrów."""
+
+        presets = ttk.Frame(self)
+        presets.pack(fill="x", pady=(0, 6))
+
+        ttk.Label(
+            presets,
+            text="Szybkie filtry:",
+            style="Muted.TLabel",
+        ).pack(side="left", padx=(0, 8))
+
+        for label, _values in self.FILTER_PRESETS:
+            ttk.Button(
+                presets,
+                text=label,
+                command=lambda selected=label: (
+                    self._apply_filter_preset(selected)
+                ),
+            ).pack(side="left", padx=(0, 5))
+
+    @classmethod
+    def _preset_values(
+        cls,
+        name: str,
+    ) -> dict[str, str] | None:
+        """Zwraca kopię ustawień wskazanego presetu."""
+
+        normalized_name = str(name or "").strip().casefold()
+
+        for label, values in cls.FILTER_PRESETS:
+            if label.casefold() == normalized_name:
+                return dict(values)
+
+        return None
+
+    def _apply_filter_preset(
+        self,
+        name: str,
+    ) -> bool:
+        """Ustawia filtry z presetu i odświeża Watchlistę."""
+
+        values = WatchlistTab._preset_values(name)
+
+        if values is None:
+            return False
+
+        self.market_var.set(values["market"])
+        self.group_var.set(values["group"])
+        self.sector_var.set(values["sector"])
+        self.index_var.set(values["index_name"])
+        self.status_var.set(values["status"])
+        self.search_var.set(values["search"])
+        self.refresh()
+
+        return True
 
     def _build_filters(self) -> None:
         filters = ttk.Frame(self)
