@@ -1044,14 +1044,18 @@ class MainWindow(tk.Tk):
         )
 
     def edit_selected_watch(self):
-        """Otwiera formularz dla zaznaczonej pozycji."""
+        """Otwiera formularz dla zaznaczonego instrumentu."""
 
-        ticker = self.watchlist_tab.get_selected_ticker()
+        identity = self.watchlist_tab.get_selected_identity()
 
-        if ticker is None:
+        if identity is None:
             return
 
-        self.edit_watch(ticker=ticker)
+        market, ticker = identity
+        self.edit_watch(
+            market=market,
+            ticker=ticker,
+        )
 
     def enable_selected_watch(self):
         """Włącza zaznaczony instrument Watchlisty."""
@@ -1134,22 +1138,50 @@ class MainWindow(tk.Tk):
 
         self.refresh_watchlist()
 
-    def edit_watch(self, ticker=None):
-        """Dodaje lub edytuje pozycję przez WatchlistService."""
+    def edit_watch(
+        self,
+        ticker=None,
+        market=None,
+    ):
+        """Dodaje lub edytuje pozycję przez pełną tożsamość."""
 
         item = None
+        original_market = None
+        original_ticker = None
 
         if ticker is not None:
-            normalized_ticker = ticker.strip().upper()
-            item = watchlist_service.get_item(normalized_ticker)
+            normalized_ticker = str(ticker).strip().upper()
+            normalized_market = str(market or "").strip().upper()
+
+            if not normalized_market:
+                messagebox.showwarning(
+                    "Watchlista",
+                    (
+                        "Nie można edytować pozycji bez informacji "
+                        "o rynku."
+                    ),
+                    parent=self,
+                )
+                return
+
+            item = watchlist_service.get_item_by_identity(
+                market=normalized_market,
+                ticker=normalized_ticker,
+            )
 
             if item is None:
                 messagebox.showwarning(
                     "Watchlista",
-                    f"Nie znaleziono pozycji {normalized_ticker}.",
+                    (
+                        "Nie znaleziono pozycji "
+                        f"{normalized_market}:{normalized_ticker}."
+                    ),
                     parent=self,
                 )
                 return
+
+            original_market = item.market
+            original_ticker = item.ticker
 
         dialog = WatchlistDialog(
             self,
@@ -1164,7 +1196,9 @@ class MainWindow(tk.Tk):
             return
 
         try:
-            watchlist_service.save_item(
+            watchlist_service.save_item_by_identity(
+                original_market=original_market,
+                original_ticker=original_ticker,
                 **data,
                 notes=item.notes if item else "",
                 enabled=item.enabled if item else True,

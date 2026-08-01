@@ -338,6 +338,240 @@ class WatchlistService:
 
         return item
 
+    def save_item_by_identity(
+        self,
+        *,
+        original_market: str | None = None,
+        original_ticker: str | None = None,
+        ticker: str,
+        name: str,
+        market: str,
+        currency: str,
+        group_name: str = "",
+        sector: str = "",
+        index_name: str = "",
+        buy1: float | None = None,
+        buy2: float | None = None,
+        buy3: float | None = None,
+        fair_value: float | None = None,
+        fair_value_source: str = "",
+        stop_loss: float | None = None,
+        take_profit: float | None = None,
+        target_weight: float | None = None,
+        notes: str = "",
+        enabled: bool = True,
+    ) -> WatchlistItem:
+        """
+        Dodaje lub aktualizuje pozycję z użyciem pełnej tożsamości.
+
+        Dla edycji należy przekazać ``original_market`` i
+        ``original_ticker``. Aktualizowany jest wtedy dokładnie jeden
+        wskazany rekord, nawet gdy ten sam ticker występuje na kilku
+        rynkach.
+        """
+
+        normalized_ticker = self._normalize_ticker(ticker)
+        normalized_market = str(market or "").strip().upper()
+        normalized_original_ticker = self._normalize_ticker(
+            original_ticker or ""
+        )
+        normalized_original_market = str(
+            original_market or ""
+        ).strip().upper()
+
+        if not normalized_ticker:
+            raise ValueError("Ticker nie może być pusty.")
+
+        if not normalized_market:
+            raise ValueError("Rynek nie może być pusty.")
+
+        normalized_name = str(name).strip() or normalized_ticker
+        normalized_currency = str(currency).strip().upper()
+        normalized_group_name = str(group_name).strip()
+        normalized_sector = str(sector).strip()
+        normalized_index_name = str(index_name).strip()
+        normalized_notes = str(notes).strip()
+
+        editing_existing = bool(
+            normalized_original_market
+            and normalized_original_ticker
+        )
+
+        connection = connect()
+
+        try:
+            if editing_existing:
+                collision = connection.execute(
+                    """
+                    SELECT 1
+                    FROM watchlist
+                    WHERE UPPER(market) = ?
+                      AND UPPER(ticker) = ?
+                      AND NOT (
+                          UPPER(market) = ?
+                          AND UPPER(ticker) = ?
+                      )
+                    LIMIT 1
+                    """,
+                    (
+                        normalized_market,
+                        normalized_ticker,
+                        normalized_original_market,
+                        normalized_original_ticker,
+                    ),
+                ).fetchone()
+
+                if collision is not None:
+                    raise ValueError(
+                        "Pozycja "
+                        f"{normalized_market}:{normalized_ticker} "
+                        "już istnieje na Watchliście."
+                    )
+
+                cursor = connection.execute(
+                    """
+                    UPDATE watchlist
+                    SET
+                        ticker = ?,
+                        name = ?,
+                        market = ?,
+                        currency = ?,
+                        group_name = ?,
+                        sector = ?,
+                        index_name = ?,
+                        buy1 = ?,
+                        buy2 = ?,
+                        buy3 = ?,
+                        fair_value = ?,
+                        fair_value_source = ?,
+                        stop_loss = ?,
+                        take_profit = ?,
+                        target_weight = ?,
+                        notes = ?,
+                        enabled = ?
+                    WHERE UPPER(market) = ?
+                      AND UPPER(ticker) = ?
+                    """,
+                    (
+                        normalized_ticker,
+                        normalized_name,
+                        normalized_market,
+                        normalized_currency,
+                        normalized_group_name,
+                        normalized_sector,
+                        normalized_index_name,
+                        buy1,
+                        buy2,
+                        buy3,
+                        fair_value,
+                        fair_value_source,
+                        stop_loss,
+                        take_profit,
+                        target_weight,
+                        normalized_notes,
+                        int(enabled),
+                        normalized_original_market,
+                        normalized_original_ticker,
+                    ),
+                )
+
+                if cursor.rowcount != 1:
+                    raise RuntimeError(
+                        "Nie znaleziono edytowanej pozycji "
+                        f"{normalized_original_market}:"
+                        f"{normalized_original_ticker}."
+                    )
+            else:
+                try:
+                    connection.execute(
+                        """
+                        INSERT INTO watchlist(
+                            ticker,
+                            name,
+                            market,
+                            currency,
+                            group_name,
+                            sector,
+                            index_name,
+                            buy1,
+                            buy2,
+                            buy3,
+                            fair_value,
+                            fair_value_source,
+                            stop_loss,
+                            take_profit,
+                            target_weight,
+                            notes,
+                            enabled
+                        )
+                        VALUES(
+                            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                            ?, ?, ?, ?, ?, ?, ?
+                        )
+                        """,
+                        (
+                            normalized_ticker,
+                            normalized_name,
+                            normalized_market,
+                            normalized_currency,
+                            normalized_group_name,
+                            normalized_sector,
+                            normalized_index_name,
+                            buy1,
+                            buy2,
+                            buy3,
+                            fair_value,
+                            fair_value_source,
+                            stop_loss,
+                            take_profit,
+                            target_weight,
+                            normalized_notes,
+                            int(enabled),
+                        ),
+                    )
+                except Exception as exc:
+                    if "UNIQUE constraint failed" in str(exc):
+                        raise ValueError(
+                            "Pozycja "
+                            f"{normalized_market}:{normalized_ticker} "
+                            "już istnieje na Watchliście."
+                        ) from exc
+                    raise
+
+            if (
+                fair_value is not None
+                and fair_value > 0
+                and fair_value_source
+                == fair_value_source_module.MANUAL
+            ):
+                save_manual_valuation_snapshot(
+                    connection,
+                    ticker=normalized_ticker,
+                    name=normalized_name,
+                    currency=normalized_currency,
+                    fair_value=fair_value,
+                )
+
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+        item = self.get_item_by_identity(
+            market=normalized_market,
+            ticker=normalized_ticker,
+        )
+
+        if item is None:
+            raise RuntimeError(
+                "Nie udało się odczytać zapisanej pozycji "
+                f"{normalized_market}:{normalized_ticker}."
+            )
+
+        return item
+
     def get_intelligence(
         self,
         *,
