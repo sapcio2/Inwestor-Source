@@ -28,6 +28,7 @@ from app.ui.backup_center_model import (
     collect_backup_records,
     default_backup_filename,
     format_backup_timestamp,
+    inspect_backup_file,
 )
 
 
@@ -43,6 +44,7 @@ class ProfileTab(ttk.Frame):
         self.reconnect_callback = reconnect_callback
         self._action_buttons: list[ttk.Button] = []
         self._busy = False
+        self._selected_backup_path: Path | None = None
         self._build()
         self.refresh()
 
@@ -270,6 +272,93 @@ class ProfileTab(ttk.Frame):
             anchor="w",
         )
         self.history_tree.pack(fill="x")
+        self.history_tree.bind(
+            "<<TreeviewSelect>>",
+            self._on_history_selection,
+        )
+        self.history_tree.bind(
+            "<Double-1>",
+            lambda _event: self.verify_selected_backup(),
+        )
+
+        history_actions = ttk.Frame(history_box)
+        history_actions.pack(
+            fill="x",
+            pady=(8, 0),
+        )
+
+        self.verify_button = ttk.Button(
+            history_actions,
+            text="Sprawdź zaznaczony backup",
+            command=self.verify_selected_backup,
+        )
+        self.verify_button.pack(side="left")
+
+        self.restore_selected_button = ttk.Button(
+            history_actions,
+            text="Przywróć zaznaczony backup",
+            command=self.restore_selected_backup,
+        )
+        self.restore_selected_button.pack(
+            side="left",
+            padx=(8, 0),
+        )
+
+        self._action_buttons.extend([
+            self.verify_button,
+            self.restore_selected_button,
+        ])
+
+        details_box = ttk.LabelFrame(
+            self,
+            text="Szczegóły zaznaczonego backupu",
+            padding=12,
+        )
+        details_box.pack(fill="x", pady=6)
+
+        self.inspection_vars = {}
+
+        detail_fields = [
+            ("status", "Status"),
+            ("app_version", "Wersja Inwestora"),
+            ("schema", "Schema bazy"),
+            ("created_at", "Data utworzenia"),
+            ("file_count", "Liczba plików"),
+            ("profile_id", "Identyfikator profilu"),
+            ("reason", "Informacja"),
+        ]
+
+        for row, (key, label) in enumerate(
+            detail_fields
+        ):
+            ttk.Label(
+                details_box,
+                text=f"{label}:",
+            ).grid(
+                row=row,
+                column=0,
+                sticky="nw",
+                padx=(0, 12),
+                pady=2,
+            )
+            variable = tk.StringVar(value="—")
+            ttk.Label(
+                details_box,
+                textvariable=variable,
+                wraplength=780,
+                justify="left",
+            ).grid(
+                row=row,
+                column=1,
+                sticky="w",
+                pady=2,
+            )
+            self.inspection_vars[key] = variable
+
+        details_box.columnconfigure(
+            1,
+            weight=1,
+        )
 
         paths_box = ttk.LabelFrame(
             self,
@@ -371,7 +460,7 @@ class ProfileTab(ttk.Frame):
         )
 
         for record in records:
-            self.history_tree.insert(
+            item_id = self.history_tree.insert(
                 "",
                 "end",
                 values=(
@@ -385,6 +474,180 @@ class ProfileTab(ttk.Frame):
                     str(record.path),
                 ),
             )
+            self.history_tree.set(
+                item_id,
+                "path",
+                str(record.path),
+            )
+
+        self._clear_inspection()
+
+    def _clear_inspection(self) -> None:
+        self._selected_backup_path = None
+
+        for variable in self.inspection_vars.values():
+            variable.set("—")
+
+    def _selected_history_path(
+        self,
+    ) -> Path | None:
+        selection = self.history_tree.selection()
+
+        if not selection:
+            return None
+
+        values = self.history_tree.item(
+            selection[0],
+            "values",
+        )
+
+        if len(values) < 4:
+            return None
+
+        path = Path(str(values[3]))
+
+        return path if path.exists() else None
+
+    def _on_history_selection(
+        self,
+        _event=None,
+    ) -> None:
+        path = self._selected_history_path()
+
+        if path is None:
+            self._clear_inspection()
+            return
+
+        self._selected_backup_path = path
+        self._show_backup_inspection(path)
+
+    def _show_backup_inspection(
+        self,
+        path: Path,
+    ):
+        inspection = inspect_backup_file(path)
+
+        schema_text = (
+            str(inspection.schema_version)
+            if inspection.schema_version is not None
+            else "—"
+        )
+
+        if (
+            inspection.migration_required
+            and inspection.target_schema_version
+            is not None
+        ):
+            schema_text += (
+                " → "
+                f"{inspection.target_schema_version}"
+            )
+
+        self.inspection_vars["status"].set(
+            inspection.status_label
+        )
+        self.inspection_vars["app_version"].set(
+            inspection.app_version
+        )
+        self.inspection_vars["schema"].set(
+            schema_text
+        )
+        self.inspection_vars["created_at"].set(
+            inspection.created_at
+        )
+        self.inspection_vars["file_count"].set(
+            str(inspection.file_count)
+        )
+        self.inspection_vars["profile_id"].set(
+            inspection.profile_id
+        )
+        self.inspection_vars["reason"].set(
+            inspection.reason or "—"
+        )
+
+        return inspection
+
+    def verify_selected_backup(self) -> None:
+        path = (
+            self._selected_backup_path
+            or self._selected_history_path()
+        )
+
+        if path is None:
+            messagebox.showwarning(
+                "Sprawdzanie backupu",
+                "Najpierw zaznacz backup na liście.",
+            )
+            return
+
+        self._set_busy(
+            True,
+            "Sprawdzanie manifestu i zgodności backupu…",
+        )
+
+        try:
+            inspection = self._show_backup_inspection(
+                path
+            )
+            self.status_var.set(
+                inspection.status_label
+            )
+
+            if inspection.status == "error":
+                messagebox.showerror(
+                    "Sprawdzanie backupu",
+                    "Backup jest uszkodzony lub "
+                    "nieprawidłowy.\n\n"
+                    f"{inspection.reason}",
+                )
+            elif not inspection.compatible:
+                messagebox.showwarning(
+                    "Sprawdzanie backupu",
+                    "Backup nie jest zgodny z tą "
+                    "wersją programu.\n\n"
+                    f"{inspection.reason}",
+                )
+            else:
+                messagebox.showinfo(
+                    "Sprawdzanie backupu",
+                    f"Status: {inspection.status_label}\n"
+                    f"Wersja: {inspection.app_version}\n"
+                    f"Schema: "
+                    f"{inspection.schema_version}\n"
+                    f"Liczba plików: "
+                    f"{inspection.file_count}",
+                )
+        finally:
+            self._set_busy(
+                False,
+                self.status_var.get(),
+            )
+
+    def restore_selected_backup(self) -> None:
+        path = (
+            self._selected_backup_path
+            or self._selected_history_path()
+        )
+
+        if path is None:
+            messagebox.showwarning(
+                "Przywracanie profilu",
+                "Najpierw zaznacz backup na liście.",
+            )
+            return
+
+        inspection = self._show_backup_inspection(path)
+
+        if not inspection.compatible:
+            messagebox.showerror(
+                "Przywracanie profilu",
+                "Tego backupu nie można bezpiecznie "
+                "przywrócić.\n\n"
+                f"{inspection.reason}",
+            )
+            return
+
+        self._restore_from_path(path)
 
     def refresh(self):
         stats = profile_statistics()
@@ -531,6 +794,23 @@ class ProfileTab(ttk.Frame):
         )
 
         if not source:
+            return
+
+        self._restore_from_path(Path(source))
+
+    def _restore_from_path(
+        self,
+        source: Path,
+    ) -> None:
+        inspection = inspect_backup_file(source)
+
+        if not inspection.compatible:
+            messagebox.showerror(
+                "Przywracanie profilu",
+                "Tego backupu nie można bezpiecznie "
+                "przywrócić.\n\n"
+                f"{inspection.reason}",
+            )
             return
 
         if not messagebox.askyesno(

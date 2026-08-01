@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 
 @dataclass(frozen=True)
@@ -68,3 +68,123 @@ def collect_backup_records(
 
 def format_backup_timestamp(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
+@dataclass(frozen=True)
+class BackupInspection:
+    path: Path
+    status: str
+    status_label: str
+    compatible: bool
+    migration_required: bool
+    app_version: str
+    schema_version: int | None
+    target_schema_version: int | None
+    created_at: str
+    profile_id: str
+    file_count: int
+    reason: str
+    manifest: dict[str, Any]
+
+
+def inspect_backup_file(
+    path: Path,
+) -> BackupInspection:
+    """Sprawdza manifest i zgodność backupu bez zmiany danych."""
+
+    from app.services.profile_manager import (
+        analyze_profile_migration,
+        inspect_profile,
+    )
+
+    source = Path(path)
+
+    try:
+        manifest = inspect_profile(source)
+        migration = analyze_profile_migration(
+            manifest
+        )
+    except Exception as exc:
+        return BackupInspection(
+            path=source,
+            status="error",
+            status_label="Uszkodzony lub nieprawidłowy",
+            compatible=False,
+            migration_required=False,
+            app_version="—",
+            schema_version=None,
+            target_schema_version=None,
+            created_at="—",
+            profile_id="—",
+            file_count=0,
+            reason=str(exc),
+            manifest={},
+        )
+
+    compatible = bool(
+        migration.get("compatible")
+    )
+    migration_required = bool(
+        migration.get("migration_required")
+    )
+
+    if not compatible:
+        status = "incompatible"
+        label = "Niezgodny z tą wersją"
+    elif migration_required:
+        status = "migration_required"
+        label = "Wymaga migracji"
+    else:
+        status = "current"
+        label = "Zgodny i aktualny"
+
+    raw_schema = manifest.get(
+        "database_schema_version"
+    )
+    try:
+        schema_version = int(raw_schema)
+    except (TypeError, ValueError):
+        schema_version = None
+
+    raw_target = migration.get(
+        "target_schema_version"
+    )
+    try:
+        target_schema_version = int(
+            raw_target
+        )
+    except (TypeError, ValueError):
+        target_schema_version = None
+
+    raw_count = manifest.get(
+        "file_count",
+        len(manifest.get("files", ())),
+    )
+    try:
+        file_count = int(raw_count)
+    except (TypeError, ValueError):
+        file_count = 0
+
+    return BackupInspection(
+        path=source,
+        status=status,
+        status_label=label,
+        compatible=compatible,
+        migration_required=migration_required,
+        app_version=str(
+            manifest.get("app_version") or "—"
+        ),
+        schema_version=schema_version,
+        target_schema_version=(
+            target_schema_version
+        ),
+        created_at=str(
+            manifest.get("created_at") or "—"
+        ),
+        profile_id=str(
+            manifest.get("profile_id") or "—"
+        ),
+        file_count=file_count,
+        reason=str(
+            migration.get("reason") or ""
+        ),
+        manifest=manifest,
+    )
