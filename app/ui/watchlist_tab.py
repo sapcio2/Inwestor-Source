@@ -489,20 +489,25 @@ class WatchlistTab(ttk.Frame):
         nic nie pozostanie, przywracane są kolumny domyślne.
         """
 
-        requested = {
-            str(column).strip()
-            for column in (columns or ())
-            if str(column).strip()
-        }
+        known_columns = set(cls.COLUMNS)
+        normalized = []
+        seen = set()
 
-        normalized = tuple(
-            column
-            for column in cls.COLUMNS
-            if column in requested
-        )
+        for raw_column in columns or ():
+            column = str(raw_column).strip()
+
+            if (
+                not column
+                or column not in known_columns
+                or column in seen
+            ):
+                continue
+
+            normalized.append(column)
+            seen.add(column)
 
         if normalized:
-            return normalized
+            return tuple(normalized)
 
         return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
 
@@ -706,10 +711,22 @@ class WatchlistTab(ttk.Frame):
     def _configure_visible_columns(self) -> None:
         """Otwiera okno wyboru widocznych kolumn."""
 
+        visible = tuple(self._visible_columns)
+        hidden = tuple(
+            column
+            for column in WatchlistTab.COLUMNS
+            if column not in visible
+        )
+        ordered_columns = visible + hidden
+        headings = dict(WatchlistTab.column_definitions())
+
         dialog = WatchlistColumnsDialog(
             self,
-            columns=WatchlistTab.column_definitions(),
-            selected=self._visible_columns,
+            columns=tuple(
+                (column, headings[column])
+                for column in ordered_columns
+            ),
+            selected=visible,
         )
         selected = dialog.show()
 

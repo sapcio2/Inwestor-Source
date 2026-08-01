@@ -28,7 +28,7 @@ class WatchlistVisibleColumnsTests(unittest.TestCase):
 
         self.assertEqual(
             result,
-            ("ticker", "name", "status"),
+            ("status", "ticker", "name"),
         )
 
     def test_normalize_removes_unknowns_and_duplicates(self):

@@ -39,7 +39,7 @@ class WatchlistVisibleColumnsPersistenceTests(unittest.TestCase):
 
         self.assertEqual(
             result,
-            ("ticker", "name", "status"),
+            ("status", "ticker", "name"),
         )
 
     def test_load_ignores_unknown_columns(self):
