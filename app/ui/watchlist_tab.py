@@ -26,6 +26,7 @@ from tkinter import messagebox, ttk
 
 from app.config import load_config, save_config
 from app.core.services.watchlist_service import watchlist_service
+from app.ui.dialogs.watchlist_columns_dialog import WatchlistColumnsDialog
 
 
 class WatchlistTab(ttk.Frame):
@@ -80,6 +81,17 @@ class WatchlistTab(ttk.Frame):
         "Sygnał",
         "Status",
     )
+
+
+    DEFAULT_VISIBLE_COLUMNS = COLUMNS
+
+    @classmethod
+    def column_definitions(
+        cls,
+    ) -> tuple[tuple[str, str], ...]:
+        """Zwraca pary ``(identyfikator, nagłówek)`` kolumn."""
+
+        return tuple(zip(cls.COLUMNS, cls.HEADINGS))
 
 
     CONFIG_SECTION = "ui"
@@ -245,6 +257,9 @@ class WatchlistTab(ttk.Frame):
         self.results_label: ttk.Label
         self.tree: ttk.Treeview
         self._watch_sort_reverse: dict[str, bool] = {}
+        self._visible_columns = tuple(
+            self.DEFAULT_VISIBLE_COLUMNS
+        )
 
         self._build()
 
@@ -423,6 +438,71 @@ class WatchlistTab(ttk.Frame):
             text="🔄 Odśwież",
             command=self.refresh,
         ).pack(side="left")
+
+        view_group = ttk.Frame(bar)
+        view_group.pack(side="right")
+
+        ttk.Button(
+            view_group,
+            text="⚙ Kolumny…",
+            command=self._configure_visible_columns,
+        ).pack(side="left")
+
+    @classmethod
+    def normalize_visible_columns(
+        cls,
+        columns,
+    ) -> tuple[str, ...]:
+        """
+        Zwraca poprawną listę widocznych kolumn w kolejności tabeli.
+
+        Nieznane wartości i duplikaty są ignorowane. Gdy po normalizacji
+        nic nie pozostanie, przywracane są kolumny domyślne.
+        """
+
+        requested = {
+            str(column).strip()
+            for column in (columns or ())
+            if str(column).strip()
+        }
+
+        normalized = tuple(
+            column
+            for column in cls.COLUMNS
+            if column in requested
+        )
+
+        if normalized:
+            return normalized
+
+        return tuple(cls.DEFAULT_VISIBLE_COLUMNS)
+
+    def _apply_visible_columns(
+        self,
+        columns,
+    ) -> tuple[str, ...]:
+        """Stosuje wybór widocznych kolumn w tabeli."""
+
+        normalized = WatchlistTab.normalize_visible_columns(columns)
+        self._visible_columns = normalized
+        self.tree.configure(displaycolumns=normalized)
+
+        return normalized
+
+    def _configure_visible_columns(self) -> None:
+        """Otwiera okno wyboru widocznych kolumn."""
+
+        dialog = WatchlistColumnsDialog(
+            self,
+            columns=WatchlistTab.column_definitions(),
+            selected=self._visible_columns,
+        )
+        selected = dialog.show()
+
+        if selected is None:
+            return
+
+        self._apply_visible_columns(selected)
 
     def _build_filter_presets(self) -> None:
         """Buduje pasek szybkich presetów filtrów."""
@@ -732,6 +812,7 @@ class WatchlistTab(ttk.Frame):
         self.tree = ttk.Treeview(
             table,
             columns=self.COLUMNS,
+            displaycolumns=self._visible_columns,
             show="headings",
         )
 
