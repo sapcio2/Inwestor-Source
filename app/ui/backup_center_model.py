@@ -5,16 +5,26 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
 
+from app.services.backup_manager import (
+    backup_kind_label,
+    detect_backup_kind,
+)
+
 
 @dataclass(frozen=True)
 class BackupRecord:
     path: Path
     size_bytes: int
     modified_at: datetime
+    kind: str = "manual"
 
     @property
     def name(self) -> str:
         return self.path.name
+
+    @property
+    def kind_label(self) -> str:
+        return backup_kind_label(self.kind)
 
 
 def default_backup_filename(
@@ -30,6 +40,7 @@ def collect_backup_records(
     directories: Iterable[Path],
     *,
     limit: int = 10,
+    automatic_directory: Path | None = None,
 ) -> list[BackupRecord]:
     records: list[BackupRecord] = []
     seen: set[Path] = set()
@@ -54,6 +65,14 @@ def collect_backup_records(
                     size_bytes=stat.st_size,
                     modified_at=datetime.fromtimestamp(
                         stat.st_mtime
+                    ),
+                    kind=(
+                        detect_backup_kind(
+                            path,
+                            automatic_directory=automatic_directory,
+                        )
+                        if automatic_directory is not None
+                        else "manual"
                     ),
                 )
             )

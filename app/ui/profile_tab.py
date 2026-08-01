@@ -11,6 +11,10 @@ from app.config import (
     USER_CONFIG_DIR,
     USER_STATE_DIR,
 )
+from app.services.backup_manager import (
+    delete_managed_backup,
+    open_directory,
+)
 from app.services.logging_service import (
     LOG_PATH,
     log_exception,
@@ -234,6 +238,7 @@ class ProfileTab(ttk.Frame):
             history_box,
             columns=(
                 "date",
+                "kind",
                 "name",
                 "size",
                 "path",
@@ -244,6 +249,10 @@ class ProfileTab(ttk.Frame):
         self.history_tree.heading(
             "date",
             text="Data",
+        )
+        self.history_tree.heading(
+            "kind",
+            text="Typ",
         )
         self.history_tree.heading(
             "name",
@@ -263,8 +272,13 @@ class ProfileTab(ttk.Frame):
             anchor="w",
         )
         self.history_tree.column(
+            "kind",
+            width=110,
+            anchor="w",
+        )
+        self.history_tree.column(
             "name",
-            width=260,
+            width=240,
             anchor="w",
         )
         self.history_tree.column(
@@ -310,9 +324,31 @@ class ProfileTab(ttk.Frame):
             padx=(8, 0),
         )
 
+        self.open_backup_directory_button = ttk.Button(
+            history_actions,
+            text="Otwórz katalog",
+            command=self.open_backup_directory,
+        )
+        self.open_backup_directory_button.pack(
+            side="left",
+            padx=(8, 0),
+        )
+
+        self.delete_backup_button = ttk.Button(
+            history_actions,
+            text="Usuń zaznaczony backup",
+            command=self.delete_selected_backup,
+        )
+        self.delete_backup_button.pack(
+            side="left",
+            padx=(8, 0),
+        )
+
         self._action_buttons.extend([
             self.verify_button,
             self.restore_selected_button,
+            self.open_backup_directory_button,
+            self.delete_backup_button,
         ])
 
         details_box = ttk.LabelFrame(
@@ -462,7 +498,8 @@ class ProfileTab(ttk.Frame):
                 EXPORTS_DIR,
                 BACKUP_DIR,
             ),
-            limit=10,
+            limit=25,
+            automatic_directory=BACKUP_DIR,
         )
 
         for record in records:
@@ -473,6 +510,7 @@ class ProfileTab(ttk.Frame):
                     format_backup_timestamp(
                         record.modified_at
                     ),
+                    record.kind_label,
                     record.name,
                     self.human_size(
                         record.size_bytes
@@ -507,10 +545,10 @@ class ProfileTab(ttk.Frame):
             "values",
         )
 
-        if len(values) < 4:
+        if len(values) < 5:
             return None
 
-        path = Path(str(values[3]))
+        path = Path(str(values[4]))
 
         return path if path.exists() else None
 
@@ -572,6 +610,53 @@ class ProfileTab(ttk.Frame):
         )
 
         return inspection
+
+
+    def open_backup_directory(self) -> None:
+        path = (
+            self._selected_backup_path
+            or self._selected_history_path()
+        )
+        directory = path.parent if path is not None else EXPORTS_DIR
+
+        try:
+            open_directory(directory)
+        except Exception as exc:
+            log_exception("Otwieranie katalogu backupów", exc)
+            messagebox.showerror("Katalog backupów", str(exc))
+
+    def delete_selected_backup(self) -> None:
+        path = (
+            self._selected_backup_path
+            or self._selected_history_path()
+        )
+
+        if path is None:
+            messagebox.showwarning(
+                "Usuwanie backupu",
+                "Najpierw zaznacz backup na liście.",
+            )
+            return
+
+        if not messagebox.askyesno(
+            "Usuwanie backupu",
+            "Czy na pewno usunąć ten backup?\n\n"
+            f"{path.name}\n\n"
+            "Tej operacji nie można cofnąć.",
+        ):
+            return
+
+        try:
+            deleted = delete_managed_backup(
+                path,
+                directories=(EXPORTS_DIR, BACKUP_DIR),
+            )
+            self.message.set(f"Usunięto backup: {deleted.name}")
+            self.status_var.set("Backup usunięty")
+            self._refresh_history()
+        except Exception as exc:
+            log_exception("Usuwanie backupu", exc)
+            messagebox.showerror("Usuwanie backupu", str(exc))
 
     def verify_selected_backup(self) -> None:
         path = (
