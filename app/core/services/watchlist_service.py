@@ -614,6 +614,180 @@ class WatchlistService:
             if item.signal not in ignored_signals
         )
 
+    def get_item_by_identity(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> WatchlistItem | None:
+        """Zwraca dokładnie wskazany instrument ``(market, ticker)``."""
+
+        normalized_market = str(market or "").strip().upper()
+        normalized_ticker = self._normalize_ticker(ticker)
+
+        if not normalized_market or not normalized_ticker:
+            return None
+
+        connection = connect()
+
+        try:
+            row = connection.execute(
+                """
+                SELECT
+                    w.*,
+                    COALESCE(q.price, 0.0) AS current_price,
+                    COALESCE(q.quote_time, '') AS quote_time,
+                    v.margin_of_safety_pct,
+                    v.upside_pct,
+                    v.confidence AS valuation_confidence,
+                    COALESCE(v.rating, '') AS valuation_rating,
+                    COALESCE(v.created_at, '') AS valuation_created_at,
+                    f.dividend_yield,
+                    COALESCE(d.ex_date, '') AS next_dividend_ex_date,
+                    COALESCE(
+                        d.payment_date,
+                        ''
+                    ) AS next_dividend_payment_date
+                FROM watchlist w
+                LEFT JOIN quotes q
+                    ON q.ticker = w.ticker
+                LEFT JOIN fundamentals f
+                    ON UPPER(f.ticker) = UPPER(w.ticker)
+                   AND UPPER(f.market) = UPPER(w.market)
+                LEFT JOIN dividend_history_external d
+                    ON d.id = (
+                        SELECT dd.id
+                        FROM dividend_history_external dd
+                        WHERE dd.ticker = w.ticker
+                          AND date(dd.ex_date) >= date('now')
+                        ORDER BY
+                            date(dd.ex_date) ASC,
+                            dd.id DESC
+                        LIMIT 1
+                    )
+                LEFT JOIN valuation_snapshots v
+                    ON v.id = (
+                        SELECT vv.id
+                        FROM valuation_snapshots vv
+                        WHERE vv.ticker = w.ticker
+                        ORDER BY vv.created_at DESC, vv.id DESC
+                        LIMIT 1
+                    )
+                WHERE UPPER(w.market) = ?
+                  AND UPPER(w.ticker) = ?
+                """,
+                (
+                    normalized_market,
+                    normalized_ticker,
+                ),
+            ).fetchone()
+
+            if row is None:
+                return None
+
+            return self._row_to_item(row)
+        finally:
+            connection.close()
+
+    def enable_by_identity(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> bool:
+        """Aktywuje dokładnie wskazany instrument."""
+
+        return self._set_enabled_by_identity(
+            market=market,
+            ticker=ticker,
+            enabled=True,
+        )
+
+    def disable_by_identity(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> bool:
+        """Dezaktywuje dokładnie wskazany instrument."""
+
+        return self._set_enabled_by_identity(
+            market=market,
+            ticker=ticker,
+            enabled=False,
+        )
+
+    def delete_by_identity(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> bool:
+        """Usuwa dokładnie wskazany instrument."""
+
+        normalized_market = str(market or "").strip().upper()
+        normalized_ticker = self._normalize_ticker(ticker)
+
+        if not normalized_market or not normalized_ticker:
+            return False
+
+        connection = connect()
+
+        try:
+            cursor = connection.execute(
+                """
+                DELETE FROM watchlist
+                WHERE UPPER(market) = ?
+                  AND UPPER(ticker) = ?
+                """,
+                (
+                    normalized_market,
+                    normalized_ticker,
+                ),
+            )
+            connection.commit()
+
+            return cursor.rowcount > 0
+        finally:
+            connection.close()
+
+    def _set_enabled_by_identity(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        enabled: bool,
+    ) -> bool:
+        """Zmienia aktywność dokładnie wskazanego instrumentu."""
+
+        normalized_market = str(market or "").strip().upper()
+        normalized_ticker = self._normalize_ticker(ticker)
+
+        if not normalized_market or not normalized_ticker:
+            return False
+
+        connection = connect()
+
+        try:
+            cursor = connection.execute(
+                """
+                UPDATE watchlist
+                SET enabled = ?
+                WHERE UPPER(market) = ?
+                  AND UPPER(ticker) = ?
+                """,
+                (
+                    int(enabled),
+                    normalized_market,
+                    normalized_ticker,
+                ),
+            )
+            connection.commit()
+
+            return cursor.rowcount > 0
+        finally:
+            connection.close()
+
     def enable(
         self,
         ticker: str,
