@@ -563,6 +563,7 @@ class AppDirRuntimeValidator:
             )
         )
         env["MPLBACKEND"] = "Agg"
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
 
         temp_root = tempfile.gettempdir()
         env["MPLCONFIGDIR"] = str(
