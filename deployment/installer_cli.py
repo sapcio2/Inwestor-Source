@@ -69,6 +69,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
     )
     parser.add_argument(
+        "--desktop-integration",
+        action="store_true",
+        help=(
+            "Instaluje launcher, ikonę i wpis "
+            "w menu po instalacji aplikacji."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
     )
@@ -128,6 +136,15 @@ def main(
                 not args.skip_dependencies
             ),
         )
+
+        desktop_result = None
+        if (
+            args.desktop_integration
+            and result.validation.ok
+        ):
+            desktop_result = (
+                service.install_desktop_integration()
+            )
     except Exception as exc:
         print(
             f"BŁĄD: {exc}",
@@ -136,9 +153,14 @@ def main(
         return 1
 
     if args.json:
+        payload = result.to_dict()
+        if desktop_result is not None:
+            payload["desktop_integration"] = (
+                desktop_result.to_dict()
+            )
         print(
             json.dumps(
-                result.to_dict(),
+                payload,
                 ensure_ascii=False,
                 indent=2,
             )
@@ -160,6 +182,20 @@ def main(
                 else "BŁĄD"
             )
         )
+        if desktop_result is not None:
+            print("Desktop Integration: OK")
+            print(
+                "Launcher: "
+                f"{desktop_result.launcher_path}"
+            )
+            print(
+                "Menu: "
+                f"{desktop_result.desktop_path}"
+            )
+            print(
+                "Ikona: "
+                f"{desktop_result.icon_path}"
+            )
 
     return 0
 

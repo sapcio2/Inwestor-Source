@@ -78,6 +78,27 @@ class InstallationValidation:
 
 
 @dataclass(frozen=True, slots=True)
+class DesktopIntegrationResult:
+    launcher_path: Path
+    desktop_path: Path
+    icon_path: Path
+    desktop_valid: bool
+    desktop_validation_message: str
+    desktop_database_updated: bool
+    icon_cache_updated: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        for key in (
+            "launcher_path",
+            "desktop_path",
+            "icon_path",
+        ):
+            data[key] = str(data[key])
+        return data
+
+
+@dataclass(frozen=True, slots=True)
 class InstallationResult:
     action: str
     mode: str
@@ -726,6 +747,173 @@ class InstallerService:
 
         if backup is not None and backup.exists():
             backup.replace(destination)
+
+    def install_desktop_integration(
+        self,
+        *,
+        application_name: str = "Inwestor 4.0 RC1",
+    ) -> DesktopIntegrationResult:
+        application_dir = self.paths.application_dir
+
+        if not application_dir.is_dir():
+            raise FileNotFoundError(
+                "Najpierw zainstaluj aplikację."
+            )
+
+        launcher_source = application_dir / "start_release.sh"
+        icon_source = (
+            application_dir
+            / "desktop"
+            / "inwestor.svg"
+        )
+        template_path = (
+            application_dir
+            / "desktop"
+            / "inwestor.desktop.in"
+        )
+
+        for required in (
+            launcher_source,
+            icon_source,
+            template_path,
+        ):
+            if not required.is_file():
+                raise FileNotFoundError(
+                    f"Brak pliku integracji: {required}"
+                )
+
+        self.paths.launcher_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        self.paths.desktop_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        self.paths.icon_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        launcher_text = (
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            f'exec "{launcher_source}" "$@"\n'
+        )
+        self.paths.launcher_path.write_text(
+            launcher_text,
+            encoding="utf-8",
+        )
+        self.paths.launcher_path.chmod(0o755)
+
+        shutil.copy2(
+            icon_source,
+            self.paths.icon_path,
+        )
+        self.paths.icon_path.chmod(0o644)
+
+        template = template_path.read_text(
+            encoding="utf-8"
+        )
+        desktop_text = render_desktop_entry(
+            template,
+            name=application_name,
+            exec_path=self.paths.launcher_path,
+            icon_path=self.paths.icon_path,
+        )
+        self.paths.desktop_path.write_text(
+            desktop_text,
+            encoding="utf-8",
+        )
+        self.paths.desktop_path.chmod(0o644)
+
+        desktop_valid, validation_message = (
+            validate_desktop_entry(
+                self.paths.desktop_path
+            )
+        )
+
+        if not desktop_valid:
+            raise RuntimeError(
+                "Nieprawidłowy plik .desktop: "
+                f"{validation_message}"
+            )
+
+        desktop_database_updated = (
+            self._run_optional_command(
+                "update-desktop-database",
+                str(self.paths.desktop_path.parent),
+            )
+        )
+
+        icon_cache_updated = (
+            self._run_optional_command(
+                "gtk-update-icon-cache",
+                "-f",
+                "-t",
+                str(self.paths.icon_path.parents[3]),
+            )
+        )
+
+        return DesktopIntegrationResult(
+            launcher_path=self.paths.launcher_path,
+            desktop_path=self.paths.desktop_path,
+            icon_path=self.paths.icon_path,
+            desktop_valid=desktop_valid,
+            desktop_validation_message=(
+                validation_message
+            ),
+            desktop_database_updated=(
+                desktop_database_updated
+            ),
+            icon_cache_updated=icon_cache_updated,
+        )
+
+    def validate_desktop_integration(
+        self,
+    ) -> tuple[bool, tuple[str, ...]]:
+        errors: list[str] = []
+
+        if not self.paths.launcher_path.is_file():
+            errors.append("launcher_missing")
+        elif not os.access(
+            self.paths.launcher_path,
+            os.X_OK,
+        ):
+            errors.append("launcher_not_executable")
+
+        if not self.paths.icon_path.is_file():
+            errors.append("icon_missing")
+
+        if not self.paths.desktop_path.is_file():
+            errors.append("desktop_missing")
+        else:
+            ok, message = validate_desktop_entry(
+                self.paths.desktop_path
+            )
+            if not ok:
+                errors.append(
+                    "desktop_invalid: " + message
+                )
+
+        return not errors, tuple(errors)
+
+    @staticmethod
+    def _run_optional_command(
+        command: str,
+        *arguments: str,
+    ) -> bool:
+        executable = shutil.which(command)
+
+        if executable is None:
+            return False
+
+        process = subprocess.run(
+            [executable, *arguments],
+            capture_output=True,
+            text=True,
+        )
+        return process.returncode == 0
 
     def _ensure_user_directories(
         self,

@@ -4,6 +4,7 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="user"
 ACTION="install"
+DESKTOP_INTEGRATION="yes"
 
 usage() {
     cat <<'EOF'
@@ -16,39 +17,26 @@ Użycie:
   sudo ./install_release.sh --system --upgrade
 
 Opcje:
-  --user       instalacja dla użytkownika
-  --system     instalacja systemowa
-  --install    pierwsza instalacja
-  --upgrade    aktualizacja istniejącej instalacji
-  --repair     ponowne zainstalowanie kodu
-  --validate   tylko kontrola instalacji
+  --user        instalacja dla użytkownika
+  --system      instalacja systemowa
+  --install     pierwsza instalacja
+  --upgrade     aktualizacja istniejącej instalacji
+  --repair      naprawa instalacji
+  --validate    kontrola instalacji
+  --no-desktop  bez launchera, ikony i wpisu menu
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --user)
-            MODE="user"
-            ;;
-        --system)
-            MODE="system"
-            ;;
-        --install)
-            ACTION="install"
-            ;;
-        --upgrade)
-            ACTION="upgrade"
-            ;;
-        --repair)
-            ACTION="repair"
-            ;;
-        --validate)
-            ACTION="validate"
-            ;;
-        -h|--help)
-            usage
-            exit 0
-            ;;
+        --user) MODE="user" ;;
+        --system) MODE="system" ;;
+        --install) ACTION="install" ;;
+        --upgrade) ACTION="upgrade" ;;
+        --repair) ACTION="repair" ;;
+        --validate) ACTION="validate" ;;
+        --no-desktop) DESKTOP_INTEGRATION="no" ;;
+        -h|--help) usage; exit 0 ;;
         *)
             echo "BŁĄD: nieznany argument: $1"
             usage
@@ -60,12 +48,20 @@ done
 
 cd "$APP_DIR"
 
+args=(
+    --mode "$MODE"
+    --action "$ACTION"
+    --source "$APP_DIR"
+)
+
+if [[ "$DESKTOP_INTEGRATION" == "yes" && "$ACTION" != "validate" ]]; then
+    args+=(--desktop-integration)
+fi
+
 echo "===== INSTALACJA INWESTORA 4.0 ====="
-echo "Tryb:  $MODE"
-echo "Akcja: $ACTION"
+echo "Tryb:    $MODE"
+echo "Akcja:   $ACTION"
+echo "Desktop: $DESKTOP_INTEGRATION"
 echo
 
-python3 -m deployment.installer_cli \
-    --mode "$MODE" \
-    --action "$ACTION" \
-    --source "$APP_DIR"
+python3 -m deployment.installer_cli "${args[@]}"
