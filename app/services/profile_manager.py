@@ -610,6 +610,81 @@ def inspect_profile(source: Path) -> dict[str, Any]:
         return manifest
 
 
+def _prepare_staged_file(
+    source: Path,
+    destination: Path,
+) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staged = destination.with_name(destination.name + ".restore-new")
+    staged.unlink(missing_ok=True)
+    shutil.copy2(source, staged)
+    return staged
+
+
+def _prepare_staged_tree(
+    source: Path,
+    destination: Path,
+) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staged = destination.with_name(destination.name + ".restore-new")
+
+    if staged.exists():
+        shutil.rmtree(staged)
+
+    if destination.exists():
+        shutil.copytree(destination, staged)
+    else:
+        staged.mkdir(parents=True, exist_ok=True)
+
+    _safe_copytree(source, staged)
+    return staged
+
+
+def _swap_staged_path(
+    staged: Path,
+    destination: Path,
+    rollback: Path,
+) -> None:
+    if rollback.exists():
+        if rollback.is_dir():
+            shutil.rmtree(rollback)
+        else:
+            rollback.unlink()
+
+    if destination.exists():
+        destination.replace(rollback)
+
+    try:
+        staged.replace(destination)
+    except Exception:
+        if rollback.exists():
+            rollback.replace(destination)
+        raise
+
+
+def _rollback_swapped_paths(
+    swapped: list[tuple[Path, Path]],
+) -> None:
+    for destination, rollback in reversed(swapped):
+        if destination.exists():
+            if destination.is_dir():
+                shutil.rmtree(destination)
+            else:
+                destination.unlink()
+
+        if rollback.exists():
+            rollback.replace(destination)
+
+
+def _remove_restore_path(path: Path) -> None:
+    if not path.exists():
+        return
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
 def import_profile(
     source: Path,
     replace_database: bool = True,
@@ -619,59 +694,96 @@ def import_profile(
     create_preimport_backup: bool = True,
 ) -> dict[str, Any]:
     ensure_user_directories()
+    source = Path(source)
     manifest = inspect_profile(source)
+    _validate_created_profile(source)
 
     preimport_backup = None
     if create_preimport_backup and DB_PATH.exists():
         preimport_backup = _backup_current_profile()
 
-    with tempfile.TemporaryDirectory(prefix="inwestor_profile_") as temp_dir:
-        temp_root = Path(temp_dir)
-        with zipfile.ZipFile(source, "r") as archive:
-            _safe_extract_archive(archive, temp_root)
+    staged_paths: list[Path] = []
+    rollback_paths: list[Path] = []
+    swapped: list[tuple[Path, Path]] = []
+    imported: list[str] = []
 
-        profile_root = temp_root / "profile"
-        source_db = profile_root / "data" / "inwestor.db"
-        source_config = profile_root / "config" / "config.json"
-        source_scanner = profile_root / "data" / "scanner_universe.csv"
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="inwestor_profile_"
+        ) as temp_dir:
+            temp_root = Path(temp_dir)
+            with zipfile.ZipFile(source, "r") as archive:
+                _safe_extract_archive(archive, temp_root)
 
-        imported = []
+            profile_root = temp_root / "profile"
+            source_db = profile_root / "data" / "inwestor.db"
+            source_config = profile_root / "config" / "config.json"
+            source_scanner = profile_root / "data" / "scanner_universe.csv"
 
-        if source_db.exists():
-            if DB_PATH.exists() and not replace_database:
-                raise FileExistsError(
-                    "Baza już istnieje, a opcja nadpisania jest wyłączona."
+            operations: list[tuple[str, Path, Path, bool]] = []
+
+            if source_db.exists():
+                if DB_PATH.exists() and not replace_database:
+                    raise FileExistsError(
+                        "Baza już istnieje, a opcja nadpisania jest wyłączona."
+                    )
+                operations.append(("database", source_db, DB_PATH, False))
+
+            if source_config.exists():
+                operations.append(("config", source_config, USER_CONFIG_PATH, False))
+
+            if source_scanner.exists():
+                operations.append(
+                    ("scanner_universe", source_scanner, USER_SCANNER_PATH, False)
                 )
-            shutil.copy2(source_db, DB_PATH)
-            imported.append("database")
 
-        if source_config.exists():
-            shutil.copy2(source_config, USER_CONFIG_PATH)
-            imported.append("config")
+            reports_source = profile_root / "data" / "reports"
+            if import_reports and reports_source.exists():
+                operations.append(("reports", reports_source, REPORTS_DIR, True))
 
-        if source_scanner.exists():
-            shutil.copy2(source_scanner, USER_SCANNER_PATH)
-            imported.append("scanner_universe")
+            backups_source = profile_root / "data" / "backup"
+            if import_backups and backups_source.exists():
+                operations.append(("backups", backups_source, BACKUP_DIR, True))
 
-        if import_reports:
-            _safe_copytree(profile_root / "data" / "reports", REPORTS_DIR)
-            imported.append("reports")
+            xtb_source = profile_root / "data" / "xtb"
+            if import_xtb and xtb_source.exists():
+                operations.append(("xtb", xtb_source, XTB_DIR, True))
 
-        if import_backups:
-            _safe_copytree(profile_root / "data" / "backup", BACKUP_DIR)
-            imported.append("backups")
+            prepared = []
+            for name, operation_source, destination, is_tree in operations:
+                staged = (
+                    _prepare_staged_tree(operation_source, destination)
+                    if is_tree
+                    else _prepare_staged_file(operation_source, destination)
+                )
+                rollback = destination.with_name(destination.name + ".restore-old")
+                staged_paths.append(staged)
+                rollback_paths.append(rollback)
+                prepared.append((name, staged, destination, rollback))
 
-        if import_xtb:
-            _safe_copytree(profile_root / "data" / "xtb", XTB_DIR)
-            imported.append("xtb")
+            for name, staged, destination, rollback in prepared:
+                _swap_staged_path(staged, destination, rollback)
+                swapped.append((destination, rollback))
+                imported.append(name)
+
+    except Exception:
+        _rollback_swapped_paths(swapped)
+        raise
+
+    finally:
+        for staged in staged_paths:
+            _remove_restore_path(staged)
+
+        for rollback in rollback_paths:
+            _remove_restore_path(rollback)
 
     return {
         "source": str(source),
         "manifest": manifest,
         "imported": imported,
         "preimport_backup": str(preimport_backup) if preimport_backup else "",
+        "transactional": True,
     }
-
 
 def profile_statistics() -> dict[str, Any]:
     ensure_user_directories()
