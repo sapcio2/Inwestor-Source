@@ -35,6 +35,9 @@ from app.config import (
     LEGACY_19_DIR,
     ensure_user_directories,
 )
+from app.services.backup_retention import (
+    apply_backup_retention,
+)
 
 
 PROFILE_MANIFEST = "manifest.json"
@@ -406,7 +409,12 @@ def _backup_current_profile() -> Path:
     ensure_user_directories()
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     destination = BACKUP_DIR / f"profile_before_import_{stamp}.inv"
-    export_profile(destination, include_reports=False, include_backups=False)
+    export_profile(
+        destination,
+        include_reports=False,
+        include_backups=False,
+    )
+    apply_backup_retention(BACKUP_DIR)
     return destination
 
 
