@@ -24,6 +24,9 @@ from app.services.profile_manager import (
     profile_paths,
     profile_statistics,
 )
+from app.ui.dialogs.migration_wizard_dialog import (
+    MigrationWizardDialog,
+)
 from app.ui.backup_center_model import (
     collect_backup_records,
     default_backup_filename,
@@ -802,25 +805,15 @@ class ProfileTab(ttk.Frame):
         self,
         source: Path,
     ) -> None:
-        inspection = inspect_backup_file(source)
+        dialog = MigrationWizardDialog(
+            self,
+            source=Path(source),
+        )
 
-        if not inspection.compatible:
-            messagebox.showerror(
-                "Przywracanie profilu",
-                "Tego backupu nie można bezpiecznie "
-                "przywrócić.\n\n"
-                f"{inspection.reason}",
-            )
+        if not dialog.show():
             return
 
-        if not messagebox.askyesno(
-            "Przywracanie profilu",
-            "Przywracanie zastąpi aktualną bazę "
-            "danych. Przed operacją zostanie "
-            "utworzony backup bezpieczeństwa.\n\n"
-            "Kontynuować?",
-        ):
-            return
+        wizard = dialog.wizard
 
         self._set_busy(
             True,
@@ -828,14 +821,8 @@ class ProfileTab(ttk.Frame):
         )
 
         try:
-            result = import_profile(
-                Path(source),
-                replace_database=True,
-                import_reports=True,
-                import_backups=False,
-                import_xtb=True,
-                create_preimport_backup=True,
-            )
+            state = wizard.execute()
+            result = state.restore_result
 
             if self.reconnect_callback:
                 self.reconnect_callback()
