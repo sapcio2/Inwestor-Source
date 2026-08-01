@@ -13,15 +13,15 @@ from app.services.debian_package_builder import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Buduje pakiet Debian "
-            "dla Inwestora 4.0."
+            "Buduje pakiet Debian z gotowego "
+            "AppDir Inwestora 4.0."
         )
     )
     parser.add_argument(
-        "--release-dir",
+        "--appdir",
         type=Path,
         default=Path(
-            "dist/Inwestor_4_Release"
+            "dist/Inwestor_4.AppDir"
         ),
     )
     parser.add_argument(
@@ -36,9 +36,14 @@ def build_parser() -> argparse.ArgumentParser:
         default="amd64",
     )
     parser.add_argument(
+        "--release-dir",
+        type=Path,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
         "--wheelhouse",
         type=Path,
-        default=Path("dist/offline_wheels"),
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--structure-only",
@@ -57,15 +62,16 @@ def main(
     args = build_parser().parse_args(argv)
 
     builder = DebianPackageBuilder(
-        args.release_dir,
+        args.appdir,
         output_dir=args.output_dir,
         architecture=args.architecture,
-        wheelhouse_dir=args.wheelhouse,
     )
 
     try:
         if args.structure_only:
-            result = builder.build_structure()
+            result = (
+                builder.build_structure()
+            )
 
             if args.json:
                 print(
@@ -77,7 +83,7 @@ def main(
                 )
             else:
                 print(
-                    "DEBIAN PACKAGE STRUCTURE OK"
+                    "DEBIAN APPDIR STRUCTURE OK"
                 )
                 print(
                     f"Pakiet: {result.package_name}"
@@ -112,10 +118,9 @@ def main(
             )
         )
     else:
-        print("DEBIAN PACKAGE OK")
+        print("DEBIAN APPDIR PACKAGE OK")
         print(
-            "Pakiet: "
-            f"{result.deb_path}"
+            f"Pakiet: {result.deb_path}"
         )
         print(
             "Wersja: "

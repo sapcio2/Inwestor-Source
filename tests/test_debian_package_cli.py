@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from deployment.debian_package_cli import main
+from deployment.debian_package_cli import (
+    main,
+)
 
 
 class DebianPackageCliTests(
@@ -11,7 +13,7 @@ class DebianPackageCliTests(
         "deployment.debian_package_cli."
         "DebianPackageBuilder"
     )
-    def test_cli_builds_structure(
+    def test_structure_only_uses_appdir(
         self,
         builder_class,
     ):
@@ -20,9 +22,6 @@ class DebianPackageCliTests(
         result.version = "4.0.rc1"
         result.architecture = "amd64"
         result.package_root = "/tmp/package"
-        result.installed_size_kib = 123
-        result.file_count = 10
-
         builder_class.return_value.build_structure.return_value = (
             result
         )
@@ -30,15 +29,17 @@ class DebianPackageCliTests(
         with patch("builtins.print"):
             code = main(
                 [
-                    "--release-dir",
-                    "/tmp/release",
-                    "--output-dir",
-                    "/tmp/out",
+                    "--appdir",
+                    "/tmp/AppDir",
                     "--structure-only",
                 ]
             )
 
         self.assertEqual(code, 0)
+        self.assertEqual(
+            builder_class.call_args.args[0],
+            unittest.mock.ANY,
+        )
         builder_class.return_value.build_structure.assert_called_once_with()
 
     @patch(

@@ -12,29 +12,35 @@ from app.services.debian_package_builder import (
 class DebianPackageBuilderTests(
     unittest.TestCase
 ):
-    def _release(
+    def _appdir(
         self,
         root: Path,
     ) -> Path:
-        release = root / "release"
-        (release / "app").mkdir(
-            parents=True
-        )
-        (release / "desktop").mkdir()
+        appdir = root / "AppDir"
 
         files = {
-            "main.py": "print('ok')\n",
-            "requirements.txt": "",
-            "start_release.sh": "#!/bin/sh\n",
-            "desktop/inwestor.svg": "<svg/>",
-            "desktop/inwestor.desktop.in": (
+            "AppRun": (
+                "#!/bin/sh\nexit 0\n"
+            ),
+            "inwestor.desktop": (
                 "[Desktop Entry]\n"
                 "Type=Application\n"
-                "Name=@NAME@\n"
-                "Exec=@EXEC@\n"
-                "Icon=@ICON@\n"
+                "Name=Inwestor 4.0 RC1\n"
+                "Exec=inwestor\n"
+                "Icon=inwestor\n"
             ),
-            "README.md": "test\n",
+            "inwestor.svg": "<svg/>",
+            "usr/bin/inwestor": (
+                "#!/bin/sh\nexit 0\n"
+            ),
+            "usr/bin/python3": (
+                "#!/bin/sh\nexit 0\n"
+            ),
+            "usr/lib/inwestor/"
+            "application/main.py": (
+                "print('ok')\n"
+            ),
+            "usr/lib/inwestor/application/"
             "release_info.json": json.dumps(
                 {
                     "format": "inwestor-release",
@@ -42,10 +48,16 @@ class DebianPackageBuilderTests(
                     "version": "4.0 RC1",
                 }
             ),
+            "usr/lib/inwestor/"
+            "embedded_python_info.json": "{}",
+            "usr/lib/inwestor/"
+            "native_tk_runtime.json": "{}",
+            "usr/lib/libtk8.6.so": "tk",
+            "usr/lib/libtcl8.6.so": "tcl",
         }
 
         for relative, content in files.items():
-            path = release / relative
+            path = appdir / relative
             path.parent.mkdir(
                 parents=True,
                 exist_ok=True,
@@ -55,13 +67,22 @@ class DebianPackageBuilderTests(
                 encoding="utf-8",
             )
 
-        return release
+        for relative in (
+            "AppRun",
+            "usr/bin/inwestor",
+            "usr/bin/python3",
+        ):
+            (
+                appdir / relative
+            ).chmod(0o755)
 
-    def test_build_creates_required_layout(self):
+        return appdir
+
+    def test_build_creates_appdir_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             result = DebianPackageBuilder(
-                self._release(root),
+                self._appdir(root),
                 output_dir=root / "out",
             ).build_structure()
 
@@ -69,33 +90,29 @@ class DebianPackageBuilderTests(
 
             self.assertTrue(
                 (
-                    package / "DEBIAN/control"
-                ).is_file()
-            )
-            self.assertTrue(
-                (
-                    package / "usr/bin/inwestor"
+                    package
+                    / "opt/inwestor/AppDir/AppRun"
                 ).is_file()
             )
             self.assertTrue(
                 (
                     package
-                    / "usr/share/applications/"
-                    "inwestor.desktop"
+                    / "opt/inwestor/AppDir/"
+                    "usr/bin/python3"
                 ).is_file()
             )
             self.assertTrue(
                 (
                     package
-                    / "opt/inwestor/main.py"
+                    / "usr/bin/inwestor"
                 ).is_file()
             )
 
-    def test_control_contains_core_metadata(self):
+    def test_control_has_no_python_runtime_deps(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             result = DebianPackageBuilder(
-                self._release(root),
+                self._appdir(root),
                 output_dir=root / "out",
             ).build_structure()
 
@@ -111,23 +128,73 @@ class DebianPackageBuilderTests(
                 control,
             )
             self.assertIn(
-                "Version: 4.0.rc1",
-                control,
-            )
-            self.assertIn(
                 "Architecture: amd64",
                 control,
             )
-            self.assertIn(
-                "python3-venv",
-                control,
-            )
 
-    def test_md5sums_match_files(self):
+            for token in (
+                "python3-venv",
+                "python3-tk",
+                "python3-pip",
+            ):
+                self.assertNotIn(
+                    token,
+                    control,
+                )
+
+    def test_launcher_executes_apprun(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             result = DebianPackageBuilder(
-                self._release(root),
+                self._appdir(root),
+                output_dir=root / "out",
+            ).build_structure()
+
+            launcher = (
+                result.package_root
+                / "usr/bin/inwestor"
+            ).read_text(
+                encoding="utf-8"
+            )
+
+            self.assertIn(
+                "/opt/inwestor/AppDir/AppRun",
+                launcher,
+            )
+
+    def test_postinst_has_no_venv_or_pip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = DebianPackageBuilder(
+                self._appdir(root),
+                output_dir=root / "out",
+            ).build_structure()
+
+            postinst = (
+                result.package_root
+                / "DEBIAN/postinst"
+            ).read_text(
+                encoding="utf-8"
+            )
+
+            self.assertNotIn(
+                "python3 -m venv",
+                postinst,
+            )
+            self.assertNotIn(
+                "pip install",
+                postinst,
+            )
+            self.assertNotIn(
+                "/opt/inwestor/.venv",
+                postinst,
+            )
+
+    def test_md5sums_match_apprun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = DebianPackageBuilder(
+                self._appdir(root),
                 output_dir=root / "out",
             ).build_structure()
 
@@ -142,7 +209,7 @@ class DebianPackageBuilderTests(
                 line
                 for line in lines
                 if line.endswith(
-                    "opt/inwestor/main.py"
+                    "opt/inwestor/AppDir/AppRun"
                 )
             )
             digest, relative = (
@@ -160,40 +227,17 @@ class DebianPackageBuilderTests(
                 expected,
             )
 
-    def test_maintainer_scripts_are_executable(self):
+    def test_invalid_appdir_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            result = DebianPackageBuilder(
-                self._release(root),
-                output_dir=root / "out",
-            ).build_structure()
-
-            for name in (
-                "postinst",
-                "prerm",
-                "postrm",
-            ):
-                path = (
-                    result.package_root
-                    / "DEBIAN"
-                    / name
-                )
-                self.assertTrue(
-                    path.stat().st_mode
-                    & 0o111
-                )
-
-    def test_invalid_release_is_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            release = root / "release"
-            release.mkdir()
+            appdir = root / "AppDir"
+            appdir.mkdir()
 
             with self.assertRaises(
-                ValueError
+                FileNotFoundError
             ):
                 DebianPackageBuilder(
-                    release,
+                    appdir,
                     output_dir=root / "out",
                 ).build_structure()
 

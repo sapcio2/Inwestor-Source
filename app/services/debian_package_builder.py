@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from typing import Any
@@ -52,35 +53,48 @@ class DebianBuildResult:
 
 
 class DebianPackageBuilder:
+    """Buduje pakiet .deb z gotowego, zwalidowanego AppDir."""
+
     PACKAGE_NAME = "inwestor"
     MAINTAINER = "Inwestor Project"
     SECTION = "office"
     PRIORITY = "optional"
     DEPENDS = (
-        "python3 (>= 3.13), "
-        "python3 (<< 3.14), "
-        "python3-venv, "
-        "python3-tk, "
-        "python3-pip, "
         "desktop-file-utils, "
         "hicolor-icon-theme"
     )
 
+    REQUIRED_APPDIR_ITEMS = (
+        "AppRun",
+        "inwestor.desktop",
+        "inwestor.svg",
+        "usr/bin/inwestor",
+        "usr/bin/python3",
+        "usr/lib/inwestor/application/main.py",
+        "usr/lib/inwestor/application/release_info.json",
+        "usr/lib/inwestor/embedded_python_info.json",
+        "usr/lib/inwestor/native_tk_runtime.json",
+        "usr/lib/libtk8.6.so",
+        "usr/lib/libtcl8.6.so",
+    )
+
     def __init__(
         self,
-        release_dir: Path,
+        appdir_path: Path,
         *,
         output_dir: Path,
         architecture: str = "amd64",
         wheelhouse_dir: Path | None = None,
     ) -> None:
-        self.release_dir = Path(
-            release_dir
+        self.appdir_path = Path(
+            appdir_path
         ).resolve()
         self.output_dir = Path(
             output_dir
         ).resolve()
         self.architecture = architecture
+
+        # Zachowane wyłącznie dla zgodności starszych wywołań.
         self.wheelhouse_dir = (
             Path(wheelhouse_dir).resolve()
             if wheelhouse_dir is not None
@@ -92,8 +106,12 @@ class DebianPackageBuilder:
         *,
         require_offline: bool = False,
     ) -> DebianPackageResult:
-        info = self._load_release_info()
-        display_version = str(info["version"])
+        del require_offline
+
+        info = self._load_appdir_info()
+        display_version = str(
+            info["version"]
+        )
         version = self._debian_version(
             display_version
         )
@@ -110,7 +128,10 @@ class DebianPackageBuilder:
             shutil.rmtree(package_root)
 
         debian_dir = package_root / "DEBIAN"
-        app_dir = package_root / "opt/inwestor"
+        install_root = (
+            package_root
+            / "opt/inwestor/AppDir"
+        )
         bin_dir = package_root / "usr/bin"
         applications_dir = (
             package_root
@@ -128,7 +149,7 @@ class DebianPackageBuilder:
 
         for directory in (
             debian_dir,
-            app_dir,
+            install_root.parent,
             bin_dir,
             applications_dir,
             icons_dir,
@@ -139,23 +160,24 @@ class DebianPackageBuilder:
                 exist_ok=True,
             )
 
-        self._copy_release(app_dir)
-        if self.wheelhouse_dir is not None:
-            self._copy_offline_wheelhouse(
-                app_dir
-            )
-        elif require_offline:
-            raise FileNotFoundError(
-                "Nie wskazano wheelhouse. "
-                "Uruchom build_offline_dependencies.sh."
-            )
-        self._write_launcher(bin_dir)
-        self._write_desktop_entry(
+        self._copy_appdir(
+            install_root
+        )
+        self._write_launcher(
+            bin_dir
+        )
+        self._copy_desktop_entry(
+            install_root,
             applications_dir,
+        )
+        self._copy_icon(
+            install_root,
+            icons_dir,
+        )
+        self._write_documentation(
+            doc_dir,
             display_version=display_version,
         )
-        self._copy_icon(icons_dir)
-        self._copy_documentation(doc_dir)
         self._write_maintainer_scripts(
             debian_dir
         )
@@ -164,8 +186,10 @@ class DebianPackageBuilder:
             debian_dir,
         )
 
-        installed_size = self._installed_size_kib(
-            package_root
+        installed_size = (
+            self._installed_size_kib(
+                package_root
+            )
         )
         self._write_control(
             debian_dir,
@@ -181,7 +205,7 @@ class DebianPackageBuilder:
             if path.is_file()
         )
 
-        return DebianPackageResult(
+        result = DebianPackageResult(
             package_name=self.PACKAGE_NAME,
             version=version,
             display_version=display_version,
@@ -191,13 +215,16 @@ class DebianPackageBuilder:
             file_count=file_count,
         )
 
+        self._validate_structure(result)
+        return result
+
     def build_deb(
         self,
     ) -> DebianBuildResult:
-        package = self.build_structure(
-            require_offline=True
+        package = self.build_structure()
+        dpkg_deb = shutil.which(
+            "dpkg-deb"
         )
-        dpkg_deb = shutil.which("dpkg-deb")
 
         if dpkg_deb is None:
             raise RuntimeError(
@@ -218,8 +245,9 @@ class DebianPackageBuilder:
             )
         )
 
-        if deb_path.exists():
-            deb_path.unlink()
+        deb_path.unlink(
+            missing_ok=True
+        )
 
         subprocess.run(
             [
@@ -257,12 +285,13 @@ class DebianPackageBuilder:
         )
 
         self._validate_built_package(
-            package,
             info_output=info_output,
             contents_output=contents_output,
         )
 
-        digest = self._sha256(deb_path)
+        digest = self._sha256(
+            deb_path
+        )
         sha256_path = deb_path.with_suffix(
             deb_path.suffix + ".sha256"
         )
@@ -283,18 +312,52 @@ class DebianPackageBuilder:
             contents_output=contents_output,
         )
 
-    def _load_release_info(
+    def _load_appdir_info(
         self,
     ) -> dict[str, Any]:
-        if not self.release_dir.is_dir():
+        if not self.appdir_path.is_dir():
             raise FileNotFoundError(
-                "Brak katalogu wydania: "
-                f"{self.release_dir}"
+                "Brak AppDir: "
+                f"{self.appdir_path}"
             )
 
+        missing = [
+            relative
+            for relative
+            in self.REQUIRED_APPDIR_ITEMS
+            if not (
+                self.appdir_path / relative
+            ).is_file()
+        ]
+
+        if missing:
+            raise FileNotFoundError(
+                "Niekompletny AppDir. Brak: "
+                + ", ".join(missing)
+            )
+
+        for relative in (
+            "AppRun",
+            "usr/bin/inwestor",
+            "usr/bin/python3",
+        ):
+            path = (
+                self.appdir_path / relative
+            )
+
+            if not os.access(
+                path,
+                os.X_OK,
+            ):
+                raise ValueError(
+                    "Plik AppDir nie jest "
+                    f"wykonywalny: {relative}"
+                )
+
         info_path = (
-            self.release_dir
-            / "release_info.json"
+            self.appdir_path
+            / "usr/lib/inwestor/application/"
+            "release_info.json"
         )
 
         try:
@@ -305,7 +368,8 @@ class DebianPackageBuilder:
             )
         except Exception as exc:
             raise ValueError(
-                "Nieprawidłowy release_info.json."
+                "Nieprawidłowy release_info.json "
+                "w AppDir."
             ) from exc
 
         if (
@@ -313,207 +377,147 @@ class DebianPackageBuilder:
             != "inwestor-release"
         ):
             raise ValueError(
-                "Nieprawidłowy format wydania."
+                "Nieprawidłowy format wydania "
+                "w AppDir."
             )
 
-        for required in (
-            "app",
-            "main.py",
-            "requirements.txt",
-            "start_release.sh",
-            "desktop/inwestor.desktop.in",
-            "desktop/inwestor.svg",
-        ):
-            if not (
-                self.release_dir / required
-            ).exists():
-                raise FileNotFoundError(
-                    "Niekompletne wydanie. Brak: "
-                    f"{required}"
-                )
+        forbidden = [
+            path
+            for path in self.appdir_path.rglob("*")
+            if (
+                path.name == "__pycache__"
+                or path.suffix in {
+                    ".pyc",
+                    ".pyo",
+                }
+            )
+        ]
+
+        if forbidden:
+            raise ValueError(
+                "AppDir zawiera artefakty cache."
+            )
 
         return info
 
-    def _copy_release(
+    def _copy_appdir(
         self,
         destination: Path,
     ) -> None:
-        for item in self.release_dir.iterdir():
-            target = destination / item.name
+        shutil.copytree(
+            self.appdir_path,
+            destination,
+            symlinks=True,
+        )
 
-            if item.is_dir():
-                shutil.copytree(
-                    item,
-                    target,
-                    ignore=shutil.ignore_patterns(
-                        "__pycache__",
-                        "*.pyc",
-                        "*.pyo",
-                        ".venv",
-                    ),
-                )
-            else:
-                shutil.copy2(
-                    item,
-                    target,
-                )
-
-        for script_name in (
-            "start_release.sh",
-            "install_release.sh",
-            "migrate_from_2.0.sh",
+        for relative in (
+            "AppRun",
+            "usr/bin/inwestor",
+            "usr/bin/python3",
         ):
-            script = destination / script_name
-            if script.exists():
-                script.chmod(0o755)
-
-    def _copy_offline_wheelhouse(self, app_dir: Path) -> None:
-        if self.wheelhouse_dir is None:
-            raise FileNotFoundError(
-                "Nie wskazano wheelhouse. Uruchom build_offline_dependencies.sh."
-            )
-        from app.services.offline_dependency_bundle import OfflineDependencyBundle
-        ok, errors = OfflineDependencyBundle.validate(self.wheelhouse_dir)
-        if not ok:
-            raise ValueError("Nieprawidłowy wheelhouse: " + ", ".join(errors))
-        shutil.copytree(self.wheelhouse_dir, app_dir / "vendor/wheels")
+            (
+                destination / relative
+            ).chmod(0o755)
 
     @staticmethod
     def _write_launcher(
         bin_dir: Path,
     ) -> None:
-        launcher = bin_dir / "inwestor"
+        launcher = (
+            bin_dir / "inwestor"
+        )
         launcher.write_text(
-            "#!/usr/bin/env bash\n"
-            "set -euo pipefail\n"
-            'exec "/opt/inwestor/'
-            'start_release.sh" "$@"\n',
+            "#!/bin/sh\n"
+            "set -eu\n"
+            "exec /opt/inwestor/"
+            "AppDir/AppRun \"$@\"\n",
             encoding="utf-8",
         )
         launcher.chmod(0o755)
 
-    def _write_desktop_entry(
-        self,
+    @staticmethod
+    def _copy_desktop_entry(
+        install_root: Path,
         applications_dir: Path,
-        *,
-        display_version: str,
     ) -> None:
-        template = (
-            self.release_dir
-            / "desktop"
-            / "inwestor.desktop.in"
-        ).read_text(
-            encoding="utf-8"
+        source = (
+            install_root
+            / "inwestor.desktop"
         )
-
-        desktop = (
-            template.replace(
-                "@NAME@",
-                f"Inwestor {display_version}",
-            )
-            .replace(
-                "@EXEC@",
-                "/usr/bin/inwestor",
-            )
-            .replace(
-                "@ICON@",
-                "inwestor",
-            )
-        )
-
-        if "@" in desktop:
-            raise ValueError(
-                "Niepodstawione znaczniki "
-                "w pliku desktop."
-            )
-
-        path = (
+        destination = (
             applications_dir
             / "inwestor.desktop"
         )
-        path.write_text(
-            desktop,
+        text = source.read_text(
+            encoding="utf-8"
+        )
+
+        text = text.replace(
+            "Exec=inwestor",
+            "Exec=/usr/bin/inwestor",
+        )
+
+        destination.write_text(
+            text,
             encoding="utf-8",
         )
-        path.chmod(0o644)
+        destination.chmod(0o644)
 
+    @staticmethod
     def _copy_icon(
-        self,
+        install_root: Path,
         icons_dir: Path,
     ) -> None:
         destination = (
             icons_dir / "inwestor.svg"
         )
         shutil.copy2(
-            self.release_dir
-            / "desktop"
+            install_root
             / "inwestor.svg",
             destination,
         )
         destination.chmod(0o644)
 
-    def _copy_documentation(
-        self,
+    @staticmethod
+    def _write_documentation(
         doc_dir: Path,
-    ) -> None:
-        readme = self.release_dir / "README.md"
-
-        if readme.exists():
-            shutil.copy2(
-                readme,
-                doc_dir / "README.md",
-            )
-
-    def _write_control(
-        self,
-        debian_dir: Path,
         *,
-        version: str,
-        installed_size_kib: int,
+        display_version: str,
     ) -> None:
-        control = (
-            f"Package: {self.PACKAGE_NAME}\n"
-            f"Version: {version}\n"
-            f"Section: {self.SECTION}\n"
-            f"Priority: {self.PRIORITY}\n"
-            f"Architecture: {self.architecture}\n"
-            f"Depends: {self.DEPENDS}\n"
-            f"Installed-Size: "
-            f"{installed_size_kib}\n"
-            f"Maintainer: {self.MAINTAINER}\n"
-            "Description: Inwestor 4.0\n"
-            " Aplikacja do zarządzania "
-            "portfelem inwestycyjnym.\n"
-        )
-
-        path = debian_dir / "control"
-        path.write_text(
-            control,
+        readme = doc_dir / "README.Debian"
+        readme.write_text(
+            "Inwestor 4.0\n"
+            "============\n\n"
+            "Pakiet zawiera kompletny AppDir "
+            "z osadzonym Pythonem i Tcl/Tk.\n"
+            "Nie tworzy środowiska venv i nie "
+            "uruchamia pip podczas instalacji.\n\n"
+            f"Wersja: {display_version}\n",
             encoding="utf-8",
         )
-        path.chmod(0o644)
 
-    @staticmethod
+    @classmethod
     def _write_maintainer_scripts(
+        cls,
         debian_dir: Path,
     ) -> None:
         scripts = {
             "postinst": (
                 "#!/bin/sh\n"
                 "set -e\n"
-                "if [ ! -x /opt/inwestor/.venv/bin/python ]; then\n"
-                "  python3 -m venv /opt/inwestor/.venv\n"
-                "fi\n"
-                "/opt/inwestor/.venv/bin/python "
-                "-m pip install --no-index "
-                "--find-links /opt/inwestor/vendor/wheels "
-                "-r /opt/inwestor/requirements.txt\n"
-                "if command -v update-desktop-database "
+                "chmod 0755 "
+                "/opt/inwestor/AppDir/AppRun "
+                "/opt/inwestor/AppDir/usr/bin/inwestor "
+                "/opt/inwestor/AppDir/usr/bin/python3 "
+                "/usr/bin/inwestor\n"
+                "if command -v "
+                "update-desktop-database "
                 ">/dev/null 2>&1; then\n"
                 "  update-desktop-database "
                 "/usr/share/applications || true\n"
                 "fi\n"
-                "if command -v gtk-update-icon-cache "
+                "if command -v "
+                "gtk-update-icon-cache "
                 ">/dev/null 2>&1; then\n"
                 "  gtk-update-icon-cache -f -t "
                 "/usr/share/icons/hicolor || true\n"
@@ -528,12 +532,14 @@ class DebianPackageBuilder:
             "postrm": (
                 "#!/bin/sh\n"
                 "set -e\n"
-                "if command -v update-desktop-database "
+                "if command -v "
+                "update-desktop-database "
                 ">/dev/null 2>&1; then\n"
                 "  update-desktop-database "
                 "/usr/share/applications || true\n"
                 "fi\n"
-                "if command -v gtk-update-icon-cache "
+                "if command -v "
+                "gtk-update-icon-cache "
                 ">/dev/null 2>&1; then\n"
                 "  gtk-update-icon-cache -f -t "
                 "/usr/share/icons/hicolor || true\n"
@@ -549,6 +555,158 @@ class DebianPackageBuilder:
                 encoding="utf-8",
             )
             path.chmod(0o755)
+
+    @classmethod
+    def _write_control(
+        cls,
+        debian_dir: Path,
+        *,
+        version: str,
+        installed_size_kib: int,
+    ) -> None:
+        (debian_dir / "control").write_text(
+            f"Package: {cls.PACKAGE_NAME}\n"
+            f"Version: {version}\n"
+            f"Section: {cls.SECTION}\n"
+            f"Priority: {cls.PRIORITY}\n"
+            "Architecture: ${Architecture}\n"
+            f"Depends: {cls.DEPENDS}\n"
+            f"Installed-Size: {installed_size_kib}\n"
+            f"Maintainer: {cls.MAINTAINER}\n"
+            "Description: Inwestor 4.0\n"
+            " Aplikacja do zarządzania "
+            "portfelem inwestycyjnym.\n",
+            encoding="utf-8",
+        )
+
+    def _validate_structure(
+        self,
+        result: DebianPackageResult,
+    ) -> None:
+        root = result.package_root
+        control = (
+            root / "DEBIAN/control"
+        ).read_text(encoding="utf-8")
+        postinst = (
+            root / "DEBIAN/postinst"
+        ).read_text(encoding="utf-8")
+        launcher = (
+            root / "usr/bin/inwestor"
+        ).read_text(encoding="utf-8")
+
+        # Podstawiamy architekturę po zapisaniu control.
+        control = control.replace(
+            "${Architecture}",
+            self.architecture,
+        )
+        (
+            root / "DEBIAN/control"
+        ).write_text(
+            control,
+            encoding="utf-8",
+        )
+
+        required = (
+            root
+            / "opt/inwestor/AppDir/AppRun",
+            root
+            / "opt/inwestor/AppDir/"
+            "usr/bin/python3",
+            root
+            / "opt/inwestor/AppDir/"
+            "usr/lib/libtk8.6.so",
+            root
+            / "opt/inwestor/AppDir/"
+            "usr/lib/libtcl8.6.so",
+            root
+            / "opt/inwestor/AppDir/"
+            "usr/lib/inwestor/"
+            "native_tk_runtime.json",
+            root / "usr/bin/inwestor",
+            root
+            / "usr/share/applications/"
+            "inwestor.desktop",
+        )
+
+        missing = [
+            str(path)
+            for path in required
+            if not path.is_file()
+        ]
+
+        if missing:
+            raise ValueError(
+                "Niekompletna struktura .deb. "
+                "Brak: "
+                + ", ".join(missing)
+            )
+
+        if (
+            "/opt/inwestor/AppDir/AppRun"
+            not in launcher
+        ):
+            raise ValueError(
+                "Launcher .deb nie uruchamia AppRun."
+            )
+
+        forbidden_text = (
+            control + "\n"
+            + postinst
+        )
+
+        for token in (
+            "python3-venv",
+            "python3-tk",
+            "python3-pip",
+            "python3 -m venv",
+            "pip install",
+            "/opt/inwestor/.venv",
+            "vendor/wheels",
+        ):
+            if token in forbidden_text:
+                raise ValueError(
+                    "Stary runtime nadal obecny "
+                    f"w .deb: {token}"
+                )
+
+    @classmethod
+    def _validate_built_package(
+        cls,
+        *,
+        info_output: str,
+        contents_output: str,
+    ) -> None:
+        required = (
+            "./opt/inwestor/AppDir/AppRun",
+            "./opt/inwestor/AppDir/"
+            "usr/bin/python3",
+            "./opt/inwestor/AppDir/"
+            "usr/lib/libtk8.6.so",
+            "./opt/inwestor/AppDir/"
+            "usr/lib/libtcl8.6.so",
+            "./opt/inwestor/AppDir/"
+            "usr/lib/inwestor/"
+            "native_tk_runtime.json",
+            "./usr/bin/inwestor",
+        )
+
+        for item in required:
+            if item not in contents_output:
+                raise ValueError(
+                    "Zbudowany .deb nie zawiera: "
+                    f"{item}"
+                )
+
+        for token in (
+            "python3-venv",
+            "python3-tk",
+            "python3-pip",
+        ):
+            if token in info_output:
+                raise ValueError(
+                    "Zbudowany .deb nadal wymaga: "
+                    f"{token}"
+                )
 
     @staticmethod
     def _write_md5sums(
@@ -566,12 +724,12 @@ class DebianPackageBuilder:
             ):
                 continue
 
-            digest = hashlib.md5(
-                path.read_bytes()
-            ).hexdigest()
             relative = path.relative_to(
                 package_root
             )
+            digest = hashlib.md5(
+                path.read_bytes()
+            ).hexdigest()
             lines.append(
                 f"{digest}  {relative.as_posix()}"
             )
@@ -580,45 +738,6 @@ class DebianPackageBuilder:
             "\n".join(lines) + "\n",
             encoding="utf-8",
         )
-
-    def _validate_built_package(
-        self,
-        package: DebianPackageResult,
-        *,
-        info_output: str,
-        contents_output: str,
-    ) -> None:
-        expected_info = (
-            f" Package: {self.PACKAGE_NAME}"
-        )
-        if expected_info not in info_output:
-            raise RuntimeError(
-                "Pakiet ma nieprawidłową nazwę."
-            )
-
-        if (
-            f" Version: {package.version}"
-            not in info_output
-        ):
-            raise RuntimeError(
-                "Pakiet ma nieprawidłową wersję."
-            )
-
-        required_contents = (
-            "./opt/inwestor/main.py",
-            "./usr/bin/inwestor",
-            "./usr/share/applications/"
-            "inwestor.desktop",
-            "./usr/share/icons/hicolor/"
-            "scalable/apps/inwestor.svg",
-        )
-
-        for required in required_contents:
-            if required not in contents_output:
-                raise RuntimeError(
-                    "Brak pliku w pakiecie: "
-                    f"{required}"
-                )
 
     @staticmethod
     def _installed_size_kib(
@@ -638,28 +757,23 @@ class DebianPackageBuilder:
     def _debian_version(
         version: str,
     ) -> str:
-        normalized = (
+        return (
             version.strip()
             .lower()
             .replace(" ", ".")
             .replace("_", ".")
-        )
-        return "".join(
-            character
-            for character in normalized
-            if (
-                character.isalnum()
-                or character in ".+~"
-            )
+            .replace("/", ".")
         )
 
     @staticmethod
-    def _sha256(path: Path) -> str:
+    def _sha256(
+        path: Path,
+    ) -> str:
         digest = hashlib.sha256()
 
-        with path.open("rb") as stream:
+        with path.open("rb") as handle:
             for chunk in iter(
-                lambda: stream.read(
+                lambda: handle.read(
                     1024 * 1024
                 ),
                 b"",
