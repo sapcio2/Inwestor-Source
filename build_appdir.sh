@@ -17,3 +17,7 @@ python -m deployment.appdir_cli "$@"
 echo
 echo "===== EMBEDDED PYTHON ====="
 ./build_embedded_python.sh
+
+echo
+echo "===== APPDIR CLEANUP ====="
+./build_appdir_cleanup.sh
