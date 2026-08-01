@@ -26,7 +26,7 @@ class AppImageCliTests(unittest.TestCase):
         )
 
         with patch("builtins.print"):
-            code = main([])
+            code = main(["--prepare-only"])
 
         self.assertEqual(code, 0)
 
@@ -53,7 +53,7 @@ class AppImageCliTests(unittest.TestCase):
         )
 
         with patch("builtins.print"):
-            code = main([])
+            code = main(["--prepare-only"])
 
         self.assertEqual(code, 2)
 
@@ -69,7 +69,7 @@ class AppImageCliTests(unittest.TestCase):
         )
 
         with patch("sys.stderr"):
-            code = main([])
+            code = main(["--prepare-only"])
 
         self.assertEqual(code, 1)
 

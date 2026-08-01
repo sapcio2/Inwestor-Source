@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 source .venv/bin/activate
 
-echo "===== APPIMAGE BUILDER FOUNDATION ====="
+echo "===== BUILD APPIMAGE ====="
 
 if [[ ! -d dist/Inwestor_4.AppDir ]]; then
     echo "Brak AppDir."
@@ -12,4 +12,10 @@ if [[ ! -d dist/Inwestor_4.AppDir ]]; then
     ./build_appdir.sh
 fi
 
-python -m deployment.appimage_cli "$@"
+echo
+echo "===== FINAL APPDIR CLEANUP ====="
+./build_appdir_cleanup.sh
+
+exec python -m deployment.appimage_cli \
+    --download-tool \
+    "$@"
