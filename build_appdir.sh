@@ -77,5 +77,9 @@ echo "===== EMBEDDED PYTHON ====="
 ./build_embedded_python.sh
 
 echo
+echo "===== NATIVE TCL/TK RUNTIME ====="
+./build_native_tk_runtime.sh
+
+echo
 echo "===== APPDIR CLEANUP ====="
 ./build_appdir_cleanup.sh
