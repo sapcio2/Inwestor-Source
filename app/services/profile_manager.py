@@ -13,7 +13,10 @@ import uuid
 import zipfile
 from typing import Any
 
-from app.database.migrations import TARGET_SCHEMA_VERSION
+from app.database.migrations import (
+    TARGET_SCHEMA_VERSION,
+    migrate,
+)
 
 from app.config import (
     APP_NAME,
@@ -720,6 +723,72 @@ def inspect_profile(source: Path) -> dict[str, Any]:
         return manifest
 
 
+
+def _migrate_staged_database(
+    database_path: Path,
+    manifest: dict[str, Any],
+) -> dict[str, Any]:
+    analysis = analyze_profile_migration(manifest)
+
+    if not analysis["compatible"]:
+        raise ValueError(analysis["reason"])
+
+    schema_before = _database_schema_version(database_path)
+
+    if schema_before != analysis["source_schema_version"]:
+        raise ValueError(
+            "Wersja schematu bazy nie zgadza się "
+            "z manifestem profilu."
+        )
+
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+
+    try:
+        if analysis["migration_required"]:
+            migrate(connection)
+
+        integrity = connection.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0]
+
+        if str(integrity).lower() != "ok":
+            raise ValueError(
+                "Baza po migracji nie przeszła "
+                "kontroli integralności."
+            )
+
+        foreign_key_errors = connection.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
+
+        if foreign_key_errors:
+            raise ValueError(
+                "Baza po migracji zawiera błędy "
+                "kluczy obcych."
+            )
+    finally:
+        connection.close()
+
+    schema_after = _database_schema_version(database_path)
+
+    if schema_after != TARGET_SCHEMA_VERSION:
+        raise ValueError(
+            "Migracja nie doprowadziła bazy "
+            "do aktualnej wersji schematu."
+        )
+
+    return {
+        **analysis,
+        "schema_before": schema_before,
+        "schema_after": schema_after,
+        "integrity_check": "ok",
+        "foreign_key_check": "ok",
+        "executed": analysis["migration_required"],
+    }
+
+
 def _prepare_staged_file(
     source: Path,
     destination: Path,
@@ -816,6 +885,20 @@ def import_profile(
     rollback_paths: list[Path] = []
     swapped: list[tuple[Path, Path]] = []
     imported: list[str] = []
+    migration_result = {
+        "compatible": True,
+        "migration_required": False,
+        "direction": "not_applicable",
+        "source_schema_version": None,
+        "target_schema_version": TARGET_SCHEMA_VERSION,
+        "steps": [],
+        "reason": "Profil nie zawiera bazy danych.",
+        "schema_before": None,
+        "schema_after": None,
+        "integrity_check": "not_applicable",
+        "foreign_key_check": "not_applicable",
+        "executed": False,
+    }
 
     try:
         with tempfile.TemporaryDirectory(
@@ -867,6 +950,13 @@ def import_profile(
                     else _prepare_staged_file(operation_source, destination)
                 )
                 rollback = destination.with_name(destination.name + ".restore-old")
+
+                if name == "database":
+                    migration_result = _migrate_staged_database(
+                        staged,
+                        manifest,
+                    )
+
                 staged_paths.append(staged)
                 rollback_paths.append(rollback)
                 prepared.append((name, staged, destination, rollback))
@@ -893,6 +983,7 @@ def import_profile(
         "imported": imported,
         "preimport_backup": str(preimport_backup) if preimport_backup else "",
         "transactional": True,
+        "migration": migration_result,
     }
 
 def profile_statistics() -> dict[str, Any]:
