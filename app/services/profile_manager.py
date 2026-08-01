@@ -13,6 +13,8 @@ import uuid
 import zipfile
 from typing import Any
 
+from app.database.migrations import TARGET_SCHEMA_VERSION
+
 from app.config import (
     APP_NAME,
     VERSION,
@@ -71,6 +73,114 @@ EMPTY_PROFILE_TABLES = {
     "ike_settings",
     "app_settings",
 }
+
+
+def migration_steps(
+    source_version: int,
+    target_version: int,
+) -> list[dict[str, int]]:
+    """Buduje ciąg kolejnych migracji schematu."""
+
+    source = int(source_version)
+    target = int(target_version)
+
+    if source > target:
+        raise ValueError(
+            "Migracja schematu wstecz nie jest obsługiwana."
+        )
+
+    return [
+        {
+            "from": version,
+            "to": version + 1,
+        }
+        for version in range(source, target)
+    ]
+
+
+def analyze_profile_migration(
+    manifest: dict[str, Any],
+    *,
+    target_schema_version: int = TARGET_SCHEMA_VERSION,
+    allow_legacy_zero: bool = False,
+) -> dict[str, Any]:
+    """Analizuje zgodność schematu profilu z aplikacją."""
+
+    target = int(target_schema_version)
+    raw_source = manifest.get(
+        "database_schema_version"
+    )
+
+    try:
+        source = int(raw_source)
+    except (TypeError, ValueError):
+        return {
+            "compatible": False,
+            "migration_required": False,
+            "direction": "unknown",
+            "source_schema_version": None,
+            "target_schema_version": target,
+            "steps": [],
+            "reason": (
+                "Profil nie zawiera prawidłowej "
+                "wersji schematu bazy."
+            ),
+        }
+
+    if source < 0 or (
+        source == 0
+        and not allow_legacy_zero
+    ):
+        return {
+            "compatible": False,
+            "migration_required": False,
+            "direction": "unknown",
+            "source_schema_version": source,
+            "target_schema_version": target,
+            "steps": [],
+            "reason": (
+                "Profil nie zawiera obsługiwanej "
+                "wersji schematu bazy."
+            ),
+        }
+
+    if source > target:
+        return {
+            "compatible": False,
+            "migration_required": False,
+            "direction": "downgrade",
+            "source_schema_version": source,
+            "target_schema_version": target,
+            "steps": [],
+            "reason": (
+                "Profil został utworzony przez nowszą wersję "
+                "Inwestora i nie może zostać bezpiecznie "
+                "otwarty w tej wersji programu."
+            ),
+        }
+
+    steps = migration_steps(
+        source,
+        target,
+    )
+
+    return {
+        "compatible": True,
+        "migration_required": bool(steps),
+        "direction": (
+            "upgrade"
+            if steps
+            else "current"
+        ),
+        "source_schema_version": source,
+        "target_schema_version": target,
+        "steps": steps,
+        "reason": (
+            "Profil wymaga migracji schematu."
+            if steps
+            else "Profil używa aktualnego schematu."
+        ),
+    }
 
 
 def database_profile_state(path: Path) -> dict[str, Any]:
