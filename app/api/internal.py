@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import sqlite3
 
+from app.core.services.identity import IdentityService
 from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
@@ -40,6 +41,7 @@ class InwestorAPI:
         init_schema(self.connection)
         self._owns_connection = connection is None
         self.orders = PendingOrderService(self.connection)
+        self.identity = IdentityService(self.connection)
 
     def health(self) -> dict[str, Any]:
         self.connection.execute("SELECT 1").fetchone()
@@ -184,6 +186,25 @@ class InwestorAPI:
 
     def order_delete(self, order_id: int) -> dict[str, Any]:
         return self.orders.delete_order(order_id).to_dict()
+
+    def auth_login(self, *, username: str, password: str, duration_hours: int,
+                   client_name: str = "", remote_address: str = "", user_agent: str = "") -> dict[str, Any]:
+        user = self.identity.authenticate(username=username, password=password)
+        created = self.identity.create_session(
+            user.id,
+            duration_hours=duration_hours,
+            client_name=client_name,
+            remote_address=remote_address,
+            user_agent=user_agent,
+        )
+        return {"token": created.token, "session": created.session.to_dict(), "user": created.user.to_dict()}
+
+    def auth_resolve(self, token: str) -> dict[str, Any]:
+        session, user = self.identity.resolve_session(token)
+        return {"session": session.to_dict(), "user": user.to_dict()}
+
+    def auth_logout(self, token: str) -> dict[str, Any]:
+        return self.identity.revoke_token(token).to_dict()
 
     def close(self) -> None:
         if self._owns_connection:

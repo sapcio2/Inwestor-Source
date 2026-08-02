@@ -72,6 +72,16 @@ class BackendAPI(Protocol):
     def order_delete(self, order_id: int) -> dict[str, Any]:
         ...
 
+    def auth_login(self, *, username: str, password: str, duration_hours: int,
+                   client_name: str = "", remote_address: str = "", user_agent: str = "") -> dict[str, Any]:
+        ...
+
+    def auth_resolve(self, token: str) -> dict[str, Any]:
+        ...
+
+    def auth_logout(self, token: str) -> dict[str, Any]:
+        ...
+
     def close(self) -> None:
         ...
 

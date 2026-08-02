@@ -16,6 +16,12 @@ Endpoint `/health` pozostaje dostępny jako alias zgodności.
 
 OPENAPI_TAGS = [
     {"name": "System", "description": "Stan backendu, bazy danych i pluginów."},
+    {
+        "name": "Authentication",
+        "description": (
+            "Logowanie, wylogowanie i bieżąca sesja użytkownika."
+        ),
+    },
     {"name": "Portfolio", "description": "Bieżąca wycena portfela i pozycje."},
     {"name": "Watchlist", "description": "Watchlista 2.0, filtry i okazje."},
     {"name": "Dashboard", "description": "Centrum Dowodzenia i jego sekcje."},

@@ -16,6 +16,10 @@ class BackendSettings:
     log_level: str = "info"
     api_title: str = API_TITLE
     api_version: str = API_VERSION
+    auth_cookie_name: str = "inwestor_session"
+    auth_cookie_secure: bool = False
+    auth_session_hours: int = 12
+    auth_remember_session_hours: int = 720
 
     @classmethod
     def from_environment(cls) -> "BackendSettings":
@@ -28,7 +32,20 @@ class BackendSettings:
             port = int(port_text)
         except ValueError as exc:
             raise ValueError("INWESTOR_BACKEND_PORT musi być liczbą całkowitą.") from exc
-        settings = cls(host=host, port=port, reload=reload_text in _TRUE_VALUES, log_level=log_level)
+        cookie_name = os.environ.get("INWESTOR_AUTH_COOKIE_NAME", defaults.auth_cookie_name).strip()
+        cookie_secure = os.environ.get("INWESTOR_AUTH_COOKIE_SECURE", "0").strip().lower() in _TRUE_VALUES
+        session_hours = int(os.environ.get("INWESTOR_AUTH_SESSION_HOURS", str(defaults.auth_session_hours)))
+        remember_hours = int(os.environ.get("INWESTOR_AUTH_REMEMBER_SESSION_HOURS", str(defaults.auth_remember_session_hours)))
+        settings = cls(
+            host=host,
+            port=port,
+            reload=reload_text in _TRUE_VALUES,
+            log_level=log_level,
+            auth_cookie_name=cookie_name,
+            auth_cookie_secure=cookie_secure,
+            auth_session_hours=session_hours,
+            auth_remember_session_hours=remember_hours,
+        )
         settings.validate()
         return settings
 
@@ -37,6 +54,12 @@ class BackendSettings:
             raise ValueError("Host backendu nie może być pusty.")
         if not 1 <= self.port <= 65535:
             raise ValueError("Port backendu musi mieścić się w zakresie 1–65535.")
+        if not self.auth_cookie_name:
+            raise ValueError("Nazwa cookie sesji nie może być pusta.")
+        if not 1 <= self.auth_session_hours <= 720:
+            raise ValueError("Nieprawidłowy czas sesji.")
+        if not self.auth_session_hours <= self.auth_remember_session_hours <= 720:
+            raise ValueError("Nieprawidłowy czas sesji zapamiętanej.")
         if self.log_level not in {"critical", "error", "warning", "info", "debug", "trace"}:
             raise ValueError(f"Nieobsługiwany poziom logowania: {self.log_level}")
 

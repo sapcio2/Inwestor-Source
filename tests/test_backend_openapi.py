@@ -23,7 +23,14 @@ class BackendOpenApiTests(unittest.TestCase):
     def test_tags_and_servers(self):
         self.assertEqual(
             {tag["name"] for tag in self.schema["tags"]},
-            {"System", "Portfolio", "Watchlist", "Dashboard", "Orders"},
+            {
+            "System",
+            "Authentication",
+            "Portfolio",
+            "Watchlist",
+            "Dashboard",
+            "Orders",
+        },
         )
         self.assertEqual(self.schema["servers"][0]["url"], "http://127.0.0.1:8000")
 

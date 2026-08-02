@@ -140,3 +140,33 @@ class PendingOrderMutationResponse(StrictModel):
     status: str
     order: PendingOrderResponse
 
+
+class AuthLoginRequest(StrictModel):
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+    remember_me: bool = False
+    client_name: str = Field(default="", max_length=120)
+
+
+class AuthUserResponse(StrictModel):
+    id: int
+    username: str
+    display_name: str
+    role: Literal["ADMIN", "USER", "READONLY"]
+    enabled: bool
+    must_change_password: bool
+    created_at: str
+    updated_at: str
+    last_login_at: str
+
+
+class AuthLoginResponse(StrictModel):
+    status: Literal["authenticated"]
+    user: AuthUserResponse
+    expires_at: str
+    session_id: int
+
+
+class AuthLogoutResponse(StrictModel):
+    status: Literal["logged_out"]
+

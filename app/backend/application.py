@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from app.api.internal import InwestorAPI
 from app.backend.config import BackendSettings
 from app.backend.openapi_metadata import API_DESCRIPTION, OPENAPI_SERVERS, OPENAPI_TAGS, SWAGGER_UI_PARAMETERS
+from app.backend.routes.auth import router as auth_router
 from app.backend.routes.dashboard import router as dashboard_router
 from app.backend.routes.health import router as health_router
 from app.backend.routes.orders import router as orders_router
@@ -47,6 +48,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.state.settings = resolved
     application.state.api_factory = api_factory
     application.include_router(health_router)
+    application.include_router(auth_router)
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)
