@@ -24,6 +24,7 @@
       <button class="view-tab is-active" type="button" data-view-target="portfolio-view">Portfolio</button>
       <button class="view-tab" type="button" data-view-target="watchlist-view">Watchlista</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
+      <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
     </nav>
 
     <div id="dashboard-error" class="alert" role="status" aria-live="polite" hidden></div>
@@ -222,7 +223,7 @@
       <section id="orders-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
-            <p class="section-label">RC1.1.0a</p>
+            <p class="section-label">RC1.1.0c</p>
             <h2>Zlecenia</h2>
             <p class="muted">Aktywne i historyczne zlecenia, rezerwacje oraz filtry operacyjne.</p>
           </div>
@@ -310,6 +311,173 @@
         </section>
       </section>
 
+      <section id="transactions-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.1.0c</p>
+            <h2>Transakcje</h2>
+            <p class="muted">
+              Historia operacji BUY i SELL z filtrami oraz podsumowaniem obrotu.
+            </p>
+          </div>
+          <span class="count-badge">
+            <span id="transactions-visible-count">0</span> widocznych
+          </span>
+        </section>
+
+        <section class="transactions-summary-grid">
+          <article class="card summary-card">
+            <p class="section-label">Wszystkie transakcje</p>
+            <p id="transactions-total-count" class="summary-value">—</p>
+            <p class="muted">Łączna historia transakcji</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Kupno / sprzedaż</p>
+            <p class="summary-value">
+              <span id="transactions-buy-count">—</span>
+              /
+              <span id="transactions-sell-count">—</span>
+            </p>
+            <p class="muted">Liczba operacji BUY / SELL</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Obrót</p>
+            <p id="transactions-turnover-total" class="summary-value">—</p>
+            <p class="muted">Suma wartości widocznych transakcji</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Prowizje</p>
+            <p id="transactions-fees-total" class="summary-value">—</p>
+            <p class="muted">Suma prowizji widocznych transakcji</p>
+          </article>
+        </section>
+
+        <section class="card transactions-panel">
+          <div class="transactions-toolbar">
+            <label class="search-field">
+              <span class="sr-only">Szukaj transakcji</span>
+              <input
+                id="transactions-search"
+                type="search"
+                placeholder="Szukaj ticker, nazwę, rachunek lub komentarz…"
+                autocomplete="off"
+              >
+            </label>
+            <label>
+              <span>Rachunek</span>
+              <select id="transactions-account-filter">
+                <option value="">Wszystkie</option>
+              </select>
+            </label>
+            <label>
+              <span>Strona</span>
+              <select id="transactions-side-filter">
+                <option value="">Wszystkie</option>
+                <option value="BUY">Kupno</option>
+                <option value="SELL">Sprzedaż</option>
+              </select>
+            </label>
+            <label>
+              <span>Data od</span>
+              <input id="transactions-date-from" type="date">
+            </label>
+            <label>
+              <span>Data do</span>
+              <input id="transactions-date-to" type="date">
+            </label>
+            <button
+              id="transactions-clear-filters"
+              class="button button-secondary"
+              type="button"
+            >
+              Wyczyść
+            </button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="portfolio-table transactions-table">
+              <thead>
+                <tr>
+                  <th class="numeric">
+                    <button type="button" data-transactions-sort="id">ID</button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="trade_time">
+                      Data
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="ticker">
+                      Instrument
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="market">
+                      Rynek
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="account_number">
+                      Rachunek
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="side">
+                      Strona
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-transactions-sort="quantity">
+                      Ilość
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-transactions-sort="price">
+                      Cena
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-transactions-sort="amount">
+                      Wartość
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-transactions-sort="fee">
+                      Prowizja
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="currency">
+                      Waluta
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="source_file">
+                      Źródło
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-transactions-sort="comment">
+                      Komentarz
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="transactions-items-body">
+                <tr>
+                  <td colspan="13" class="empty-state">
+                    Oczekiwanie na historię transakcji…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="transactions-table-summary" class="table-summary">
+            0 transakcji
+          </div>
+        </section>
+      </section>
+
       <section class="dashboard-grid lower-grid">
         <article class="card events-card">
           <p class="section-label">Ostatnie zdarzenia</p>
@@ -323,7 +491,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.1.0a</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.1.0c</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

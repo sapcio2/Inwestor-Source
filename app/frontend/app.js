@@ -1,5 +1,6 @@
-import { getOrders, getPortfolio, getWatchlist, getWatchlistFilters, getWebDashboardSummary } from "./api.js";
+import { getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary } from "./api.js";
 import { OrdersView } from "./orders.js";
+import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
 import { RealtimeClient } from "./websocket.js";
 import { WatchlistView } from "./watchlist.js";
@@ -11,10 +12,11 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.1.0a",
+  version: "RC1.1.0c",
   loading: false,
   dashboard: null,
   ordersData: null,
+  transactionsData: null,
   portfolio: null,
   watchlist: null,
   watchlistFilters: null,
@@ -27,6 +29,7 @@ const state = {
 const el = (id) => document.querySelector(`#${id}`);
 const status = el("connection-status");
 const ordersView = new OrdersView(document);
+const transactionsView = new TransactionsView(document);
 const portfolioView = new PortfolioView(document);
 const watchlistView = new WatchlistView(document);
 
@@ -80,6 +83,7 @@ function render() {
   }
 
   if (state.ordersData) ordersView.setData(state.ordersData);
+  if (state.transactionsData) transactionsView.setData(state.transactionsData);
   if (state.portfolio) portfolioView.setData(state.portfolio);
   if (state.watchlist) watchlistView.setData(state.watchlist, state.watchlistFilters);
   renderEvents();
@@ -94,6 +98,7 @@ async function loadDashboard() {
   const requests = [
     ["dashboard", getWebDashboardSummary()],
     ["ordersData", getOrders()],
+    ["transactionsData", getTransactions()],
     ["portfolio", getPortfolio()],
     ["watchlist", getWatchlist()],
     ["watchlistFilters", getWatchlistFilters()],
@@ -206,4 +211,4 @@ document.documentElement.dataset.inwestorFrontend = "ready";
 loadDashboard();
 realtime.connect();
 
-export { REFRESHABLE_EVENTS, ordersView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+export { REFRESHABLE_EVENTS, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };

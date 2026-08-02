@@ -71,6 +71,10 @@ function getOrders() {
   return requestJson("/api/v1/orders");
 }
 
+function getTransactions() {
+  return requestJson("/api/v1/transactions?limit=500");
+}
+
 function getPortfolio() {
   return requestJson("/api/v1/portfolio");
 }
@@ -86,6 +90,7 @@ function getWatchlistFilters() {
 export {
   errorDetail,
   getOrders,
+  getTransactions,
   getPortfolio,
   getWatchlist,
   getWatchlistFilters,

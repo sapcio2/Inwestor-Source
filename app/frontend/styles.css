@@ -181,3 +181,123 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .orders-summary-grid, .orders-toolbar { grid-template-columns: 1fr; }
   .orders-toolbar .search-field { grid-column: auto; }
 }
+
+.transactions-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.transactions-panel {
+  margin-top: 16px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.transactions-toolbar {
+  display: grid;
+  grid-template-columns:
+    minmax(280px, 1.4fr)
+    minmax(150px, .7fr)
+    minmax(140px, .55fr)
+    minmax(140px, .55fr)
+    minmax(140px, .55fr)
+    auto;
+  gap: 12px;
+  align-items: end;
+  padding: 18px;
+  border-bottom: 1px solid #263355;
+}
+
+.transactions-toolbar label {
+  display: grid;
+  gap: 6px;
+  color: #9eabd0;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.transactions-toolbar input,
+.transactions-toolbar select {
+  width: 100%;
+  border: 1px solid #34436d;
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: #0f172c;
+  color: #f5f7ff;
+  outline: none;
+}
+
+.transactions-toolbar input:focus,
+.transactions-toolbar select:focus {
+  border-color: #758be4;
+  box-shadow: 0 0 0 3px rgba(117,139,228,.15);
+}
+
+.transactions-table {
+  min-width: 1650px;
+}
+
+.transactions-table th button[data-direction="asc"]::after {
+  content: " ▲";
+  color: #aab9ff;
+}
+
+.transactions-table th button[data-direction="desc"]::after {
+  content: " ▼";
+  color: #aab9ff;
+}
+
+.transaction-side {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: .72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.transaction-side-buy {
+  background: #173b34;
+  color: #7fe4b7;
+}
+
+.transaction-side-sell {
+  background: #44202a;
+  color: #ff9eb0;
+}
+
+@media (max-width: 1200px) {
+  .transactions-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .transactions-toolbar .search-field {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 900px) {
+  .transactions-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transactions-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transactions-toolbar .search-field {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 650px) {
+  .transactions-summary-grid,
+  .transactions-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .transactions-toolbar .search-field {
+    grid-column: auto;
+  }
+}
