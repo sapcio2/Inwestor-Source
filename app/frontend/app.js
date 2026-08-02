@@ -10,7 +10,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.0.0c",
+  version: "RC1.0.0d",
   loading: false,
   dashboard: null,
   portfolio: null,
@@ -87,32 +87,65 @@ async function loadDashboard() {
   state.error = null;
   render();
 
-  const [dashboardResult, portfolioResult, watchlistResult, watchlistFiltersResult] = await Promise.allSettled([
-    getWebDashboardSummary(),
-    getPortfolio(),
-    getWatchlist(),
-    getWatchlistFilters(),
-  ]);
+  const requests = [
+    ["dashboard", getWebDashboardSummary()],
+    ["portfolio", getPortfolio()],
+    ["watchlist", getWatchlist()],
+    ["watchlistFilters", getWatchlistFilters()],
+  ];
+  const results = await Promise.allSettled(
+    requests.map(([, promise]) => promise),
+  );
 
-  try {
-    if (dashboardResult.status === "fulfilled") state.dashboard = dashboardResult.value;
-    if (portfolioResult.status === "fulfilled") state.portfolio = portfolioResult.value;
-    if (watchlistResult.status === "fulfilled") state.watchlist = watchlistResult.value;
-    if (watchlistFiltersResult.status === "fulfilled") state.watchlistFilters = watchlistFiltersResult.value;
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      state[requests[index][0]] = result.value;
+    }
+  });
 
-    const failure = [dashboardResult, portfolioResult, watchlistResult, watchlistFiltersResult].find((result) => result.status === "rejected");
-    if (failure) throw failure.reason;
+  const failures = results
+    .map((result, index) => ({ result, name: requests[index][0] }))
+    .filter(({ result }) => result.status === "rejected");
+  const successes = results.filter(
+    (result) => result.status === "fulfilled",
+  ).length;
 
-    if (!state.realtimeConnected) setStatus("REST online · WebSocket rozłączony", "warning");
-  } catch (error) {
-    state.error = error.status === 401
-      ? "Sesja nie jest aktywna. Zaloguj się przez API, aby wyświetlić dane."
-      : (error.message || "Nie udało się pobrać danych.");
-    setStatus(error.status === 401 ? "Wymagane logowanie" : "Backend niedostępny", error.status === 401 ? "warning" : "offline");
-  } finally {
-    state.loading = false;
-    render();
+  if (failures.length === 0) {
+    state.error = null;
+    if (!state.realtimeConnected) {
+      setStatus("REST online · WebSocket rozłączony", "warning");
+    }
+  } else {
+    const unauthorized = failures.find(
+      ({ result }) => result.reason?.status === 401,
+    );
+
+    if (unauthorized) {
+      state.error =
+        "Sesja nie jest aktywna. Zaloguj się przez API, aby wyświetlić dane.";
+      setStatus("Wymagane logowanie", "warning");
+    } else {
+      const messages = [
+        ...new Set(
+          failures.map(
+            ({ result }) =>
+              result.reason?.message ||
+              "Nie udało się pobrać części danych.",
+          ),
+        ),
+      ];
+      state.error = messages.join(" ");
+      setStatus(
+        successes > 0
+          ? "Część danych niedostępna"
+          : "Backend niedostępny",
+        successes > 0 ? "warning" : "offline",
+      );
+    }
   }
+
+  state.loading = false;
+  render();
 }
 
 function scheduleDashboardRefresh() {

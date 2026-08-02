@@ -1,26 +1,66 @@
+async function readResponseBody(response) {
+  const raw = await response.text();
+
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    if (response.ok) {
+      const error = new Error("Backend zwrócił odpowiedź w nieprawidłowym formacie.");
+      error.status = response.status;
+      throw error;
+    }
+
+    return raw;
+  }
+}
+
+function errorDetail(body) {
+  if (typeof body === "string") {
+    return body.trim();
+  }
+
+  if (!body || typeof body !== "object") {
+    return "";
+  }
+
+  if (typeof body.detail === "string") {
+    return body.detail;
+  }
+
+  if (body.detail !== undefined) {
+    return JSON.stringify(body.detail);
+  }
+
+  return JSON.stringify(body);
+}
+
 async function requestJson(path, options = {}) {
   const response = await fetch(path, {
     credentials: "same-origin",
-    headers: { Accept: "application/json", ...(options.headers || {}) },
+    headers: {
+      Accept: "application/json",
+      ...(options.headers || {}),
+    },
     ...options,
   });
 
+  const body = await readResponseBody(response);
+
   if (!response.ok) {
-    let detail = "";
-    try {
-      const body = await response.json();
-      detail = typeof body.detail === "string"
-        ? body.detail
-        : JSON.stringify(body.detail || body);
-    } catch {
-      detail = await response.text();
-    }
-    const error = new Error(detail || `Żądanie zakończone kodem ${response.status}.`);
+    const detail = errorDetail(body);
+    const error = new Error(
+      detail || `Żądanie zakończone kodem ${response.status}.`,
+    );
     error.status = response.status;
+    error.path = path;
     throw error;
   }
 
-  return response.json();
+  return body;
 }
 
 function getWebDashboardSummary() {
@@ -39,4 +79,12 @@ function getWatchlistFilters() {
   return requestJson("/api/v1/watchlist/filters");
 }
 
-export { getPortfolio, getWatchlist, getWatchlistFilters, getWebDashboardSummary, requestJson };
+export {
+  errorDetail,
+  getPortfolio,
+  getWatchlist,
+  getWatchlistFilters,
+  getWebDashboardSummary,
+  readResponseBody,
+  requestJson,
+};
