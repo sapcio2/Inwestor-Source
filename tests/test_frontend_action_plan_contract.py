@@ -105,6 +105,33 @@ class FrontendActionPlanContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.javascript)
 
+    def test_portfolio_health_ui_contract_is_present(self):
+        for marker in (
+            "renderPortfolioHealth()",
+            "this.report?.portfolio_health",
+            "Portfolio Health",
+            "Najważniejsze alerty",
+            "Rekomendowane działania",
+            "sector_data_coverage_pct",
+            "largest_position_ticker",
+            "diversification_score",
+            "cash_score",
+            "concentration_score",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.javascript)
+
+        for selector in (
+            ".decision-center-health",
+            ".portfolio-health-head",
+            ".portfolio-health-metrics",
+            ".portfolio-health-alert",
+            ".portfolio-health-recommendation",
+            ".portfolio-health-track",
+        ):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, self.styles)
+
     def test_action_plan_styles_are_present(self):
         for selector in (
             ".decision-center-action-plan",

@@ -128,6 +128,7 @@ class DecisionCenterView {
     this.report = report || null;
     this.items = Array.isArray(report?.items) ? report.items : [];
     this.renderSummary();
+    this.renderPortfolioHealth();
     this.renderRecommendation();
     this.renderPriority();
     this.renderFilterOptions();
@@ -348,6 +349,195 @@ class DecisionCenterView {
         `${summary.total ?? this.items.length} decyzji`
       );
     }
+  }
+
+  portfolioHealthRiskClass(value) {
+    return {
+      LOW: "portfolio-health-low",
+      MEDIUM: "portfolio-health-medium",
+      HIGH: "portfolio-health-high",
+      UNKNOWN: "portfolio-health-unknown",
+    }[value] || "portfolio-health-unknown";
+  }
+
+  portfolioHealthSeverityClass(value) {
+    return {
+      LOW: "health-severity-low",
+      MEDIUM: "health-severity-medium",
+      HIGH: "health-severity-high",
+    }[value] || "health-severity-medium";
+  }
+
+  renderHealthMetric(label, value, kind = "neutral") {
+    const numeric = Math.max(
+      0,
+      Math.min(100, numberValue(value) ?? 0),
+    );
+
+    return `
+      <div class="portfolio-health-metric">
+        <div class="portfolio-health-metric-head">
+          <span>${escapeHtml(label)}</span>
+          <strong>${number(numeric, 0)}/100</strong>
+        </div>
+        <div
+          class="portfolio-health-track ${escapeHtml(kind)}"
+          role="progressbar"
+          aria-label="${escapeHtml(label)}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="${number(numeric, 0)}"
+        >
+          <span style="width: ${numeric}%"></span>
+        </div>
+      </div>
+    `;
+  }
+
+  renderPortfolioHealth() {
+    const health = this.report?.portfolio_health;
+    const container = this.el("decision-center-portfolio-health");
+
+    if (!container) return;
+
+    if (!health) {
+      container.innerHTML = `
+        <div class="decision-center-health-empty">
+          <p class="section-label">Portfolio Health</p>
+          <p class="muted">Brak analizy kondycji portfela.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const alerts = Array.isArray(health.alerts)
+      ? health.alerts.slice(0, 4)
+      : [];
+    const recommendations = Array.isArray(health.recommendations)
+      ? health.recommendations.slice(0, 3)
+      : [];
+
+    const riskClass = this.portfolioHealthRiskClass(
+      health.risk_level,
+    );
+
+    container.innerHTML = `
+      <div class="portfolio-health-head">
+        <div>
+          <p class="section-label">Portfolio Intelligence</p>
+          <h3>Portfolio Health</h3>
+          <p class="muted">
+            Kondycja, ryzyko i najważniejsze działania dla całego portfela.
+          </p>
+        </div>
+        <div class="portfolio-health-overall">
+          <span>Kondycja</span>
+          <strong>${number(health.overall_score, 0)}</strong>
+          <small>/100</small>
+        </div>
+        <div class="portfolio-health-risk ${riskClass}">
+          <span>Ryzyko</span>
+          <strong>${escapeHtml(this.riskLabel(health.risk_level))}</strong>
+          <small>${number(health.risk_score, 0)}/100</small>
+        </div>
+      </div>
+
+      <div class="portfolio-health-body">
+        <div class="portfolio-health-metrics">
+          ${this.renderHealthMetric(
+            "Dywersyfikacja",
+            health.diversification_score,
+            "diversification",
+          )}
+          ${this.renderHealthMetric(
+            "Gotówka",
+            health.cash_score,
+            "cash",
+          )}
+          ${this.renderHealthMetric(
+            "Koncentracja",
+            health.concentration_score,
+            "concentration",
+          )}
+          <div class="portfolio-health-facts">
+            <div>
+              <span>Wolna gotówka</span>
+              <strong>${number(health.cash_pct, 2)}%</strong>
+            </div>
+            <div>
+              <span>Największa pozycja</span>
+              <strong>
+                ${escapeHtml(health.largest_position_ticker || "—")}
+                ${health.largest_position_ticker
+                  ? `· ${number(health.largest_position_pct, 1)}%`
+                  : ""}
+              </strong>
+            </div>
+            <div>
+              <span>Dominujący rynek</span>
+              <strong>
+                ${escapeHtml(health.largest_market || "—")}
+                ${health.largest_market
+                  ? `· ${number(health.largest_market_pct, 1)}%`
+                  : ""}
+              </strong>
+            </div>
+            <div>
+              <span>Dane sektorowe</span>
+              <strong>
+                ${number(health.sector_data_coverage_pct, 1)}%
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="portfolio-health-insights">
+          <section>
+            <div class="portfolio-health-section-title">
+              <strong>Najważniejsze alerty</strong>
+              <span>${alerts.length}</span>
+            </div>
+            <div class="portfolio-health-alerts">
+              ${alerts.length
+                ? alerts.map((alert) => `
+                    <article class="portfolio-health-alert ${
+                      this.portfolioHealthSeverityClass(alert.severity)
+                    }">
+                      <div>
+                        <strong>${escapeHtml(alert.title || alert.code)}</strong>
+                        <p>${escapeHtml(alert.message || "")}</p>
+                      </div>
+                      ${alert.ticker
+                        ? `<span>${escapeHtml(alert.ticker)}</span>`
+                        : ""}
+                    </article>
+                  `).join("")
+                : '<p class="muted">Brak aktywnych alertów.</p>'}
+            </div>
+          </section>
+
+          <section>
+            <div class="portfolio-health-section-title">
+              <strong>Rekomendowane działania</strong>
+              <span>${recommendations.length}</span>
+            </div>
+            <div class="portfolio-health-recommendations">
+              ${recommendations.length
+                ? recommendations.map((item) => `
+                    <article class="portfolio-health-recommendation">
+                      <span>${number(item.priority, 0)}</span>
+                      <div>
+                        <strong>${escapeHtml(item.title || item.code)}</strong>
+                        <p>${escapeHtml(item.action || "")}</p>
+                      </div>
+                    </article>
+                  `).join("")
+                : '<p class="muted">Brak rekomendowanych działań.</p>'}
+            </div>
+          </section>
+        </div>
+      </div>
+    `;
   }
 
   renderRecommendation() {

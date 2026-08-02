@@ -228,6 +228,47 @@ class DecisionCenterActionPlanResponse(StrictModel):
     warnings: list[str]
 
 
+class DecisionCenterPortfolioAlertResponse(StrictModel):
+    code: str
+    severity: str
+    title: str
+    message: str
+    ticker: str
+    value: float | None
+    threshold: float | None
+
+
+class DecisionCenterPortfolioRecommendationResponse(StrictModel):
+    code: str
+    priority: int
+    title: str
+    action: str
+    reason: str
+    ticker: str
+
+
+class DecisionCenterPortfolioHealthResponse(StrictModel):
+    overall_score: int
+    risk_score: int
+    risk_level: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
+    diversification_score: int
+    cash_score: int
+    concentration_score: int
+    sector_score: int
+    market_score: int
+    currency_score: int
+    cash_pct: float
+    largest_position_ticker: str
+    largest_position_pct: float
+    largest_market: str
+    largest_market_pct: float
+    largest_currency: str
+    largest_currency_pct: float
+    sector_data_coverage_pct: float
+    alerts: list[DecisionCenterPortfolioAlertResponse]
+    recommendations: list[DecisionCenterPortfolioRecommendationResponse]
+
+
 class DecisionCenterItemResponse(StrictModel):
     ticker: str
     name: str
@@ -260,6 +301,7 @@ class DecisionCenterResponse(StrictModel):
     priority: DecisionCenterPriorityResponse
     recommendation: DecisionCenterRecommendationResponse
     action_plan: DecisionCenterActionPlanResponse | None
+    portfolio_health: DecisionCenterPortfolioHealthResponse | None
     items: list[DecisionCenterItemResponse]
 
 

@@ -544,6 +544,143 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
     }
 
 
+
+def _portfolio_health(snapshot: Any) -> dict[str, Any] | None:
+    source = _read(snapshot, "portfolio_health", default=None)
+    if source is None:
+        return None
+
+    alerts = []
+    for alert in _items(_read(source, "alerts", default=[])):
+        code = _text(_read(alert, "code", default=""))
+        if not code:
+            continue
+        alerts.append(
+            {
+                "code": code,
+                "severity": _text(
+                    _read(alert, "severity", default="MEDIUM")
+                ).upper() or "MEDIUM",
+                "title": _text(_read(alert, "title", default="")),
+                "message": _text(_read(alert, "message", default="")),
+                "ticker": _text(_read(alert, "ticker", default="")),
+                "value": _optional_float(
+                    _read(alert, "value", default=None)
+                ),
+                "threshold": _optional_float(
+                    _read(alert, "threshold", default=None)
+                ),
+            }
+        )
+
+    recommendations = []
+    for recommendation in _items(
+        _read(source, "recommendations", default=[])
+    ):
+        code = _text(_read(recommendation, "code", default=""))
+        if not code:
+            continue
+        recommendations.append(
+            {
+                "code": code,
+                "priority": _int(
+                    _read(recommendation, "priority", default=0)
+                ),
+                "title": _text(
+                    _read(recommendation, "title", default="")
+                ),
+                "action": _text(
+                    _read(recommendation, "action", default="")
+                ),
+                "reason": _text(
+                    _read(recommendation, "reason", default="")
+                ),
+                "ticker": _text(
+                    _read(recommendation, "ticker", default="")
+                ),
+            }
+        )
+
+    return {
+        "overall_score": max(
+            0,
+            min(100, _int(_read(source, "overall_score", default=0))),
+        ),
+        "risk_score": max(
+            0,
+            min(100, _int(_read(source, "risk_score", default=0))),
+        ),
+        "risk_level": _risk(
+            _read(source, "risk_level", default="UNKNOWN")
+        ),
+        "diversification_score": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        source,
+                        "diversification_score",
+                        default=0,
+                    )
+                ),
+            ),
+        ),
+        "cash_score": max(
+            0,
+            min(100, _int(_read(source, "cash_score", default=0))),
+        ),
+        "concentration_score": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        source,
+                        "concentration_score",
+                        default=0,
+                    )
+                ),
+            ),
+        ),
+        "sector_score": max(
+            0,
+            min(100, _int(_read(source, "sector_score", default=0))),
+        ),
+        "market_score": max(
+            0,
+            min(100, _int(_read(source, "market_score", default=0))),
+        ),
+        "currency_score": max(
+            0,
+            min(100, _int(_read(source, "currency_score", default=0))),
+        ),
+        "cash_pct": _float(_read(source, "cash_pct", default=0)),
+        "largest_position_ticker": _text(
+            _read(source, "largest_position_ticker", default="")
+        ),
+        "largest_position_pct": _float(
+            _read(source, "largest_position_pct", default=0)
+        ),
+        "largest_market": _text(
+            _read(source, "largest_market", default="")
+        ),
+        "largest_market_pct": _float(
+            _read(source, "largest_market_pct", default=0)
+        ),
+        "largest_currency": _text(
+            _read(source, "largest_currency", default="")
+        ),
+        "largest_currency_pct": _float(
+            _read(source, "largest_currency_pct", default=0)
+        ),
+        "sector_data_coverage_pct": _float(
+            _read(source, "sector_data_coverage_pct", default=0)
+        ),
+        "alerts": alerts,
+        "recommendations": recommendations,
+    }
+
 def build_decision_center_response(snapshot: Any) -> dict[str, Any]:
     sources = _decision_sources(snapshot)
     normalized = [
@@ -602,6 +739,7 @@ def build_decision_center_response(snapshot: Any) -> dict[str, Any]:
         "priority": _priority(snapshot),
         "recommendation": _main_recommendation(snapshot),
         "action_plan": _action_plan(snapshot),
+        "portfolio_health": _portfolio_health(snapshot),
         "items": normalized,
     }
 

@@ -66,6 +66,46 @@ SNAPSHOT = {
         "reasons": ["Kompletny plan."],
         "warnings": [],
     },
+    "portfolio_health": {
+        "overall_score": 69,
+        "risk_score": 30,
+        "risk_level": "LOW",
+        "diversification_score": 72,
+        "cash_score": 44,
+        "concentration_score": 88,
+        "sector_score": 50,
+        "market_score": 94,
+        "currency_score": 94,
+        "cash_pct": 0.67,
+        "largest_position_ticker": "PKO",
+        "largest_position_pct": 15.56,
+        "largest_market": "GPW",
+        "largest_market_pct": 85.2,
+        "largest_currency": "PLN",
+        "largest_currency_pct": 85.2,
+        "sector_data_coverage_pct": 0.0,
+        "alerts": [
+            {
+                "code": "LOW_CASH",
+                "severity": "HIGH",
+                "title": "Niski poziom gotówki",
+                "message": "Wolna gotówka stanowi mniej niż 5% portfela.",
+                "ticker": "",
+                "value": 0.67,
+                "threshold": 5.0,
+            }
+        ],
+        "recommendations": [
+            {
+                "code": "BUILD_CASH_BUFFER",
+                "priority": 90,
+                "title": "Odbuduj bufor gotówkowy",
+                "action": "Ogranicz nowe zakupy.",
+                "reason": "Niski poziom gotówki.",
+                "ticker": "",
+            }
+        ],
+    },
     "recommendation": {
         "level": "BUY",
         "score": 84,
@@ -156,6 +196,22 @@ class BackendDecisionCenterTests(unittest.TestCase):
         self.assertEqual(
             data["items"][0]["buy_strength"],
             88,
+        )
+        self.assertEqual(
+            data["portfolio_health"]["overall_score"],
+            69,
+        )
+        self.assertEqual(
+            data["portfolio_health"]["risk_level"],
+            "LOW",
+        )
+        self.assertEqual(
+            data["portfolio_health"]["alerts"][0]["code"],
+            "LOW_CASH",
+        )
+        self.assertEqual(
+            data["portfolio_health"]["recommendations"][0]["priority"],
+            90,
         )
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)
