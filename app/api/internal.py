@@ -206,6 +206,45 @@ class InwestorAPI:
     def auth_logout(self, token: str) -> dict[str, Any]:
         return self.identity.revoke_token(token).to_dict()
 
+    def auth_sessions(
+        self,
+        user_id: int,
+    ) -> list[dict[str, Any]]:
+        return [
+            session.to_dict()
+            for session in self.identity.list_sessions(user_id)
+        ]
+
+    def auth_revoke_session(
+        self,
+        user_id: int,
+        session_id: int,
+    ) -> dict[str, Any]:
+        return self.identity.revoke_session(
+            user_id,
+            session_id,
+        ).to_dict()
+
+    def auth_logout_all(
+        self,
+        user_id: int,
+        *,
+        except_session_id: int | None = None,
+    ) -> int:
+        return self.identity.revoke_user_sessions(
+            user_id,
+            except_session_id=except_session_id,
+        )
+
+    def auth_rotate(self, token: str) -> dict[str, Any]:
+        created = self.identity.rotate_session(token)
+        return {
+            "token": created.token,
+            "session": created.session.to_dict(),
+            "user": created.user.to_dict(),
+        }
+
+
     def close(self) -> None:
         if self._owns_connection:
             self.connection.close()

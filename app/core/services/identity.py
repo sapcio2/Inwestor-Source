@@ -134,6 +134,92 @@ class IdentityService:
         if touch:
             self.connection.execute("UPDATE auth_sessions SET last_seen_at=? WHERE id=?",(self._now(),row["id"])); self.connection.commit()
         return self.get_session(row["id"]),self.get_user(row["user_id"])
+    def list_sessions(
+        self,
+        user_id: int,
+        *,
+        include_revoked: bool = False,
+    ) -> list[SessionIdentity]:
+        self.get_user(user_id)
+        parameters: list[Any] = [int(user_id)]
+        where = "WHERE user_id = ?"
+
+        if not include_revoked:
+            where += " AND revoked_at = '' AND expires_at > ?"
+            parameters.append(self._now())
+
+        rows = self.connection.execute(
+            f"SELECT * FROM auth_sessions {where} "
+            "ORDER BY last_seen_at DESC, id DESC",
+            tuple(parameters),
+        ).fetchall()
+
+        return [self._session(row) for row in rows]
+
+    def revoke_session(
+        self,
+        user_id: int,
+        session_id: int,
+    ) -> SessionIdentity:
+        row = self.connection.execute(
+            "SELECT * FROM auth_sessions "
+            "WHERE id = ? AND user_id = ?",
+            (int(session_id), int(user_id)),
+        ).fetchone()
+        if row is None:
+            raise SessionNotFoundError(
+                f"Nie znaleziono sesji {session_id}."
+            )
+        self.connection.execute(
+            "UPDATE auth_sessions SET revoked_at = ? "
+            "WHERE id = ? AND revoked_at = ''",
+            (self._now(), int(session_id)),
+        )
+        self.connection.commit()
+        return self.get_session(session_id)
+
+    def revoke_user_sessions(
+        self,
+        user_id: int,
+        *,
+        except_session_id: int | None = None,
+    ) -> int:
+        self.get_user(user_id)
+        now = self._now()
+        if except_session_id is None:
+            cursor = self.connection.execute(
+                "UPDATE auth_sessions SET revoked_at = ? "
+                "WHERE user_id = ? AND revoked_at = ''",
+                (now, int(user_id)),
+            )
+        else:
+            cursor = self.connection.execute(
+                "UPDATE auth_sessions SET revoked_at = ? "
+                "WHERE user_id = ? AND id <> ? AND revoked_at = ''",
+                (now, int(user_id), int(except_session_id)),
+            )
+        self.connection.commit()
+        return int(cursor.rowcount)
+
+    def rotate_session(self, token: str) -> CreatedSession:
+        session, user = self.resolve_session(token, touch=False)
+        replacement = secrets.token_urlsafe(self.TOKEN_BYTES)
+        self.connection.execute(
+            "UPDATE auth_sessions SET token_hash = ?, last_seen_at = ? "
+            "WHERE id = ?",
+            (
+                self._token_hash(replacement),
+                self._now(),
+                session.id,
+            ),
+        )
+        self.connection.commit()
+        return CreatedSession(
+            replacement,
+            self.get_session(session.id),
+            user,
+        )
+
     def revoke_token(self,token:str)->SessionIdentity:
         row=self.connection.execute("SELECT id FROM auth_sessions WHERE token_hash=?",(self._token_hash(token),)).fetchone()
         if row is None: raise SessionNotFoundError("Nie znaleziono sesji.")

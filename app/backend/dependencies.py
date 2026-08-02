@@ -82,6 +82,31 @@ class BackendAPI(Protocol):
     def auth_logout(self, token: str) -> dict[str, Any]:
         ...
 
+    def auth_sessions(
+        self,
+        user_id: int,
+    ) -> list[dict[str, Any]]:
+        ...
+
+    def auth_revoke_session(
+        self,
+        user_id: int,
+        session_id: int,
+    ) -> dict[str, Any]:
+        ...
+
+    def auth_logout_all(
+        self,
+        user_id: int,
+        *,
+        except_session_id: int | None = None,
+    ) -> int:
+        ...
+
+    def auth_rotate(self, token: str) -> dict[str, Any]:
+        ...
+
+
     def close(self) -> None:
         ...
 

@@ -170,3 +170,39 @@ class AuthLoginResponse(StrictModel):
 class AuthLogoutResponse(StrictModel):
     status: Literal["logged_out"]
 
+
+class AuthSessionResponse(StrictModel):
+    id: int
+    user_id: int
+    created_at: str
+    expires_at: str
+    last_seen_at: str
+    revoked_at: str
+    client_name: str
+    remote_address: str
+    user_agent: str
+    revoked: bool
+    current: bool = False
+
+
+class AuthSessionListResponse(StrictModel):
+    total: int
+    items: list[AuthSessionResponse]
+
+
+class AuthSessionMutationResponse(StrictModel):
+    status: str
+    session_id: int
+    current_session_revoked: bool = False
+
+
+class AuthLogoutAllResponse(StrictModel):
+    status: Literal["logged_out_all"]
+    revoked_count: int
+    kept_current: bool
+
+
+class AuthRotateResponse(StrictModel):
+    status: Literal["rotated"]
+    session: AuthSessionResponse
+
