@@ -63,6 +63,22 @@ async function requestJson(path, options = {}) {
   return body;
 }
 
+function getCurrentUser() {
+  return requestJson("/api/v1/auth/me");
+}
+
+function login({ username, password, remember_me = false, client_name = "Inwestor Web" }) {
+  return requestJson("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password, remember_me, client_name }),
+  });
+}
+
+function logout() {
+  return requestJson("/api/v1/auth/logout", { method: "POST" });
+}
+
 function getWebDashboardSummary() {
   return requestJson("/api/v1/dashboard/summary");
 }
@@ -89,6 +105,7 @@ function getWatchlistFilters() {
 
 export {
   errorDetail,
+  getCurrentUser,
   getOrders,
   getTransactions,
   getPortfolio,
@@ -96,5 +113,7 @@ export {
   getWatchlistFilters,
   getWebDashboardSummary,
   readResponseBody,
+  login,
+  logout,
   requestJson,
 };

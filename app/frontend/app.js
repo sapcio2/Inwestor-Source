@@ -1,4 +1,5 @@
-import { getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary } from "./api.js";
+import { AuthView } from "./auth.js";
+import { getCurrentUser, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -14,6 +15,7 @@ const REFRESHABLE_EVENTS = new Set([
 const state = {
   version: "RC1.1.0c",
   loading: false,
+  user: null,
   dashboard: null,
   ordersData: null,
   transactionsData: null,
@@ -28,6 +30,32 @@ const state = {
 
 const el = (id) => document.querySelector(`#${id}`);
 const status = el("connection-status");
+const authView = new AuthView({
+  documentRef: document,
+  onLogin: async (credentials) => {
+    const result = await login(credentials);
+    state.user = result.user;
+    authView.setUser(result.user);
+    authView.hideLogin();
+    state.error = null;
+    realtime.connect();
+    await loadDashboard();
+  },
+  onLogout: async () => {
+    await logout();
+    realtime.disconnect();
+    state.user = null;
+    state.dashboard = null;
+    state.ordersData = null;
+    state.transactionsData = null;
+    state.portfolio = null;
+    state.watchlist = null;
+    authView.setUser(null);
+    authView.showLogin("Sesja została zakończona.");
+    setStatus("Wymagane logowanie", "warning");
+    render();
+  },
+});
 const ordersView = new OrdersView(document);
 const transactionsView = new TransactionsView(document);
 const portfolioView = new PortfolioView(document);
@@ -131,8 +159,10 @@ async function loadDashboard() {
     );
 
     if (unauthorized) {
-      state.error =
-        "Sesja nie jest aktywna. Zaloguj się przez API, aby wyświetlić dane.";
+      state.error = null;
+      realtime.disconnect();
+      authView.setUser(null);
+      authView.showLogin("Sesja wygasła. Zaloguj się ponownie.");
       setStatus("Wymagane logowanie", "warning");
     } else {
       const messages = [
@@ -199,6 +229,29 @@ const realtime = new RealtimeClient({
   },
 });
 
+async function bootstrap() {
+  setStatus("Sprawdzanie sesji…", "pending");
+  try {
+    const user = await getCurrentUser();
+    state.user = user;
+    authView.setUser(user);
+    authView.hideLogin();
+    realtime.connect();
+    await loadDashboard();
+  } catch (error) {
+    if (error?.status === 401) {
+      authView.setUser(null);
+      authView.showLogin();
+      setStatus("Wymagane logowanie", "warning");
+      render();
+      return;
+    }
+    state.error = error?.message || "Nie udało się sprawdzić sesji.";
+    setStatus("Backend niedostępny", "offline");
+    render();
+  }
+}
+
 function activateView(targetId) {
   document.querySelectorAll(".app-view").forEach((view) => { view.hidden = view.id !== targetId; });
   document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
@@ -208,7 +261,6 @@ document.querySelectorAll("[data-view-target]").forEach((button) => button.addEv
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";
-loadDashboard();
-realtime.connect();
+bootstrap();
 
-export { REFRESHABLE_EVENTS, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+export { REFRESHABLE_EVENTS, authView, bootstrap, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };

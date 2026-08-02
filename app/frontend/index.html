@@ -8,6 +8,21 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <div id="auth-overlay" class="auth-overlay" hidden>
+    <section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <p class="eyebrow">INWESTOR 5.0</p>
+      <h2 id="auth-title">Logowanie</h2>
+      <p class="muted">Zaloguj się, aby uzyskać dostęp do danych inwestycyjnych.</p>
+      <form id="auth-login-form">
+        <label><span>Nazwa użytkownika</span><input id="auth-username" type="text" autocomplete="username" minlength="3" required></label>
+        <label><span>Hasło</span><input id="auth-password" type="password" autocomplete="current-password" required></label>
+        <label class="auth-remember"><input id="auth-remember" type="checkbox"><span>Zapamiętaj mnie na tym urządzeniu</span></label>
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+        <button id="auth-submit" class="button auth-submit" type="submit">Zaloguj się</button>
+      </form>
+    </section>
+  </div>
+
   <div class="app-shell">
     <header class="topbar">
       <div>
@@ -15,6 +30,10 @@
         <h1>Live Web Dashboard · Portfolio</h1>
       </div>
       <div class="topbar-actions">
+        <div id="current-user" class="current-user" hidden>
+          <span><strong id="current-user-name">-</strong><small id="current-user-role">-</small></span>
+          <button id="logout-button" class="button button-secondary" type="button">Wyloguj</button>
+        </div>
         <button id="refresh-dashboard" class="button" type="button">Odśwież</button>
         <div id="connection-status" class="status-pill status-pending" aria-live="polite">Łączenie</div>
       </div>

@@ -301,3 +301,12 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-column: auto;
   }
 }
+
+.auth-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:rgba(5,9,20,.94);backdrop-filter:blur(8px)}
+.auth-overlay[hidden]{display:none}.auth-required .app-shell{filter:blur(2px);pointer-events:none;user-select:none}
+.auth-dialog{width:min(430px,100%);border:1px solid #34436d;border-radius:18px;padding:28px;background:#121a30;box-shadow:0 28px 80px rgba(0,0,0,.48)}
+.auth-dialog form{display:grid;gap:16px;margin-top:22px}.auth-dialog label:not(.auth-remember){display:grid;gap:7px;color:#b3bddb;font-size:.82rem;font-weight:700}
+.auth-dialog input[type=text],.auth-dialog input[type=password]{width:100%;border:1px solid #40517f;border-radius:11px;padding:12px 13px;background:#0c1428;color:#fff;font:inherit}
+.auth-remember{display:flex;align-items:center;gap:9px;color:#aeb9d8}.auth-submit{width:100%;justify-content:center;padding:12px 16px}
+.auth-error{margin:0;border:1px solid #7b3140;border-radius:10px;padding:10px 12px;background:#3d1822;color:#ffb4c1}
+.current-user{display:flex;align-items:center;gap:10px}.current-user>span{display:grid;text-align:right}.current-user small{color:#8995b7;font-size:.68rem}
