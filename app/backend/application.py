@@ -20,10 +20,12 @@ from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
 from app.backend.routes.users import router as users_router
 from app.backend.routes.websocket import router as websocket_router
+from app.backend.routes.web_dashboard import router as web_dashboard_router
 from app.backend.websocket import WebSocketManager
 from app.backend.websocket_publisher import WebSocketEventPublisher
 from app.config import ensure_user_directories
 from app.core.event_bus import EventBus, event_bus
+from app.core.task_queue import task_queue
 from app.plugins.registry import register_builtin_plugins
 
 APIFactory = Callable[[], Any]
@@ -70,6 +72,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.state.api_factory = api_factory
     application.state.websocket_manager = websocket_manager
     application.state.websocket_publisher = websocket_publisher
+    application.state.task_queue = task_queue
     frontend_dir = Path(__file__).resolve().parents[1] / "frontend"
     application.mount(
         "/static",
@@ -82,6 +85,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)
+    application.include_router(web_dashboard_router)
     application.include_router(orders_router)
     application.include_router(websocket_router)
     application.include_router(frontend_router)

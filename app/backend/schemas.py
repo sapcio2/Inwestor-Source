@@ -102,6 +102,12 @@ class DashboardPurchasePlanResponse(StrictModel):
     purchase_plan: dict[str, Any]
     errors: list[str]
 
+class WebDashboardSummaryResponse(StrictModel):
+    backend: dict[str, Any]
+    websocket: dict[str, Any]
+    tasks: dict[str, Any]
+    orders: dict[str, Any]
+
 class PendingOrderResponse(StrictModel):
     id: int
     created_at: str
