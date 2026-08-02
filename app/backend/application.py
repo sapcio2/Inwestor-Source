@@ -16,6 +16,8 @@ from app.backend.routes.orders import router as orders_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
 from app.backend.routes.users import router as users_router
+from app.backend.routes.websocket import router as websocket_router
+from app.backend.websocket import WebSocketManager
 from app.config import ensure_user_directories
 from app.plugins.registry import register_builtin_plugins
 
@@ -25,12 +27,19 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     resolved = settings or BackendSettings.from_environment()
     resolved.validate()
 
+    websocket_manager = WebSocketManager(
+        max_connections=resolved.websocket_max_connections,
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if initialize_runtime:
             ensure_user_directories()
             register_builtin_plugins()
-        yield
+        try:
+            yield
+        finally:
+            await websocket_manager.close_all()
 
     application = FastAPI(
         title=resolved.api_title,
@@ -48,6 +57,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     )
     application.state.settings = resolved
     application.state.api_factory = api_factory
+    application.state.websocket_manager = websocket_manager
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)
@@ -55,6 +65,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)
     application.include_router(orders_router)
+    application.include_router(websocket_router)
     return application
 
 app = create_app()

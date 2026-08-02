@@ -21,6 +21,7 @@ class BackendSettings:
     auth_cookie_secure: bool = False
     auth_session_hours: int = 12
     auth_remember_session_hours: int = 720
+    websocket_max_connections: int = 100
 
     @classmethod
     def from_environment(cls) -> "BackendSettings":
@@ -41,6 +42,12 @@ class BackendSettings:
         cookie_secure = os.environ.get("INWESTOR_AUTH_COOKIE_SECURE", "0").strip().lower() in _TRUE_VALUES
         session_hours = int(os.environ.get("INWESTOR_AUTH_SESSION_HOURS", str(defaults.auth_session_hours)))
         remember_hours = int(os.environ.get("INWESTOR_AUTH_REMEMBER_SESSION_HOURS", str(defaults.auth_remember_session_hours)))
+        websocket_max_connections = int(
+            os.environ.get(
+                "INWESTOR_WEBSOCKET_MAX_CONNECTIONS",
+                str(defaults.websocket_max_connections),
+            )
+        )
         settings = cls(
             host=host,
             port=port,
@@ -51,6 +58,7 @@ class BackendSettings:
             auth_cookie_secure=cookie_secure,
             auth_session_hours=session_hours,
             auth_remember_session_hours=remember_hours,
+            websocket_max_connections=websocket_max_connections,
         )
         settings.validate()
         return settings
@@ -66,6 +74,8 @@ class BackendSettings:
             raise ValueError("Nieprawidłowy czas sesji.")
         if not self.auth_session_hours <= self.auth_remember_session_hours <= 720:
             raise ValueError("Nieprawidłowy czas sesji zapamiętanej.")
+        if not 1 <= self.websocket_max_connections <= 10000:
+            raise ValueError("Nieprawidłowy limit połączeń WebSocket.")
         if self.log_level not in {"critical", "error", "warning", "info", "debug", "trace"}:
             raise ValueError(f"Nieobsługiwany poziom logowania: {self.log_level}")
 
