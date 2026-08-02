@@ -59,7 +59,7 @@ def create_legacy_watchlist(connection: sqlite3.Connection) -> None:
 
 class WatchlistMultiMarketMigrationTests(unittest.TestCase):
     def test_target_version(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION, 406)
+        self.assertEqual(TARGET_SCHEMA_VERSION, 407)
 
     def test_fresh_schema_accepts_same_ticker_on_two_markets(self):
         connection = sqlite3.connect(":memory:")
@@ -123,7 +123,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
         self.assertIn(["market", "ticker"], unique_columns)
         self.assertNotIn(["ticker"], unique_columns)
 
-    def test_migration_406_preserves_all_fields(self):
+    def test_migration_407_preserves_all_fields(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
         self.addCleanup(connection.close)
@@ -136,7 +136,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
                 description TEXT NOT NULL DEFAULT ''
             );
             INSERT INTO schema_migrations(version,applied_at,description)
-            VALUES(405,'2026-07-31T12:00:00','before 406');
+            VALUES(405,'2026-07-31T12:00:00','before 407');
             """
         )
         create_legacy_watchlist(connection)
@@ -158,7 +158,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
         )
         connection.commit()
 
-        self.assertEqual(migrate(connection), 406)
+        self.assertEqual(migrate(connection), 407)
 
         row = connection.execute(
             """
@@ -183,7 +183,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
         self.assertEqual(row["sector"], "Industrials")
         self.assertEqual(row["index_name"], "WIG20")
 
-    def test_migration_406_is_safe_without_watchlist_table(self):
+    def test_migration_407_is_safe_without_watchlist_table(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
         self.addCleanup(connection.close)
@@ -196,13 +196,13 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
                 description TEXT NOT NULL DEFAULT ''
             );
             INSERT INTO schema_migrations(version,applied_at,description)
-            VALUES(405,'2026-07-31T12:00:00','before 406');
+            VALUES(405,'2026-07-31T12:00:00','before 407');
             """
         )
         create_required_settings_tables(connection)
         connection.commit()
 
-        self.assertEqual(migrate(connection), 406)
+        self.assertEqual(migrate(connection), 407)
 
         table = connection.execute(
             """

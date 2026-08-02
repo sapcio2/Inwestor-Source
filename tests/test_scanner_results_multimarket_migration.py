@@ -85,7 +85,7 @@ def insert_result(
 
 class ScannerResultsMultiMarketMigrationTests(unittest.TestCase):
     def test_target_version(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION, 406)
+        self.assertEqual(TARGET_SCHEMA_VERSION, 407)
 
     def test_fresh_schema_accepts_same_ticker_on_two_markets(self):
         connection = sqlite3.connect(":memory:")
@@ -168,7 +168,7 @@ class ScannerResultsMultiMarketMigrationTests(unittest.TestCase):
         create_required_settings_tables(connection)
         connection.commit()
 
-        self.assertEqual(migrate(connection), 406)
+        self.assertEqual(migrate(connection), 407)
 
         scanner_table = connection.execute(
             """
@@ -252,7 +252,7 @@ class ScannerResultsMultiMarketMigrationTests(unittest.TestCase):
         create_required_settings_tables(connection)
         connection.commit()
 
-        self.assertEqual(migrate(connection), 406)
+        self.assertEqual(migrate(connection), 407)
 
         row = connection.execute(
             """

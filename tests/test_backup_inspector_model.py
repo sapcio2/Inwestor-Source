@@ -38,7 +38,7 @@ class BackupInspectorModelTests(unittest.TestCase):
                     "app_version": "4.0 RC1",
                     "created_at": "2026-08-01T12:00:00",
                     "profile_id": "abc",
-                    "database_schema_version": 406,
+                    "database_schema_version": 407,
                     "file_count": 0,
                     "files": [],
                     "includes": {},
@@ -48,7 +48,7 @@ class BackupInspectorModelTests(unittest.TestCase):
             with patch(
                 "app.services.profile_manager."
                 "TARGET_SCHEMA_VERSION",
-                406,
+                407,
             ):
                 result = inspect_backup_file(path)
 

@@ -16,7 +16,7 @@ class MigrationWizardTests(unittest.TestCase):
         self.source = Path("/tmp/profile.inv")
 
     @staticmethod
-    def _manifest(schema: int = 406):
+    def _manifest(schema: int = 407):
         return {
             "format": "inwestor-profile",
             "format_version": 1,
@@ -30,8 +30,8 @@ class MigrationWizardTests(unittest.TestCase):
         *,
         compatible=True,
         migration_required=False,
-        source=406,
-        target=406,
+        source=407,
+        target=407,
         reason="Profil aktualny.",
     ):
         return {
@@ -54,8 +54,8 @@ class MigrationWizardTests(unittest.TestCase):
     def _result(
         *,
         executed=False,
-        schema_before=406,
-        schema_after=406,
+        schema_before=407,
+        schema_after=407,
     ):
         return {
             "source": "/tmp/profile.inv",
@@ -79,7 +79,7 @@ class MigrationWizardTests(unittest.TestCase):
                 "source_schema_version": (
                     schema_before
                 ),
-                "target_schema_version": 406,
+                "target_schema_version": 407,
                 "steps": [],
                 "reason": "",
                 "schema_before": schema_before,
@@ -149,7 +149,7 @@ class MigrationWizardTests(unittest.TestCase):
         analyze_mock.return_value = self._analysis(
             migration_required=True,
             source=405,
-            target=406,
+            target=407,
         )
 
         wizard = MigrationWizard(self.source)
@@ -164,7 +164,7 @@ class MigrationWizardTests(unittest.TestCase):
         )
         self.assertEqual(
             state.target_schema_version,
-            406,
+            407,
         )
 
     @patch(
@@ -186,7 +186,7 @@ class MigrationWizardTests(unittest.TestCase):
         analyze_mock.return_value = self._analysis(
             compatible=False,
             source=999,
-            target=406,
+            target=407,
             reason="Profil z nowszej wersji.",
         )
 

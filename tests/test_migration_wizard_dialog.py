@@ -44,13 +44,13 @@ class MigrationWizardDialogTests(unittest.TestCase):
             dialog,
             (
                 {"from": 404, "to": 405},
-                {"from": 405, "to": 406},
+                {"from": 405, "to": 407},
             ),
         )
         calls = dialog.steps_list.insert.call_args_list
         self.assertEqual(len(calls), 2)
         self.assertIn("404 → 405", calls[0].args[1])
-        self.assertIn("405 → 406", calls[1].args[1])
+        self.assertIn("405 → 407", calls[1].args[1])
 
     def test_fill_steps_shows_no_migration_message(self):
         dialog = object.__new__(MigrationWizardDialog)

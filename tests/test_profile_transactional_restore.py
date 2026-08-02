@@ -83,7 +83,7 @@ class ProfileTransactionalRestoreTests(unittest.TestCase):
             "description TEXT"
             ")"
         )
-        connection.execute("INSERT INTO schema_migrations VALUES(406, '', '')")
+        connection.execute("INSERT INTO schema_migrations VALUES(407, '', '')")
         connection.execute("CREATE TABLE marker(value TEXT)")
         connection.execute("INSERT INTO marker VALUES(?)", (marker,))
         connection.commit()
@@ -113,7 +113,7 @@ class ProfileTransactionalRestoreTests(unittest.TestCase):
             "app_version": "4.0 RC1",
             "created_at": "2026-08-01T12:00:00",
             "profile_id": "test-profile",
-            "database_schema_version": 406,
+            "database_schema_version": 407,
             "includes": {
                 "database": True,
                 "config": True,

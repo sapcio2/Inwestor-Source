@@ -39,7 +39,7 @@ class ProfileBackupCreatorTests(unittest.TestCase):
             "CREATE TABLE schema_migrations("
             "version INTEGER PRIMARY KEY, applied_at TEXT, description TEXT)"
         )
-        conn.execute("INSERT INTO schema_migrations VALUES(406, '', '')")
+        conn.execute("INSERT INTO schema_migrations VALUES(407, '', '')")
         conn.execute("CREATE TABLE positions(ticker TEXT PRIMARY KEY, quantity REAL)")
         conn.execute("INSERT INTO positions VALUES('PZU', 10)")
         conn.commit()
@@ -87,7 +87,7 @@ class ProfileBackupCreatorTests(unittest.TestCase):
                 files["profile/data/inwestor.db"]["sha256"],
                 hashlib.sha256(db_data).hexdigest(),
             )
-            self.assertEqual(manifest["database_schema_version"], 406)
+            self.assertEqual(manifest["database_schema_version"], 407)
             self.assertEqual(manifest["file_count"], len(manifest["files"]))
             self.assertTrue(manifest["profile_id"])
 
