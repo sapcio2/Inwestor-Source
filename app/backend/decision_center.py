@@ -224,6 +224,50 @@ def _priority(snapshot: Any) -> dict[str, Any]:
     }
 
 
+def _rule_impacts(source: Any) -> list[dict[str, Any]]:
+    """Normalizuje wyjaśnialny wpływ reguł Readiness Score."""
+
+    impacts = _items(
+        _read(source, "rule_impacts", default=[])
+    )
+
+    normalized: list[dict[str, Any]] = []
+
+    for impact in impacts:
+        rule_name = _text(
+            _read(
+                impact,
+                "rule_name",
+                "name",
+                default="",
+            )
+        )
+        if not rule_name:
+            continue
+
+        normalized.append(
+            {
+                "rule_name": rule_name,
+                "raw_score": _int(
+                    _read(impact, "raw_score", default=0)
+                ),
+                "weight": _float(
+                    _read(impact, "weight", default=1.0)
+                ),
+                "weighted_score": _int(
+                    _read(
+                        impact,
+                        "weighted_score",
+                        "score",
+                        default=0,
+                    )
+                ),
+            }
+        )
+
+    return normalized
+
+
 def _main_recommendation(snapshot: Any) -> dict[str, Any]:
     source = _read(snapshot, "recommendation", default={})
     level = _text(
@@ -267,6 +311,7 @@ def _main_recommendation(snapshot: Any) -> dict[str, Any]:
         ),
         "reasons": _strings(_read(source, "reasons", default=[])),
         "warnings": _strings(_read(source, "warnings", default=[])),
+        "rule_impacts": _rule_impacts(source),
     }
 
 

@@ -387,6 +387,7 @@ class DecisionCenterView {
           <strong>${number(recommendation.confidence, 0)}%</strong>
         </div>
       </div>
+      ${this.renderRuleImpacts(recommendation.rule_impacts)}
       <p class="decision-center-summary">
         ${escapeHtml(recommendation.summary || "Brak podsumowania.")}
       </p>
@@ -398,6 +399,82 @@ class DecisionCenterView {
       ` : ""}
       ${this.renderFactorList("Powody", reasons, "positive")}
       ${this.renderFactorList("Ostrzeżenia", warnings, "negative")}
+    `;
+  }
+
+  ruleLabel(value) {
+    return {
+      Cash: "Gotówka",
+      Risk: "Ryzyko",
+      Events: "Wydarzenia",
+      Orders: "Zlecenia",
+      Decisions: "Decyzje AI",
+    }[value] || value || "Reguła";
+  }
+
+  signedNumber(value) {
+    const numeric = numberValue(value);
+    if (numeric === null) return "—";
+    return `${numeric > 0 ? "+" : ""}${number(numeric, 0)}`;
+  }
+
+  renderRuleImpacts(impacts) {
+    if (!Array.isArray(impacts) || !impacts.length) {
+      return "";
+    }
+
+    const weightedTotal = impacts.reduce(
+      (sum, impact) => (
+        sum + (numberValue(impact.weighted_score) ?? 0)
+      ),
+      0,
+    );
+
+    return `
+      <section
+        class="decision-center-rule-impacts"
+        aria-label="Wpływ reguł na gotowość do działania"
+      >
+        <div class="decision-center-rule-impacts-head">
+          <strong>Wpływ reguł</strong>
+          <span class="muted">Punkt bazowy: 50</span>
+        </div>
+
+        <div class="decision-center-rule-impact-list">
+          ${impacts.map((impact) => {
+            const weighted = numberValue(
+              impact.weighted_score,
+            ) ?? 0;
+            const impactClass = weighted > 0
+              ? "positive"
+              : (weighted < 0 ? "negative" : "muted");
+
+            return `
+              <div class="decision-center-rule-impact">
+                <div>
+                  <strong>
+                    ${escapeHtml(this.ruleLabel(impact.rule_name))}
+                  </strong>
+                  <small>
+                    surowo ${this.signedNumber(impact.raw_score)}
+                    · waga ${number(impact.weight, 2)}
+                  </small>
+                </div>
+                <span class="${impactClass}">
+                  ${this.signedNumber(weighted)}
+                </span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="decision-center-rule-impact-total">
+          <span>Łączna korekta</span>
+          <strong class="${weightedTotal >= 0 ? "positive" : "negative"}">
+            ${this.signedNumber(weightedTotal)}
+          </strong>
+        </div>
+      </section>
     `;
   }
 

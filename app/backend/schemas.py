@@ -187,6 +187,13 @@ class DecisionCenterPriorityResponse(StrictModel):
     confidence: int
 
 
+class DecisionCenterRuleImpactResponse(StrictModel):
+    rule_name: str
+    raw_score: int
+    weight: float
+    weighted_score: int
+
+
 class DecisionCenterRecommendationResponse(StrictModel):
     level: Literal["BUY", "HOLD", "SELL"]
     readiness_score: int
@@ -196,6 +203,7 @@ class DecisionCenterRecommendationResponse(StrictModel):
     next_action: str
     reasons: list[str]
     warnings: list[str]
+    rule_impacts: list[DecisionCenterRuleImpactResponse]
 
 
 class DecisionCenterItemResponse(StrictModel):

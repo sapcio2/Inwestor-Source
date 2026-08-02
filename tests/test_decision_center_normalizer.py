@@ -53,6 +53,20 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
                 "next_action": "Przygotuj pierwszą transzę.",
                 "reasons": ["Dodatni margines bezpieczeństwa."],
                 "warnings": [],
+                "rule_impacts": [
+                    {
+                        "rule_name": "Cash",
+                        "raw_score": -10,
+                        "weight": 0.5,
+                        "weighted_score": -5,
+                    },
+                    {
+                        "rule_name": "Risk",
+                        "raw_score": 5,
+                        "weight": 0.8,
+                        "weighted_score": 4,
+                    },
+                ],
             },
         }
 
@@ -80,6 +94,15 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
         self.assertNotIn(
             "score",
             response["recommendation"],
+        )
+        self.assertEqual(
+            response["recommendation"]["rule_impacts"][0],
+            {
+                "rule_name": "Cash",
+                "raw_score": -10,
+                "weight": 0.5,
+                "weighted_score": -5,
+            },
         )
 
     def test_supports_object_snapshots(self):

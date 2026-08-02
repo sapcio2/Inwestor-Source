@@ -36,6 +36,14 @@ SNAPSHOT = {
         "next_action": "Sprawdź poziom wejścia.",
         "reasons": ["Dobre warunki."],
         "warnings": [],
+        "rule_impacts": [
+            {
+                "rule_name": "Cash",
+                "raw_score": -10,
+                "weight": 0.5,
+                "weighted_score": -5,
+            }
+        ],
     },
 }
 
@@ -80,6 +88,12 @@ class BackendDecisionCenterTests(unittest.TestCase):
             84,
         )
         self.assertNotIn("score", data["recommendation"])
+        self.assertEqual(
+            data["recommendation"]["rule_impacts"][0][
+                "weighted_score"
+            ],
+            -5,
+        )
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)
 
