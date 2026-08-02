@@ -26,6 +26,7 @@ OPENAPI_TAGS = [
 {"name": "Portfolio", "description": "Bieżąca wycena portfela i pozycje."},
     {"name": "Watchlist", "description": "Watchlista 2.0, filtry i okazje."},
     {"name": "Dashboard", "description": "Centrum Dowodzenia i jego sekcje."},
+    {"name": "AI Decision Center", "description": "Ranking, rekomendacje i wyjaśnienia silnika decyzyjnego."},
     {"name": "Orders", "description": "Odczyt i zarządzanie zleceniami."},
     {"name": "Transactions", "description": "Historia transakcji kupna i sprzedaży."},
 ]

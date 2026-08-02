@@ -13,6 +13,7 @@ from app.backend.config import BackendSettings
 from app.backend.openapi_metadata import API_DESCRIPTION, OPENAPI_SERVERS, OPENAPI_TAGS, SWAGGER_UI_PARAMETERS
 from app.backend.routes.auth import router as auth_router
 from app.backend.routes.dashboard import router as dashboard_router
+from app.backend.routes.decision_center import router as decision_center_router
 from app.backend.routes.health import router as health_router
 from app.backend.routes.frontend import router as frontend_router
 from app.backend.routes.orders import router as orders_router
@@ -86,6 +87,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)
+    application.include_router(decision_center_router)
     application.include_router(web_dashboard_router)
     application.include_router(orders_router)
     application.include_router(transactions_router)

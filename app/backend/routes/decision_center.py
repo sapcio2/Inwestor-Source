@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.backend.authorization import authenticated_user
+from app.backend.decision_center import (
+    build_decision_center_response,
+    find_decision,
+)
+from app.backend.dependencies import BackendAPI, get_backend_api
+from app.backend.schemas import (
+    DecisionCenterItemResponse,
+    DecisionCenterResponse,
+)
+
+
+router = APIRouter(
+    prefix="/api/v1/decision-center",
+    dependencies=[Depends(authenticated_user)],
+    tags=["AI Decision Center"],
+)
+
+
+@router.get(
+    "",
+    response_model=DecisionCenterResponse,
+    summary="Pobierz AI Decision Center",
+    description=(
+        "Zwraca stabilny ranking decyzji, rekomendację dnia, "
+        "priorytet portfela, poziomy pewności, ryzyko oraz "
+        "czynniki wyjaśniające. Dane pochodzą z istniejącego "
+        "silnika Centrum Dowodzenia."
+    ),
+    response_description="Aktualny snapshot AI Decision Center.",
+    operation_id="decision_center.list",
+)
+def get_decision_center(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    force_refresh: bool = Query(
+        default=False,
+        description="Pomiń cache Centrum Dowodzenia.",
+    ),
+) -> DecisionCenterResponse:
+    snapshot = api.dashboard_snapshot(
+        force_refresh=force_refresh,
+    )
+    return DecisionCenterResponse.model_validate(
+        build_decision_center_response(snapshot)
+    )
+
+
+@router.get(
+    "/{ticker}",
+    response_model=DecisionCenterItemResponse,
+    summary="Pobierz decyzję dla instrumentu",
+    description=(
+        "Zwraca szczegóły znormalizowanej decyzji AI dla "
+        "wskazanego tickera."
+    ),
+    response_description="Szczegóły decyzji AI.",
+    operation_id="decision_center.item",
+)
+def get_decision_center_item(
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    force_refresh: bool = Query(default=False),
+) -> DecisionCenterItemResponse:
+    snapshot = api.dashboard_snapshot(
+        force_refresh=force_refresh,
+    )
+    response = build_decision_center_response(snapshot)
+    item = find_decision(response, ticker)
+
+    if item is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Nie znaleziono decyzji dla wskazanego tickera.",
+        )
+
+    return DecisionCenterItemResponse.model_validate(item)

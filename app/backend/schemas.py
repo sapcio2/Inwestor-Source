@@ -169,6 +169,64 @@ class WebDashboardSummaryResponse(StrictModel):
     tasks: dict[str, Any]
     orders: dict[str, Any]
 
+
+class DecisionCenterSummaryResponse(StrictModel):
+    total: int
+    buy: int
+    hold: int
+    sell: int
+    high_risk: int
+
+
+class DecisionCenterPriorityResponse(StrictModel):
+    type: str
+    ticker: str
+    reason: str
+    warning: str
+    action: str
+    confidence: int
+
+
+class DecisionCenterRecommendationResponse(StrictModel):
+    level: Literal["BUY", "HOLD", "SELL"]
+    score: int
+    confidence: int
+    risk: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
+    summary: str
+    next_action: str
+    reasons: list[str]
+    warnings: list[str]
+
+
+class DecisionCenterItemResponse(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    recommendation: Literal["BUY", "HOLD", "SELL"]
+    score: int
+    confidence: int
+    risk: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
+    priority: int
+    current_price: float
+    fair_value: float
+    margin_of_safety_pct: float
+    buy_strength: int
+    sell_strength: int
+    explanation: str
+    positive_factors: list[str]
+    negative_factors: list[str]
+    next_action: str
+
+
+class DecisionCenterResponse(StrictModel):
+    generated_at: str
+    portfolio_score: int
+    summary: DecisionCenterSummaryResponse
+    priority: DecisionCenterPriorityResponse
+    recommendation: DecisionCenterRecommendationResponse
+    items: list[DecisionCenterItemResponse]
+
+
 class TransactionSummaryResponse(StrictModel):
     buy_count: int
     sell_count: int

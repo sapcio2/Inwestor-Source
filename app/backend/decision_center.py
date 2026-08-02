@@ -1,0 +1,366 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Iterable
+
+
+def _read(value: Any, *names: str, default: Any = None) -> Any:
+    for name in names:
+        if isinstance(value, dict) and name in value:
+            return value[name]
+        if hasattr(value, name):
+            return getattr(value, name)
+    return default
+
+
+def _items(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, tuple):
+        return list(value)
+    if isinstance(value, Iterable) and not isinstance(
+        value,
+        (str, bytes, dict),
+    ):
+        return list(value)
+    return []
+
+
+def _float(value: Any) -> float:
+    try:
+        return float(value or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(round(float(value or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _text(value: Any) -> str:
+    return str(value or "").strip()
+
+
+def _strings(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    return [
+        text
+        for item in _items(value)
+        if (text := _text(item))
+    ]
+
+
+def _recommendation(item: Any) -> str:
+    explicit = _text(
+        _read(
+            item,
+            "recommendation",
+            "decision",
+            "signal",
+            "level",
+            default="",
+        )
+    ).upper()
+
+    aliases = {
+        "KUP": "BUY",
+        "BUY": "BUY",
+        "STRONG_BUY": "BUY",
+        "DOKUP": "BUY",
+        "TRZYMAJ": "HOLD",
+        "HOLD": "HOLD",
+        "WAIT": "HOLD",
+        "CZEKAJ": "HOLD",
+        "WATCH": "HOLD",
+        "SPRZEDAJ": "SELL",
+        "SELL": "SELL",
+        "REDUCE": "SELL",
+        "REDUKUJ": "SELL",
+    }
+    if explicit in aliases:
+        return aliases[explicit]
+
+    buy_strength = _float(_read(item, "buy_strength", default=0))
+    sell_strength = _float(_read(item, "sell_strength", default=0))
+    score = _float(_read(item, "score", default=50))
+
+    if buy_strength >= max(70, sell_strength + 15) or score >= 75:
+        return "BUY"
+    if sell_strength >= max(70, buy_strength + 15) or score < 35:
+        return "SELL"
+    return "HOLD"
+
+
+def _risk(value: Any) -> str:
+    risk = _text(value).upper()
+    aliases = {
+        "LOW": "LOW",
+        "NISKIE": "LOW",
+        "MEDIUM": "MEDIUM",
+        "MODERATE": "MEDIUM",
+        "ŚREDNIE": "MEDIUM",
+        "HIGH": "HIGH",
+        "WYSOKIE": "HIGH",
+    }
+    return aliases.get(risk, "UNKNOWN")
+
+
+def _decision_sources(snapshot: Any) -> list[Any]:
+    direct = _items(_read(snapshot, "decisions", default=None))
+    if direct:
+        return direct
+
+    ranking = _read(snapshot, "ranking", default=None)
+    insights = _items(_read(ranking, "insights", "items", default=None))
+    if insights:
+        return insights
+
+    recommendation = _read(snapshot, "recommendation", default=None)
+    candidates = _items(
+        _read(
+            recommendation,
+            "decisions",
+            "items",
+            "ranking",
+            default=None,
+        )
+    )
+    return candidates
+
+
+def _priority(snapshot: Any) -> dict[str, Any]:
+    recommendation = _read(snapshot, "recommendation", default={})
+    ranking = _read(snapshot, "ranking", default={})
+    priority = _read(
+        recommendation,
+        "portfolio_context",
+        "priority",
+        default=None,
+    )
+    if not priority:
+        priority = _read(ranking, "priority", default={})
+
+    if isinstance(priority, str):
+        return {
+            "type": "GENERAL",
+            "ticker": "",
+            "reason": priority,
+            "warning": "",
+            "action": "",
+            "confidence": 0,
+        }
+
+    return {
+        "type": _text(
+            _read(priority, "priority_type", "type", default="GENERAL")
+        ).upper() or "GENERAL",
+        "ticker": _text(_read(priority, "ticker", default="")),
+        "reason": _text(_read(priority, "reason", default="")),
+        "warning": _text(_read(priority, "warning", default="")),
+        "action": _text(_read(priority, "action", default="")),
+        "confidence": _int(_read(priority, "confidence", default=0)),
+    }
+
+
+def _main_recommendation(snapshot: Any) -> dict[str, Any]:
+    source = _read(snapshot, "recommendation", default={})
+    level = _text(
+        _read(source, "level", "recommendation", default="HOLD")
+    ).upper()
+
+    aliases = {
+        "KUP": "BUY",
+        "BUY": "BUY",
+        "WAIT": "HOLD",
+        "HOLD": "HOLD",
+        "CZEKAJ": "HOLD",
+        "SELL": "SELL",
+        "SPRZEDAJ": "SELL",
+        "REDUCE": "SELL",
+    }
+
+    return {
+        "level": aliases.get(level, "HOLD"),
+        "score": _int(_read(source, "score", default=0)),
+        "confidence": _int(_read(source, "confidence", default=0)),
+        "risk": _risk(_read(source, "risk", default="UNKNOWN")),
+        "summary": _text(
+            _read(source, "summary", "message", default="")
+        ),
+        "next_action": _text(
+            _read(source, "next_action", "action", default="")
+        ),
+        "reasons": _strings(_read(source, "reasons", default=[])),
+        "warnings": _strings(_read(source, "warnings", default=[])),
+    }
+
+
+def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
+    current_price = _float(
+        _read(
+            item,
+            "current_price",
+            "price",
+            "market_price",
+            default=0,
+        )
+    )
+    fair_value = _float(_read(item, "fair_value", default=0))
+    margin = _float(
+        _read(
+            item,
+            "margin_of_safety_pct",
+            "margin",
+            "upside_pct",
+            default=0,
+        )
+    )
+    if margin == 0 and current_price > 0 and fair_value > 0:
+        margin = (fair_value / current_price - 1.0) * 100.0
+
+    positive = _strings(
+        _read(
+            item,
+            "positive_factors",
+            "reasons",
+            "strengths",
+            default=[],
+        )
+    )
+    negative = _strings(
+        _read(
+            item,
+            "negative_factors",
+            "warnings",
+            "weaknesses",
+            default=[],
+        )
+    )
+    explanation = _text(
+        _read(
+            item,
+            "explanation",
+            "summary",
+            "reason",
+            default="",
+        )
+    )
+    if not explanation:
+        explanation = positive[0] if positive else ""
+
+    return {
+        "ticker": _text(_read(item, "ticker", default="")).upper(),
+        "name": _text(
+            _read(item, "name", "company_name", default="")
+        ),
+        "market": _text(_read(item, "market", default="")).upper(),
+        "recommendation": _recommendation(item),
+        "score": max(0, min(100, _int(_read(item, "score", default=0)))),
+        "confidence": max(
+            0,
+            min(100, _int(_read(item, "confidence", default=0))),
+        ),
+        "risk": _risk(_read(item, "risk", default="UNKNOWN")),
+        "priority": priority,
+        "current_price": current_price,
+        "fair_value": fair_value,
+        "margin_of_safety_pct": margin,
+        "buy_strength": max(
+            0,
+            min(100, _int(_read(item, "buy_strength", default=0))),
+        ),
+        "sell_strength": max(
+            0,
+            min(100, _int(_read(item, "sell_strength", default=0))),
+        ),
+        "explanation": explanation,
+        "positive_factors": positive,
+        "negative_factors": negative,
+        "next_action": _text(
+            _read(item, "next_action", "action", default="")
+        ),
+    }
+
+
+def build_decision_center_response(snapshot: Any) -> dict[str, Any]:
+    sources = _decision_sources(snapshot)
+    normalized = [
+        _normalize_item(item, index)
+        for index, item in enumerate(sources, start=1)
+        if _text(_read(item, "ticker", default=""))
+    ]
+
+    normalized.sort(
+        key=lambda item: (
+            -item["score"],
+            -item["confidence"],
+            item["ticker"],
+        )
+    )
+    for index, item in enumerate(normalized, start=1):
+        item["priority"] = index
+
+    summary = {
+        "total": len(normalized),
+        "buy": sum(
+            item["recommendation"] == "BUY"
+            for item in normalized
+        ),
+        "hold": sum(
+            item["recommendation"] == "HOLD"
+            for item in normalized
+        ),
+        "sell": sum(
+            item["recommendation"] == "SELL"
+            for item in normalized
+        ),
+        "high_risk": sum(
+            item["risk"] == "HIGH"
+            for item in normalized
+        ),
+    }
+
+    ranking = _read(snapshot, "ranking", default={})
+    generated_at = _text(
+        _read(snapshot, "generated_at", "created_at", default="")
+    )
+    if not generated_at:
+        generated_at = datetime.now(timezone.utc).isoformat()
+
+    return {
+        "generated_at": generated_at,
+        "portfolio_score": _int(
+            _read(
+                ranking,
+                "portfolio_score",
+                default=_read(snapshot, "portfolio_score", default=0),
+            )
+        ),
+        "summary": summary,
+        "priority": _priority(snapshot),
+        "recommendation": _main_recommendation(snapshot),
+        "items": normalized,
+    }
+
+
+def find_decision(
+    response: dict[str, Any],
+    ticker: str,
+) -> dict[str, Any] | None:
+    normalized = _text(ticker).upper()
+    return next(
+        (
+            item
+            for item in response.get("items", [])
+            if _text(item.get("ticker")).upper() == normalized
+        ),
+        None,
+    )

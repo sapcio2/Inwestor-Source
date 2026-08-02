@@ -32,6 +32,7 @@ class BackendOpenApiTests(unittest.TestCase):
             "Dashboard",
             "Orders",
             "Transactions",
+            "AI Decision Center",
         },
         )
         self.assertEqual(self.schema["servers"][0]["url"], "http://127.0.0.1:8000")
@@ -51,6 +52,8 @@ class BackendOpenApiTests(unittest.TestCase):
             "dashboard.snapshot",
             "orders.create",
             "transactions.list",
+            "decision_center.list",
+            "decision_center.item",
         ):
             self.assertIn(expected, operation_ids)
 
