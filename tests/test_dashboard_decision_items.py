@@ -16,7 +16,10 @@ class FakePortfolioService:
                 ticker="PZU",
                 name="PZU SA",
                 market="GPW",
+                currency="PLN",
+                sector="Ubezpieczenia",
                 current_price=67.35,
+                value_pln=10000.0,
             )
         ]
 
@@ -57,6 +60,23 @@ class FakeDecisionService:
         ]
 
 
+class FakePortfolioHealthEngine:
+    def __init__(self):
+        self.calls = []
+
+    def evaluate(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(
+            overall_score=72,
+            risk_score=38,
+            risk_level="MEDIUM",
+            diversification_score=65,
+            cash_score=80,
+            alerts=(),
+            recommendations=(),
+        )
+
+
 class FakeDecisionItemBuilder:
     def __init__(self):
         self.calls = []
@@ -84,6 +104,7 @@ class EmptyPriorityEngine:
 class DashboardDecisionItemsTests(unittest.TestCase):
     def test_dashboard_builds_shared_decision_items(self):
         builder = FakeDecisionItemBuilder()
+        health_engine = FakePortfolioHealthEngine()
         dashboard = DashboardIntelligence(
             portfolio_service_instance=FakePortfolioService(),
             portfolio_intelligence_instance=FakePortfolioIntelligence(),
@@ -91,6 +112,7 @@ class DashboardDecisionItemsTests(unittest.TestCase):
             decision_engine_instance=FakeDecisionEngine(),
             action_recommendation_engine_instance=SimpleNamespace(),
             decision_item_builder_instance=builder,
+            portfolio_health_engine_instance=health_engine,
             decision_service_instance=FakeDecisionService(),
             events_service_instance=EmptyEventsService(),
             priority_engine_instance=EmptyPriorityEngine(),
@@ -110,6 +132,52 @@ class DashboardDecisionItemsTests(unittest.TestCase):
         self.assertEqual(
             builder.calls[0]["positions"][0].current_price,
             67.35,
+        )
+        self.assertEqual(
+            result.portfolio_health.overall_score,
+            72,
+        )
+        self.assertEqual(len(health_engine.calls), 1)
+        self.assertEqual(
+            health_engine.calls[0]["cash"],
+            1000.0,
+        )
+        self.assertEqual(
+            health_engine.calls[0]["positions"][0].ticker,
+            "PZU",
+        )
+
+
+    def test_portfolio_health_failure_does_not_stop_dashboard(self):
+        class FailingHealthEngine:
+            def evaluate(self, **kwargs):
+                raise RuntimeError("health unavailable")
+
+        dashboard = DashboardIntelligence(
+            portfolio_service_instance=FakePortfolioService(),
+            portfolio_intelligence_instance=FakePortfolioIntelligence(),
+            purchase_service_instance=FakePurchaseService(),
+            decision_engine_instance=FakeDecisionEngine(),
+            action_recommendation_engine_instance=SimpleNamespace(),
+            decision_item_builder_instance=FakeDecisionItemBuilder(),
+            portfolio_health_engine_instance=FailingHealthEngine(),
+            decision_service_instance=FakeDecisionService(),
+            events_service_instance=EmptyEventsService(),
+            priority_engine_instance=EmptyPriorityEngine(),
+        )
+
+        result = dashboard.build(force_refresh=True)
+
+        self.assertIsNone(result.portfolio_health)
+        self.assertTrue(
+            any(
+                error.startswith("portfolio_health:")
+                for error in result.errors
+            )
+        )
+        self.assertEqual(
+            result.decision_items[0].ticker,
+            "PZU",
         )
 
 

@@ -67,6 +67,8 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
             purchase_plan: dict = None
             recommendation: object | None = None
             action_recommendation: object | None = None
+            decision_items: tuple[object, ...] = ()
+            portfolio_health: object | None = None
             decisions: tuple[object, ...] = ()
             events: tuple[object, ...] = ()
             status: object | None = None
@@ -75,8 +77,24 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
                 if self.purchase_plan is None:
                     object.__setattr__(self, "purchase_plan", {})
 
+        portfolio_health = {
+            "overall_score": 72,
+            "risk_score": 38,
+            "risk_level": "MEDIUM",
+            "diversification_score": 65,
+            "cash_score": 80,
+            "alerts": [
+                {
+                    "code": "MARKET_CONCENTRATION",
+                    "severity": "MEDIUM",
+                }
+            ],
+            "recommendations": [],
+        }
+
         dashboard_data = FakeDashboardData(
             action_recommendation=action_recommendation,
+            portfolio_health=portfolio_health,
         )
 
         with (
@@ -122,6 +140,22 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
         self.assertEqual(
             result["action_recommendation"]["warnings"],
             [],
+        )
+        self.assertIn(
+            "portfolio_health",
+            result,
+        )
+        self.assertEqual(
+            result["portfolio_health"]["overall_score"],
+            72,
+        )
+        self.assertEqual(
+            result["portfolio_health"]["risk_level"],
+            "MEDIUM",
+        )
+        self.assertEqual(
+            result["portfolio_health"]["alerts"][0]["code"],
+            "MARKET_CONCENTRATION",
         )
 
 

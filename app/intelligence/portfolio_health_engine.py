@@ -70,6 +70,7 @@ class PortfolioHealth:
     sector_count: int
     market_count: int
     currency_count: int
+    sector_data_coverage_pct: float
 
     largest_position_ticker: str
     largest_position_pct: float
@@ -89,6 +90,20 @@ class PortfolioHealth:
 class PortfolioHealthEngine:
     """Oblicza podstawową ocenę kondycji całego portfela."""
 
+    MISSING_GROUP_LABELS = {
+        "",
+        "NIEZNANY",
+        "NIEZNANA",
+        "NIEPRZYPISANY",
+        "NIEPRZYPISANA",
+        "UNKNOWN",
+        "UNASSIGNED",
+        "N/A",
+        "NA",
+        "ND",
+        "BRAK",
+    }
+
     LOW_CASH_PCT = 5.0
     HIGH_CASH_PCT = 30.0
     TARGET_CASH_MIN_PCT = 10.0
@@ -105,6 +120,8 @@ class PortfolioHealthEngine:
 
     MEDIUM_RISK_SCORE = 35
     HIGH_RISK_SCORE = 65
+
+    MIN_SECTOR_DATA_COVERAGE_PCT = 70.0
 
     def evaluate(
         self,
@@ -144,6 +161,16 @@ class PortfolioHealthEngine:
         largest_ticker = weights[0][0] if weights else ""
         largest_pct = weights[0][1] if weights else 0.0
 
+        sector_data_coverage_pct = self._data_coverage_pct(
+            rows,
+            key="sector",
+            portfolio_value=portfolio_value,
+        )
+        sector_data_complete = (
+            sector_data_coverage_pct
+            >= self.MIN_SECTOR_DATA_COVERAGE_PCT
+        )
+
         sector_exposure = self._group_exposure(
             rows,
             key="sector",
@@ -181,12 +208,17 @@ class PortfolioHealthEngine:
             largest_position_pct=largest_pct,
             position_count=len(rows),
         )
-        sector_score = self._group_score(
-            largest_pct=largest_sector_pct,
-            group_count=len(sector_exposure),
-            preferred_min_groups=4,
-            concentration_limit=self.CONCENTRATED_SECTOR_PCT,
-        )
+        if portfolio_value <= 0.0:
+            sector_score = 0
+        elif sector_data_complete:
+            sector_score = self._group_score(
+                largest_pct=largest_sector_pct,
+                group_count=len(sector_exposure),
+                preferred_min_groups=4,
+                concentration_limit=self.CONCENTRATED_SECTOR_PCT,
+            )
+        else:
+            sector_score = 50
         market_score = self._group_score(
             largest_pct=largest_market_pct,
             group_count=len(market_exposure),
@@ -209,9 +241,13 @@ class PortfolioHealthEngine:
             largest_position_pct=largest_pct,
             position_count=len(rows),
         )
-        sector_risk_score = self._group_risk_score(
-            largest_pct=largest_sector_pct,
-            concentration_limit=self.CONCENTRATED_SECTOR_PCT,
+        sector_risk_score = (
+            self._group_risk_score(
+                largest_pct=largest_sector_pct,
+                concentration_limit=self.CONCENTRATED_SECTOR_PCT,
+            )
+            if sector_data_complete
+            else 0
         )
         market_risk_score = self._group_risk_score(
             largest_pct=largest_market_pct,
@@ -245,6 +281,9 @@ class PortfolioHealthEngine:
             largest_market_pct=largest_market_pct,
             largest_currency=largest_currency,
             largest_currency_pct=largest_currency_pct,
+            risk_score=risk_score,
+            sector_data_coverage_pct=sector_data_coverage_pct,
+            sector_data_complete=sector_data_complete,
         )
         recommendations = self._build_recommendations(alerts)
 
@@ -278,6 +317,10 @@ class PortfolioHealthEngine:
             sector_count=len(sector_exposure),
             market_count=len(market_exposure),
             currency_count=len(currency_exposure),
+            sector_data_coverage_pct=round(
+                sector_data_coverage_pct,
+                2,
+            ),
             largest_position_ticker=largest_ticker,
             largest_position_pct=round(largest_pct, 2),
             largest_sector=largest_sector,
@@ -528,6 +571,37 @@ class PortfolioHealthEngine:
             for label, value in totals.items()
         }
 
+    def _data_coverage_pct(
+        self,
+        rows: Iterable[Any],
+        *,
+        key: str,
+        portfolio_value: float,
+    ) -> float:
+        if portfolio_value <= 0.0:
+            return 0.0
+
+        covered_value = sum(
+            self._position_value(row)
+            for row in rows
+            if not self._is_missing_group_label(
+                self._read(row, key, default="")
+            )
+        )
+
+        return min(
+            100.0,
+            covered_value / portfolio_value * 100.0,
+        )
+
+    @classmethod
+    def _is_missing_group_label(
+        cls,
+        value: Any,
+    ) -> bool:
+        label = str(value or "").strip().upper()
+        return label in cls.MISSING_GROUP_LABELS
+
     @staticmethod
     def _largest_group(
         exposure: dict[str, float],
@@ -553,6 +627,9 @@ class PortfolioHealthEngine:
         largest_market_pct: float,
         largest_currency: str,
         largest_currency_pct: float,
+        risk_score: int,
+        sector_data_coverage_pct: float,
+        sector_data_complete: bool,
     ) -> tuple[PortfolioAlert, ...]:
         if portfolio_value <= 0.0:
             return ()
@@ -610,7 +687,10 @@ class PortfolioHealthEngine:
                 )
             )
 
-        if largest_sector_pct > self.CONCENTRATED_SECTOR_PCT:
+        if (
+            sector_data_complete
+            and largest_sector_pct > self.CONCENTRATED_SECTOR_PCT
+        ):
             alerts.append(
                 PortfolioAlert(
                     code="SECTOR_CONCENTRATION",
@@ -627,6 +707,25 @@ class PortfolioHealthEngine:
                     ),
                     value=round(largest_sector_pct, 2),
                     threshold=self.CONCENTRATED_SECTOR_PCT,
+                )
+            )
+
+        if not sector_data_complete:
+            alerts.append(
+                PortfolioAlert(
+                    code="SECTOR_DATA_MISSING",
+                    severity="MEDIUM",
+                    title="Niepełne dane sektorowe",
+                    message=(
+                        "Dane sektorowe obejmują tylko "
+                        f"{sector_data_coverage_pct:.1f}% "
+                        "wartości portfela."
+                    ),
+                    value=round(
+                        sector_data_coverage_pct,
+                        2,
+                    ),
+                    threshold=self.MIN_SECTOR_DATA_COVERAGE_PCT,
                 )
             )
 
@@ -660,32 +759,7 @@ class PortfolioHealthEngine:
                 )
             )
 
-        total_risk = self._score(
-            self._position_risk_score(
-                largest_position_pct=largest_pct,
-                position_count=(
-                    1
-                    if largest_ticker
-                    else 0
-                ),
-            ) * 0.35
-            + self._group_risk_score(
-                largest_pct=largest_sector_pct,
-                concentration_limit=self.CONCENTRATED_SECTOR_PCT,
-            ) * 0.25
-            + self._group_risk_score(
-                largest_pct=largest_market_pct,
-                concentration_limit=self.CONCENTRATED_MARKET_PCT,
-            ) * 0.15
-            + self._group_risk_score(
-                largest_pct=largest_currency_pct,
-                concentration_limit=self.CONCENTRATED_CURRENCY_PCT,
-            ) * 0.15
-            + self._cash_risk_score(
-                cash_pct=cash_pct,
-                portfolio_value=portfolio_value,
-            ) * 0.10
-        )
+        total_risk = risk_score
 
         if total_risk >= self.HIGH_RISK_SCORE:
             alerts.append(
@@ -764,6 +838,19 @@ class PortfolioHealthEngine:
                         action=(
                             "Nowe zakupy kieruj do sektorów o małym "
                             "udziale zamiast zwiększać dominujący sektor."
+                        ),
+                        reason=alert.message,
+                    )
+                )
+            elif alert.code == "SECTOR_DATA_MISSING":
+                recommendations.append(
+                    PortfolioRecommendation(
+                        code="COMPLETE_SECTOR_DATA",
+                        priority=70,
+                        title="Uzupełnij dane sektorowe",
+                        action=(
+                            "Uzupełnij sektory pozycji przed oceną "
+                            "dywersyfikacji sektorowej."
                         ),
                         reason=alert.message,
                     )

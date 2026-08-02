@@ -140,6 +140,7 @@ class DashboardResponse(StrictModel):
     recommendation: dict[str, Any] | None
     action_recommendation: dict[str, Any] | None = None
     decision_items: list[dict[str, Any]] = []
+    portfolio_health: dict[str, Any] | None = None
     decisions: list[dict[str, Any]]
     events: list[dict[str, Any]]
     status: dict[str, Any] | None

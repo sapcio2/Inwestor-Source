@@ -59,6 +59,10 @@ from app.intelligence.decision_item_builder import (
     DecisionItem,
     DecisionItemBuilder,
 )
+from app.intelligence.portfolio_health_engine import (
+    PortfolioHealth,
+    PortfolioHealthEngine,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +77,7 @@ class DashboardData:
     recommendation: DailyRecommendation | None = None
     action_recommendation: ActionRecommendation | None = None
     decision_items: tuple[DecisionItem, ...] = ()
+    portfolio_health: PortfolioHealth | None = None
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
     status: DashboardStatus | None = None
@@ -103,6 +108,7 @@ class DashboardIntelligence:
         decision_engine_instance: Any | None = None,
         action_recommendation_engine_instance: Any | None = None,
         decision_item_builder_instance: Any | None = None,
+        portfolio_health_engine_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -135,6 +141,10 @@ class DashboardIntelligence:
             or DecisionItemBuilder(
                 watchlist_service_instance=watchlist_service,
             )
+        )
+        self.portfolio_health_engine = (
+            portfolio_health_engine_instance
+            or PortfolioHealthEngine()
         )
         self.decision_service = (
             decision_service_instance
@@ -178,6 +188,7 @@ class DashboardIntelligence:
         recommendation: DailyRecommendation | None = None
         action_recommendation: ActionRecommendation | None = None
         decision_items: tuple[DecisionItem, ...] = ()
+        portfolio_health: PortfolioHealth | None = None
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
         status: DashboardStatus | None = None
@@ -200,6 +211,19 @@ class DashboardIntelligence:
             errors.append(
                 self._format_error(
                     source="portfolio_positions",
+                    error=exc,
+                )
+            )
+
+        try:
+            portfolio_health = self.portfolio_health_engine.evaluate(
+                positions=positions,
+                cash=self._available_cash(summary),
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="portfolio_health",
                     error=exc,
                 )
             )
@@ -339,6 +363,7 @@ class DashboardIntelligence:
             recommendation=recommendation,
             action_recommendation=action_recommendation,
             decision_items=decision_items,
+            portfolio_health=portfolio_health,
             decisions=tuple(decisions),
             events=tuple(events),
             status=status,
@@ -355,6 +380,30 @@ class DashboardIntelligence:
 
         self._cache = None
         self._cache_timestamp = 0.0
+
+    @staticmethod
+    def _available_cash(
+        summary: PortfolioSummary | None,
+    ) -> float:
+        """Zwraca wolną gotówkę używaną przez Portfolio Health."""
+
+        if summary is None:
+            return 0.0
+
+        try:
+            return max(
+                0.0,
+                float(
+                    getattr(
+                        summary,
+                        "available_cash",
+                        0.0,
+                    )
+                    or 0.0
+                ),
+            )
+        except (TypeError, ValueError):
+            return 0.0
 
     @staticmethod
     def _format_error(
