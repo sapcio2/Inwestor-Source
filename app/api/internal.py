@@ -11,6 +11,7 @@ from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
 from app.intelligence.dashboard_intelligence import dashboard_intelligence
 from app.plugins.registry import plugin_registry
+from app.portfolio.cash import cash_summary
 from app.portfolio.positions import valued_positions
 from app.services.alerts import list_alerts
 from app.services.profile_manager import profile_statistics
@@ -56,18 +57,84 @@ class InwestorAPI:
         }
 
     def portfolio_summary(self) -> dict[str, Any]:
-        positions = valued_positions(self.connection)
+        raw_positions = valued_positions(self.connection)
+        cash = cash_summary(self.connection)
+        value_pln = sum(float(row["value_pln"]) for row in raw_positions)
+        gain_pln = sum(float(row["unrealized_pln"]) for row in raw_positions)
+        cost_pln = value_pln - gain_pln
+        gain_pct = (gain_pln / cost_pln) * 100.0 if cost_pln > 0 else 0.0
+
+        positions = []
+        for row in raw_positions:
+            row_value = float(row["value_pln"])
+            row_gain = float(row["unrealized_pln"])
+            positions.append({
+                "account_number": str(row["account_number"]),
+                "account_type": str(row["account_type"]),
+                "ticker": str(row["ticker"]),
+                "ticker_full": str(row["ticker_full"]),
+                "name": str(row["name"]),
+                "market": str(row["market"]),
+                "currency": str(row["currency"]),
+                "shares": float(row["shares"]),
+                "average_price": float(row["avg_price"]),
+                "current_price": float(row["current_price"]),
+                "fx": float(row["fx"]),
+                "cost_pln": row_value - row_gain,
+                "value_pln": row_value,
+                "unrealized_pln": row_gain,
+                "return_pct": float(row["return_pct"]),
+                "realized_result": float(row["realized_result"]),
+                "position_weight_pct": (row_value / value_pln) * 100.0 if value_pln > 0 else 0.0,
+                "sector": str(row["sector"]),
+                "liquidity_risk": str(row["liquidity_risk"]),
+                "quote_time": str(row["quote_time"]),
+            })
+
+        def allocation(key: str) -> list[dict[str, Any]]:
+            grouped: dict[str, float] = {}
+            for position in positions:
+                name = str(position[key] or "Nieprzypisany")
+                grouped[name] = grouped.get(name, 0.0) + float(position["value_pln"])
+            items = [{
+                "name": name,
+                "value_pln": amount,
+                "weight_pct": (amount / value_pln) * 100.0 if value_pln > 0 else 0.0,
+            } for name, amount in grouped.items()]
+            return sorted(items, key=lambda item: (-float(item["value_pln"]), str(item["name"])))
+
+        account_numbers = set(cash.by_account) | set(cash.reserved_by_account) | set(cash.available_by_account)
+        accounts = [{
+            "account_number": number,
+            "total": float(cash.by_account.get(number, 0.0)),
+            "reserved": float(cash.reserved_by_account.get(number, 0.0)),
+            "available": float(cash.available_by_account.get(number, 0.0)),
+        } for number in sorted(account_numbers)]
+
         return {
-            "position_count": len(positions),
-            "value_pln": sum(
-                float(row["value_pln"])
-                for row in positions
-            ),
-            "gain_pln": sum(
-                float(row["unrealized_pln"])
-                for row in positions
-            ),
-            "positions": [dict(row) for row in positions],
+            "summary": {
+                "position_count": len(positions),
+                "value_pln": value_pln,
+                "gain_pln": gain_pln,
+                "gain_pct": gain_pct,
+                "total_cash_pln": float(cash.total),
+                "reserved_cash_pln": float(cash.reserved),
+                "available_cash_pln": float(cash.available),
+                "net_worth_pln": value_pln + float(cash.total),
+            },
+            "cash": {
+                "total": float(cash.total),
+                "reserved": float(cash.reserved),
+                "available": float(cash.available),
+                "accounts": accounts,
+            },
+            "allocation": {
+                "markets": allocation("market"),
+                "sectors": allocation("sector"),
+                "currencies": allocation("currency"),
+                "account_types": allocation("account_type"),
+            },
+            "positions": positions,
         }
 
     def watchlist_items(

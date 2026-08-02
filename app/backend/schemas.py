@@ -22,7 +22,68 @@ class PortfolioSummaryResponse(StrictModel):
     position_count: int
     value_pln: float
     gain_pln: float
-    positions: list[dict[str, object]]
+    gain_pct: float
+    total_cash_pln: float
+    reserved_cash_pln: float
+    available_cash_pln: float
+    net_worth_pln: float
+
+
+class PortfolioCashAccountResponse(StrictModel):
+    account_number: str
+    total: float
+    reserved: float
+    available: float
+
+
+class PortfolioCashResponse(StrictModel):
+    total: float
+    reserved: float
+    available: float
+    accounts: list[PortfolioCashAccountResponse]
+
+
+class PortfolioAllocationItemResponse(StrictModel):
+    name: str
+    value_pln: float
+    weight_pct: float
+
+
+class PortfolioAllocationResponse(StrictModel):
+    markets: list[PortfolioAllocationItemResponse]
+    sectors: list[PortfolioAllocationItemResponse]
+    currencies: list[PortfolioAllocationItemResponse]
+    account_types: list[PortfolioAllocationItemResponse]
+
+
+class PortfolioPositionResponse(StrictModel):
+    account_number: str
+    account_type: str
+    ticker: str
+    ticker_full: str
+    name: str
+    market: str
+    currency: str
+    shares: float
+    average_price: float
+    current_price: float
+    fx: float
+    cost_pln: float
+    value_pln: float
+    unrealized_pln: float
+    return_pct: float
+    realized_result: float
+    position_weight_pct: float
+    sector: str
+    liquidity_risk: str
+    quote_time: str
+
+
+class PortfolioResponse(StrictModel):
+    summary: PortfolioSummaryResponse
+    cash: PortfolioCashResponse
+    allocation: PortfolioAllocationResponse
+    positions: list[PortfolioPositionResponse]
 
 
 class WatchlistItemResponse(StrictModel):

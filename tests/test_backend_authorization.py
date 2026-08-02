@@ -45,9 +45,28 @@ class FakeAuthorizationAPI:
 
     def portfolio_summary(self):
         return {
-            "position_count": 0,
-            "value_pln": 0.0,
-            "gain_pln": 0.0,
+            "summary": {
+                "position_count": 0,
+                "value_pln": 0.0,
+                "gain_pln": 0.0,
+                "gain_pct": 0.0,
+                "total_cash_pln": 0.0,
+                "reserved_cash_pln": 0.0,
+                "available_cash_pln": 0.0,
+                "net_worth_pln": 0.0,
+            },
+            "cash": {
+                "total": 0.0,
+                "reserved": 0.0,
+                "available": 0.0,
+                "accounts": [],
+            },
+            "allocation": {
+                "markets": [],
+                "sectors": [],
+                "currencies": [],
+                "account_types": [],
+            },
             "positions": [],
         }
 
