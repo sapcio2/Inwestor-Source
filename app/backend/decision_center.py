@@ -243,7 +243,20 @@ def _main_recommendation(snapshot: Any) -> dict[str, Any]:
 
     return {
         "level": aliases.get(level, "HOLD"),
-        "score": _int(_read(source, "score", default=0)),
+        "readiness_score": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        source,
+                        "readiness_score",
+                        "score",
+                        default=0,
+                    )
+                ),
+            ),
+        ),
         "confidence": _int(_read(source, "confidence", default=0)),
         "risk": _risk(_read(source, "risk", default="UNKNOWN")),
         "summary": _text(

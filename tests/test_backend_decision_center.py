@@ -75,6 +75,11 @@ class BackendDecisionCenterTests(unittest.TestCase):
         self.assertEqual(data["summary"]["buy"], 1)
         self.assertEqual(data["items"][0]["ticker"], "PKO")
         self.assertEqual(data["items"][0]["recommendation"], "BUY")
+        self.assertEqual(
+            data["recommendation"]["readiness_score"],
+            84,
+        )
+        self.assertNotIn("score", data["recommendation"])
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)
 

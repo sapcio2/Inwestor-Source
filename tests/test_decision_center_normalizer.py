@@ -73,6 +73,14 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
             response["recommendation"]["level"],
             "BUY",
         )
+        self.assertEqual(
+            response["recommendation"]["readiness_score"],
+            81,
+        )
+        self.assertNotIn(
+            "score",
+            response["recommendation"],
+        )
 
     def test_supports_object_snapshots(self):
         class Insight:

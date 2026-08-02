@@ -379,8 +379,8 @@ class DecisionCenterView {
       </div>
       <div class="decision-center-score-row">
         <div>
-          <span>Ocena</span>
-          <strong>${number(recommendation.score, 0)}/100</strong>
+          <span>Gotowość do działania</span>
+          <strong>${number(recommendation.readiness_score, 0)}/100</strong>
         </div>
         <div>
           <span>Pewność</span>

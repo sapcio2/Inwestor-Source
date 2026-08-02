@@ -189,7 +189,7 @@ class DecisionCenterPriorityResponse(StrictModel):
 
 class DecisionCenterRecommendationResponse(StrictModel):
     level: Literal["BUY", "HOLD", "SELL"]
-    score: int
+    readiness_score: int
     confidence: int
     risk: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
     summary: str
