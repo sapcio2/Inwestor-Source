@@ -6,10 +6,20 @@ from app.intelligence.portfolio_health_engine import (
 )
 
 
-def position(ticker, value):
+def position(
+    ticker,
+    value,
+    *,
+    sector="",
+    market="GPW",
+    currency="PLN",
+):
     return SimpleNamespace(
         ticker=ticker,
         value_pln=value,
+        sector=sector,
+        market=market,
+        currency=currency,
     )
 
 
@@ -26,6 +36,17 @@ class PortfolioHealthEngineTests(unittest.TestCase):
         self.assertEqual(result.overall_score, 0)
         self.assertEqual(result.cash_score, 0)
         self.assertEqual(result.concentration_score, 0)
+        self.assertEqual(result.diversification_score, 0)
+        self.assertEqual(result.sector_score, 0)
+        self.assertEqual(result.market_score, 0)
+        self.assertEqual(result.currency_score, 0)
+        self.assertEqual(result.risk_score, 0)
+        self.assertEqual(result.risk_level, "LOW")
+        self.assertEqual(result.position_risk_score, 0)
+        self.assertEqual(result.sector_risk_score, 0)
+        self.assertEqual(result.market_risk_score, 0)
+        self.assertEqual(result.currency_risk_score, 0)
+        self.assertEqual(result.cash_risk_score, 0)
         self.assertEqual(result.portfolio_value, 0.0)
         self.assertEqual(result.position_count, 0)
         self.assertEqual(result.alerts, ())
@@ -34,12 +55,48 @@ class PortfolioHealthEngineTests(unittest.TestCase):
     def test_balanced_portfolio_has_high_health_score(self):
         result = self.engine.evaluate(
             positions=[
-                position("AAA", 15000),
-                position("BBB", 15000),
-                position("CCC", 15000),
-                position("DDD", 15000),
-                position("EEE", 15000),
-                position("FFF", 10000),
+                position(
+                    "AAA",
+                    15000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "BBB",
+                    15000,
+                    sector="Technologia",
+                    market="USA",
+                    currency="USD",
+                ),
+                position(
+                    "CCC",
+                    15000,
+                    sector="Przemysł",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "DDD",
+                    15000,
+                    sector="Zdrowie",
+                    market="USA",
+                    currency="USD",
+                ),
+                position(
+                    "EEE",
+                    15000,
+                    sector="Energetyka",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "FFF",
+                    10000,
+                    sector="Konsumpcja",
+                    market="XETRA",
+                    currency="EUR",
+                ),
             ],
             cash=15000,
         )
@@ -52,7 +109,16 @@ class PortfolioHealthEngineTests(unittest.TestCase):
             result.concentration_score,
             80,
         )
+        self.assertGreaterEqual(
+            result.diversification_score,
+            85,
+        )
+        self.assertEqual(result.sector_count, 6)
+        self.assertEqual(result.market_count, 3)
+        self.assertEqual(result.currency_count, 3)
         self.assertGreaterEqual(result.overall_score, 85)
+        self.assertEqual(result.risk_level, "LOW")
+        self.assertLess(result.risk_score, 35)
         self.assertEqual(result.alerts, ())
 
     def test_low_cash_creates_alert_and_recommendation(self):
@@ -121,6 +187,11 @@ class PortfolioHealthEngineTests(unittest.TestCase):
         self.assertEqual(result.largest_position_ticker, "PKO")
         self.assertEqual(result.largest_position_pct, 60.0)
         self.assertLess(result.concentration_score, 30)
+        self.assertGreaterEqual(
+            result.position_risk_score,
+            80,
+        )
+        self.assertEqual(result.risk_level, "HIGH")
 
     def test_ignores_non_positive_positions_and_negative_cash(self):
         result = self.engine.evaluate(
@@ -173,6 +244,216 @@ class PortfolioHealthEngineTests(unittest.TestCase):
             priorities,
             sorted(priorities, reverse=True),
         )
+
+
+    def test_sector_concentration_creates_alert(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "PKO",
+                    35000,
+                    sector="Finanse",
+                ),
+                position(
+                    "PZU",
+                    25000,
+                    sector="Finanse",
+                ),
+                position(
+                    "KGH",
+                    15000,
+                    sector="Surowce",
+                ),
+                position(
+                    "DNP",
+                    15000,
+                    sector="Handel",
+                ),
+            ],
+            cash=10000,
+        )
+
+        codes = {alert.code for alert in result.alerts}
+        recommendations = {
+            item.code
+            for item in result.recommendations
+        }
+
+        self.assertIn("SECTOR_CONCENTRATION", codes)
+        self.assertIn("DIVERSIFY_SECTORS", recommendations)
+        self.assertEqual(result.largest_sector, "FINANSE")
+        self.assertEqual(result.largest_sector_pct, 60.0)
+        self.assertLess(result.sector_score, 70)
+
+    def test_market_and_currency_concentration_are_detected(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "AAA",
+                    45000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "BBB",
+                    45000,
+                    sector="Technologia",
+                    market="GPW",
+                    currency="PLN",
+                ),
+            ],
+            cash=10000,
+        )
+
+        codes = {alert.code for alert in result.alerts}
+
+        self.assertIn("MARKET_CONCENTRATION", codes)
+        self.assertIn("CURRENCY_CONCENTRATION", codes)
+        self.assertEqual(result.largest_market, "GPW")
+        self.assertEqual(result.largest_currency, "PLN")
+        self.assertEqual(result.market_count, 1)
+        self.assertEqual(result.currency_count, 1)
+
+    def test_unknown_group_values_are_counted(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "AAA",
+                    5000,
+                    sector="",
+                    market="",
+                    currency="",
+                ),
+                position(
+                    "BBB",
+                    5000,
+                    sector="Technologia",
+                    market="USA",
+                    currency="USD",
+                ),
+            ],
+            cash=2000,
+        )
+
+        self.assertEqual(result.sector_count, 2)
+        self.assertEqual(result.market_count, 2)
+        self.assertEqual(result.currency_count, 2)
+
+
+    def test_high_portfolio_risk_creates_alert_and_recommendation(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "PKO",
+                    80000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "PZU",
+                    15000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+            ],
+            cash=5000,
+        )
+
+        alert_codes = {
+            alert.code
+            for alert in result.alerts
+        }
+        recommendation_codes = {
+            item.code
+            for item in result.recommendations
+        }
+
+        self.assertEqual(result.risk_level, "HIGH")
+        self.assertGreaterEqual(result.risk_score, 65)
+        self.assertIn(
+            "HIGH_PORTFOLIO_RISK",
+            alert_codes,
+        )
+        self.assertIn(
+            "REDUCE_PORTFOLIO_RISK",
+            recommendation_codes,
+        )
+
+    def test_cash_risk_is_low_in_target_range(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "AAA",
+                    45000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "BBB",
+                    40000,
+                    sector="Technologia",
+                    market="USA",
+                    currency="USD",
+                ),
+            ],
+            cash=15000,
+        )
+
+        self.assertEqual(result.cash_pct, 15.0)
+        self.assertEqual(result.cash_risk_score, 0)
+
+    def test_cash_risk_rises_when_cash_is_too_low(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "AAA",
+                    98000,
+                    sector="Finanse",
+                ),
+            ],
+            cash=2000,
+        )
+
+        self.assertGreater(
+            result.cash_risk_score,
+            70,
+        )
+
+    def test_risk_components_stay_in_range(self):
+        result = self.engine.evaluate(
+            positions=[
+                position(
+                    "AAA",
+                    50000,
+                    sector="Finanse",
+                    market="GPW",
+                    currency="PLN",
+                ),
+                position(
+                    "BBB",
+                    30000,
+                    sector="Technologia",
+                    market="USA",
+                    currency="USD",
+                ),
+            ],
+            cash=20000,
+        )
+
+        for value in (
+            result.risk_score,
+            result.position_risk_score,
+            result.sector_risk_score,
+            result.market_risk_score,
+            result.currency_risk_score,
+            result.cash_risk_score,
+        ):
+            self.assertGreaterEqual(value, 0)
+            self.assertLessEqual(value, 100)
 
 
 if __name__ == "__main__":
