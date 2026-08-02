@@ -1,15 +1,15 @@
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 
-class HealthResponse(BaseModel):
-    """Publiczny kontrakt endpointu zdrowia."""
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
-    model_config = ConfigDict(
-        extra="forbid",
-    )
 
+class HealthResponse(StrictModel):
     status: str
     service: str
     version: str
@@ -18,26 +18,14 @@ class HealthResponse(BaseModel):
     plugins: int
 
 
-class PortfolioSummaryResponse(BaseModel):
-    """Publiczny kontrakt podsumowania portfela."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-
+class PortfolioSummaryResponse(StrictModel):
     position_count: int
     value_pln: float
     gain_pln: float
     positions: list[dict[str, object]]
 
 
-class WatchlistItemResponse(BaseModel):
-    """Publiczny model pozycji Watchlisty 2.0."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-
+class WatchlistItemResponse(StrictModel):
     id: int
     ticker: str
     name: str
@@ -46,14 +34,11 @@ class WatchlistItemResponse(BaseModel):
     group_name: str
     sector: str
     index_name: str
-
     current_price: float
     quote_time: str
-
     buy1: float | None
     buy2: float | None
     buy3: float | None
-
     fair_value: float | None
     fair_value_source: str
     margin_of_safety_pct: float | None
@@ -61,39 +46,58 @@ class WatchlistItemResponse(BaseModel):
     valuation_confidence: int | None
     valuation_rating: str
     valuation_created_at: str
-
     dividend_yield: float | None
     next_dividend_ex_date: str
     next_dividend_payment_date: str
-
     stop_loss: float | None
     take_profit: float | None
     target_weight: float | None
-
     notes: str
     enabled: bool
     signal: str
 
 
-class WatchlistResponse(BaseModel):
-    """Lista Watchlisty wraz z informacją o filtrach."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-
+class WatchlistResponse(StrictModel):
     total: int
     items: list[WatchlistItemResponse]
 
 
-class WatchlistFiltersResponse(BaseModel):
-    """Dostępne wartości filtrów Watchlisty."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-
+class WatchlistFiltersResponse(StrictModel):
     markets: list[str]
     groups: list[str]
     sectors: list[str]
     indexes: list[str]
+
+
+class DashboardResponse(StrictModel):
+    is_complete: bool
+    errors: list[str]
+    summary: dict[str, Any] | None
+    positions: list[dict[str, Any]]
+    ranking: dict[str, Any] | None
+    purchase_plan: dict[str, Any]
+    recommendation: dict[str, Any] | None
+    decisions: list[dict[str, Any]]
+    events: list[dict[str, Any]]
+    status: dict[str, Any] | None
+
+
+class DashboardStatusResponse(StrictModel):
+    status: dict[str, Any] | None
+    errors: list[str]
+
+
+class DashboardRecommendationResponse(StrictModel):
+    recommendation: dict[str, Any] | None
+    errors: list[str]
+
+
+class DashboardCollectionResponse(StrictModel):
+    total: int
+    items: list[dict[str, Any]]
+    errors: list[str]
+
+
+class DashboardPurchasePlanResponse(StrictModel):
+    purchase_plan: dict[str, Any]
+    errors: list[str]

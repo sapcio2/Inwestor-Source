@@ -12,9 +12,7 @@ class BackendAPI(Protocol):
     def health(self) -> dict[str, Any]:
         ...
 
-    def portfolio_summary(
-        self,
-    ) -> dict[str, Any]:
+    def portfolio_summary(self) -> dict[str, Any]:
         ...
 
     def watchlist_items(
@@ -32,9 +30,7 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any] | None:
         ...
 
-    def watchlist_filters(
-        self,
-    ) -> dict[str, list[str]]:
+    def watchlist_filters(self) -> dict[str, list[str]]:
         ...
 
     def watchlist_opportunities(
@@ -44,6 +40,13 @@ class BackendAPI(Protocol):
     ) -> list[dict[str, Any]]:
         ...
 
+    def dashboard_snapshot(
+        self,
+        *,
+        force_refresh: bool = False,
+    ) -> dict[str, Any]:
+        ...
+
     def close(self) -> None:
         ...
 
@@ -51,9 +54,7 @@ class BackendAPI(Protocol):
 def get_backend_api(
     request: Request,
 ) -> Generator[BackendAPI, None, None]:
-    factory = request.app.state.api_factory
-    api = factory()
-
+    api = request.app.state.api_factory()
     try:
         yield api
     finally:

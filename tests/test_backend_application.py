@@ -20,19 +20,10 @@ class _FakeAPI:
             "positions": [],
         }
 
-    def watchlist_items(
-        self,
-        *,
-        enabled_only=True,
-    ):
+    def watchlist_items(self, *, enabled_only=True):
         return []
 
-    def watchlist_item(
-        self,
-        *,
-        market,
-        ticker,
-    ):
+    def watchlist_item(self, *, market, ticker):
         return None
 
     def watchlist_filters(self):
@@ -43,35 +34,36 @@ class _FakeAPI:
             "indexes": [],
         }
 
-    def watchlist_opportunities(
-        self,
-        *,
-        limit=10,
-    ):
+    def watchlist_opportunities(self, *, limit=10):
         return []
+
+    def dashboard_snapshot(self, *, force_refresh=False):
+        return {
+            "is_complete": True,
+            "errors": [],
+            "summary": None,
+            "positions": [],
+            "ranking": None,
+            "purchase_plan": {},
+            "recommendation": None,
+            "decisions": [],
+            "events": [],
+            "status": None,
+        }
 
     def close(self):
         return None
 
 
-class BackendApplicationTests(
-    unittest.TestCase
-):
+class BackendApplicationTests(unittest.TestCase):
     def test_factory_creates_fastapi_app(self):
         app = create_app(
             settings=BackendSettings(),
             api_factory=_FakeAPI,
             initialize_runtime=False,
         )
-
-        self.assertEqual(
-            app.title,
-            "Inwestor 5.0 API",
-        )
-        self.assertEqual(
-            app.version,
-            "5.0 RC0.1",
-        )
+        self.assertEqual(app.title, "Inwestor 5.0 API")
+        self.assertEqual(app.version, "5.0 RC0.1")
 
     def test_routes_are_registered(self):
         app = create_app(
@@ -79,21 +71,25 @@ class BackendApplicationTests(
             api_factory=_FakeAPI,
             initialize_runtime=False,
         )
-
         paths = app.openapi()["paths"]
 
-        for path in (
+        expected = (
             "/health",
             "/api/v1/portfolio",
             "/api/v1/watchlist",
             "/api/v1/watchlist/filters",
             "/api/v1/watchlist/opportunities",
             "/api/v1/watchlist/{market}/{ticker}",
-        ):
-            self.assertIn(
-                path,
-                paths,
-            )
+            "/api/v1/dashboard",
+            "/api/v1/dashboard/status",
+            "/api/v1/dashboard/recommendation",
+            "/api/v1/dashboard/decisions",
+            "/api/v1/dashboard/events",
+            "/api/v1/dashboard/purchase-plan",
+        )
+
+        for path in expected:
+            self.assertIn(path, paths)
 
 
 if __name__ == "__main__":
