@@ -55,6 +55,10 @@ from app.intelligence.portfolio_intelligence import (
 )
 from app.intelligence.priority_engine import PriorityEngine
 from app.intelligence.status_item import DashboardStatus
+from app.intelligence.decision_item_builder import (
+    DecisionItem,
+    DecisionItemBuilder,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +72,7 @@ class DashboardData:
     purchase_plan: dict[str, Any] = field(default_factory=dict)
     recommendation: DailyRecommendation | None = None
     action_recommendation: ActionRecommendation | None = None
+    decision_items: tuple[DecisionItem, ...] = ()
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
     status: DashboardStatus | None = None
@@ -97,6 +102,7 @@ class DashboardIntelligence:
         purchase_service_instance: Any | None = None,
         decision_engine_instance: Any | None = None,
         action_recommendation_engine_instance: Any | None = None,
+        decision_item_builder_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -121,6 +127,12 @@ class DashboardIntelligence:
             action_recommendation_engine_instance
             or ActionRecommendationEngine(
                 purchase_service_instance=self.purchase_service,
+                watchlist_service_instance=watchlist_service,
+            )
+        )
+        self.decision_item_builder = (
+            decision_item_builder_instance
+            or DecisionItemBuilder(
                 watchlist_service_instance=watchlist_service,
             )
         )
@@ -165,6 +177,7 @@ class DashboardIntelligence:
         purchase_plan: dict[str, Any] = {}
         recommendation: DailyRecommendation | None = None
         action_recommendation: ActionRecommendation | None = None
+        decision_items: tuple[DecisionItem, ...] = ()
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
         status: DashboardStatus | None = None
@@ -279,6 +292,20 @@ class DashboardIntelligence:
             )
 
         try:
+            decision_items = self.decision_item_builder.build(
+                decisions=decisions,
+                ranking=ranking,
+                positions=positions,
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="decision_items",
+                    error=exc,
+                )
+            )
+
+        try:
             events = list(
                 self.events_service.get_upcoming_events(
                     limit=20,
@@ -311,6 +338,7 @@ class DashboardIntelligence:
             purchase_plan=purchase_plan,
             recommendation=recommendation,
             action_recommendation=action_recommendation,
+            decision_items=decision_items,
             decisions=tuple(decisions),
             events=tuple(events),
             status=status,

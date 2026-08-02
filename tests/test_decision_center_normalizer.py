@@ -135,6 +135,50 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
             "READY",
         )
 
+    def test_prefers_prepared_decision_items(self):
+        snapshot = {
+            "decision_items": [
+                {
+                    "ticker": "PZU",
+                    "name": "PZU SA",
+                    "market": "GPW",
+                    "recommendation": "BUY",
+                    "score": 81,
+                    "confidence": 80,
+                    "risk": "LOW",
+                    "priority": 1,
+                    "current_price": 67.35,
+                    "fair_value": 81.20,
+                    "margin_of_safety_pct": 20.56,
+                    "buy_strength": 85,
+                    "sell_strength": 15,
+                    "explanation": "Kompletny model.",
+                    "positive_factors": ["Trend wzrostowy."],
+                    "negative_factors": [],
+                    "next_action": "Obserwuj wejście.",
+                }
+            ],
+            "decisions": [
+                {
+                    "ticker": "PZU",
+                    "score": 81,
+                    "current_price": 0,
+                }
+            ],
+            "ranking": {
+                "portfolio_score": 58,
+                "insights": [],
+            },
+        }
+
+        response = build_decision_center_response(snapshot)
+        item = response["items"][0]
+
+        self.assertEqual(item["current_price"], 67.35)
+        self.assertEqual(item["fair_value"], 81.20)
+        self.assertEqual(item["buy_strength"], 85)
+        self.assertEqual(item["sell_strength"], 15)
+
     def test_supports_object_snapshots(self):
         class Insight:
             ticker = "XYZ"

@@ -114,6 +114,12 @@ def _risk(value: Any) -> str:
 
 
 def _decision_sources(snapshot: Any) -> list[Any]:
+    prepared = _items(
+        _read(snapshot, "decision_items", default=None)
+    )
+    if prepared:
+        return prepared
+
     direct = _items(_read(snapshot, "decisions", default=None))
     if direct:
         return direct

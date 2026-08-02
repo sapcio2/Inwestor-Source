@@ -322,6 +322,7 @@ class InwestorAPI:
             "action_recommendation": _json_value(
                 data.action_recommendation
             ),
+            "decision_items": _json_value(data.decision_items),
             "decisions": _json_value(data.decisions),
             "events": _json_value(data.events),
             "status": _json_value(data.status),

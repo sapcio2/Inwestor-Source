@@ -27,6 +27,27 @@ SNAPSHOT = {
             }
         ],
     },
+    "decision_items": [
+        {
+            "ticker": "PKO",
+            "name": "PKO BP",
+            "market": "GPW",
+            "recommendation": "BUY",
+            "score": 86,
+            "confidence": 90,
+            "risk": "LOW",
+            "priority": 1,
+            "current_price": 64.50,
+            "fair_value": 75.00,
+            "margin_of_safety_pct": 16.28,
+            "buy_strength": 88,
+            "sell_strength": 12,
+            "explanation": "Kompletny model decyzji.",
+            "positive_factors": ["Silna ocena portfela."],
+            "negative_factors": [],
+            "next_action": "Obserwuj poziom wejścia.",
+        }
+    ],
     "action_recommendation": {
         "ticker": "PKO",
         "action": "KUP",
@@ -123,6 +144,18 @@ class BackendDecisionCenterTests(unittest.TestCase):
         self.assertEqual(
             data["action_plan"]["suggested_quantity"],
             30,
+        )
+        self.assertEqual(
+            data["items"][0]["current_price"],
+            64.50,
+        )
+        self.assertEqual(
+            data["items"][0]["fair_value"],
+            75.00,
+        )
+        self.assertEqual(
+            data["items"][0]["buy_strength"],
+            88,
         )
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)
