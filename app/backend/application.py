@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api.internal import InwestorAPI
 from app.backend.config import BackendSettings
@@ -12,6 +14,7 @@ from app.backend.openapi_metadata import API_DESCRIPTION, OPENAPI_SERVERS, OPENA
 from app.backend.routes.auth import router as auth_router
 from app.backend.routes.dashboard import router as dashboard_router
 from app.backend.routes.health import router as health_router
+from app.backend.routes.frontend import router as frontend_router
 from app.backend.routes.orders import router as orders_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
@@ -67,6 +70,12 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.state.api_factory = api_factory
     application.state.websocket_manager = websocket_manager
     application.state.websocket_publisher = websocket_publisher
+    frontend_dir = Path(__file__).resolve().parents[1] / "frontend"
+    application.mount(
+        "/static",
+        StaticFiles(directory=frontend_dir),
+        name="static",
+    )
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)
@@ -75,6 +84,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(dashboard_router)
     application.include_router(orders_router)
     application.include_router(websocket_router)
+    application.include_router(frontend_router)
     return application
 
 app = create_app()

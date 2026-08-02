@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inwestor 5.0</title>
+  <meta
+    name="description"
+    content="Web Dashboard Inwestora 5.0"
+  >
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">INWESTOR 5.0</p>
+        <h1>Web Dashboard Foundation</h1>
+      </div>
+      <div
+        id="connection-status"
+        class="status-pill status-offline"
+        aria-live="polite"
+      >
+        Frontend gotowy
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <section class="card hero-card">
+        <div>
+          <p class="section-label">RC0.9.0a</p>
+          <h2>Warstwa webowa została uruchomiona</h2>
+          <p class="muted">
+            Ten etap dostarcza fundament interfejsu.
+            Integracja REST i WebSocket zostanie dołączona
+            w kolejnych etapach RC0.9.0.
+          </p>
+        </div>
+        <div class="hero-badge" aria-hidden="true">5.0</div>
+      </section>
+
+      <section class="card">
+        <p class="section-label">Backend</p>
+        <h2>FastAPI</h2>
+        <p class="metric">REST + WebSocket</p>
+        <a class="text-link" href="/docs">Otwórz dokumentację API</a>
+      </section>
+
+      <section class="card">
+        <p class="section-label">Frontend</p>
+        <h2>Vanilla Web</h2>
+        <p class="metric">HTML · CSS · JavaScript</p>
+        <p class="muted">Bez Node.js i bez procesu budowania.</p>
+      </section>
+
+      <section class="card">
+        <p class="section-label">Następny krok</p>
+        <h2>REST Dashboard</h2>
+        <p class="metric">RC0.9.0b</p>
+        <p class="muted">
+          Health, Portfolio i Dashboard API.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Inwestor 5.0</span>
+      <span id="frontend-version">RC0.9.0a</span>
+    </footer>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
