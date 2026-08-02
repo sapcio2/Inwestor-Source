@@ -55,6 +55,11 @@ from app.intelligence.rules.decision_rule import DecisionRule
 from app.intelligence.rules.events_rule import EventsRule
 from app.intelligence.rules.orders_rule import OrdersRule
 from app.intelligence.rules.risk_rule import RiskRule
+from app.intelligence.rule_weight_engine import (
+    RuleImpact,
+    RuleWeightEngine,
+    rule_weight_engine,
+)
 
 
 @dataclass(slots=True)
@@ -83,6 +88,9 @@ class DailyRecommendation:
     confidence_label: str = "Bardzo niska"
     risk_label: str = "Umiarkowane"
 
+    # RC1.2.0b.3a — ślad surowych i ważonych wyników reguł.
+    rule_impacts: tuple[RuleImpact, ...] = ()
+
 
 class CentralDecisionEngine:
     """Łączy reguły decyzyjne z analizą portfela."""
@@ -92,14 +100,20 @@ class CentralDecisionEngine:
         *,
         portfolio_service_instance: Any | None = None,
         portfolio_intelligence_instance: Any | None = None,
+        rules: Sequence[Any] | None = None,
+        rule_weight_engine_instance: RuleWeightEngine | None = None,
     ) -> None:
-        self.rules = [
+        self.rules = list(rules) if rules is not None else [
             CashRule(),
             RiskRule(),
             EventsRule(),
             OrdersRule(),
             DecisionRule(),
         ]
+        self.rule_weight_engine = (
+            rule_weight_engine_instance
+            or rule_weight_engine
+        )
 
         self.portfolio_service = (
             portfolio_service_instance
@@ -121,11 +135,17 @@ class CentralDecisionEngine:
         score = 50
         reasons: list[str] = []
         warnings: list[str] = []
+        rule_impacts: list[RuleImpact] = []
 
         for rule in self.rules:
             result = rule.evaluate()
+            impact = self.rule_weight_engine.apply(
+                getattr(rule, "name", rule.__class__.__name__),
+                int(result.score),
+            )
 
-            score += int(result.score)
+            score += impact.weighted_score
+            rule_impacts.append(impact)
             reasons.extend(result.reasons)
             warnings.extend(result.warnings)
 
@@ -215,6 +235,7 @@ class CentralDecisionEngine:
             assistant_summary=assistant_summary,
             confidence_label=confidence_label,
             risk_label=risk_label,
+            rule_impacts=tuple(rule_impacts),
         )
 
     @staticmethod
