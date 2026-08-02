@@ -206,3 +206,35 @@ class AuthRotateResponse(StrictModel):
     status: Literal["rotated"]
     session: AuthSessionResponse
 
+
+
+class UserCreateRequest(StrictModel):
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=12, max_length=256)
+    display_name: str = Field(default="", max_length=120)
+    role: Literal["ADMIN", "USER", "READONLY"] = "USER"
+    enabled: bool = True
+    must_change_password: bool = True
+
+class UserUpdateRequest(StrictModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: Literal["ADMIN", "USER", "READONLY"] | None = None
+    must_change_password: bool | None = None
+
+class UserListResponse(StrictModel):
+    total: int
+    items: list[AuthUserResponse]
+
+class UserMutationResponse(StrictModel):
+    status: str
+    user: AuthUserResponse
+
+class AdminPasswordResetRequest(StrictModel):
+    new_password: str = Field(min_length=12, max_length=256)
+
+class OwnPasswordChangeRequest(StrictModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=12, max_length=256)
+
+class PasswordChangedResponse(StrictModel):
+    status: Literal["password_changed"]

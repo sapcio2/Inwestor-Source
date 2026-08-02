@@ -15,6 +15,7 @@ from app.backend.routes.health import router as health_router
 from app.backend.routes.orders import router as orders_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
+from app.backend.routes.users import router as users_router
 from app.config import ensure_user_directories
 from app.plugins.registry import register_builtin_plugins
 
@@ -49,6 +50,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.state.api_factory = api_factory
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(users_router)
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)

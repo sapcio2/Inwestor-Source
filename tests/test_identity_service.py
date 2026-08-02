@@ -74,7 +74,12 @@ class IdentityServiceTests(unittest.TestCase):
             self.service.resolve_session(created.token)
 
     def test_disable_user_revokes_session(self):
-        user = self.create_user()
+        user = self.service.create_user(
+            username="standard-user",
+            password="StandardoweHaslo123",
+            display_name="Standard User",
+            role=UserRole.USER,
+        )
         created = self.service.create_session(user.id)
         self.service.set_enabled(user.id, False)
         with self.assertRaises(InvalidCredentialsError):

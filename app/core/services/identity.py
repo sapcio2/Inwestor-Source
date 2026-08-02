@@ -94,6 +94,63 @@ class IdentityService:
         row=self.connection.execute("SELECT id,username,display_name,role,enabled,must_change_password,created_at,updated_at,last_login_at FROM auth_users WHERE id=?",(int(user_id),)).fetchone()
         if row is None: raise UserNotFoundError(f"Nie znaleziono użytkownika {user_id}.")
         return self._user(row)
+    def list_users(self) -> list[UserIdentity]:
+        rows = self.connection.execute(
+            "SELECT id,username,display_name,role,enabled,must_change_password,created_at,updated_at,last_login_at "
+            "FROM auth_users ORDER BY username"
+        ).fetchall()
+        return [self._user(row) for row in rows]
+
+    def update_user(self, user_id: int, *, display_name: str | None = None,
+                    role: str | None = None,
+                    must_change_password: bool | None = None) -> UserIdentity:
+        current = self.get_user(user_id)
+        updates: list[str] = []
+        values: list[Any] = []
+        if display_name is not None:
+            name = str(display_name).strip()
+            if not name or len(name) > 120:
+                raise IdentityError("Nieprawidłowa nazwa wyświetlana.")
+            updates.append("display_name = ?"); values.append(name)
+        if role is not None:
+            normalized = self._role(role)
+            if (current.role == UserRole.ADMIN.value and current.enabled
+                    and normalized != UserRole.ADMIN.value
+                    and self._enabled_admin_count() <= 1):
+                raise IdentityError("Nie można zdegradować ostatniego aktywnego administratora.")
+            updates.append("role = ?"); values.append(normalized)
+        if must_change_password is not None:
+            updates.append("must_change_password = ?"); values.append(int(bool(must_change_password)))
+        if not updates:
+            raise IdentityError("Nie przekazano żadnych zmian.")
+        updates.append("updated_at = ?"); values.append(self._now()); values.append(int(user_id))
+        self.connection.execute(
+            f"UPDATE auth_users SET {', '.join(updates)} WHERE id = ?",
+            tuple(values),
+        )
+        self.connection.commit()
+        return self.get_user(user_id)
+
+    def change_own_password(self, user_id: int, *, current_password: str,
+                            new_password: str) -> UserIdentity:
+        row = self.connection.execute(
+            "SELECT password_hash FROM auth_users WHERE id = ?", (int(user_id),)
+        ).fetchone()
+        if row is None:
+            raise UserNotFoundError(f"Nie znaleziono użytkownika {user_id}.")
+        if not PasswordHasher.verify_password(current_password, row["password_hash"]):
+            raise InvalidCredentialsError("Obecne hasło jest nieprawidłowe.")
+        return self.change_password(user_id, new_password=new_password, must_change_password=False)
+
+    def reset_password(self, user_id: int, *, new_password: str) -> UserIdentity:
+        return self.change_password(user_id, new_password=new_password, must_change_password=True)
+
+    def _enabled_admin_count(self) -> int:
+        row = self.connection.execute(
+            "SELECT COUNT(*) FROM auth_users WHERE role='ADMIN' AND enabled=1"
+        ).fetchone()
+        return int(row[0])
+
     def authenticate(self,*,username:str,password:str)->UserIdentity:
         username=self._username(username)
         row=self.connection.execute("SELECT * FROM auth_users WHERE username=?",(username,)).fetchone()
@@ -109,11 +166,23 @@ class IdentityService:
         self.connection.execute("UPDATE auth_users SET password_hash=?,must_change_password=?,updated_at=? WHERE id=?",(PasswordHasher.hash_password(new_password),int(must_change_password),now,user_id))
         self.connection.execute("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at=''",(now,user_id)); self.connection.commit()
         return self.get_user(user_id)
-    def set_enabled(self,user_id:int,enabled:bool)->UserIdentity:
-        self.get_user(user_id); now=self._now()
-        self.connection.execute("UPDATE auth_users SET enabled=?,updated_at=? WHERE id=?",(int(enabled),now,user_id))
-        if not enabled: self.connection.execute("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at=''",(now,user_id))
-        self.connection.commit(); return self.get_user(user_id)
+    def set_enabled(self, user_id: int, enabled: bool) -> UserIdentity:
+        current = self.get_user(user_id)
+        if (not enabled and current.enabled and current.role == UserRole.ADMIN.value
+                and self._enabled_admin_count() <= 1):
+            raise IdentityError("Nie można wyłączyć ostatniego aktywnego administratora.")
+        now = self._now()
+        self.connection.execute(
+            "UPDATE auth_users SET enabled=?,updated_at=? WHERE id=?",
+            (int(bool(enabled)), now, int(user_id)),
+        )
+        if not enabled:
+            self.connection.execute(
+                "UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at=''",
+                (now, int(user_id)),
+            )
+        self.connection.commit()
+        return self.get_user(user_id)
     def create_session(self,user_id:int,*,duration_hours:int=DEFAULT_HOURS,client_name:str="",remote_address:str="",user_agent:str="")->CreatedSession:
         user=self.get_user(user_id)
         if not user.enabled: raise InvalidCredentialsError("Konto użytkownika jest wyłączone.")

@@ -22,7 +22,8 @@ OPENAPI_TAGS = [
             "Logowanie, wylogowanie i bieżąca sesja użytkownika."
         ),
     },
-    {"name": "Portfolio", "description": "Bieżąca wycena portfela i pozycje."},
+        {"name": "Users", "description": "Administracyjne zarządzanie użytkownikami i rolami."},
+{"name": "Portfolio", "description": "Bieżąca wycena portfela i pozycje."},
     {"name": "Watchlist", "description": "Watchlista 2.0, filtry i okazje."},
     {"name": "Dashboard", "description": "Centrum Dowodzenia i jego sekcje."},
     {"name": "Orders", "description": "Odczyt i zarządzanie zleceniami."},

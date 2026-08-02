@@ -8,6 +8,8 @@ from app.backend.schemas import (
     AuthLoginResponse,
     AuthLogoutAllResponse,
     AuthLogoutResponse,
+    OwnPasswordChangeRequest,
+    PasswordChangedResponse,
     AuthRotateResponse,
     AuthSessionListResponse,
     AuthSessionMutationResponse,
@@ -273,3 +275,32 @@ def rotate_session(
         ),
     )
 
+
+
+@router.post(
+    "/change-password",
+    response_model=PasswordChangedResponse,
+    summary="Zmień własne hasło",
+    description="Weryfikuje obecne hasło, ustawia nowe i unieważnia wszystkie sesje.",
+    response_description="Potwierdzenie zmiany hasła.",
+    operation_id="auth.change_password",
+)
+def change_password(
+    body: OwnPasswordChangeRequest,
+    request: Request,
+    response: Response,
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> PasswordChangedResponse:
+    try:
+        api.auth_change_own_password(
+            int(identity.user["id"]),
+            current_password=body.current_password,
+            new_password=body.new_password,
+        )
+    except Exception as error:
+        _error(error)
+        raise AssertionError
+    settings = request.app.state.settings
+    response.delete_cookie(key=settings.auth_cookie_name, path="/")
+    return PasswordChangedResponse(status="password_changed")

@@ -26,6 +26,7 @@ class BackendOpenApiTests(unittest.TestCase):
             {
             "System",
             "Authentication",
+            "Users",
             "Portfolio",
             "Watchlist",
             "Dashboard",

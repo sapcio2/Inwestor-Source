@@ -187,6 +187,30 @@ class InwestorAPI:
     def order_delete(self, order_id: int) -> dict[str, Any]:
         return self.orders.delete_order(order_id).to_dict()
 
+    def auth_users_list(self) -> list[dict[str, Any]]:
+        return [user.to_dict() for user in self.identity.list_users()]
+
+    def auth_user_get(self, user_id: int) -> dict[str, Any]:
+        return self.identity.get_user(user_id).to_dict()
+
+    def auth_user_create(self, **values: Any) -> dict[str, Any]:
+        return self.identity.create_user(**values).to_dict()
+
+    def auth_user_update(self, user_id: int, **values: Any) -> dict[str, Any]:
+        return self.identity.update_user(user_id, **values).to_dict()
+
+    def auth_user_set_enabled(self, user_id: int, enabled: bool) -> dict[str, Any]:
+        return self.identity.set_enabled(user_id, enabled).to_dict()
+
+    def auth_user_reset_password(self, user_id: int, *, new_password: str) -> dict[str, Any]:
+        return self.identity.reset_password(user_id, new_password=new_password).to_dict()
+
+    def auth_change_own_password(self, user_id: int, *, current_password: str,
+                                 new_password: str) -> dict[str, Any]:
+        return self.identity.change_own_password(
+            user_id, current_password=current_password, new_password=new_password
+        ).to_dict()
+
     def auth_login(self, *, username: str, password: str, duration_hours: int,
                    client_name: str = "", remote_address: str = "", user_agent: str = "") -> dict[str, Any]:
         user = self.identity.authenticate(username=username, password=password)
