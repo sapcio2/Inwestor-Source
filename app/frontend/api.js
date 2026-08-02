@@ -136,6 +136,11 @@ function getWatchlistFilters() {
   return requestJson("/api/v1/watchlist/filters");
 }
 
+function getDecisionCenter(forceRefresh = false) {
+  const query = forceRefresh ? "?force_refresh=true" : "";
+  return requestJson(`/api/v1/decision-center${query}`);
+}
+
 export {
   updateUser,
   setUserEnabled,
@@ -149,6 +154,7 @@ export {
   getPortfolio,
   getWatchlist,
   getWatchlistFilters,
+  getDecisionCenter,
   getWebDashboardSummary,
   readResponseBody,
   login,

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inwestor 5.0 — Portfolio</title>
-  <meta name="description" content="Portfolio Web UI Inwestora 5.0">
+  <title>Inwestor 5.0 — AI Decision Center</title>
+  <meta name="description" content="Web UI Inwestora 5.0 z AI Decision Center">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -27,7 +27,7 @@
     <header class="topbar">
       <div>
         <p class="eyebrow">INWESTOR 5.0</p>
-        <h1>Live Web Dashboard · Portfolio</h1>
+        <h1>Live Web Dashboard · AI Decision Center</h1>
       </div>
       <div class="topbar-actions">
         <div id="current-user" class="current-user" hidden>
@@ -42,6 +42,7 @@
     <nav class="view-tabs" aria-label="Główne widoki">
       <button class="view-tab is-active" type="button" data-view-target="portfolio-view">Portfolio</button>
       <button class="view-tab" type="button" data-view-target="watchlist-view">Watchlista</button>
+      <button class="view-tab" type="button" data-view-target="decision-center-view">AI Decision Center</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
@@ -237,6 +238,189 @@
             </table>
           </div>
           <div id="watchlist-table-summary" class="table-summary">0 instrumentów</div>
+        </section>
+      </section>
+
+
+      <section id="decision-center-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.2.0b.1</p>
+            <h2>AI Decision Center</h2>
+            <p class="muted">
+              Rekomendacja dnia, priorytet portfela i ranking decyzji
+              z pełnym uzasadnieniem.
+            </p>
+          </div>
+          <div class="heading-actions">
+            <span id="decision-center-count" class="count-badge">0 decyzji</span>
+            <span id="decision-center-generated-at" class="muted">—</span>
+          </div>
+        </section>
+
+        <section class="decision-center-summary-grid" aria-label="Podsumowanie AI Decision Center">
+          <article class="card summary-card">
+            <p class="section-label">Portfolio Score</p>
+            <p id="decision-center-portfolio-score" class="summary-value">—</p>
+            <p class="muted">Ocena portfela w skali 0–100</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Wszystkie decyzje</p>
+            <p id="decision-center-total" class="summary-value">—</p>
+            <p id="decision-center-visible" class="muted">—</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Kup / Trzymaj</p>
+            <p class="summary-value">
+              <span id="decision-center-buy" class="positive">—</span>
+              /
+              <span id="decision-center-hold">—</span>
+            </p>
+            <p class="muted">Rekomendacje BUY / HOLD</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Sprzedaj / wysokie ryzyko</p>
+            <p class="summary-value">
+              <span id="decision-center-sell" class="negative">—</span>
+              /
+              <span id="decision-center-high-risk">—</span>
+            </p>
+            <p class="muted">Rekomendacje SELL / HIGH RISK</p>
+          </article>
+        </section>
+
+        <section class="decision-center-feature-grid">
+          <article class="card decision-center-feature-card">
+            <p class="section-label">Rekomendacja dnia</p>
+            <div id="decision-center-recommendation">
+              <p class="muted">Oczekiwanie na rekomendację…</p>
+            </div>
+          </article>
+          <article class="card decision-center-feature-card">
+            <p class="section-label">Priorytet portfela</p>
+            <div id="decision-center-priority">
+              <p class="muted">Oczekiwanie na priorytet…</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="card decision-center-panel">
+          <div class="decision-center-toolbar">
+            <label class="search-field">
+              <span class="sr-only">Szukaj decyzji</span>
+              <input
+                id="decision-center-search"
+                type="search"
+                placeholder="Szukaj ticker, nazwę, uzasadnienie lub działanie…"
+                autocomplete="off"
+              >
+            </label>
+            <label>
+              <span>Rekomendacja</span>
+              <select id="decision-center-recommendation-filter">
+                <option value="">Wszystkie</option>
+              </select>
+            </label>
+            <label>
+              <span>Ryzyko</span>
+              <select id="decision-center-risk-filter">
+                <option value="">Wszystkie</option>
+              </select>
+            </label>
+            <label>
+              <span>Rynek</span>
+              <select id="decision-center-market-filter">
+                <option value="">Wszystkie</option>
+              </select>
+            </label>
+            <button
+              id="decision-center-clear-filters"
+              class="button button-secondary"
+              type="button"
+            >
+              Wyczyść
+            </button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="portfolio-table decision-center-table">
+              <thead>
+                <tr>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="priority">
+                      Priorytet
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-decision-center-sort="ticker">
+                      Instrument
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-decision-center-sort="market">
+                      Rynek
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-decision-center-sort="recommendation">
+                      Decyzja
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="score">
+                      Ocena
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="confidence">
+                      Pewność
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" data-decision-center-sort="risk">
+                      Ryzyko
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="current_price">
+                      Kurs
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="fair_value">
+                      Fair value
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="margin_of_safety_pct">
+                      Margines
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="buy_strength">
+                      Siła kupna
+                    </button>
+                  </th>
+                  <th class="numeric">
+                    <button type="button" data-decision-center-sort="sell_strength">
+                      Siła sprzedaży
+                    </button>
+                  </th>
+                  <th>Wyjaśnienie</th>
+                </tr>
+              </thead>
+              <tbody id="decision-center-items-body">
+                <tr>
+                  <td colspan="13" class="empty-state">
+                    Oczekiwanie na decyzje AI…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="decision-center-table-summary" class="table-summary">
+            0 decyzji
+          </div>
         </section>
       </section>
 
@@ -550,7 +734,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.1.0c</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.2.0b.1</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

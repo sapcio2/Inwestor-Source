@@ -1,0 +1,569 @@
+const TEXT_SORT_FIELDS = new Set([
+  "ticker",
+  "name",
+  "market",
+  "recommendation",
+  "risk",
+]);
+
+const text = (value) => String(value ?? "");
+
+const numberValue = (value) => {
+  if (value === null || value === "" || Number.isNaN(Number(value))) {
+    return null;
+  }
+  return Number(value);
+};
+
+const escapeHtml = (value) => text(value).replace(
+  /[&<>"']/g,
+  (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character],
+);
+
+const number = (value, digits = 0) => {
+  const numeric = numberValue(value);
+  if (numeric === null) return "—";
+  return numeric.toLocaleString("pl-PL", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  });
+};
+
+const percent = (value, digits = 1) => {
+  const numeric = numberValue(value);
+  if (numeric === null) return "—";
+  return `${numeric > 0 ? "+" : ""}${number(numeric, digits)}%`;
+};
+
+const money = (value, currency = "PLN") => {
+  const numeric = numberValue(value);
+  if (numeric === null) return "—";
+  return new Intl.NumberFormat("pl-PL", {
+    style: "currency",
+    currency: currency || "PLN",
+    maximumFractionDigits: 2,
+  }).format(numeric);
+};
+
+const dateTime = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return escapeHtml(value);
+  return new Intl.DateTimeFormat("pl-PL", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+};
+
+class DecisionCenterView {
+  constructor(documentRef = document) {
+    this.document = documentRef;
+    this.report = null;
+    this.items = [];
+    this.query = "";
+    this.recommendation = "";
+    this.risk = "";
+    this.market = "";
+    this.sortKey = "priority";
+    this.sortDirection = "asc";
+    this.bind();
+  }
+
+  el(id) {
+    return this.document.querySelector(`#${id}`);
+  }
+
+  bind() {
+    this.el("decision-center-search")?.addEventListener("input", (event) => {
+      this.query = event.target.value.trim().toLocaleLowerCase("pl");
+      this.renderTable();
+    });
+
+    this.el("decision-center-recommendation-filter")?.addEventListener(
+      "change",
+      (event) => {
+        this.recommendation = event.target.value;
+        this.renderTable();
+      },
+    );
+
+    this.el("decision-center-risk-filter")?.addEventListener(
+      "change",
+      (event) => {
+        this.risk = event.target.value;
+        this.renderTable();
+      },
+    );
+
+    this.el("decision-center-market-filter")?.addEventListener(
+      "change",
+      (event) => {
+        this.market = event.target.value;
+        this.renderTable();
+      },
+    );
+
+    this.el("decision-center-clear-filters")?.addEventListener(
+      "click",
+      () => this.clearFilters(),
+    );
+
+    this.document
+      .querySelectorAll("[data-decision-center-sort]")
+      .forEach((button) => {
+        button.addEventListener(
+          "click",
+          () => this.changeSort(button.dataset.decisionCenterSort),
+        );
+      });
+  }
+
+  setData(report) {
+    this.report = report || null;
+    this.items = Array.isArray(report?.items) ? report.items : [];
+    this.renderSummary();
+    this.renderRecommendation();
+    this.renderPriority();
+    this.renderFilterOptions();
+    this.renderTable();
+  }
+
+  clearFilters() {
+    this.query = "";
+    this.recommendation = "";
+    this.risk = "";
+    this.market = "";
+
+    for (const id of [
+      "decision-center-search",
+      "decision-center-recommendation-filter",
+      "decision-center-risk-filter",
+      "decision-center-market-filter",
+    ]) {
+      const control = this.el(id);
+      if (control) control.value = "";
+    }
+
+    this.renderTable();
+  }
+
+  changeSort(key) {
+    if (!key) return;
+
+    if (this.sortKey === key) {
+      this.sortDirection = this.sortDirection === "asc" ? "desc" : "asc";
+    } else {
+      this.sortKey = key;
+      this.sortDirection = TEXT_SORT_FIELDS.has(key) ? "asc" : "desc";
+      if (key === "priority") this.sortDirection = "asc";
+    }
+
+    this.renderTable();
+  }
+
+  filteredItems() {
+    const result = this.items.filter((item) => {
+      if (
+        this.recommendation
+        && item.recommendation !== this.recommendation
+      ) {
+        return false;
+      }
+
+      if (this.risk && item.risk !== this.risk) {
+        return false;
+      }
+
+      if (this.market && item.market !== this.market) {
+        return false;
+      }
+
+      if (this.query) {
+        const haystack = [
+          item.ticker,
+          item.name,
+          item.market,
+          item.recommendation,
+          item.risk,
+          item.explanation,
+          item.next_action,
+          ...(item.positive_factors || []),
+          ...(item.negative_factors || []),
+        ].join(" ").toLocaleLowerCase("pl");
+
+        if (!haystack.includes(this.query)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+    const factor = this.sortDirection === "asc" ? 1 : -1;
+
+    return result.sort((left, right) => {
+      const leftValue = left[this.sortKey];
+      const rightValue = right[this.sortKey];
+
+      if (TEXT_SORT_FIELDS.has(this.sortKey)) {
+        return text(leftValue).localeCompare(
+          text(rightValue),
+          "pl",
+          { numeric: true, sensitivity: "base" },
+        ) * factor;
+      }
+
+      return (
+        (numberValue(leftValue) ?? 0)
+        - (numberValue(rightValue) ?? 0)
+      ) * factor;
+    });
+  }
+
+  recommendationLabel(value) {
+    return {
+      BUY: "KUP",
+      HOLD: "TRZYMAJ",
+      SELL: "SPRZEDAJ",
+    }[value] || value || "—";
+  }
+
+  riskLabel(value) {
+    return {
+      LOW: "Niskie",
+      MEDIUM: "Średnie",
+      HIGH: "Wysokie",
+      UNKNOWN: "Nieznane",
+    }[value] || value || "Nieznane";
+  }
+
+  recommendationClass(value) {
+    return {
+      BUY: "decision-buy",
+      HOLD: "decision-hold",
+      SELL: "decision-sell",
+    }[value] || "decision-hold";
+  }
+
+  riskClass(value) {
+    return {
+      LOW: "risk-low",
+      MEDIUM: "risk-medium",
+      HIGH: "risk-high",
+      UNKNOWN: "risk-unknown",
+    }[value] || "risk-unknown";
+  }
+
+  setSelectOptions(id, values, labels = {}) {
+    const select = this.el(id);
+    if (!select) return;
+
+    const selected = select.value;
+    const normalized = [...new Set(values.filter(Boolean))]
+      .sort((left, right) => text(left).localeCompare(text(right), "pl"));
+
+    select.innerHTML = '<option value="">Wszystkie</option>'
+      + normalized.map((value) => (
+        `<option value="${escapeHtml(value)}">`
+        + `${escapeHtml(labels[value] || value)}</option>`
+      )).join("");
+
+    select.value = normalized.includes(selected) ? selected : "";
+  }
+
+  renderFilterOptions() {
+    this.setSelectOptions(
+      "decision-center-recommendation-filter",
+      this.items.map((item) => item.recommendation),
+      {
+        BUY: "KUP",
+        HOLD: "TRZYMAJ",
+        SELL: "SPRZEDAJ",
+      },
+    );
+
+    this.setSelectOptions(
+      "decision-center-risk-filter",
+      this.items.map((item) => item.risk),
+      {
+        LOW: "Niskie",
+        MEDIUM: "Średnie",
+        HIGH: "Wysokie",
+        UNKNOWN: "Nieznane",
+      },
+    );
+
+    this.setSelectOptions(
+      "decision-center-market-filter",
+      this.items.map((item) => item.market),
+    );
+  }
+
+  renderSummary() {
+    if (!this.report) return;
+
+    const summary = this.report.summary || {};
+
+    if (this.el("decision-center-portfolio-score")) {
+      this.el("decision-center-portfolio-score").textContent = number(
+        this.report.portfolio_score,
+        0,
+      );
+    }
+
+    if (this.el("decision-center-total")) {
+      this.el("decision-center-total").textContent = summary.total ?? 0;
+    }
+
+    if (this.el("decision-center-buy")) {
+      this.el("decision-center-buy").textContent = summary.buy ?? 0;
+    }
+
+    if (this.el("decision-center-hold")) {
+      this.el("decision-center-hold").textContent = summary.hold ?? 0;
+    }
+
+    if (this.el("decision-center-sell")) {
+      this.el("decision-center-sell").textContent = summary.sell ?? 0;
+    }
+
+    if (this.el("decision-center-high-risk")) {
+      this.el("decision-center-high-risk").textContent = summary.high_risk ?? 0;
+    }
+
+    if (this.el("decision-center-generated-at")) {
+      this.el("decision-center-generated-at").textContent = dateTime(
+        this.report.generated_at,
+      );
+    }
+
+    if (this.el("decision-center-count")) {
+      this.el("decision-center-count").textContent = (
+        `${summary.total ?? this.items.length} decyzji`
+      );
+    }
+  }
+
+  renderRecommendation() {
+    const recommendation = this.report?.recommendation;
+    const container = this.el("decision-center-recommendation");
+
+    if (!container) return;
+
+    if (!recommendation) {
+      container.innerHTML = '<p class="muted">Brak rekomendacji dnia.</p>';
+      return;
+    }
+
+    const reasons = Array.isArray(recommendation.reasons)
+      ? recommendation.reasons
+      : [];
+    const warnings = Array.isArray(recommendation.warnings)
+      ? recommendation.warnings
+      : [];
+
+    container.innerHTML = `
+      <div class="decision-center-recommendation-head">
+        <span class="decision-badge ${this.recommendationClass(recommendation.level)}">
+          ${escapeHtml(this.recommendationLabel(recommendation.level))}
+        </span>
+        <span class="risk-badge ${this.riskClass(recommendation.risk)}">
+          Ryzyko: ${escapeHtml(this.riskLabel(recommendation.risk))}
+        </span>
+      </div>
+      <div class="decision-center-score-row">
+        <div>
+          <span>Ocena</span>
+          <strong>${number(recommendation.score, 0)}/100</strong>
+        </div>
+        <div>
+          <span>Pewność</span>
+          <strong>${number(recommendation.confidence, 0)}%</strong>
+        </div>
+      </div>
+      <p class="decision-center-summary">
+        ${escapeHtml(recommendation.summary || "Brak podsumowania.")}
+      </p>
+      ${recommendation.next_action ? `
+        <p class="decision-center-next-action">
+          <strong>Następny krok:</strong>
+          ${escapeHtml(recommendation.next_action)}
+        </p>
+      ` : ""}
+      ${this.renderFactorList("Powody", reasons, "positive")}
+      ${this.renderFactorList("Ostrzeżenia", warnings, "negative")}
+    `;
+  }
+
+  renderPriority() {
+    const priority = this.report?.priority;
+    const container = this.el("decision-center-priority");
+
+    if (!container) return;
+
+    if (!priority) {
+      container.innerHTML = '<p class="muted">Brak priorytetu portfela.</p>';
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="decision-center-priority-head">
+        <span class="tag">${escapeHtml(priority.type || "GENERAL")}</span>
+        ${priority.ticker ? `<strong>${escapeHtml(priority.ticker)}</strong>` : ""}
+        <span>${number(priority.confidence, 0)}% pewności</span>
+      </div>
+      ${priority.reason ? `
+        <p><strong>Powód:</strong> ${escapeHtml(priority.reason)}</p>
+      ` : ""}
+      ${priority.action ? `
+        <p><strong>Działanie:</strong> ${escapeHtml(priority.action)}</p>
+      ` : ""}
+      ${priority.warning ? `
+        <p class="decision-center-warning">
+          <strong>Uwaga:</strong> ${escapeHtml(priority.warning)}
+        </p>
+      ` : ""}
+    `;
+  }
+
+  renderFactorList(title, values, kind) {
+    if (!values.length) return "";
+
+    return `
+      <div class="decision-center-factor-group ${kind}">
+        <strong>${escapeHtml(title)}</strong>
+        <ul>
+          ${values.map((value) => `<li>${escapeHtml(value)}</li>`).join("")}
+        </ul>
+      </div>
+    `;
+  }
+
+  renderDetails(item) {
+    const positive = Array.isArray(item.positive_factors)
+      ? item.positive_factors
+      : [];
+    const negative = Array.isArray(item.negative_factors)
+      ? item.negative_factors
+      : [];
+
+    const details = [];
+
+    if (item.explanation) {
+      details.push(`<p>${escapeHtml(item.explanation)}</p>`);
+    }
+
+    if (item.next_action) {
+      details.push(
+        `<p><strong>Następny krok:</strong> `
+        + `${escapeHtml(item.next_action)}</p>`,
+      );
+    }
+
+    if (positive.length) {
+      details.push(
+        `<p class="positive"><strong>Plusy:</strong> `
+        + `${positive.map(escapeHtml).join(" · ")}</p>`,
+      );
+    }
+
+    if (negative.length) {
+      details.push(
+        `<p class="negative"><strong>Ryzyka:</strong> `
+        + `${negative.map(escapeHtml).join(" · ")}</p>`,
+      );
+    }
+
+    return details.length
+      ? `<div class="decision-center-item-details">${details.join("")}</div>`
+      : '<span class="muted">Brak dodatkowego wyjaśnienia.</span>';
+  }
+
+  renderTable() {
+    const body = this.el("decision-center-items-body");
+    if (!body) return;
+
+    const items = this.filteredItems();
+
+    this.document
+      .querySelectorAll("[data-decision-center-sort]")
+      .forEach((button) => {
+        const active = button.dataset.decisionCenterSort === this.sortKey;
+        button.dataset.direction = active ? this.sortDirection : "";
+        button.setAttribute(
+          "aria-sort",
+          active
+            ? (this.sortDirection === "asc" ? "ascending" : "descending")
+            : "none",
+        );
+      });
+
+    if (!items.length) {
+      body.innerHTML = `
+        <tr>
+          <td colspan="13" class="empty-state">
+            Brak decyzji spełniających kryteria.
+          </td>
+        </tr>
+      `;
+    } else {
+      body.innerHTML = items.map((item) => `
+        <tr>
+          <td class="numeric"><strong>${number(item.priority, 0)}</strong></td>
+          <td>
+            <strong>${escapeHtml(item.ticker)}</strong>
+            <small>${escapeHtml(item.name || item.ticker)}</small>
+          </td>
+          <td><span class="tag">${escapeHtml(item.market || "—")}</span></td>
+          <td>
+            <span class="decision-badge ${this.recommendationClass(item.recommendation)}">
+              ${escapeHtml(this.recommendationLabel(item.recommendation))}
+            </span>
+          </td>
+          <td class="numeric">${number(item.score, 0)}</td>
+          <td class="numeric">${number(item.confidence, 0)}%</td>
+          <td>
+            <span class="risk-badge ${this.riskClass(item.risk)}">
+              ${escapeHtml(this.riskLabel(item.risk))}
+            </span>
+          </td>
+          <td class="numeric">${money(item.current_price)}</td>
+          <td class="numeric">${money(item.fair_value)}</td>
+          <td class="numeric ${(numberValue(item.margin_of_safety_pct) ?? 0) >= 0 ? "positive" : "negative"}">
+            ${percent(item.margin_of_safety_pct, 1)}
+          </td>
+          <td class="numeric">${number(item.buy_strength, 0)}</td>
+          <td class="numeric">${number(item.sell_strength, 0)}</td>
+          <td>${this.renderDetails(item)}</td>
+        </tr>
+      `).join("");
+    }
+
+    if (this.el("decision-center-visible")) {
+      this.el("decision-center-visible").textContent = (
+        `${items.length} widocznych po filtrach`
+      );
+    }
+
+    if (this.el("decision-center-table-summary")) {
+      this.el("decision-center-table-summary").textContent = (
+        `${items.length} z ${this.items.length} decyzji`
+      );
+    }
+  }
+}
+
+export {
+  DecisionCenterView,
+  dateTime,
+  escapeHtml,
+  money,
+  number,
+  percent,
+};
