@@ -319,6 +319,9 @@ class InwestorAPI:
             "ranking": _json_value(data.ranking),
             "purchase_plan": _json_value(data.purchase_plan),
             "recommendation": _json_value(data.recommendation),
+            "action_recommendation": _json_value(
+                data.action_recommendation
+            ),
             "decisions": _json_value(data.decisions),
             "events": _json_value(data.events),
             "status": _json_value(data.status),

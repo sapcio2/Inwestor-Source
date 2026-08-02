@@ -388,6 +388,7 @@ class DecisionCenterView {
         </div>
       </div>
       ${this.renderRuleImpacts(recommendation.rule_impacts)}
+      ${this.renderActionPlan(this.report?.action_plan)}
       <p class="decision-center-summary">
         ${escapeHtml(recommendation.summary || "Brak podsumowania.")}
       </p>
@@ -474,6 +475,122 @@ class DecisionCenterView {
             ${this.signedNumber(weightedTotal)}
           </strong>
         </div>
+      </section>
+    `;
+  }
+
+  actionPlanStatusLabel(value) {
+    return {
+      READY: "GOTOWY",
+      WATCH: "OBSERWUJ",
+      INCOMPLETE: "NIEPEŁNY",
+      BLOCKED: "ZABLOKOWANY",
+    }[value] || value || "NIEPEŁNY";
+  }
+
+  actionPlanStatusClass(value) {
+    return {
+      READY: "action-plan-ready",
+      WATCH: "action-plan-watch",
+      INCOMPLETE: "action-plan-incomplete",
+      BLOCKED: "action-plan-blocked",
+    }[value] || "action-plan-incomplete";
+  }
+
+  renderActionPlan(plan) {
+    if (!plan) {
+      return "";
+    }
+
+    const reasons = Array.isArray(plan.reasons)
+      ? plan.reasons
+      : [];
+    const warnings = Array.isArray(plan.warnings)
+      ? plan.warnings
+      : [];
+
+    const entryFrom = money(plan.entry_from);
+    const entryTo = money(plan.entry_to);
+    const entryRange = (
+      plan.entry_from != null && plan.entry_to != null
+        ? `${entryFrom}–${entryTo}`
+        : (entryFrom !== "—" ? entryFrom : entryTo)
+    );
+
+    return `
+      <section
+        class="decision-center-action-plan"
+        aria-label="Plan działania"
+      >
+        <div class="decision-center-action-plan-head">
+          <div>
+            <span class="section-label">Plan działania</span>
+            <strong>${escapeHtml(plan.ticker || "—")}</strong>
+          </div>
+          <span
+            class="action-plan-status ${this.actionPlanStatusClass(plan.status)}"
+          >
+            ${escapeHtml(this.actionPlanStatusLabel(plan.status))}
+          </span>
+        </div>
+
+        <div class="decision-center-action-plan-grid">
+          <div>
+            <span>Działanie</span>
+            <strong>${escapeHtml(plan.action || "OBSERWUJ")}</strong>
+          </div>
+          <div>
+            <span>Ilość</span>
+            <strong>${number(plan.suggested_quantity, 0)} szt.</strong>
+          </div>
+          <div>
+            <span>Szacowany koszt</span>
+            <strong>${money(plan.estimated_cost)}</strong>
+          </div>
+          <div>
+            <span>Priorytet</span>
+            <strong>${number(plan.priority, 0)}/100</strong>
+          </div>
+          <div>
+            <span>Strefa wejścia</span>
+            <strong>${entryRange}</strong>
+          </div>
+          <div>
+            <span>Maks. cena wejścia</span>
+            <strong>${money(plan.max_entry)}</strong>
+          </div>
+          <div>
+            <span>Stop loss</span>
+            <strong>${money(plan.stop_loss)}</strong>
+          </div>
+          <div>
+            <span>Take profit</span>
+            <strong>${money(plan.take_profit)}</strong>
+          </div>
+          <div>
+            <span>Buy Strength</span>
+            <strong>${number(plan.buy_strength, 0)}/100</strong>
+          </div>
+          <div>
+            <span>Pewność</span>
+            <strong>${number(plan.confidence, 0)}%</strong>
+          </div>
+          <div>
+            <span>Ryzyko</span>
+            <strong>${escapeHtml(this.riskLabel(plan.risk))}</strong>
+          </div>
+        </div>
+
+        ${this.renderFactorList(
+          "Powody planu",
+          reasons,
+          "positive",
+        )}
+        ${this.renderFactorList(
+          "Ostrzeżenia planu",
+          warnings,
+          "negative",
+        )}
       </section>
     `;
   }

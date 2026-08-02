@@ -690,3 +690,125 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   }
 }
 
+/* RC1.2.0b.4c - Action Plan UI */
+
+.decision-center-action-plan {
+  margin: 16px 0;
+  border: 1px solid #3d4f80;
+  border-radius: 16px;
+  padding: 16px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(26, 40, 76, .96),
+      rgba(14, 25, 49, .96)
+    );
+}
+
+.decision-center-action-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.decision-center-action-plan-head > div {
+  display: grid;
+  gap: 3px;
+}
+
+.decision-center-action-plan-head .section-label {
+  margin: 0;
+}
+
+.decision-center-action-plan-head strong {
+  font-size: 1.25rem;
+}
+
+.action-plan-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 110px;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: .72rem;
+  font-weight: 900;
+  letter-spacing: .05em;
+}
+
+.action-plan-ready {
+  border: 1px solid #2b7f61;
+  background: #123f31;
+  color: #85edba;
+}
+
+.action-plan-watch {
+  border: 1px solid #806b2d;
+  background: #393118;
+  color: #f4dc83;
+}
+
+.action-plan-incomplete {
+  border: 1px solid #7e5a2c;
+  background: #3a2b13;
+  color: #ffd58a;
+}
+
+.action-plan-blocked {
+  border: 1px solid #843746;
+  background: #4a1d27;
+  color: #ff9caf;
+}
+
+.decision-center-action-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.decision-center-action-plan-grid > div {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #2d3d66;
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: #101a31;
+}
+
+.decision-center-action-plan-grid span {
+  color: #8997bd;
+  font-size: .71rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.decision-center-action-plan-grid strong {
+  color: #edf1ff;
+  font-size: .94rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1050px) {
+  .decision-center-action-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .decision-center-action-plan-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .decision-center-action-plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .action-plan-status {
+    min-width: 0;
+  }
+}
+
