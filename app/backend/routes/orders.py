@@ -31,7 +31,7 @@ from app.core.services.pending_order_service import (
 
 router = APIRouter(
     prefix="/api/v1/orders",
-    tags=["orders"],
+    tags=["Orders"],
 )
 
 
@@ -83,6 +83,10 @@ def _raise_http(error: Exception) -> None:
 @router.get(
     "",
     response_model=PendingOrderListResponse,
+    summary="Pobierz listę zleceń",
+    description="Zwraca zlecenia z filtrami statusu, rachunku i tickera.",
+    response_description="Lista zleceń i podsumowanie rezerwacji.",
+    operation_id="orders.list",
 )
 def list_orders(
     api: Annotated[
@@ -113,6 +117,10 @@ def list_orders(
 @router.get(
     "/{order_id}",
     response_model=PendingOrderResponse,
+    summary="Pobierz zlecenie",
+    description="Zwraca pojedyncze zlecenie według identyfikatora.",
+    response_description="Szczegóły zlecenia.",
+    operation_id="orders.get",
 )
 def get_order(
     order_id: int,
@@ -131,6 +139,10 @@ def get_order(
     "",
     response_model=PendingOrderMutationResponse,
     status_code=201,
+    summary="Utwórz zlecenie",
+    description="Tworzy aktywne zlecenie i dla BUY w PLN rezerwuje środki.",
+    response_description="Utworzone zlecenie.",
+    operation_id="orders.create",
 )
 def create_order(
     request: PendingOrderWriteRequest,
@@ -156,6 +168,10 @@ def create_order(
 @router.put(
     "/{order_id}",
     response_model=PendingOrderMutationResponse,
+    summary="Edytuj aktywne zlecenie",
+    description="Aktualizuje aktywne zlecenie i ponownie przelicza rezerwację.",
+    response_description="Zaktualizowane zlecenie.",
+    operation_id="orders.update",
 )
 def update_order(
     order_id: int,
@@ -182,6 +198,10 @@ def update_order(
 @router.post(
     "/{order_id}/execute",
     response_model=PendingOrderMutationResponse,
+    summary="Oznacz zlecenie jako zrealizowane",
+    description="Zmienia status aktywnego zlecenia na EXECUTED.",
+    response_description="Zrealizowane zlecenie.",
+    operation_id="orders.execute",
 )
 def execute_order(
     order_id: int,
@@ -204,6 +224,10 @@ def execute_order(
 @router.post(
     "/{order_id}/cancel",
     response_model=PendingOrderMutationResponse,
+    summary="Anuluj aktywne zlecenie",
+    description="Zmienia status aktywnego zlecenia na CANCELLED.",
+    response_description="Anulowane zlecenie.",
+    operation_id="orders.cancel",
 )
 def cancel_order(
     order_id: int,
@@ -226,6 +250,9 @@ def cancel_order(
 @router.delete(
     "/{order_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    summary="Usuń zakończone zlecenie",
+    description="Usuwa zlecenie wyłącznie w statusie EXECUTED lub CANCELLED.",
+    operation_id="orders.delete",
 )
 def delete_order(
     order_id: int,

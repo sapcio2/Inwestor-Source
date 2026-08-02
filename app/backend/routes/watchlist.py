@@ -22,7 +22,7 @@ from app.backend.schemas import (
 
 router = APIRouter(
     prefix="/api/v1/watchlist",
-    tags=["watchlist"],
+    tags=["Watchlist"],
 )
 
 
@@ -77,7 +77,10 @@ def _matches(
 @router.get(
     "",
     response_model=WatchlistResponse,
-    summary="Lista obserwowanych instrumentów",
+    summary="Pobierz obserwowane instrumenty",
+    description="Zwraca Watchlistę 2.0 z filtrami rynku, grupy, sektora, indeksu, statusu i wyszukiwania.",
+    response_description="Przefiltrowana lista instrumentów.",
+    operation_id="watchlist.list",
 )
 def list_watchlist(
     api: Annotated[
@@ -133,7 +136,10 @@ def list_watchlist(
 @router.get(
     "/filters",
     response_model=WatchlistFiltersResponse,
-    summary="Wartości filtrów Watchlisty",
+    summary="Pobierz wartości filtrów Watchlisty",
+    description="Zwraca dostępne rynki, grupy, sektory i indeksy.",
+    response_description="Dostępne wartości filtrów.",
+    operation_id="watchlist.filters",
 )
 def watchlist_filters(
     api: Annotated[
@@ -149,7 +155,10 @@ def watchlist_filters(
 @router.get(
     "/opportunities",
     response_model=WatchlistResponse,
-    summary="Najlepsze okazje z Watchlisty",
+    summary="Pobierz najlepsze okazje z Watchlisty",
+    description="Zwraca najwyżej ocenione okazje według WatchlistService.",
+    response_description="Ranking okazji.",
+    operation_id="watchlist.opportunities",
 )
 def watchlist_opportunities(
     api: Annotated[
@@ -174,7 +183,10 @@ def watchlist_opportunities(
 @router.get(
     "/{market}/{ticker}",
     response_model=WatchlistItemResponse,
-    summary="Szczegóły instrumentu z Watchlisty",
+    summary="Pobierz szczegóły instrumentu",
+    description="Zwraca instrument identyfikowany przez parę market i ticker.",
+    response_description="Szczegóły instrumentu.",
+    operation_id="watchlist.item",
 )
 def get_watchlist_item(
     market: str,
