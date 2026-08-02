@@ -11,6 +11,7 @@ from fastapi import (
     status,
 )
 
+from app.backend.authorization import authenticated_user, investment_writer
 from app.backend.dependencies import (
     BackendAPI,
     get_backend_api,
@@ -31,6 +32,7 @@ from app.core.services.pending_order_service import (
 
 router = APIRouter(
     prefix="/api/v1/orders",
+    dependencies=[Depends(authenticated_user)],
     tags=["Orders"],
 )
 
@@ -143,6 +145,7 @@ def get_order(
     description="Tworzy aktywne zlecenie i dla BUY w PLN rezerwuje środki.",
     response_description="Utworzone zlecenie.",
     operation_id="orders.create",
+    dependencies=[Depends(investment_writer)],
 )
 def create_order(
     request: PendingOrderWriteRequest,
@@ -172,6 +175,7 @@ def create_order(
     description="Aktualizuje aktywne zlecenie i ponownie przelicza rezerwację.",
     response_description="Zaktualizowane zlecenie.",
     operation_id="orders.update",
+    dependencies=[Depends(investment_writer)],
 )
 def update_order(
     order_id: int,
@@ -202,6 +206,7 @@ def update_order(
     description="Zmienia status aktywnego zlecenia na EXECUTED.",
     response_description="Zrealizowane zlecenie.",
     operation_id="orders.execute",
+    dependencies=[Depends(investment_writer)],
 )
 def execute_order(
     order_id: int,
@@ -228,6 +233,7 @@ def execute_order(
     description="Zmienia status aktywnego zlecenia na CANCELLED.",
     response_description="Anulowane zlecenie.",
     operation_id="orders.cancel",
+    dependencies=[Depends(investment_writer)],
 )
 def cancel_order(
     order_id: int,
@@ -253,6 +259,7 @@ def cancel_order(
     summary="Usuń zakończone zlecenie",
     description="Usuwa zlecenie wyłącznie w statusie EXECUTED lub CANCELLED.",
     operation_id="orders.delete",
+    dependencies=[Depends(investment_writer)],
 )
 def delete_order(
     order_id: int,

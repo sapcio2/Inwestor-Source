@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from app.backend.authorization import CurrentIdentity, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import AuthLoginRequest, AuthLoginResponse, AuthLogoutResponse, AuthUserResponse
 from app.core.services.identity import IdentityError, InvalidCredentialsError, SessionNotFoundError, UserNotFoundError
@@ -70,14 +71,7 @@ def logout(request: Request, response: Response,
 @router.get("/me", response_model=AuthUserResponse, summary="Pobierz bieżącego użytkownika",
     description="Zwraca użytkownika przypisanego do aktywnej sesji.",
     response_description="Dane użytkownika.", operation_id="auth.me")
-def me(request: Request, api: Annotated[BackendAPI, Depends(get_backend_api)]) -> AuthUserResponse:
-    settings = request.app.state.settings
-    token = request.cookies.get(settings.auth_cookie_name)
-    if not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Brak aktywnej sesji.")
-    try:
-        result = api.auth_resolve(token)
-    except Exception as exc:
-        _error(exc)
-        raise AssertionError
-    return _user(result["user"])
+def me(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+) -> AuthUserResponse:
+    return _user(identity.user)

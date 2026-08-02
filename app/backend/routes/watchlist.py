@@ -9,6 +9,7 @@ from fastapi import (
     Query,
 )
 
+from app.backend.authorization import authenticated_user
 from app.backend.dependencies import (
     BackendAPI,
     get_backend_api,
@@ -21,6 +22,7 @@ from app.backend.schemas import (
 
 
 router = APIRouter(
+    dependencies=[Depends(authenticated_user)],
     prefix="/api/v1/watchlist",
     tags=["Watchlist"],
 )

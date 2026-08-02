@@ -47,7 +47,7 @@ class BackendPortfolioTests(
     def setUp(self):
         _FakePortfolioAPI.closed_instances = 0
         self.app = create_app(
-            settings=BackendSettings(),
+            settings=BackendSettings(auth_required=False),
             api_factory=_FakePortfolioAPI,
             initialize_runtime=False,
         )

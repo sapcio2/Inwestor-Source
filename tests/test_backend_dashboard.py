@@ -41,7 +41,7 @@ class BackendDashboardTests(unittest.TestCase):
         _FakeDashboardAPI.closed_instances = 0
         _FakeDashboardAPI.force_refresh_values = []
         self.app = create_app(
-            settings=BackendSettings(),
+            settings=BackendSettings(auth_required=False),
             api_factory=_FakeDashboardAPI,
             initialize_runtime=False,
         )

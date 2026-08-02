@@ -150,7 +150,7 @@ class BackendWatchlistTests(
     def setUp(self):
         _FakeWatchlistAPI.closed_instances = 0
         self.app = create_app(
-            settings=BackendSettings(),
+            settings=BackendSettings(auth_required=False),
             api_factory=_FakeWatchlistAPI,
             initialize_runtime=False,
         )

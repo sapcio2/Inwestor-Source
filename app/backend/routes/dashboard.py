@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
+from app.backend.authorization import authenticated_user
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import DashboardCollectionResponse, DashboardPurchasePlanResponse, DashboardRecommendationResponse, DashboardResponse, DashboardStatusResponse
 
-router = APIRouter(prefix="/api/v1/dashboard", tags=["Dashboard"])
+router = APIRouter(
+    dependencies=[Depends(authenticated_user)],prefix="/api/v1/dashboard", tags=["Dashboard"])
 
 def _read(api: BackendAPI, force_refresh: bool) -> dict:
     return api.dashboard_snapshot(force_refresh=force_refresh)

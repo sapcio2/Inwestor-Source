@@ -86,7 +86,7 @@ class BackendOrdersTests(unittest.TestCase):
     def setUp(self):
         FakeOrdersAPI.closed = 0
         self.app = create_app(
-            settings=BackendSettings(),
+            settings=BackendSettings(auth_required=False),
             api_factory=FakeOrdersAPI,
             initialize_runtime=False,
         )

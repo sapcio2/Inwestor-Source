@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Annotated
 from fastapi import APIRouter, Depends
 
+from app.backend.authorization import authenticated_user
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import PortfolioSummaryResponse
 
-router = APIRouter(prefix="/api/v1", tags=["Portfolio"])
+router = APIRouter(
+    dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
 
 @router.get(
     "/portfolio",
