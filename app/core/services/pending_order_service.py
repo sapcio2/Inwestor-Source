@@ -5,6 +5,7 @@ from datetime import datetime
 import sqlite3
 from typing import Any
 
+from app.core.event_bus import EventBus, event_bus
 from app.core.services.order_side import OrderSide, normalize_order_side
 from app.core.services.order_status import (
     OrderStatus,
@@ -61,8 +62,19 @@ class PendingOrder:
 
 
 class PendingOrderService:
-    def __init__(self, connection: sqlite3.Connection):
+    EVENT_CREATED = "orders.created"
+    EVENT_UPDATED = "orders.updated"
+    EVENT_EXECUTED = "orders.executed"
+    EVENT_CANCELLED = "orders.cancelled"
+    EVENT_DELETED = "orders.deleted"
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        event_bus_instance: EventBus = event_bus,
+    ):
         self.connection = connection
+        self._event_bus = event_bus_instance
 
     def list_orders(
         self,
@@ -199,7 +211,9 @@ class PendingOrderService:
             self.connection.rollback()
             raise
 
-        return self.get_order(int(cursor.lastrowid))
+        order = self.get_order(int(cursor.lastrowid))
+        self._publish(self.EVENT_CREATED, order)
+        return order
 
     def update_order(
         self,
@@ -275,19 +289,25 @@ class PendingOrderService:
             self.connection.rollback()
             raise
 
-        return self.get_order(order_id)
+        order = self.get_order(order_id)
+        self._publish(self.EVENT_UPDATED, order)
+        return order
 
     def execute_order(self, order_id: int) -> PendingOrder:
-        return self._change_status(
+        order = self._change_status(
             order_id,
             OrderStatus.EXECUTED,
         )
+        self._publish(self.EVENT_EXECUTED, order)
+        return order
 
     def cancel_order(self, order_id: int) -> PendingOrder:
-        return self._change_status(
+        order = self._change_status(
             order_id,
             OrderStatus.CANCELLED,
         )
+        self._publish(self.EVENT_CANCELLED, order)
+        return order
 
     def delete_order(self, order_id: int) -> PendingOrder:
         current = self.get_order(order_id)
@@ -308,6 +328,7 @@ class PendingOrderService:
             self.connection.rollback()
             raise
 
+        self._publish(self.EVENT_DELETED, current)
         return current
 
     def _change_status(
@@ -376,6 +397,25 @@ class PendingOrderService:
                 available=available,
                 required=data["reserved_amount"],
             )
+
+    def _publish(
+        self,
+        event_name: str,
+        order: PendingOrder | dict[str, Any] | Any,
+    ) -> None:
+        def value(name: str, default: Any = "") -> Any:
+            if isinstance(order, dict):
+                return order.get(name, default)
+            return getattr(order, name, default)
+
+        self._event_bus.publish(
+            event_name,
+            order_id=int(value("id", 0)),
+            ticker=str(value("ticker", "")).upper(),
+            status=str(value("status", "")).upper(),
+            side=str(value("side", "")).upper(),
+            account_number=str(value("account_number", "")),
+        )
 
     @staticmethod
     def _validate(

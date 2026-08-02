@@ -34,6 +34,11 @@ class WebSocketEventPublisherTests(
                 "task.queued",
                 "task.started",
                 "task.finished",
+                "orders.created",
+                "orders.updated",
+                "orders.executed",
+                "orders.cancelled",
+                "orders.deleted",
             ),
         )
 
