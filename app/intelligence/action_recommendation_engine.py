@@ -79,6 +79,7 @@ class ActionRecommendationEngine:
         positions: Iterable[Any] | None = None,
         ranking: Any | None = None,
         daily_recommendation: Any | None = None,
+        purchase_plan: Any | None = None,
     ) -> ActionRecommendation:
         """Buduje plan działania dla wskazanego tickera."""
 
@@ -86,11 +87,12 @@ class ActionRecommendationEngine:
         if not normalized_ticker:
             raise ValueError("Ticker nie może być pusty.")
 
-        purchase_plan = self.purchase_service.get_purchase_plan(
-            summary=summary,
-            positions=positions,
-            ranking=ranking,
-        )
+        if purchase_plan is None:
+            purchase_plan = self.purchase_service.get_purchase_plan(
+                summary=summary,
+                positions=positions,
+                ranking=ranking,
+            )
 
         purchase = self._find_purchase_recommendation(
             purchase_plan,

@@ -315,6 +315,92 @@ def _main_recommendation(snapshot: Any) -> dict[str, Any]:
     }
 
 
+def _action_plan(snapshot: Any) -> dict[str, Any] | None:
+    source = _read(
+        snapshot,
+        "action_recommendation",
+        "action_plan",
+        default=None,
+    )
+    if source is None:
+        return None
+
+    ticker = _text(_read(source, "ticker", default="")).upper()
+    if not ticker:
+        return None
+
+    def optional_price(*names: str) -> float | None:
+        value = _float(_read(source, *names, default=0.0))
+        return value if value > 0 else None
+
+    return {
+        "ticker": ticker,
+        "action": _text(
+            _read(source, "action", default="OBSERWUJ")
+        ).upper() or "OBSERWUJ",
+        "status": _text(
+            _read(source, "status", default="INCOMPLETE")
+        ).upper() or "INCOMPLETE",
+        "suggested_quantity": max(
+            0,
+            _int(
+                _read(
+                    source,
+                    "suggested_quantity",
+                    "quantity",
+                    default=0,
+                )
+            ),
+        ),
+        "estimated_cost": max(
+            0.0,
+            _float(
+                _read(
+                    source,
+                    "estimated_cost",
+                    "amount_pln",
+                    default=0.0,
+                )
+            ),
+        ),
+        "entry_from": optional_price("entry_from"),
+        "entry_to": optional_price("entry_to"),
+        "max_entry": optional_price("max_entry"),
+        "stop_loss": optional_price("stop_loss"),
+        "take_profit": optional_price("take_profit"),
+        "buy_strength": max(
+            0,
+            min(
+                100,
+                _int(_read(source, "buy_strength", default=0)),
+            ),
+        ),
+        "confidence": max(
+            0,
+            min(
+                100,
+                _int(_read(source, "confidence", default=0)),
+            ),
+        ),
+        "risk": _risk(
+            _read(source, "risk", default="UNKNOWN")
+        ),
+        "priority": max(
+            0,
+            min(
+                100,
+                _int(_read(source, "priority", default=0)),
+            ),
+        ),
+        "reasons": _strings(
+            _read(source, "reasons", default=[])
+        ),
+        "warnings": _strings(
+            _read(source, "warnings", default=[])
+        ),
+    }
+
+
 def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
     current_price = _float(
         _read(
@@ -459,6 +545,7 @@ def build_decision_center_response(snapshot: Any) -> dict[str, Any]:
         "summary": summary,
         "priority": _priority(snapshot),
         "recommendation": _main_recommendation(snapshot),
+        "action_plan": _action_plan(snapshot),
         "items": normalized,
     }
 

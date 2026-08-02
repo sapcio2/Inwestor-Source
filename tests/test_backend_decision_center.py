@@ -27,6 +27,24 @@ SNAPSHOT = {
             }
         ],
     },
+    "action_recommendation": {
+        "ticker": "PKO",
+        "action": "KUP",
+        "status": "READY",
+        "suggested_quantity": 30,
+        "estimated_cost": 1950.0,
+        "entry_from": 63.0,
+        "entry_to": 65.0,
+        "max_entry": 65.0,
+        "stop_loss": 59.5,
+        "take_profit": 72.0,
+        "buy_strength": 88,
+        "confidence": 90,
+        "risk": "LOW",
+        "priority": 99,
+        "reasons": ["Kompletny plan."],
+        "warnings": [],
+    },
     "recommendation": {
         "level": "BUY",
         "score": 84,
@@ -93,6 +111,18 @@ class BackendDecisionCenterTests(unittest.TestCase):
                 "weighted_score"
             ],
             -5,
+        )
+        self.assertEqual(
+            data["action_plan"]["ticker"],
+            "PKO",
+        )
+        self.assertEqual(
+            data["action_plan"]["status"],
+            "READY",
+        )
+        self.assertEqual(
+            data["action_plan"]["suggested_quantity"],
+            30,
         )
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)

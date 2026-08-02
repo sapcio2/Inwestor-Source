@@ -104,6 +104,39 @@ class ActionRecommendationEngineTests(unittest.TestCase):
         self.assertEqual(result.warnings, ())
         self.assertEqual(watchlist_service.calls, ["PZU"])
 
+    def test_uses_prebuilt_purchase_plan_without_second_service_call(self):
+        purchase = {
+            "ticker": "PZU",
+            "quantity": 25,
+            "amount_pln": 1625.0,
+            "action": "USTAW LIMIT",
+            "buy_strength": 80,
+            "risk": "LOW",
+        }
+        watch = SimpleNamespace(
+            buy1=67.0,
+            buy2=65.5,
+            buy3=64.8,
+            stop_loss=61.9,
+            take_profit=72.5,
+        )
+        purchase_service = FakePurchaseService(
+            {"recommendations": []}
+        )
+        engine = ActionRecommendationEngine(
+            purchase_service_instance=purchase_service,
+            watchlist_service_instance=FakeWatchlistService(watch),
+        )
+
+        result = engine.build(
+            "PZU",
+            purchase_plan={"recommendations": [purchase]},
+        )
+
+        self.assertEqual(result.status, "READY")
+        self.assertEqual(result.suggested_quantity, 25)
+        self.assertEqual(purchase_service.calls, [])
+
     def test_missing_levels_returns_incomplete_without_guessing(self):
         purchase = {
             "ticker": "ABC",

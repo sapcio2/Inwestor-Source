@@ -44,6 +44,11 @@ from app.intelligence.central_decision_engine import (
     CentralDecisionEngine,
     DailyRecommendation,
 )
+from app.intelligence.action_recommendation_engine import (
+    ActionRecommendation,
+    ActionRecommendationEngine,
+)
+from app.core.services.watchlist_service import watchlist_service
 from app.intelligence.portfolio_intelligence import (
     PortfolioRanking,
     portfolio_intelligence,
@@ -62,6 +67,7 @@ class DashboardData:
 
     purchase_plan: dict[str, Any] = field(default_factory=dict)
     recommendation: DailyRecommendation | None = None
+    action_recommendation: ActionRecommendation | None = None
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
     status: DashboardStatus | None = None
@@ -90,6 +96,7 @@ class DashboardIntelligence:
         portfolio_intelligence_instance: Any | None = None,
         purchase_service_instance: Any | None = None,
         decision_engine_instance: Any | None = None,
+        action_recommendation_engine_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -109,6 +116,13 @@ class DashboardIntelligence:
         self.decision_engine = (
             decision_engine_instance
             or CentralDecisionEngine()
+        )
+        self.action_recommendation_engine = (
+            action_recommendation_engine_instance
+            or ActionRecommendationEngine(
+                purchase_service_instance=self.purchase_service,
+                watchlist_service_instance=watchlist_service,
+            )
         )
         self.decision_service = (
             decision_service_instance
@@ -150,6 +164,7 @@ class DashboardIntelligence:
         ranking: PortfolioRanking | None = None
         purchase_plan: dict[str, Any] = {}
         recommendation: DailyRecommendation | None = None
+        action_recommendation: ActionRecommendation | None = None
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
         status: DashboardStatus | None = None
@@ -220,6 +235,35 @@ class DashboardIntelligence:
                 )
             )
 
+        focus_ticker = str(
+            getattr(
+                recommendation,
+                "focus_ticker",
+                "",
+            )
+            or ""
+        ).strip().upper()
+
+        if focus_ticker:
+            try:
+                action_recommendation = (
+                    self.action_recommendation_engine.build(
+                        focus_ticker,
+                        summary=summary,
+                        positions=positions,
+                        ranking=ranking,
+                        daily_recommendation=recommendation,
+                        purchase_plan=purchase_plan,
+                    )
+                )
+            except Exception as exc:
+                errors.append(
+                    self._format_error(
+                        source="action_recommendation",
+                        error=exc,
+                    )
+                )
+
         try:
             decisions = list(
                 self.decision_service.get_decisions(
@@ -266,6 +310,7 @@ class DashboardIntelligence:
             ranking=ranking,
             purchase_plan=purchase_plan,
             recommendation=recommendation,
+            action_recommendation=action_recommendation,
             decisions=tuple(decisions),
             events=tuple(events),
             status=status,

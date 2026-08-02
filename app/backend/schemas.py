@@ -206,6 +206,25 @@ class DecisionCenterRecommendationResponse(StrictModel):
     rule_impacts: list[DecisionCenterRuleImpactResponse]
 
 
+class DecisionCenterActionPlanResponse(StrictModel):
+    ticker: str
+    action: str
+    status: Literal["READY", "WATCH", "INCOMPLETE", "BLOCKED"]
+    suggested_quantity: int
+    estimated_cost: float
+    entry_from: float | None
+    entry_to: float | None
+    max_entry: float | None
+    stop_loss: float | None
+    take_profit: float | None
+    buy_strength: int
+    confidence: int
+    risk: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
+    priority: int
+    reasons: list[str]
+    warnings: list[str]
+
+
 class DecisionCenterItemResponse(StrictModel):
     ticker: str
     name: str
@@ -232,6 +251,7 @@ class DecisionCenterResponse(StrictModel):
     summary: DecisionCenterSummaryResponse
     priority: DecisionCenterPriorityResponse
     recommendation: DecisionCenterRecommendationResponse
+    action_plan: DecisionCenterActionPlanResponse | None
     items: list[DecisionCenterItemResponse]
 
 

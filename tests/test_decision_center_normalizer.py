@@ -44,6 +44,24 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
                     },
                 ],
             },
+            "action_recommendation": {
+                "ticker": "AAA",
+                "action": "KUP",
+                "status": "READY",
+                "suggested_quantity": 12,
+                "estimated_cost": 1200.0,
+                "entry_from": 95.0,
+                "entry_to": 100.0,
+                "max_entry": 100.0,
+                "stop_loss": 90.0,
+                "take_profit": 120.0,
+                "buy_strength": 90,
+                "confidence": 91,
+                "risk": "LOW",
+                "priority": 99,
+                "reasons": ["Plan gotowy."],
+                "warnings": [],
+            },
             "recommendation": {
                 "level": "BUY",
                 "score": 81,
@@ -103,6 +121,18 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
                 "weight": 0.5,
                 "weighted_score": -5,
             },
+        )
+        self.assertEqual(
+            response["action_plan"]["ticker"],
+            "AAA",
+        )
+        self.assertEqual(
+            response["action_plan"]["entry_from"],
+            95.0,
+        )
+        self.assertEqual(
+            response["action_plan"]["status"],
+            "READY",
         )
 
     def test_supports_object_snapshots(self):
