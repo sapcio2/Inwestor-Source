@@ -16,3 +16,16 @@ class HealthResponse(BaseModel):
     database: str
     schema_version: int
     plugins: int
+
+
+class PortfolioSummaryResponse(BaseModel):
+    """Publiczny kontrakt podsumowania portfela."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    position_count: int
+    value_pln: float
+    gain_pln: float
+    positions: list[dict[str, object]]

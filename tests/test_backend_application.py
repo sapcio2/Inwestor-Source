@@ -1,11 +1,7 @@
 import unittest
 
-from app.backend.application import (
-    create_app,
-)
-from app.backend.config import (
-    BackendSettings,
-)
+from app.backend.application import create_app
+from app.backend.config import BackendSettings
 
 
 class _FakeAPI:
@@ -14,6 +10,14 @@ class _FakeAPI:
             "database": "OK",
             "schema_version": 405,
             "plugins": 3,
+        }
+
+    def portfolio_summary(self):
+        return {
+            "position_count": 0,
+            "value_pln": 0.0,
+            "gain_pln": 0.0,
+            "positions": [],
         }
 
     def close(self):
@@ -39,16 +43,21 @@ class BackendApplicationTests(
             "5.0 RC0.1",
         )
 
-    def test_health_route_is_registered(self):
+    def test_routes_are_registered(self):
         app = create_app(
             settings=BackendSettings(),
             api_factory=_FakeAPI,
             initialize_runtime=False,
         )
+
         openapi_paths = app.openapi()["paths"]
 
         self.assertIn(
             "/health",
+            openapi_paths,
+        )
+        self.assertIn(
+            "/api/v1/portfolio",
             openapi_paths,
         )
 

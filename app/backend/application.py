@@ -10,10 +10,13 @@ from typing import Any
 from fastapi import FastAPI
 
 from app.api.internal import InwestorAPI
-from app.backend.config import (
-    BackendSettings,
+from app.backend.config import BackendSettings
+from app.backend.routes.health import (
+    router as health_router,
 )
-from app.backend.routes.health import router
+from app.backend.routes.portfolio import (
+    router as portfolio_router,
+)
 from app.config import ensure_user_directories
 from app.plugins.registry import (
     register_builtin_plugins,
@@ -59,10 +62,9 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.settings = resolved
-    application.state.api_factory = (
-        api_factory
-    )
-    application.include_router(router)
+    application.state.api_factory = api_factory
+    application.include_router(health_router)
+    application.include_router(portfolio_router)
 
     return application
 
