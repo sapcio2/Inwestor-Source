@@ -20,6 +20,11 @@
       </div>
     </header>
 
+    <nav class="view-tabs" aria-label="Główne widoki">
+      <button class="view-tab is-active" type="button" data-view-target="portfolio-view">Portfolio</button>
+      <button class="view-tab" type="button" data-view-target="watchlist-view">Watchlista</button>
+    </nav>
+
     <div id="dashboard-error" class="alert" hidden></div>
 
     <main>
@@ -46,6 +51,7 @@
         </article>
       </section>
 
+      <section id="portfolio-view" class="app-view">
       <section class="section-heading">
         <div>
           <p class="section-label">RC1.0.0b</p>
@@ -140,6 +146,78 @@
         </article>
       </section>
 
+      </section>
+
+      <section id="watchlist-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.0.0c</p>
+            <h2>Watchlista 2.0</h2>
+            <p class="muted">Notowania, sygnały, wyceny i poziomy transakcyjne obserwowanych instrumentów.</p>
+          </div>
+          <div id="watchlist-count" class="count-badge">0 instrumentów</div>
+        </section>
+
+        <section class="watchlist-summary-grid" aria-label="Podsumowanie watchlisty">
+          <article class="card summary-card">
+            <p class="section-label">Instrumenty</p>
+            <p id="watchlist-total" class="summary-value">—</p>
+            <p id="watchlist-visible" class="muted">—</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Sygnały kupna</p>
+            <p id="watchlist-buy-signals" class="summary-value positive">—</p>
+            <p class="muted">KUP 1 / KUP 2 / KUP 3</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Atrakcyjne wyceny</p>
+            <p id="watchlist-attractive" class="summary-value">—</p>
+            <p class="muted">Dodatni margines bezpieczeństwa</p>
+          </article>
+          <article class="card summary-card">
+            <p class="section-label">Rynki</p>
+            <p id="watchlist-markets" class="summary-value">—</p>
+            <p class="muted">Aktywne grupy instrumentów</p>
+          </article>
+        </section>
+
+        <section class="card watchlist-panel">
+          <div class="watchlist-toolbar">
+            <label class="search-field">
+              <span class="sr-only">Szukaj na watchliście</span>
+              <input id="watchlist-search" type="search" placeholder="Szukaj ticker, nazwę lub notatkę…" autocomplete="off">
+            </label>
+            <label><span>Rynek</span><select id="watchlist-market-filter"><option value="">Wszystkie</option></select></label>
+            <label><span>Grupa</span><select id="watchlist-group-filter"><option value="">Wszystkie</option></select></label>
+            <label><span>Sektor</span><select id="watchlist-sector-filter"><option value="">Wszystkie</option></select></label>
+            <label><span>Indeks</span><select id="watchlist-index-filter"><option value="">Wszystkie</option></select></label>
+            <label><span>Sygnał</span><select id="watchlist-signal-filter"><option value="">Wszystkie</option></select></label>
+            <button id="watchlist-clear-filters" class="button button-secondary" type="button">Wyczyść</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="portfolio-table watchlist-table">
+              <thead><tr>
+                <th><button type="button" data-watchlist-sort="ticker">Ticker</button></th>
+                <th><button type="button" data-watchlist-sort="name">Nazwa</button></th>
+                <th><button type="button" data-watchlist-sort="market">Rynek</button></th>
+                <th><button type="button" data-watchlist-sort="group_name">Grupa</button></th>
+                <th><button type="button" data-watchlist-sort="sector">Sektor</button></th>
+                <th><button type="button" data-watchlist-sort="index_name">Indeks</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="current_price">Kurs</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="buy1">Kup 1</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="fair_value">Fair value</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="margin_of_safety_pct">Margines</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="dividend_yield">Dywidenda</button></th>
+                <th><button type="button" data-watchlist-sort="signal">Sygnał</button></th>
+              </tr></thead>
+              <tbody id="watchlist-items-body"><tr><td colspan="12" class="empty-state">Oczekiwanie na dane watchlisty…</td></tr></tbody>
+            </table>
+          </div>
+          <div id="watchlist-table-summary" class="table-summary">0 instrumentów</div>
+        </section>
+      </section>
+
       <section class="dashboard-grid lower-grid">
         <article class="card events-card">
           <p class="section-label">Ostatnie zdarzenia</p>
@@ -153,7 +231,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.0.0b</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.0.0c</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

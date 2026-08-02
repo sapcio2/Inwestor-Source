@@ -1,6 +1,7 @@
-import { getPortfolio, getWebDashboardSummary } from "./api.js";
+import { getPortfolio, getWatchlist, getWatchlistFilters, getWebDashboardSummary } from "./api.js";
 import { PortfolioView } from "./portfolio.js";
 import { RealtimeClient } from "./websocket.js";
+import { WatchlistView } from "./watchlist.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -9,10 +10,12 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.0.0b",
+  version: "RC1.0.0c",
   loading: false,
   dashboard: null,
   portfolio: null,
+  watchlist: null,
+  watchlistFilters: null,
   error: null,
   realtimeConnected: false,
   recentEvents: [],
@@ -22,6 +25,7 @@ const state = {
 const el = (id) => document.querySelector(`#${id}`);
 const status = el("connection-status");
 const portfolioView = new PortfolioView(document);
+const watchlistView = new WatchlistView(document);
 
 function money(value) {
   return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -73,6 +77,7 @@ function render() {
   }
 
   if (state.portfolio) portfolioView.setData(state.portfolio);
+  if (state.watchlist) watchlistView.setData(state.watchlist, state.watchlistFilters);
   renderEvents();
 }
 
@@ -82,16 +87,20 @@ async function loadDashboard() {
   state.error = null;
   render();
 
-  const [dashboardResult, portfolioResult] = await Promise.allSettled([
+  const [dashboardResult, portfolioResult, watchlistResult, watchlistFiltersResult] = await Promise.allSettled([
     getWebDashboardSummary(),
     getPortfolio(),
+    getWatchlist(),
+    getWatchlistFilters(),
   ]);
 
   try {
     if (dashboardResult.status === "fulfilled") state.dashboard = dashboardResult.value;
     if (portfolioResult.status === "fulfilled") state.portfolio = portfolioResult.value;
+    if (watchlistResult.status === "fulfilled") state.watchlist = watchlistResult.value;
+    if (watchlistFiltersResult.status === "fulfilled") state.watchlistFilters = watchlistFiltersResult.value;
 
-    const failure = [dashboardResult, portfolioResult].find((result) => result.status === "rejected");
+    const failure = [dashboardResult, portfolioResult, watchlistResult, watchlistFiltersResult].find((result) => result.status === "rejected");
     if (failure) throw failure.reason;
 
     if (!state.realtimeConnected) setStatus("REST online · WebSocket rozłączony", "warning");
@@ -147,10 +156,16 @@ const realtime = new RealtimeClient({
   },
 });
 
+function activateView(targetId) {
+  document.querySelectorAll(".app-view").forEach((view) => { view.hidden = view.id !== targetId; });
+  document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
+}
+
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => activateView(button.dataset.viewTarget)));
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";
 loadDashboard();
 realtime.connect();
 
-export { REFRESHABLE_EVENTS, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state };
+export { REFRESHABLE_EVENTS, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };

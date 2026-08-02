@@ -31,4 +31,12 @@ function getPortfolio() {
   return requestJson("/api/v1/portfolio");
 }
 
-export { getPortfolio, getWebDashboardSummary, requestJson };
+function getWatchlist() {
+  return requestJson("/api/v1/watchlist?status=enabled");
+}
+
+function getWatchlistFilters() {
+  return requestJson("/api/v1/watchlist/filters");
+}
+
+export { getPortfolio, getWatchlist, getWatchlistFilters, getWebDashboardSummary, requestJson };

@@ -96,3 +96,26 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .event-row { flex-direction: column; gap: 4px; }
   .card { padding: 18px; }
 }
+
+
+.view-tabs { display: flex; gap: 8px; margin: 0 0 20px; padding: 6px; width: fit-content; border: 1px solid #263455; border-radius: 14px; background: #10182d; }
+.view-tab { border: 0; border-radius: 10px; padding: 9px 18px; background: transparent; color: #9caad0; cursor: pointer; font-weight: 800; }
+.view-tab:hover { color: #fff; background: #17213d; }
+.view-tab.is-active { color: #fff; background: #2a407d; box-shadow: inset 0 0 0 1px #5871cc; }
+.app-view[hidden] { display: none !important; }
+.watchlist-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.watchlist-panel { margin-top: 16px; padding: 0; overflow: hidden; }
+.watchlist-toolbar { display: grid; grid-template-columns: minmax(260px, 1.4fr) repeat(5, minmax(120px, .55fr)) auto; gap: 10px; align-items: end; padding: 18px; border-bottom: 1px solid #263355; }
+.watchlist-toolbar label { display: grid; gap: 6px; color: #9eabd0; font-size: .78rem; font-weight: 700; }
+.watchlist-toolbar input, .watchlist-toolbar select { width: 100%; border: 1px solid #34436d; border-radius: 10px; padding: 10px 11px; background: #0f172c; color: #f5f7ff; outline: none; }
+.watchlist-toolbar input:focus, .watchlist-toolbar select:focus { border-color: #758be4; box-shadow: 0 0 0 3px rgba(117,139,228,.15); }
+.watchlist-table { min-width: 1500px; }
+.watchlist-table th button[data-direction="asc"]::after { content: " ▲"; color: #aab9ff; }
+.watchlist-table th button[data-direction="desc"]::after { content: " ▼"; color: #aab9ff; }
+.signal-badge { display: inline-block; min-width: 70px; border-radius: 999px; padding: 5px 9px; text-align: center; font-size: .72rem; font-weight: 900; }
+.signal-buy { background: #123f31; color: #85edba; }
+.signal-sell { background: #4a1d27; color: #ff9caf; }
+.signal-wait { background: #393118; color: #f4dc83; }
+@media (max-width: 1300px) { .watchlist-toolbar { grid-template-columns: repeat(4, minmax(130px, 1fr)); } .watchlist-toolbar .search-field { grid-column: span 2; } }
+@media (max-width: 900px) { .watchlist-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .watchlist-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .view-tabs { width: 100%; } .view-tab { flex: 1; } .watchlist-summary-grid, .watchlist-toolbar { grid-template-columns: 1fr; } .watchlist-toolbar .search-field { grid-column: auto; } }
