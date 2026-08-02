@@ -17,6 +17,33 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any]:
         ...
 
+    def watchlist_items(
+        self,
+        *,
+        enabled_only: bool = True,
+    ) -> list[dict[str, Any]]:
+        ...
+
+    def watchlist_item(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> dict[str, Any] | None:
+        ...
+
+    def watchlist_filters(
+        self,
+    ) -> dict[str, list[str]]:
+        ...
+
+    def watchlist_opportunities(
+        self,
+        *,
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        ...
+
     def close(self) -> None:
         ...
 

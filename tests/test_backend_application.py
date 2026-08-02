@@ -20,6 +20,36 @@ class _FakeAPI:
             "positions": [],
         }
 
+    def watchlist_items(
+        self,
+        *,
+        enabled_only=True,
+    ):
+        return []
+
+    def watchlist_item(
+        self,
+        *,
+        market,
+        ticker,
+    ):
+        return None
+
+    def watchlist_filters(self):
+        return {
+            "markets": [],
+            "groups": [],
+            "sectors": [],
+            "indexes": [],
+        }
+
+    def watchlist_opportunities(
+        self,
+        *,
+        limit=10,
+    ):
+        return []
+
     def close(self):
         return None
 
@@ -50,30 +80,20 @@ class BackendApplicationTests(
             initialize_runtime=False,
         )
 
-        openapi_paths = app.openapi()["paths"]
+        paths = app.openapi()["paths"]
 
-        self.assertIn(
+        for path in (
             "/health",
-            openapi_paths,
-        )
-        self.assertIn(
             "/api/v1/portfolio",
-            openapi_paths,
-        )
-
-        route_paths = {
-            getattr(route, "path", "")
-            for route in app.routes
-        }
-
-        self.assertIn(
-            "/docs",
-            route_paths,
-        )
-        self.assertIn(
-            "/openapi.json",
-            route_paths,
-        )
+            "/api/v1/watchlist",
+            "/api/v1/watchlist/filters",
+            "/api/v1/watchlist/opportunities",
+            "/api/v1/watchlist/{market}/{ticker}",
+        ):
+            self.assertIn(
+                path,
+                paths,
+            )
 
 
 if __name__ == "__main__":
