@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import json
 import sys
 
@@ -20,6 +21,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--host",
+        help=(
+            "Adres nasłuchiwania. Domyślnie 127.0.0.1. "
+            "Do prostego dostępu LAN użyj --lan."
+        ),
+    )
+    parser.add_argument(
+        "--lan",
+        action="store_true",
+        help=(
+            "Udostępnij backend urządzeniom w sieci lokalnej "
+            "przez host 0.0.0.0."
+        ),
     )
     parser.add_argument(
         "--port",
@@ -56,12 +69,24 @@ def main(
         environment = (
             BackendSettings.from_environment()
         )
-        settings = BackendSettings(
-            host=(
+        if args.lan and args.host is not None:
+            raise ValueError(
+                "Opcji --lan i --host nie można używać jednocześnie."
+            )
+
+        resolved_host = (
+            "0.0.0.0"
+            if args.lan
+            else (
                 args.host
                 if args.host is not None
                 else environment.host
-            ),
+            )
+        )
+
+        settings = replace(
+            environment,
+            host=resolved_host,
             port=(
                 args.port
                 if args.port is not None
@@ -111,6 +136,18 @@ def main(
                 "Log level: "
                 f"{settings.log_level}"
             )
+            if settings.host == "0.0.0.0":
+                print("Tryb dostępu: LAN")
+                print(
+                    "Adres z innego urządzenia: "
+                    f"http://<adres-ip-komputera>:{settings.port}"
+                )
+            else:
+                print("Tryb dostępu: tylko lokalny")
+                print(
+                    "Adres: "
+                    f"http://{settings.host}:{settings.port}"
+                )
 
         return 0
 
