@@ -47,6 +47,31 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any]:
         ...
 
+    def order_list(self, **filters: Any) -> dict[str, Any]:
+        ...
+
+    def order_get(self, order_id: int) -> dict[str, Any]:
+        ...
+
+    def order_create(self, **values: Any) -> dict[str, Any]:
+        ...
+
+    def order_update(
+        self,
+        order_id: int,
+        **values: Any,
+    ) -> dict[str, Any]:
+        ...
+
+    def order_execute(self, order_id: int) -> dict[str, Any]:
+        ...
+
+    def order_cancel(self, order_id: int) -> dict[str, Any]:
+        ...
+
+    def order_delete(self, order_id: int) -> dict[str, Any]:
+        ...
+
     def close(self) -> None:
         ...
 

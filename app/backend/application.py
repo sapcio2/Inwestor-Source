@@ -10,6 +10,7 @@ from app.api.internal import InwestorAPI
 from app.backend.config import BackendSettings
 from app.backend.routes.dashboard import router as dashboard_router
 from app.backend.routes.health import router as health_router
+from app.backend.routes.orders import router as orders_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
 from app.config import ensure_user_directories
@@ -56,6 +57,7 @@ def create_app(
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
     application.include_router(dashboard_router)
+    application.include_router(orders_router)
     return application
 
 

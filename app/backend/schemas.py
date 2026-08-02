@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StrictModel(BaseModel):
@@ -101,3 +101,42 @@ class DashboardCollectionResponse(StrictModel):
 class DashboardPurchasePlanResponse(StrictModel):
     purchase_plan: dict[str, Any]
     errors: list[str]
+
+class PendingOrderResponse(StrictModel):
+    id: int
+    created_at: str
+    account_number: str
+    account_type: str
+    ticker: str
+    side: Literal["BUY", "SELL"]
+    quantity: float
+    limit_price: float
+    reserved_amount: float
+    currency: str
+    status: Literal["ACTIVE", "EXECUTED", "CANCELLED"]
+    source: str
+    note: str
+
+
+class PendingOrderListResponse(StrictModel):
+    total: int
+    active_count: int
+    reserved_total: float
+    items: list[PendingOrderResponse]
+
+
+class PendingOrderWriteRequest(StrictModel):
+    account_number: str = Field(min_length=1)
+    account_type: str = Field(min_length=1)
+    ticker: str = Field(min_length=1)
+    side: Literal["BUY", "SELL"]
+    quantity: float = Field(gt=0)
+    limit_price: float = Field(gt=0)
+    currency: Literal["PLN", "EUR", "USD"] = "PLN"
+    note: str = ""
+
+
+class PendingOrderMutationResponse(StrictModel):
+    status: str
+    order: PendingOrderResponse
+

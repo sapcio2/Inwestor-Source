@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 import sqlite3
 
+from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
 from app.intelligence.dashboard_intelligence import dashboard_intelligence
@@ -38,6 +39,7 @@ class InwestorAPI:
         self.connection = connection or connect()
         init_schema(self.connection)
         self._owns_connection = connection is None
+        self.orders = PendingOrderService(self.connection)
 
     def health(self) -> dict[str, Any]:
         self.connection.execute("SELECT 1").fetchone()
@@ -154,6 +156,34 @@ class InwestorAPI:
 
     def profile_summary(self) -> dict[str, Any]:
         return profile_statistics()
+
+    def order_list(self, **filters: Any) -> dict[str, Any]:
+        return self.orders.list_orders(**filters)
+
+    def order_get(self, order_id: int) -> dict[str, Any]:
+        return self.orders.get_order(order_id).to_dict()
+
+    def order_create(self, **values: Any) -> dict[str, Any]:
+        return self.orders.create_order(**values).to_dict()
+
+    def order_update(
+        self,
+        order_id: int,
+        **values: Any,
+    ) -> dict[str, Any]:
+        return self.orders.update_order(
+            order_id,
+            **values,
+        ).to_dict()
+
+    def order_execute(self, order_id: int) -> dict[str, Any]:
+        return self.orders.execute_order(order_id).to_dict()
+
+    def order_cancel(self, order_id: int) -> dict[str, Any]:
+        return self.orders.cancel_order(order_id).to_dict()
+
+    def order_delete(self, order_id: int) -> dict[str, Any]:
+        return self.orders.delete_order(order_id).to_dict()
 
     def close(self) -> None:
         if self._owns_connection:
