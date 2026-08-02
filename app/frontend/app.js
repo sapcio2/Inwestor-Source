@@ -1,3 +1,4 @@
+import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
 import { getCurrentUser, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
@@ -30,12 +31,14 @@ const state = {
 
 const el = (id) => document.querySelector(`#${id}`);
 const status = el("connection-status");
+const usersView = new UserManagementView(document);
 const authView = new AuthView({
   documentRef: document,
   onLogin: async (credentials) => {
     const result = await login(credentials);
     state.user = result.user;
     authView.setUser(result.user);
+    await usersView.setCurrentUser(result.user);
     authView.hideLogin();
     state.error = null;
     realtime.connect();
@@ -51,6 +54,7 @@ const authView = new AuthView({
     state.portfolio = null;
     state.watchlist = null;
     authView.setUser(null);
+    await usersView.setCurrentUser(null);
     authView.showLogin("Sesja została zakończona.");
     setStatus("Wymagane logowanie", "warning");
     render();
@@ -235,6 +239,7 @@ async function bootstrap() {
     const user = await getCurrentUser();
     state.user = user;
     authView.setUser(user);
+    await usersView.setCurrentUser(user);
     authView.hideLogin();
     realtime.connect();
     await loadDashboard();

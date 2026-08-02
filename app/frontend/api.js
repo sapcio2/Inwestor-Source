@@ -63,6 +63,39 @@ async function requestJson(path, options = {}) {
   return body;
 }
 
+function getUsers() {
+  return requestJson("/api/v1/users");
+}
+
+function createUser(user) {
+  return requestJson("/api/v1/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(user),
+  });
+}
+
+function updateUser(userId, changes) {
+  return requestJson(`/api/v1/users/${userId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+}
+
+function setUserEnabled(userId, enabled) {
+  const action = enabled ? "enable" : "disable";
+  return requestJson(`/api/v1/users/${userId}/${action}`, { method: "POST" });
+}
+
+function resetUserPassword(userId, newPassword) {
+  return requestJson(`/api/v1/users/${userId}/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ new_password: newPassword }),
+  });
+}
+
 function getCurrentUser() {
   return requestJson("/api/v1/auth/me");
 }
@@ -104,6 +137,11 @@ function getWatchlistFilters() {
 }
 
 export {
+  updateUser,
+  setUserEnabled,
+  resetUserPassword,
+  getUsers,
+  createUser,
   errorDetail,
   getCurrentUser,
   getOrders,

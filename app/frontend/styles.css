@@ -310,3 +310,18 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .auth-remember{display:flex;align-items:center;gap:9px;color:#aeb9d8}.auth-submit{width:100%;justify-content:center;padding:12px 16px}
 .auth-error{margin:0;border:1px solid #7b3140;border-radius:10px;padding:10px 12px;background:#3d1822;color:#ffb4c1}
 .current-user{display:flex;align-items:center;gap:10px}.current-user>span{display:grid;text-align:right}.current-user small{color:#8995b7;font-size:.68rem}
+
+.users-layout{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:start}
+.heading-actions{display:flex;align-items:center;gap:10px}
+.user-create-card{padding:20px}.users-list-card{padding:0;overflow:hidden}
+.user-create-form{display:grid;gap:15px;margin-top:20px}
+.user-create-form label:not(.checkbox-row){display:grid;gap:6px;color:#aeb9d8;font-size:.8rem;font-weight:700}
+.user-create-form input,.user-create-form select,.compact-select{width:100%;border:1px solid #34436d;border-radius:10px;padding:10px 11px;background:#0f172c;color:#f5f7ff;font:inherit}
+.checkbox-row{display:flex;gap:9px;color:#aeb9d8}.checkbox-row input{width:auto}
+.users-table{min-width:1050px}.compact-select{min-width:130px;padding:7px 8px}
+.user-status{display:inline-block;border-radius:999px;padding:4px 8px;font-size:.7rem;font-weight:900}
+.user-enabled{background:#123f31;color:#85edba}.user-disabled{background:#4a1d27;color:#ff9caf}
+.user-actions{display:flex;gap:7px;white-space:nowrap}.button-small{padding:7px 9px;font-size:.72rem}
+.alert-success{border-color:#286b52;background:#113b2d;color:#91e8bc}
+@media(max-width:1050px){.users-layout{grid-template-columns:1fr}}
+

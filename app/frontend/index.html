@@ -44,6 +44,7 @@
       <button class="view-tab" type="button" data-view-target="watchlist-view">Watchlista</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
+      <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
     <div id="dashboard-error" class="alert" role="status" aria-live="polite" hidden></div>
@@ -494,6 +495,45 @@
           <div id="transactions-table-summary" class="table-summary">
             0 transakcji
           </div>
+        </section>
+      </section>
+
+      <section id="users-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.1.0e</p>
+            <h2>Zarządzanie użytkownikami</h2>
+            <p class="muted">Tworzenie kont, role, aktywacja i reset haseł.</p>
+          </div>
+          <div class="heading-actions">
+            <span id="users-count" class="count-badge">0 kont</span>
+            <button id="users-refresh" class="button button-secondary" type="button">Odśwież</button>
+          </div>
+        </section>
+        <div id="users-error" class="alert" role="alert" hidden></div>
+        <div id="users-success" class="alert alert-success" role="status" hidden></div>
+        <section class="users-layout">
+          <article class="card user-create-card">
+            <p class="section-label">Nowe konto</p>
+            <h3>Dodaj użytkownika</h3>
+            <form id="user-create-form" class="user-create-form">
+              <label><span>Nazwa użytkownika</span><input id="user-username" type="text" minlength="3" maxlength="64" required></label>
+              <label><span>Nazwa wyświetlana</span><input id="user-display-name" type="text" maxlength="120"></label>
+              <label><span>Hasło początkowe</span><input id="user-password" type="password" minlength="12" maxlength="256" required><small>Minimum 12 znaków.</small></label>
+              <label><span>Rola</span><select id="user-role"><option value="USER">Użytkownik</option><option value="READONLY">Tylko odczyt</option><option value="ADMIN">Administrator</option></select></label>
+              <label class="checkbox-row"><input id="user-enabled" type="checkbox" checked><span>Konto aktywne</span></label>
+              <label class="checkbox-row"><input id="user-must-change-password" type="checkbox" checked><span>Wymuś zmianę hasła przy pierwszym logowaniu</span></label>
+              <button id="user-create-submit" class="button" type="submit">Utwórz użytkownika</button>
+            </form>
+          </article>
+          <article class="card users-list-card">
+            <div class="table-wrap">
+              <table class="portfolio-table users-table">
+                <thead><tr><th>ID</th><th>Login</th><th>Nazwa</th><th>Rola</th><th>Status</th><th>Zmiana hasła</th><th>Ostatnie logowanie</th><th>Akcje</th></tr></thead>
+                <tbody id="users-items-body"><tr><td colspan="8" class="empty-state">Oczekiwanie na użytkowników…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
         </section>
       </section>
 
