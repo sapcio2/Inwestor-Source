@@ -139,12 +139,66 @@ def _decision_sources(snapshot: Any) -> list[Any]:
 def _priority(snapshot: Any) -> dict[str, Any]:
     recommendation = _read(snapshot, "recommendation", default={})
     ranking = _read(snapshot, "ranking", default={})
+
+    # Zgodność ze starszym formatem, w którym pełny kontekst
+    # priorytetu był zagnieżdżony w recommendation.portfolio_context
+    # albo recommendation.priority.
     priority = _read(
         recommendation,
         "portfolio_context",
         "priority",
         default=None,
     )
+
+    # Aktualny DailyRecommendation przechowuje kontekst priorytetu
+    # w płaskich polach focus_* oraz priority_type. Odczytujemy je
+    # przed awaryjnym użyciem tekstowego ranking.priority, aby ticker,
+    # uzasadnienie, działanie i pewność pochodziły z jednego źródła.
+    modern_priority = {
+        "priority_type": _read(
+            recommendation,
+            "priority_type",
+            default="GENERAL",
+        ),
+        "ticker": _read(
+            recommendation,
+            "focus_ticker",
+            default="",
+        ),
+        "reason": _read(
+            recommendation,
+            "focus_reason",
+            default="",
+        ),
+        "warning": _read(
+            recommendation,
+            "focus_warning",
+            default="",
+        ),
+        "action": _read(
+            recommendation,
+            "focus_action",
+            default="",
+        ),
+        "confidence": _read(
+            recommendation,
+            "confidence",
+            default=0,
+        ),
+    }
+    has_modern_priority = any(
+        (
+            _text(modern_priority["ticker"]),
+            _text(modern_priority["reason"]),
+            _text(modern_priority["warning"]),
+            _text(modern_priority["action"]),
+            _int(modern_priority["confidence"]),
+        )
+    )
+
+    if not priority and has_modern_priority:
+        priority = modern_priority
+
     if not priority:
         priority = _read(ranking, "priority", default={})
 
