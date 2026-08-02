@@ -63,7 +63,7 @@ class BackendApplicationTests(unittest.TestCase):
             initialize_runtime=False,
         )
         self.assertEqual(app.title, "Inwestor 5.0 API")
-        self.assertEqual(app.version, "5.0 RC0.1")
+        self.assertEqual(app.version, "5.0 RC0.6")
 
     def test_routes_are_registered(self):
         app = create_app(
@@ -74,7 +74,7 @@ class BackendApplicationTests(unittest.TestCase):
         paths = app.openapi()["paths"]
 
         expected = (
-            "/health",
+            "/api/v1/health",
             "/api/v1/portfolio",
             "/api/v1/watchlist",
             "/api/v1/watchlist/filters",

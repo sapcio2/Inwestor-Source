@@ -56,7 +56,7 @@ class BackendHealthTests(
                 "service": (
                     "inwestor-backend"
                 ),
-                "version": "5.0 RC0.1",
+                "version": "5.0 RC0.6",
                 "database": "OK",
                 "schema_version": 405,
                 "plugins": 7,
@@ -89,7 +89,7 @@ class BackendHealthTests(
             200,
         )
         self.assertIn(
-            "/health",
+            "/api/v1/health",
             response.json()["paths"],
         )
 
