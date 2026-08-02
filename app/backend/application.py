@@ -18,17 +18,23 @@ from app.backend.routes.watchlist import router as watchlist_router
 from app.backend.routes.users import router as users_router
 from app.backend.routes.websocket import router as websocket_router
 from app.backend.websocket import WebSocketManager
+from app.backend.websocket_publisher import WebSocketEventPublisher
 from app.config import ensure_user_directories
+from app.core.event_bus import EventBus, event_bus
 from app.plugins.registry import register_builtin_plugins
 
 APIFactory = Callable[[], Any]
 
-def create_app(*, settings: BackendSettings | None = None, api_factory: APIFactory = InwestorAPI, initialize_runtime: bool = True) -> FastAPI:
+def create_app(*, settings: BackendSettings | None = None, api_factory: APIFactory = InwestorAPI, initialize_runtime: bool = True, event_bus_instance: EventBus = event_bus) -> FastAPI:
     resolved = settings or BackendSettings.from_environment()
     resolved.validate()
 
     websocket_manager = WebSocketManager(
         max_connections=resolved.websocket_max_connections,
+    )
+    websocket_publisher = WebSocketEventPublisher(
+        event_bus=event_bus_instance,
+        manager=websocket_manager,
     )
 
     @asynccontextmanager
@@ -36,9 +42,11 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
         if initialize_runtime:
             ensure_user_directories()
             register_builtin_plugins()
+        websocket_publisher.start()
         try:
             yield
         finally:
+            await websocket_publisher.stop()
             await websocket_manager.close_all()
 
     application = FastAPI(
@@ -58,6 +66,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.state.settings = resolved
     application.state.api_factory = api_factory
     application.state.websocket_manager = websocket_manager
+    application.state.websocket_publisher = websocket_publisher
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)

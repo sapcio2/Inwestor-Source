@@ -8,7 +8,7 @@ from typing import Any, Callable
 import traceback
 import uuid
 
-from app.core.event_bus import event_bus
+from app.core.event_bus import EventBus, event_bus
 
 
 @dataclass
@@ -28,7 +28,11 @@ class TaskRecord:
 class BackgroundTaskQueue:
     """Central worker pool used by long-running modules."""
 
-    def __init__(self, max_workers: int = 3) -> None:
+    def __init__(
+        self,
+        max_workers: int = 3,
+        event_bus_instance: EventBus = event_bus,
+    ) -> None:
         self._executor = ThreadPoolExecutor(
             max_workers=max_workers,
             thread_name_prefix="inwestor-worker",
@@ -36,6 +40,7 @@ class BackgroundTaskQueue:
         self._records: dict[str, TaskRecord] = {}
         self._futures: dict[str, Future] = {}
         self._lock = RLock()
+        self._event_bus = event_bus_instance
 
     def submit(
         self,
@@ -86,7 +91,7 @@ class BackgroundTaskQueue:
         with self._lock:
             self._futures[task_id] = future
 
-        event_bus.publish(
+        self._event_bus.publish(
             "task.queued",
             task_id=task_id,
             task_name=name,
@@ -106,7 +111,7 @@ class BackgroundTaskQueue:
             record.status = "RUNNING"
             record.started_at = datetime.now().isoformat(timespec="seconds")
 
-        event_bus.publish(
+        self._event_bus.publish(
             "task.started",
             task_id=task_id,
             task_name=record.name,
@@ -118,7 +123,7 @@ class BackgroundTaskQueue:
                 record.status = "SUCCESS"
                 record.result = result
                 record.finished_at = datetime.now().isoformat(timespec="seconds")
-            event_bus.publish(
+            self._event_bus.publish(
                 "task.finished",
                 task_id=task_id,
                 task_name=record.name,
@@ -133,7 +138,7 @@ class BackgroundTaskQueue:
                 record.status = "FAILED"
                 record.error = error
                 record.finished_at = datetime.now().isoformat(timespec="seconds")
-            event_bus.publish(
+            self._event_bus.publish(
                 "task.finished",
                 task_id=task_id,
                 task_name=record.name,
