@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inwestor 5.0</title>
+  <title>Inwestor 5.0 — Portfolio</title>
+  <meta name="description" content="Portfolio Web UI Inwestora 5.0">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -11,81 +12,149 @@
     <header class="topbar">
       <div>
         <p class="eyebrow">INWESTOR 5.0</p>
-        <h1>Live Web Dashboard</h1>
+        <h1>Live Web Dashboard · Portfolio</h1>
       </div>
       <div class="topbar-actions">
-        <button id="refresh-dashboard" class="button" type="button">
-          Odśwież
-        </button>
-        <div
-          id="connection-status"
-          class="status-pill status-pending"
-          aria-live="polite"
-        >
-          Łączenie
-        </div>
+        <button id="refresh-dashboard" class="button" type="button">Odśwież</button>
+        <div id="connection-status" class="status-pill status-pending" aria-live="polite">Łączenie</div>
       </div>
     </header>
 
     <div id="dashboard-error" class="alert" hidden></div>
 
-    <main class="dashboard-grid">
-      <section class="card hero-card">
+    <main>
+      <section class="dashboard-grid system-grid" aria-label="Stan systemu">
+        <article class="card compact-card">
+          <p class="section-label">Backend</p>
+          <p id="backend-status" class="metric-value">—</p>
+          <p id="backend-database" class="muted">Oczekiwanie na dane</p>
+        </article>
+        <article class="card compact-card">
+          <p class="section-label">WebSocket</p>
+          <p id="websocket-connections" class="metric-value">—</p>
+          <p id="realtime-state" class="muted">Rozłączony</p>
+        </article>
+        <article class="card compact-card">
+          <p class="section-label">Zadania</p>
+          <p id="tasks-running" class="metric-value">—</p>
+          <p id="tasks-total" class="muted">Oczekiwanie na dane</p>
+        </article>
+        <article class="card compact-card">
+          <p class="section-label">Aktywne zlecenia</p>
+          <p id="orders-active" class="metric-value">—</p>
+          <p id="orders-reserved" class="muted">Oczekiwanie na dane</p>
+        </article>
+      </section>
+
+      <section class="section-heading">
         <div>
-          <p class="section-label">RC0.9.0c</p>
-          <h2>Dashboard aktualizowany w czasie rzeczywistym</h2>
-          <p class="muted">
-            Zmiany zadań i zleceń są odbierane przez WebSocket,
-            a podsumowanie REST odświeża się automatycznie.
-          </p>
+          <p class="section-label">RC1.0.0b</p>
+          <h2>Portfolio</h2>
+          <p class="muted">Pozycje, wynik, gotówka i alokacja w jednym widoku.</p>
         </div>
-        <div class="hero-badge">LIVE</div>
+        <div id="portfolio-count" class="count-badge">0 pozycji</div>
       </section>
 
-      <section class="card metric-card">
-        <p class="section-label">Backend</p>
-        <p id="backend-status" class="metric-value">—</p>
-        <p id="backend-database" class="muted">Oczekiwanie na dane</p>
+      <section class="portfolio-summary-grid" aria-label="Podsumowanie portfela">
+        <article class="card summary-card">
+          <p class="section-label">Wartość pozycji</p>
+          <p id="portfolio-value" class="summary-value">—</p>
+          <p id="portfolio-position-count" class="muted">—</p>
+        </article>
+        <article class="card summary-card">
+          <p class="section-label">Zysk / strata</p>
+          <p id="portfolio-gain" class="summary-value">—</p>
+          <p id="portfolio-gain-pct" class="muted">—</p>
+        </article>
+        <article class="card summary-card">
+          <p class="section-label">Dostępna gotówka</p>
+          <p id="portfolio-cash" class="summary-value">—</p>
+          <p id="portfolio-reserved" class="muted">—</p>
+        </article>
+        <article class="card summary-card">
+          <p class="section-label">Majątek netto</p>
+          <p id="portfolio-net-worth" class="summary-value">—</p>
+          <p id="portfolio-total-cash" class="muted">—</p>
+        </article>
       </section>
 
-      <section class="card metric-card">
-        <p class="section-label">WebSocket</p>
-        <p id="websocket-connections" class="metric-value">—</p>
-        <p id="realtime-state" class="muted">Rozłączony</p>
-      </section>
-
-      <section class="card metric-card">
-        <p class="section-label">Zadania</p>
-        <p id="tasks-running" class="metric-value">—</p>
-        <p id="tasks-total" class="muted">Oczekiwanie na dane</p>
-      </section>
-
-      <section class="card metric-card">
-        <p class="section-label">Aktywne zlecenia</p>
-        <p id="orders-active" class="metric-value">—</p>
-        <p id="orders-reserved" class="muted">Oczekiwanie na dane</p>
-      </section>
-
-      <section class="card events-card">
-        <p class="section-label">Ostatnie zdarzenia</p>
-        <div id="recent-events">
-          <p class="muted">Brak zdarzeń w tej sesji.</p>
+      <section class="card portfolio-panel">
+        <div class="portfolio-toolbar">
+          <label class="search-field">
+            <span class="sr-only">Szukaj po tickerze lub nazwie</span>
+            <input id="portfolio-search" type="search" placeholder="Szukaj ticker lub nazwę…" autocomplete="off">
+          </label>
+          <label>
+            <span>Rynek</span>
+            <select id="portfolio-market-filter"><option value="">Wszystkie</option></select>
+          </label>
+          <label>
+            <span>Rachunek</span>
+            <select id="portfolio-account-filter"><option value="">Wszystkie</option></select>
+          </label>
+          <label>
+            <span>Sektor</span>
+            <select id="portfolio-sector-filter"><option value="">Wszystkie</option></select>
+          </label>
+          <button id="portfolio-clear-filters" class="button button-secondary" type="button">Wyczyść</button>
         </div>
+
+        <div class="table-wrap">
+          <table class="portfolio-table">
+            <thead>
+              <tr>
+                <th><button type="button" data-sort="ticker">Ticker</button></th>
+                <th><button type="button" data-sort="name">Nazwa</button></th>
+                <th><button type="button" data-sort="market">Rynek</button></th>
+                <th><button type="button" data-sort="account_type">Rachunek</button></th>
+                <th><button type="button" data-sort="sector">Sektor</button></th>
+                <th class="numeric"><button type="button" data-sort="shares">Ilość</button></th>
+                <th class="numeric"><button type="button" data-sort="average_price">Śr. cena</button></th>
+                <th class="numeric"><button type="button" data-sort="current_price">Kurs</button></th>
+                <th class="numeric"><button type="button" data-sort="value_pln">Wartość</button></th>
+                <th class="numeric"><button type="button" data-sort="unrealized_pln">Wynik</button></th>
+                <th class="numeric"><button type="button" data-sort="return_pct">Wynik %</button></th>
+                <th class="numeric"><button type="button" data-sort="position_weight_pct">Udział</button></th>
+              </tr>
+            </thead>
+            <tbody id="portfolio-positions-body">
+              <tr><td colspan="12" class="empty-state">Oczekiwanie na dane portfela…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="portfolio-table-summary" class="table-summary">0 pozycji</div>
       </section>
 
-      <section class="card">
-        <p class="section-label">API</p>
-        <h2>Dokumentacja backendu</h2>
-        <a class="text-link" href="/docs">Otwórz /docs</a>
+      <section class="portfolio-detail-grid">
+        <article class="card">
+          <p class="section-label">Alokacja — rynki</p>
+          <div id="portfolio-market-allocation" class="allocation-list"><p class="muted">Brak danych.</p></div>
+        </article>
+        <article class="card">
+          <p class="section-label">Alokacja — sektory</p>
+          <div id="portfolio-sector-allocation" class="allocation-list"><p class="muted">Brak danych.</p></div>
+        </article>
+        <article class="card">
+          <p class="section-label">Gotówka na rachunkach</p>
+          <div id="portfolio-cash-accounts" class="cash-list"><p class="muted">Brak danych.</p></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid lower-grid">
+        <article class="card events-card">
+          <p class="section-label">Ostatnie zdarzenia</p>
+          <div id="recent-events"><p class="muted">Brak zdarzeń w tej sesji.</p></div>
+        </article>
+        <article class="card api-card">
+          <p class="section-label">API</p>
+          <h2>Dokumentacja backendu</h2>
+          <a class="text-link" href="/docs">Otwórz /docs</a>
+        </article>
       </section>
     </main>
 
-    <footer>
-      <span>Inwestor 5.0</span>
-      <span id="frontend-version">RC0.9.0c</span>
-    </footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.0.0b</span></footer>
   </div>
-
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>

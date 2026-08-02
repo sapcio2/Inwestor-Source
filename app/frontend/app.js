@@ -1,21 +1,18 @@
-import { getWebDashboardSummary } from "./api.js";
+import { getPortfolio, getWebDashboardSummary } from "./api.js";
+import { PortfolioView } from "./portfolio.js";
 import { RealtimeClient } from "./websocket.js";
 
 const REFRESHABLE_EVENTS = new Set([
-  "task.queued",
-  "task.started",
-  "task.finished",
-  "orders.created",
-  "orders.updated",
-  "orders.executed",
-  "orders.cancelled",
-  "orders.deleted",
+  "task.queued", "task.started", "task.finished",
+  "orders.created", "orders.updated", "orders.executed", "orders.cancelled", "orders.deleted",
+  "portfolio.updated", "portfolio.imported", "quotes.updated",
 ]);
 
 const state = {
-  version: "RC0.9.0c",
+  version: "RC1.0.0b",
   loading: false,
-  data: null,
+  dashboard: null,
+  portfolio: null,
   error: null,
   realtimeConnected: false,
   recentEvents: [],
@@ -24,13 +21,10 @@ const state = {
 
 const el = (id) => document.querySelector(`#${id}`);
 const status = el("connection-status");
+const portfolioView = new PortfolioView(document);
 
 function money(value) {
-  return new Intl.NumberFormat("pl-PL", {
-    style: "currency",
-    currency: "PLN",
-    maximumFractionDigits: 2,
-  }).format(Number(value || 0));
+  return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
 }
 
 function setStatus(text, kind) {
@@ -42,27 +36,15 @@ function setStatus(text, kind) {
 function renderEvents() {
   const container = el("recent-events");
   if (!container) return;
-
   if (state.recentEvents.length === 0) {
     container.innerHTML = '<p class="muted">Brak zdarzeń w tej sesji.</p>';
     return;
   }
-
-  container.innerHTML = state.recentEvents
-    .map((event) => {
-      const name = event.payload?.event || event.type || "event";
-      const createdAt =
-        event.payload?.created_at ||
-        event.timestamp ||
-        "";
-      return `
-        <article class="event-row">
-          <strong>${name}</strong>
-          <span>${createdAt}</span>
-        </article>
-      `;
-    })
-    .join("");
+  container.innerHTML = state.recentEvents.map((event) => {
+    const name = event.payload?.event || event.type || "event";
+    const createdAt = event.payload?.created_at || event.timestamp || "";
+    return `<article class="event-row"><strong>${name}</strong><span>${createdAt}</span></article>`;
+  }).join("");
 }
 
 function render() {
@@ -71,60 +53,53 @@ function render() {
     button.disabled = state.loading;
     button.textContent = state.loading ? "Odświeżanie…" : "Odśwież";
   }
-
   const errorBox = el("dashboard-error");
   if (errorBox) {
     errorBox.hidden = !state.error;
     errorBox.textContent = state.error || "";
   }
-
-  const realtimeState = el("realtime-state");
-  if (realtimeState) {
-    realtimeState.textContent = state.realtimeConnected
-      ? "Połączony"
-      : "Rozłączony";
-  }
-
+  el("realtime-state").textContent = state.realtimeConnected ? "Połączony" : "Rozłączony";
   el("frontend-version").textContent = state.version;
 
-  if (state.data) {
-    const { backend, websocket, tasks, orders } = state.data;
+  if (state.dashboard) {
+    const { backend, websocket, tasks, orders } = state.dashboard;
     el("backend-status").textContent = backend.status;
-    el("backend-database").textContent =
-      `${backend.database} · schema ${backend.schema_version}`;
-    el("websocket-connections").textContent =
-      `${websocket.connections} / ${websocket.limit}`;
+    el("backend-database").textContent = `${backend.database} · schema ${backend.schema_version}`;
+    el("websocket-connections").textContent = `${websocket.connections} / ${websocket.limit}`;
     el("tasks-running").textContent = tasks.running;
     el("tasks-total").textContent = `${tasks.total} zapisanych`;
     el("orders-active").textContent = orders.active;
-    el("orders-reserved").textContent =
-      `${money(orders.reserved_total)} rezerwacji`;
+    el("orders-reserved").textContent = `${money(orders.reserved_total)} rezerwacji`;
   }
 
+  if (state.portfolio) portfolioView.setData(state.portfolio);
   renderEvents();
 }
 
 async function loadDashboard() {
   if (state.loading) return;
-
   state.loading = true;
   state.error = null;
   render();
 
+  const [dashboardResult, portfolioResult] = await Promise.allSettled([
+    getWebDashboardSummary(),
+    getPortfolio(),
+  ]);
+
   try {
-    state.data = await getWebDashboardSummary();
-    if (!state.realtimeConnected) {
-      setStatus("REST online · WebSocket rozłączony", "warning");
-    }
+    if (dashboardResult.status === "fulfilled") state.dashboard = dashboardResult.value;
+    if (portfolioResult.status === "fulfilled") state.portfolio = portfolioResult.value;
+
+    const failure = [dashboardResult, portfolioResult].find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+
+    if (!state.realtimeConnected) setStatus("REST online · WebSocket rozłączony", "warning");
   } catch (error) {
-    state.data = null;
     state.error = error.status === 401
-      ? "Sesja nie jest aktywna. Zaloguj się przez API, aby wyświetlić dane dashboardu."
+      ? "Sesja nie jest aktywna. Zaloguj się przez API, aby wyświetlić dane."
       : (error.message || "Nie udało się pobrać danych.");
-    setStatus(
-      error.status === 401 ? "Wymagane logowanie" : "Backend niedostępny",
-      error.status === 401 ? "warning" : "offline",
-    );
+    setStatus(error.status === 401 ? "Wymagane logowanie" : "Backend niedostępny", error.status === 401 ? "warning" : "offline");
   } finally {
     state.loading = false;
     render();
@@ -132,10 +107,7 @@ async function loadDashboard() {
 }
 
 function scheduleDashboardRefresh() {
-  if (state.refreshTimer !== null) {
-    window.clearTimeout(state.refreshTimer);
-  }
-
+  if (state.refreshTimer !== null) window.clearTimeout(state.refreshTimer);
   state.refreshTimer = window.setTimeout(() => {
     state.refreshTimer = null;
     loadDashboard();
@@ -154,25 +126,16 @@ function handleRealtimeMessage(message) {
     render();
     return;
   }
-
-  if (message.type === "system.pong") {
-    return;
-  }
-
+  if (message.type === "system.pong") return;
   if (message.type === "event") {
     rememberEvent(message);
-    const eventName = message.payload?.event || "";
-    if (REFRESHABLE_EVENTS.has(eventName)) {
-      scheduleDashboardRefresh();
-    }
+    if (REFRESHABLE_EVENTS.has(message.payload?.event || "")) scheduleDashboardRefresh();
     render();
   }
 }
 
 const realtime = new RealtimeClient({
-  onOpen: () => {
-    setStatus("WebSocket połączony", "online");
-  },
+  onOpen: () => setStatus("WebSocket połączony", "online"),
   onClose: () => {
     state.realtimeConnected = false;
     setStatus("Ponowne łączenie…", "pending");
@@ -180,24 +143,14 @@ const realtime = new RealtimeClient({
   },
   onMessage: handleRealtimeMessage,
   onError: () => {
-    if (!state.realtimeConnected) {
-      setStatus("Błąd WebSocket", "warning");
-    }
+    if (!state.realtimeConnected) setStatus("Błąd WebSocket", "warning");
   },
 });
 
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
-
 document.documentElement.dataset.inwestorFrontend = "ready";
 loadDashboard();
 realtime.connect();
 
-export {
-  REFRESHABLE_EVENTS,
-  handleRealtimeMessage,
-  loadDashboard,
-  realtime,
-  scheduleDashboardRefresh,
-  state,
-};
+export { REFRESHABLE_EVENTS, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state };

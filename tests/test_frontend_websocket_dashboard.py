@@ -48,7 +48,7 @@ class FrontendWebSocketDashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('id="realtime-state"', response.text)
         self.assertIn('id="recent-events"', response.text)
-        self.assertIn("Live Web Dashboard", response.text)
+        self.assertIn("Live Web Dashboard · Portfolio", response.text)
 
     def test_styles_include_event_rows(self):
         with TestClient(self.app) as client:

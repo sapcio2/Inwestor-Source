@@ -4,11 +4,14 @@ async function requestJson(path, options = {}) {
     headers: { Accept: "application/json", ...(options.headers || {}) },
     ...options,
   });
+
   if (!response.ok) {
     let detail = "";
     try {
       const body = await response.json();
-      detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || body);
+      detail = typeof body.detail === "string"
+        ? body.detail
+        : JSON.stringify(body.detail || body);
     } catch {
       detail = await response.text();
     }
@@ -16,9 +19,16 @@ async function requestJson(path, options = {}) {
     error.status = response.status;
     throw error;
   }
+
   return response.json();
 }
-async function getWebDashboardSummary() {
+
+function getWebDashboardSummary() {
   return requestJson("/api/v1/dashboard/summary");
 }
-export { getWebDashboardSummary, requestJson };
+
+function getPortfolio() {
+  return requestJson("/api/v1/portfolio");
+}
+
+export { getPortfolio, getWebDashboardSummary, requestJson };

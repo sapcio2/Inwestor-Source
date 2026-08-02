@@ -31,7 +31,7 @@ class BackendFrontendTests(unittest.TestCase):
             response.headers["content-type"],
         )
         self.assertIn(
-            "Live Web Dashboard",
+            "Live Web Dashboard · Portfolio",
             response.text,
         )
         self.assertIn(
