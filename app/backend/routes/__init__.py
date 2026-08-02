@@ -1,0 +1,1 @@
+"""Trasy HTTP backendu Inwestora."""
