@@ -67,6 +67,10 @@ function getWebDashboardSummary() {
   return requestJson("/api/v1/dashboard/summary");
 }
 
+function getOrders() {
+  return requestJson("/api/v1/orders");
+}
+
 function getPortfolio() {
   return requestJson("/api/v1/portfolio");
 }
@@ -81,6 +85,7 @@ function getWatchlistFilters() {
 
 export {
   errorDetail,
+  getOrders,
   getPortfolio,
   getWatchlist,
   getWatchlistFilters,

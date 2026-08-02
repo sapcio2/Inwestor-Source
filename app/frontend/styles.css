@@ -119,3 +119,65 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 1300px) { .watchlist-toolbar { grid-template-columns: repeat(4, minmax(130px, 1fr)); } .watchlist-toolbar .search-field { grid-column: span 2; } }
 @media (max-width: 900px) { .watchlist-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .watchlist-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .view-tabs { width: 100%; } .view-tab { flex: 1; } .watchlist-summary-grid, .watchlist-toolbar { grid-template-columns: 1fr; } .watchlist-toolbar .search-field { grid-column: auto; } }
+
+.orders-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.orders-panel { margin-top: 16px; padding: 0; overflow: hidden; }
+.orders-toolbar {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.5fr) repeat(3, minmax(150px, .6fr)) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 18px;
+  border-bottom: 1px solid #263355;
+}
+.orders-toolbar label {
+  display: grid;
+  gap: 6px;
+  color: #9eabd0;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.orders-toolbar input, .orders-toolbar select {
+  width: 100%;
+  border: 1px solid #34436d;
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: #0f172c;
+  color: #f5f7ff;
+  outline: none;
+}
+.orders-toolbar input:focus, .orders-toolbar select:focus {
+  border-color: #758be4;
+  box-shadow: 0 0 0 3px rgba(117,139,228,.15);
+}
+.orders-table { min-width: 1500px; }
+.orders-table th button[data-direction="asc"]::after { content: " ▲"; color: #aab9ff; }
+.orders-table th button[data-direction="desc"]::after { content: " ▼"; color: #aab9ff; }
+.order-status, .order-side {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: .72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.order-status-active { background: #393118; color: #f4dc83; }
+.order-status-executed { background: #123f31; color: #85edba; }
+.order-status-cancelled { background: #4a1d27; color: #ff9caf; }
+.order-side-buy { background: #173b34; color: #7fe4b7; }
+.order-side-sell { background: #44202a; color: #ff9eb0; }
+@media (max-width: 1100px) {
+  .orders-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orders-toolbar .search-field { grid-column: span 2; }
+}
+@media (max-width: 900px) {
+  .orders-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .orders-summary-grid, .orders-toolbar { grid-template-columns: 1fr; }
+  .orders-toolbar .search-field { grid-column: auto; }
+}

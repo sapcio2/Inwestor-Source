@@ -62,4 +62,4 @@ class FrontendStabilizationTests(unittest.TestCase):
             'aria-live="polite"',
             response.text,
         )
-        self.assertIn("RC1.0.0d", response.text)
+        self.assertIn("RC1.1.0a", response.text)
