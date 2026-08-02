@@ -56,7 +56,11 @@ class DecisionItemBuilderTests(unittest.TestCase):
                 market="GPW",
                 current_price=67.30,
                 fair_value=81.20,
+                fair_value_source="MANUAL",
                 margin_of_safety_pct=20.56,
+                valuation_confidence=75,
+                valuation_rating="ATTRACTIVE",
+                valuation_created_at="2026-08-02T10:00:00+00:00",
             )
         ]
         service = FakeWatchlistService(watchlist)
@@ -77,6 +81,14 @@ class DecisionItemBuilderTests(unittest.TestCase):
         self.assertEqual(item.market, "GPW")
         self.assertEqual(item.current_price, 67.35)
         self.assertEqual(item.fair_value, 81.20)
+        self.assertTrue(item.has_valuation)
+        self.assertEqual(item.fair_value_source, "MANUAL")
+        self.assertEqual(item.valuation_confidence, 75)
+        self.assertEqual(item.valuation_rating, "ATTRACTIVE")
+        self.assertEqual(
+            item.valuation_created_at,
+            "2026-08-02T10:00:00+00:00",
+        )
         self.assertAlmostEqual(
             item.margin_of_safety_pct,
             20.56,
@@ -187,6 +199,43 @@ class DecisionItemBuilderTests(unittest.TestCase):
             result[0].margin_of_safety_pct,
             25.0,
         )
+
+
+    def test_missing_valuation_stays_none(self):
+        builder = DecisionItemBuilder(
+            watchlist_service_instance=FakeWatchlistService(
+                [
+                    SimpleNamespace(
+                        ticker="PZU",
+                        market="GPW",
+                        current_price=71.08,
+                        fair_value=None,
+                        fair_value_source="",
+                        margin_of_safety_pct=None,
+                        valuation_confidence=None,
+                        valuation_rating="",
+                        valuation_created_at="",
+                    )
+                ]
+            ),
+        )
+
+        result = builder.build(
+            ranking=SimpleNamespace(
+                insights=[
+                    SimpleNamespace(
+                        ticker="PZU",
+                        score=81,
+                    )
+                ]
+            ),
+        )
+
+        item = result[0]
+        self.assertFalse(item.has_valuation)
+        self.assertIsNone(item.fair_value)
+        self.assertIsNone(item.margin_of_safety_pct)
+        self.assertEqual(item.fair_value_source, "")
 
 
 if __name__ == "__main__":

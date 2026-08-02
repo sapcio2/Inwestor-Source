@@ -74,6 +74,106 @@ class WatchlistServiceTest(unittest.TestCase):
         self.assertEqual(item.sector, "Handel")
         self.assertEqual(item.index_name, "WIG20")
 
+    def test_latest_snapshot_overrides_watchlist_fair_value(self):
+        service = WatchlistService()
+
+        row = {
+            "id": 1,
+            "ticker": "ABC",
+            "name": "ABC SA",
+            "market": "GPW",
+            "currency": "PLN",
+            "group_name": "",
+            "sector": "",
+            "index_name": "",
+            "current_price": 100.0,
+            "quote_time": "",
+            "buy1": None,
+            "buy2": None,
+            "buy3": None,
+            "fair_value": 50.0,
+            "fair_value_source": "MANUAL",
+            "valuation_fair_value": 120.0,
+            "valuation_json": (
+                '{"source":"VALUATION_ENGINE"}'
+            ),
+            "margin_of_safety_pct": 16.67,
+            "upside_pct": 20.0,
+            "valuation_confidence": 82,
+            "valuation_rating": "ATRAKCYJNA",
+            "valuation_created_at": "2026-08-02T12:00:00",
+            "stop_loss": None,
+            "take_profit": None,
+            "target_weight": None,
+            "notes": "",
+            "enabled": 1,
+        }
+
+        with patch(
+            "app.core.services.watchlist_service.signal",
+            return_value="CZEKAJ",
+        ):
+            item = service._row_to_item(row)
+
+        self.assertEqual(item.fair_value, 120.0)
+        self.assertEqual(
+            item.fair_value_source,
+            "VALUATION_ENGINE",
+        )
+        self.assertEqual(
+            item.margin_of_safety_pct,
+            16.67,
+        )
+        self.assertEqual(
+            item.valuation_confidence,
+            82,
+        )
+
+    def test_manual_snapshot_source_is_read_from_json(self):
+        service = WatchlistService()
+
+        row = {
+            "id": 1,
+            "ticker": "1AT",
+            "name": "Atal",
+            "market": "GPW",
+            "currency": "PLN",
+            "group_name": "",
+            "sector": "",
+            "index_name": "",
+            "current_price": 56.0,
+            "quote_time": "",
+            "buy1": None,
+            "buy2": None,
+            "buy3": None,
+            "fair_value": None,
+            "fair_value_source": "",
+            "valuation_fair_value": 71.71,
+            "valuation_json": '{"source":"MANUAL"}',
+            "margin_of_safety_pct": 21.91,
+            "upside_pct": 28.05,
+            "valuation_confidence": 70,
+            "valuation_rating": "ATRAKCYJNA WYCENA",
+            "valuation_created_at": "2026-07-31T21:00:38",
+            "stop_loss": None,
+            "take_profit": None,
+            "target_weight": None,
+            "notes": "",
+            "enabled": 1,
+        }
+
+        with patch(
+            "app.core.services.watchlist_service.signal",
+            return_value="CZEKAJ",
+        ):
+            item = service._row_to_item(row)
+
+        self.assertEqual(item.fair_value, 71.71)
+        self.assertEqual(
+            item.fair_value_source,
+            "MANUAL",
+        )
+
     def test_get_items_respects_enabled_only(self):
         service = WatchlistService()
 
@@ -153,6 +253,14 @@ class WatchlistServiceTest(unittest.TestCase):
 
         self.assertIn(
             "LEFT JOIN valuation_snapshots v",
+            sql,
+        )
+        self.assertIn(
+            "v.fair_value AS valuation_fair_value",
+            sql,
+        )
+        self.assertIn(
+            "v.valuation_json AS valuation_json",
             sql,
         )
         self.assertIn(

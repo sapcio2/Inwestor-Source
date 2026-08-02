@@ -150,6 +150,11 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
                     "current_price": 67.35,
                     "fair_value": 81.20,
                     "margin_of_safety_pct": 20.56,
+                    "has_valuation": True,
+                    "fair_value_source": "MANUAL",
+                    "valuation_confidence": 75,
+                    "valuation_rating": "ATTRACTIVE",
+                    "valuation_created_at": "2026-08-02T10:00:00+00:00",
                     "buy_strength": 85,
                     "sell_strength": 15,
                     "explanation": "Kompletny model.",
@@ -176,6 +181,9 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
 
         self.assertEqual(item["current_price"], 67.35)
         self.assertEqual(item["fair_value"], 81.20)
+        self.assertTrue(item["has_valuation"])
+        self.assertEqual(item["fair_value_source"], "MANUAL")
+        self.assertEqual(item["valuation_confidence"], 75)
         self.assertEqual(item["buy_strength"], 85)
         self.assertEqual(item["sell_strength"], 15)
 
@@ -217,3 +225,32 @@ class DecisionCenterNormalizerTests(unittest.TestCase):
             {"ticker": "PKO"},
         )
         self.assertIsNone(find_decision(response, "ABC"))
+
+
+    def test_missing_valuation_is_not_serialized_as_zero(self):
+        response = build_decision_center_response(
+            {
+                "decision_items": [
+                    {
+                        "ticker": "PZU",
+                        "score": 81,
+                        "current_price": 71.08,
+                        "fair_value": None,
+                        "margin_of_safety_pct": None,
+                        "has_valuation": False,
+                        "fair_value_source": "",
+                        "valuation_confidence": None,
+                        "valuation_rating": "",
+                        "valuation_created_at": "",
+                    }
+                ],
+                "ranking": {
+                    "portfolio_score": 58,
+                },
+            }
+        )
+
+        item = response["items"][0]
+        self.assertFalse(item["has_valuation"])
+        self.assertIsNone(item["fair_value"])
+        self.assertIsNone(item["margin_of_safety_pct"])

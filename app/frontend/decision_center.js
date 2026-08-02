@@ -497,6 +497,32 @@ class DecisionCenterView {
     }[value] || "action-plan-incomplete";
   }
 
+  renderScoreBar(label, value, kind = "neutral") {
+    const numeric = Math.max(
+      0,
+      Math.min(100, numberValue(value) ?? 0),
+    );
+
+    return `
+      <div class="decision-score-meter ${escapeHtml(kind)}">
+        <div class="decision-score-meter-head">
+          <span>${escapeHtml(label)}</span>
+          <strong>${number(numeric, 0)}/100</strong>
+        </div>
+        <div
+          class="decision-score-meter-track"
+          role="progressbar"
+          aria-label="${escapeHtml(label)}"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="${number(numeric, 0)}"
+        >
+          <span style="width: ${numeric}%"></span>
+        </div>
+      </div>
+    `;
+  }
+
   renderActionPlan(plan) {
     if (!plan) {
       return "";
@@ -519,78 +545,105 @@ class DecisionCenterView {
 
     return `
       <section
-        class="decision-center-action-plan"
+        class="decision-center-action-plan decision-card-pro"
         aria-label="Plan działania"
       >
-        <div class="decision-center-action-plan-head">
-          <div>
+        <header class="decision-card-pro-head">
+          <div class="decision-card-pro-title">
             <span class="section-label">Plan działania</span>
-            <strong>${escapeHtml(plan.ticker || "—")}</strong>
+            <div class="decision-card-pro-instrument">
+              <strong>${escapeHtml(plan.ticker || "—")}</strong>
+              <span>${escapeHtml(plan.action || "OBSERWUJ")}</span>
+            </div>
           </div>
+
           <span
             class="action-plan-status ${this.actionPlanStatusClass(plan.status)}"
           >
             ${escapeHtml(this.actionPlanStatusLabel(plan.status))}
           </span>
+        </header>
+
+        <div class="decision-card-pro-main">
+          <div class="decision-card-pro-order">
+            <span>Proponowana transza</span>
+            <strong>
+              ${number(plan.suggested_quantity, 0)} szt.
+            </strong>
+            <small>${money(plan.estimated_cost)}</small>
+          </div>
+
+          <div class="decision-card-pro-entry">
+            <span>Strefa wejścia</span>
+            <div class="decision-entry-range">
+              <strong>${entryFrom}</strong>
+              <span aria-hidden="true">→</span>
+              <strong>${entryTo}</strong>
+            </div>
+            <small>
+              Maksymalnie ${money(plan.max_entry)}
+            </small>
+          </div>
         </div>
 
-        <div class="decision-center-action-plan-grid">
-          <div>
-            <span>Działanie</span>
-            <strong>${escapeHtml(plan.action || "OBSERWUJ")}</strong>
-          </div>
-          <div>
-            <span>Ilość</span>
-            <strong>${number(plan.suggested_quantity, 0)} szt.</strong>
-          </div>
-          <div>
-            <span>Szacowany koszt</span>
-            <strong>${money(plan.estimated_cost)}</strong>
-          </div>
-          <div>
-            <span>Priorytet</span>
-            <strong>${number(plan.priority, 0)}/100</strong>
-          </div>
-          <div>
-            <span>Strefa wejścia</span>
-            <strong>${entryRange}</strong>
-          </div>
-          <div>
-            <span>Maks. cena wejścia</span>
-            <strong>${money(plan.max_entry)}</strong>
-          </div>
-          <div>
-            <span>Stop loss</span>
+        <div class="decision-card-pro-levels">
+          <div class="decision-card-level decision-card-stop">
+            <div>
+              <span>Stop loss</span>
+              <small>Ochrona kapitału</small>
+            </div>
             <strong>${money(plan.stop_loss)}</strong>
           </div>
-          <div>
-            <span>Take profit</span>
+          <div class="decision-card-level decision-card-target">
+            <div>
+              <span>Take profit</span>
+              <small>Cel realizacji</small>
+            </div>
             <strong>${money(plan.take_profit)}</strong>
-          </div>
-          <div>
-            <span>Buy Strength</span>
-            <strong>${number(plan.buy_strength, 0)}/100</strong>
-          </div>
-          <div>
-            <span>Pewność</span>
-            <strong>${number(plan.confidence, 0)}%</strong>
-          </div>
-          <div>
-            <span>Ryzyko</span>
-            <strong>${escapeHtml(this.riskLabel(plan.risk))}</strong>
           </div>
         </div>
 
-        ${this.renderFactorList(
-          "Powody planu",
-          reasons,
-          "positive",
-        )}
-        ${this.renderFactorList(
-          "Ostrzeżenia planu",
-          warnings,
-          "negative",
-        )}
+        <div class="decision-card-pro-quality">
+          <div class="decision-card-pro-meters">
+            ${this.renderScoreBar(
+              "Priorytet",
+              plan.priority,
+              "priority",
+            )}
+            ${this.renderScoreBar(
+              "Siła kupna",
+              plan.buy_strength,
+              "buy",
+            )}
+            ${this.renderScoreBar(
+              "Pewność",
+              plan.confidence,
+              "confidence",
+            )}
+          </div>
+
+          <div class="decision-card-pro-risk">
+            <span>Ryzyko planu</span>
+            <strong>${escapeHtml(this.riskLabel(plan.risk))}</strong>
+            <small>
+              Status:
+              ${escapeHtml(this.actionPlanStatusLabel(plan.status))}
+            </small>
+          </div>
+        </div>
+
+        <div class="decision-card-pro-explanation">
+          ${this.renderFactorList(
+            "Dlaczego ten plan?",
+            reasons,
+            "positive",
+          )}
+          ${this.renderFactorList(
+            "Na co uważać?",
+            warnings,
+            "negative",
+          )}
+        </div>
       </section>
     `;
   }
@@ -657,6 +710,34 @@ class DecisionCenterView {
       details.push(
         `<p><strong>Następny krok:</strong> `
         + `${escapeHtml(item.next_action)}</p>`,
+      );
+    }
+
+    if (item.has_valuation) {
+      const sourceLabel = {
+        MANUAL: "Ręczna",
+        VALUATION_ENGINE: "Silnik wyceny",
+      }[item.fair_value_source] || "Nieznane źródło";
+
+      const valuationMeta = [
+        sourceLabel,
+        item.valuation_rating || "",
+        item.valuation_confidence == null
+          ? ""
+          : `${number(item.valuation_confidence, 0)}% pewności`,
+        item.valuation_created_at
+          ? dateTime(item.valuation_created_at)
+          : "",
+      ].filter(Boolean).join(" · ");
+
+      details.push(
+        `<p><strong>Wycena:</strong> `
+        + `${money(item.fair_value)}`
+        + `${valuationMeta ? ` · ${escapeHtml(valuationMeta)}` : ""}</p>`,
+      );
+    } else {
+      details.push(
+        '<p class="muted"><strong>Wycena:</strong> Brak wyceny.</p>',
       );
     }
 
@@ -728,9 +809,21 @@ class DecisionCenterView {
             </span>
           </td>
           <td class="numeric">${money(item.current_price)}</td>
-          <td class="numeric">${money(item.fair_value)}</td>
-          <td class="numeric ${(numberValue(item.margin_of_safety_pct) ?? 0) >= 0 ? "positive" : "negative"}">
-            ${percent(item.margin_of_safety_pct, 1)}
+          <td class="numeric">
+            ${item.has_valuation
+              ? money(item.fair_value)
+              : '<span class="muted">Brak wyceny</span>'}
+          </td>
+          <td class="numeric ${
+            item.margin_of_safety_pct == null
+              ? ""
+              : ((numberValue(item.margin_of_safety_pct) ?? 0) >= 0
+                ? "positive"
+                : "negative")
+          }">
+            ${item.margin_of_safety_pct == null
+              ? '<span class="muted">—</span>'
+              : percent(item.margin_of_safety_pct, 1)}
           </td>
           <td class="numeric">${number(item.buy_strength, 0)}</td>
           <td class="numeric">${number(item.sell_strength, 0)}</td>

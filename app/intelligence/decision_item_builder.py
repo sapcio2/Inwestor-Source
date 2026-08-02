@@ -35,8 +35,13 @@ class DecisionItem:
     priority: int
 
     current_price: float
-    fair_value: float
-    margin_of_safety_pct: float
+    fair_value: float | None
+    margin_of_safety_pct: float | None
+    has_valuation: bool
+    fair_value_source: str
+    valuation_confidence: int | None
+    valuation_rating: str
+    valuation_created_at: str
 
     buy_strength: int
     sell_strength: int
@@ -140,16 +145,17 @@ class DecisionItemBuilder:
                     default=0.0,
                 )
             )
-            fair_value = self._positive(
+            fair_value = self._optional_positive(
                 self._first(
                     source,
                     watch,
                     insight,
                     names=("fair_value",),
-                    default=0.0,
+                    default=None,
                 )
             )
-            margin = self._number(
+            has_valuation = fair_value is not None
+            margin = self._optional_number(
                 self._first(
                     source,
                     watch,
@@ -159,17 +165,54 @@ class DecisionItemBuilder:
                         "margin",
                         "upside_pct",
                     ),
-                    default=0.0,
+                    default=None,
                 )
             )
             if (
-                margin == 0.0
+                margin is None
                 and current_price > 0.0
-                and fair_value > 0.0
+                and fair_value is not None
             ):
                 margin = (
                     fair_value / current_price - 1.0
                 ) * 100.0
+
+            fair_value_source = self._text(
+                self._first(
+                    source,
+                    watch,
+                    insight,
+                    names=("fair_value_source",),
+                    default="",
+                )
+            ).upper()
+            valuation_confidence = self._optional_integer(
+                self._first(
+                    source,
+                    watch,
+                    insight,
+                    names=("valuation_confidence",),
+                    default=None,
+                )
+            )
+            valuation_rating = self._text(
+                self._first(
+                    source,
+                    watch,
+                    insight,
+                    names=("valuation_rating",),
+                    default="",
+                )
+            )
+            valuation_created_at = self._text(
+                self._first(
+                    source,
+                    watch,
+                    insight,
+                    names=("valuation_created_at",),
+                    default="",
+                )
+            )
 
             positive = self._unique_strings(
                 [
@@ -273,6 +316,11 @@ class DecisionItemBuilder:
                     current_price=current_price,
                     fair_value=fair_value,
                     margin_of_safety_pct=margin,
+                    has_valuation=has_valuation,
+                    fair_value_source=fair_value_source,
+                    valuation_confidence=valuation_confidence,
+                    valuation_rating=valuation_rating,
+                    valuation_created_at=valuation_created_at,
                     buy_strength=self._score(
                         self._first(
                             source,
@@ -571,6 +619,34 @@ class DecisionItemBuilder:
     def _positive(cls, value: Any) -> float:
         number = cls._number(value)
         return number if number > 0 else 0.0
+
+    @classmethod
+    def _optional_positive(
+        cls,
+        value: Any,
+    ) -> float | None:
+        number = cls._optional_number(value)
+        if number is None or number <= 0:
+            return None
+        return number
+
+    @staticmethod
+    def _optional_number(value: Any) -> float | None:
+        if value is None or value == "":
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _optional_integer(value: Any) -> int | None:
+        if value is None or value == "":
+            return None
+        try:
+            return int(round(float(value)))
+        except (TypeError, ValueError):
+            return None
 
     @staticmethod
     def _integer(value: Any) -> int:

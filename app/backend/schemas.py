@@ -237,8 +237,13 @@ class DecisionCenterItemResponse(StrictModel):
     risk: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
     priority: int
     current_price: float
-    fair_value: float
-    margin_of_safety_pct: float
+    fair_value: float | None
+    margin_of_safety_pct: float | None
+    has_valuation: bool
+    fair_value_source: str
+    valuation_confidence: int | None
+    valuation_rating: str
+    valuation_created_at: str
     buy_strength: int
     sell_strength: int
     explanation: str

@@ -10,6 +10,7 @@ oraz łączy jej dane z aktualnymi notowaniami.
 """
 
 from dataclasses import dataclass
+import json
 
 from app.database.db import connect
 from app.services.watchlist import signal
@@ -103,6 +104,8 @@ class WatchlistService:
                     w.*,
                     COALESCE(q.price, 0.0) AS current_price,
                     COALESCE(q.quote_time, '') AS quote_time,
+                    v.fair_value AS valuation_fair_value,
+                    v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
                     v.upside_pct,
                     v.confidence AS valuation_confidence,
@@ -166,6 +169,8 @@ class WatchlistService:
                     w.*,
                     COALESCE(q.price, 0.0) AS current_price,
                     COALESCE(q.quote_time, '') AS quote_time,
+                    v.fair_value AS valuation_fair_value,
+                    v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
                     v.upside_pct,
                     v.confidence AS valuation_confidence,
@@ -871,6 +876,8 @@ class WatchlistService:
                     w.*,
                     COALESCE(q.price, 0.0) AS current_price,
                     COALESCE(q.quote_time, '') AS quote_time,
+                    v.fair_value AS valuation_fair_value,
+                    v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
                     v.upside_pct,
                     v.confidence AS valuation_confidence,
@@ -1097,6 +1104,45 @@ class WatchlistService:
 
         current_price = float(row["current_price"] or 0.0)
 
+        snapshot_fair_value = self._optional_float(
+            self._row_value(
+                row,
+                "valuation_fair_value",
+            )
+        )
+        watchlist_fair_value = self._optional_float(
+            self._row_value(
+                row,
+                "fair_value",
+            )
+        )
+
+        if (
+            snapshot_fair_value is not None
+            and snapshot_fair_value > 0
+        ):
+            effective_fair_value = snapshot_fair_value
+            effective_fair_value_source = (
+                self._valuation_source_from_json(
+                    self._row_value(
+                        row,
+                        "valuation_json",
+                        "",
+                    )
+                )
+            )
+        else:
+            effective_fair_value = watchlist_fair_value
+            effective_fair_value_source = (
+                fair_value_source_module.normalize(
+                    self._row_value(
+                        row,
+                        "fair_value_source",
+                        "",
+                    )
+                )
+            )
+
         return WatchlistItem(
             id=int(row["id"]),
             ticker=str(row["ticker"]),
@@ -1111,12 +1157,8 @@ class WatchlistService:
             buy1=self._optional_float(row["buy1"]),
             buy2=self._optional_float(row["buy2"]),
             buy3=self._optional_float(row["buy3"]),
-            fair_value=self._optional_float(
-                row["fair_value"]
-            ),
-            fair_value_source=fair_value_source_module.normalize(
-                row["fair_value_source"]
-            ),
+            fair_value=effective_fair_value,
+            fair_value_source=effective_fair_value_source,
             margin_of_safety_pct=self._optional_float(
                 row["margin_of_safety_pct"]
             ),
@@ -1180,6 +1222,27 @@ class WatchlistService:
             return row[key]
         except (KeyError, IndexError):
             return default
+
+    @staticmethod
+    def _valuation_source_from_json(
+        valuation_json,
+    ) -> str:
+        """Odczytuje źródło najnowszego snapshotu wyceny."""
+
+        try:
+            data = json.loads(
+                str(valuation_json or "{}")
+            )
+        except (
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ):
+            return fair_value_source_module.VALUATION_ENGINE
+
+        return fair_value_source_module.normalize(
+            data.get("source")
+        ) or fair_value_source_module.VALUATION_ENGINE
 
     @staticmethod
     def _normalize_ticker(

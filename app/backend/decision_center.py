@@ -35,6 +35,24 @@ def _float(value: Any) -> float:
         return 0.0
 
 
+def _optional_float(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(round(float(value)))
+    except (TypeError, ValueError):
+        return None
+
+
 def _int(value: Any) -> int:
     try:
         return int(round(float(value or 0)))
@@ -417,18 +435,37 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
             default=0,
         )
     )
-    fair_value = _float(_read(item, "fair_value", default=0))
-    margin = _float(
+    fair_value = _optional_float(
+        _read(item, "fair_value", default=None)
+    )
+    if fair_value is not None and fair_value <= 0:
+        fair_value = None
+
+    has_valuation = bool(
+        _read(
+            item,
+            "has_valuation",
+            default=fair_value is not None,
+        )
+    ) and fair_value is not None
+
+    margin = _optional_float(
         _read(
             item,
             "margin_of_safety_pct",
             "margin",
             "upside_pct",
-            default=0,
+            default=None,
         )
     )
-    if margin == 0 and current_price > 0 and fair_value > 0:
+    if (
+        margin is None
+        and current_price > 0
+        and fair_value is not None
+    ):
         margin = (fair_value / current_price - 1.0) * 100.0
+    if not has_valuation:
+        margin = None
 
     positive = _strings(
         _read(
@@ -477,6 +514,19 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
         "current_price": current_price,
         "fair_value": fair_value,
         "margin_of_safety_pct": margin,
+        "has_valuation": has_valuation,
+        "fair_value_source": _text(
+            _read(item, "fair_value_source", default="")
+        ).upper(),
+        "valuation_confidence": _optional_int(
+            _read(item, "valuation_confidence", default=None)
+        ),
+        "valuation_rating": _text(
+            _read(item, "valuation_rating", default="")
+        ),
+        "valuation_created_at": _text(
+            _read(item, "valuation_created_at", default="")
+        ),
         "buy_strength": max(
             0,
             min(100, _int(_read(item, "buy_strength", default=0))),
