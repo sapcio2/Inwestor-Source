@@ -16,6 +16,7 @@ from app.backend.routes.dashboard import router as dashboard_router
 from app.backend.routes.health import router as health_router
 from app.backend.routes.frontend import router as frontend_router
 from app.backend.routes.orders import router as orders_router
+from app.backend.routes.transactions import router as transactions_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
 from app.backend.routes.users import router as users_router
@@ -87,6 +88,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(dashboard_router)
     application.include_router(web_dashboard_router)
     application.include_router(orders_router)
+    application.include_router(transactions_router)
     application.include_router(websocket_router)
     application.include_router(frontend_router)
     return application

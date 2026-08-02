@@ -169,6 +169,42 @@ class WebDashboardSummaryResponse(StrictModel):
     tasks: dict[str, Any]
     orders: dict[str, Any]
 
+class TransactionSummaryResponse(StrictModel):
+    buy_count: int
+    sell_count: int
+    quantity_total: float
+    turnover_total: float
+    fees_total: float
+
+
+class TransactionResponse(StrictModel):
+    id: int
+    xtb_id: str
+    trade_time: str
+    side: Literal["BUY", "SELL"]
+    ticker: str
+    ticker_full: str
+    name: str
+    market: str
+    currency: str
+    quantity: float
+    price: float
+    amount: float
+    fee: float
+    account_number: str
+    account_type: str
+    source_file: str
+    comment: str
+
+
+class TransactionListResponse(StrictModel):
+    total: int
+    limit: int
+    offset: int
+    summary: TransactionSummaryResponse
+    items: list[TransactionResponse]
+
+
 class PendingOrderResponse(StrictModel):
     id: int
     created_at: str

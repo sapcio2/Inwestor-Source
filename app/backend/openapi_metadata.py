@@ -27,6 +27,7 @@ OPENAPI_TAGS = [
     {"name": "Watchlist", "description": "Watchlista 2.0, filtry i okazje."},
     {"name": "Dashboard", "description": "Centrum Dowodzenia i jego sekcje."},
     {"name": "Orders", "description": "Odczyt i zarządzanie zleceniami."},
+    {"name": "Transactions", "description": "Historia transakcji kupna i sprzedaży."},
 ]
 
 OPENAPI_SERVERS = [

@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query
+
+from app.backend.authorization import authenticated_user
+from app.backend.dependencies import BackendAPI, get_backend_api
+from app.backend.schemas import TransactionListResponse
+
+
+router = APIRouter(
+    prefix="/api/v1/transactions",
+    dependencies=[Depends(authenticated_user)],
+    tags=["Transactions"],
+)
+
+
+@router.get(
+    "",
+    response_model=TransactionListResponse,
+    summary="Pobierz historię transakcji",
+    description=(
+        "Zwraca transakcje kupna i sprzedaży z filtrami rachunku, "
+        "tickera, strony oraz zakresu dat."
+    ),
+    response_description="Lista transakcji i podsumowanie.",
+    operation_id="transactions.list",
+)
+def list_transactions(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    account_number: str | None = None,
+    ticker: str | None = None,
+    side: Literal["BUY", "SELL"] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> TransactionListResponse:
+    return TransactionListResponse.model_validate(
+        api.transaction_list(
+            account_number=account_number,
+            ticker=ticker,
+            side=side,
+            date_from=date_from,
+            date_to=date_to,
+            limit=limit,
+            offset=offset,
+        )
+    )

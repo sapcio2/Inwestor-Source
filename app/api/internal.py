@@ -188,6 +188,121 @@ class InwestorAPI:
             )
         ]
 
+    def transaction_list(
+        self,
+        *,
+        account_number: str | None = None,
+        ticker: str | None = None,
+        side: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        limit: int = 200,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        conditions: list[str] = []
+        parameters: list[Any] = []
+
+        if account_number:
+            conditions.append("UPPER(t.account_number) = UPPER(?)")
+            parameters.append(str(account_number).strip())
+        if ticker:
+            conditions.append("UPPER(t.ticker) = UPPER(?)")
+            parameters.append(str(ticker).strip())
+        if side:
+            conditions.append("UPPER(t.side) = UPPER(?)")
+            parameters.append(str(side).strip())
+        if date_from:
+            conditions.append("t.trade_time >= ?")
+            parameters.append(str(date_from).strip())
+        if date_to:
+            conditions.append("t.trade_time <= ?")
+            parameters.append(str(date_to).strip())
+
+        where_sql = (
+            " WHERE " + " AND ".join(conditions)
+            if conditions
+            else ""
+        )
+
+        summary_row = self.connection.execute(
+            f"""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN UPPER(t.side) = 'BUY' THEN 1 ELSE 0 END) AS buy_count,
+                SUM(CASE WHEN UPPER(t.side) = 'SELL' THEN 1 ELSE 0 END) AS sell_count,
+                COALESCE(SUM(ABS(t.quantity)), 0) AS quantity_total,
+                COALESCE(SUM(ABS(t.amount)), 0) AS turnover_total,
+                COALESCE(SUM(ABS(t.fee)), 0) AS fees_total
+            FROM trades t
+            {where_sql}
+            """,
+            parameters,
+        ).fetchone()
+
+        rows = self.connection.execute(
+            f"""
+            SELECT
+                t.id,
+                t.xtb_id,
+                t.trade_time,
+                UPPER(t.side) AS side,
+                t.ticker,
+                COALESCE(i.ticker_full, t.ticker) AS ticker_full,
+                COALESCE(i.name, t.ticker) AS name,
+                COALESCE(i.market, '') AS market,
+                COALESCE(i.currency, '') AS currency,
+                t.quantity,
+                t.price,
+                t.amount,
+                t.fee,
+                t.account_number,
+                t.account_type,
+                t.source_file,
+                t.comment
+            FROM trades t
+            LEFT JOIN instruments i ON i.ticker = t.ticker
+            {where_sql}
+            ORDER BY t.trade_time DESC, t.id DESC
+            LIMIT ? OFFSET ?
+            """,
+            [*parameters, int(limit), int(offset)],
+        ).fetchall()
+
+        return {
+            "total": int(summary_row["total"] or 0),
+            "limit": int(limit),
+            "offset": int(offset),
+            "summary": {
+                "buy_count": int(summary_row["buy_count"] or 0),
+                "sell_count": int(summary_row["sell_count"] or 0),
+                "quantity_total": float(summary_row["quantity_total"] or 0.0),
+                "turnover_total": float(summary_row["turnover_total"] or 0.0),
+                "fees_total": float(summary_row["fees_total"] or 0.0),
+            },
+            "items": [
+                {
+                    "id": int(row["id"]),
+                    "xtb_id": str(row["xtb_id"]),
+                    "trade_time": str(row["trade_time"]),
+                    "side": str(row["side"]),
+                    "ticker": str(row["ticker"]),
+                    "ticker_full": str(row["ticker_full"]),
+                    "name": str(row["name"]),
+                    "market": str(row["market"]),
+                    "currency": str(row["currency"]),
+                    "quantity": float(row["quantity"]),
+                    "price": float(row["price"]),
+                    "amount": float(row["amount"]),
+                    "fee": float(row["fee"]),
+                    "account_number": str(row["account_number"]),
+                    "account_type": str(row["account_type"]),
+                    "source_file": str(row["source_file"]),
+                    "comment": str(row["comment"]),
+                }
+                for row in rows
+            ],
+        }
+
     def dashboard_snapshot(
         self,
         *,

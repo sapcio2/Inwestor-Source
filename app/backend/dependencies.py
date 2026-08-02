@@ -47,6 +47,9 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any]:
         ...
 
+    def transaction_list(self, **filters: Any) -> dict[str, Any]:
+        ...
+
     def order_list(self, **filters: Any) -> dict[str, Any]:
         ...
 
