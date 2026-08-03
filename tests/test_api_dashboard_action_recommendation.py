@@ -70,6 +70,7 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
             decision_items: tuple[object, ...] = ()
             portfolio_health: object | None = None
             ai_advisor: object | None = None
+            market_context: object | None = None
             decisions: tuple[object, ...] = ()
             events: tuple[object, ...] = ()
             status: object | None = None
@@ -106,10 +107,25 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
             "recommendations": [],
         }
 
+        market_context = {
+            "market_phase": "NEUTRAL",
+            "confidence": 50,
+            "trend": "SIDEWAYS",
+            "volatility": "UNKNOWN",
+            "buying_environment": "SELECTIVE",
+            "summary": "Nowe zakupy wykonuj selektywnie.",
+            "source": "FOUNDATION",
+            "benchmark": "",
+            "change_1d_pct": None,
+            "change_20d_pct": None,
+            "volatility_pct": None,
+        }
+
         dashboard_data = FakeDashboardData(
             action_recommendation=action_recommendation,
             portfolio_health=portfolio_health,
             ai_advisor=ai_advisor,
+            market_context=market_context,
         )
 
         with (
@@ -180,6 +196,14 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
         self.assertEqual(
             result["ai_advisor"]["primary"]["priority"],
             98,
+        )
+        self.assertEqual(
+            result["market_context"]["market_phase"],
+            "NEUTRAL",
+        )
+        self.assertEqual(
+            result["market_context"]["buying_environment"],
+            "SELECTIVE",
         )
 
 

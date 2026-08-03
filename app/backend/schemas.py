@@ -142,6 +142,7 @@ class DashboardResponse(StrictModel):
     decision_items: list[dict[str, Any]] = []
     portfolio_health: dict[str, Any] | None = None
     ai_advisor: dict[str, Any] | None = None
+    market_context: dict[str, Any] | None = None
     decisions: list[dict[str, Any]]
     events: list[dict[str, Any]]
     status: dict[str, Any] | None
@@ -304,69 +305,6 @@ class DecisionCenterResponse(StrictModel):
     action_plan: DecisionCenterActionPlanResponse | None
     portfolio_health: DecisionCenterPortfolioHealthResponse | None
     items: list[DecisionCenterItemResponse]
-
-
-class AIAdvisorRecommendationResponse(StrictModel):
-    priority: int
-    category: str
-    title: str
-    summary: str
-    reason: str
-    action: str
-    expected_impact: int
-    affected_ticker: str
-    confidence: int
-    blocking_issue: str
-    source_code: str
-
-
-class AIAdvisorPortfolioAlertResponse(StrictModel):
-    code: str
-    severity: str
-    title: str
-    message: str
-    ticker: str
-    value: float | None
-    threshold: float | None
-
-
-class AIAdvisorPortfolioRecommendationResponse(StrictModel):
-    code: str
-    priority: int
-    title: str
-    action: str
-    reason: str
-    ticker: str
-
-
-class AIAdvisorPortfolioHealthResponse(StrictModel):
-    overall_score: int
-    risk_score: int
-    risk_level: Literal["LOW", "MEDIUM", "HIGH", "UNKNOWN"]
-    diversification_score: int
-    cash_score: int
-    concentration_score: int
-    cash_pct: float
-    largest_position_ticker: str
-    largest_position_pct: float
-    largest_market: str
-    largest_market_pct: float
-    largest_currency: str
-    largest_currency_pct: float
-    sector_data_coverage_pct: float
-    alerts: list[AIAdvisorPortfolioAlertResponse]
-    recommendations: list[AIAdvisorPortfolioRecommendationResponse]
-
-
-class AIAdvisorResponse(StrictModel):
-    generated_at: str
-    headline: str
-    summary: str
-    primary_decision: AIAdvisorRecommendationResponse | None
-    best_opportunity: AIAdvisorRecommendationResponse | None
-    largest_risk: AIAdvisorRecommendationResponse | None
-    recommendations: list[AIAdvisorRecommendationResponse]
-    portfolio_health: AIAdvisorPortfolioHealthResponse | None
 
 
 class TransactionSummaryResponse(StrictModel):

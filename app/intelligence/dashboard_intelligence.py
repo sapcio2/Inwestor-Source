@@ -67,6 +67,10 @@ from app.intelligence.portfolio_ai_advisor import (
     PortfolioAdvisorReport,
     PortfolioAIAdvisor,
 )
+from app.intelligence.market_context_engine import (
+    MarketContext,
+    MarketContextEngine,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +87,7 @@ class DashboardData:
     decision_items: tuple[DecisionItem, ...] = ()
     portfolio_health: PortfolioHealth | None = None
     ai_advisor: PortfolioAdvisorReport | None = None
+    market_context: MarketContext | None = None
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
     status: DashboardStatus | None = None
@@ -115,6 +120,7 @@ class DashboardIntelligence:
         decision_item_builder_instance: Any | None = None,
         portfolio_health_engine_instance: Any | None = None,
         portfolio_ai_advisor_instance: Any | None = None,
+        market_context_engine_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -155,6 +161,10 @@ class DashboardIntelligence:
         self.portfolio_ai_advisor = (
             portfolio_ai_advisor_instance
             or PortfolioAIAdvisor()
+        )
+        self.market_context_engine = (
+            market_context_engine_instance
+            or MarketContextEngine()
         )
         self.decision_service = (
             decision_service_instance
@@ -200,6 +210,7 @@ class DashboardIntelligence:
         decision_items: tuple[DecisionItem, ...] = ()
         portfolio_health: PortfolioHealth | None = None
         ai_advisor: PortfolioAdvisorReport | None = None
+        market_context: MarketContext | None = None
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
         status: DashboardStatus | None = None
@@ -341,6 +352,16 @@ class DashboardIntelligence:
             )
 
         try:
+            market_context = self.market_context_engine.build()
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="market_context",
+                    error=exc,
+                )
+            )
+
+        try:
             ai_advisor = self.portfolio_ai_advisor.build(
                 portfolio_health=portfolio_health,
                 decision_items=decision_items,
@@ -390,6 +411,7 @@ class DashboardIntelligence:
             decision_items=decision_items,
             portfolio_health=portfolio_health,
             ai_advisor=ai_advisor,
+            market_context=market_context,
             decisions=tuple(decisions),
             events=tuple(events),
             status=status,
