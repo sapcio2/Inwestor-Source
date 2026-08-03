@@ -63,6 +63,10 @@ from app.intelligence.portfolio_health_engine import (
     PortfolioHealth,
     PortfolioHealthEngine,
 )
+from app.intelligence.portfolio_ai_advisor import (
+    PortfolioAdvisorReport,
+    PortfolioAIAdvisor,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +82,7 @@ class DashboardData:
     action_recommendation: ActionRecommendation | None = None
     decision_items: tuple[DecisionItem, ...] = ()
     portfolio_health: PortfolioHealth | None = None
+    ai_advisor: PortfolioAdvisorReport | None = None
     decisions: tuple[DashboardDecision, ...] = ()
     events: tuple[DashboardEvent, ...] = ()
     status: DashboardStatus | None = None
@@ -109,6 +114,7 @@ class DashboardIntelligence:
         action_recommendation_engine_instance: Any | None = None,
         decision_item_builder_instance: Any | None = None,
         portfolio_health_engine_instance: Any | None = None,
+        portfolio_ai_advisor_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -145,6 +151,10 @@ class DashboardIntelligence:
         self.portfolio_health_engine = (
             portfolio_health_engine_instance
             or PortfolioHealthEngine()
+        )
+        self.portfolio_ai_advisor = (
+            portfolio_ai_advisor_instance
+            or PortfolioAIAdvisor()
         )
         self.decision_service = (
             decision_service_instance
@@ -189,6 +199,7 @@ class DashboardIntelligence:
         action_recommendation: ActionRecommendation | None = None
         decision_items: tuple[DecisionItem, ...] = ()
         portfolio_health: PortfolioHealth | None = None
+        ai_advisor: PortfolioAdvisorReport | None = None
         decisions: list[DashboardDecision] = []
         events: list[DashboardEvent] = []
         status: DashboardStatus | None = None
@@ -330,6 +341,20 @@ class DashboardIntelligence:
             )
 
         try:
+            ai_advisor = self.portfolio_ai_advisor.build(
+                portfolio_health=portfolio_health,
+                decision_items=decision_items,
+                action_plan=action_recommendation,
+            )
+        except Exception as exc:
+            errors.append(
+                self._format_error(
+                    source="portfolio_ai_advisor",
+                    error=exc,
+                )
+            )
+
+        try:
             events = list(
                 self.events_service.get_upcoming_events(
                     limit=20,
@@ -364,6 +389,7 @@ class DashboardIntelligence:
             action_recommendation=action_recommendation,
             decision_items=decision_items,
             portfolio_health=portfolio_health,
+            ai_advisor=ai_advisor,
             decisions=tuple(decisions),
             events=tuple(events),
             status=status,

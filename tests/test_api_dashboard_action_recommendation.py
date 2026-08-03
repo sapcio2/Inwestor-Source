@@ -69,6 +69,7 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
             action_recommendation: object | None = None
             decision_items: tuple[object, ...] = ()
             portfolio_health: object | None = None
+            ai_advisor: object | None = None
             decisions: tuple[object, ...] = ()
             events: tuple[object, ...] = ()
             status: object | None = None
@@ -92,9 +93,23 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
             "recommendations": [],
         }
 
+        ai_advisor = {
+            "headline": "Odbuduj bufor gotówkowy",
+            "summary": "Wstrzymaj nowe zakupy.",
+            "primary": {
+                "priority": 98,
+                "category": "RISK",
+                "title": "Największe ryzyko",
+            },
+            "opportunity": None,
+            "risk": None,
+            "recommendations": [],
+        }
+
         dashboard_data = FakeDashboardData(
             action_recommendation=action_recommendation,
             portfolio_health=portfolio_health,
+            ai_advisor=ai_advisor,
         )
 
         with (
@@ -156,6 +171,15 @@ class DashboardSnapshotActionRecommendationTests(unittest.TestCase):
         self.assertEqual(
             result["portfolio_health"]["alerts"][0]["code"],
             "MARKET_CONCENTRATION",
+        )
+        self.assertIn("ai_advisor", result)
+        self.assertEqual(
+            result["ai_advisor"]["headline"],
+            "Odbuduj bufor gotówkowy",
+        )
+        self.assertEqual(
+            result["ai_advisor"]["primary"]["priority"],
+            98,
         )
 
 

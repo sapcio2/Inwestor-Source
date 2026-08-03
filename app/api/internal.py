@@ -324,6 +324,7 @@ class InwestorAPI:
             ),
             "decision_items": _json_value(data.decision_items),
             "portfolio_health": _json_value(data.portfolio_health),
+            "ai_advisor": _json_value(data.ai_advisor),
             "decisions": _json_value(data.decisions),
             "events": _json_value(data.events),
             "status": _json_value(data.status),

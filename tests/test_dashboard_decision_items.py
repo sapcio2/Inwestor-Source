@@ -77,6 +77,25 @@ class FakePortfolioHealthEngine:
         )
 
 
+class FakePortfolioAIAdvisor:
+    def __init__(self):
+        self.calls = []
+
+    def build(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(
+            headline="Odbuduj bufor gotówkowy",
+            summary="Wstrzymaj nowe zakupy.",
+            primary=SimpleNamespace(
+                priority=98,
+                category="RISK",
+            ),
+            opportunity=None,
+            risk=None,
+            recommendations=(),
+        )
+
+
 class FakeDecisionItemBuilder:
     def __init__(self):
         self.calls = []
@@ -105,6 +124,7 @@ class DashboardDecisionItemsTests(unittest.TestCase):
     def test_dashboard_builds_shared_decision_items(self):
         builder = FakeDecisionItemBuilder()
         health_engine = FakePortfolioHealthEngine()
+        advisor = FakePortfolioAIAdvisor()
         dashboard = DashboardIntelligence(
             portfolio_service_instance=FakePortfolioService(),
             portfolio_intelligence_instance=FakePortfolioIntelligence(),
@@ -113,6 +133,7 @@ class DashboardDecisionItemsTests(unittest.TestCase):
             action_recommendation_engine_instance=SimpleNamespace(),
             decision_item_builder_instance=builder,
             portfolio_health_engine_instance=health_engine,
+            portfolio_ai_advisor_instance=advisor,
             decision_service_instance=FakeDecisionService(),
             events_service_instance=EmptyEventsService(),
             priority_engine_instance=EmptyPriorityEngine(),
@@ -146,6 +167,20 @@ class DashboardDecisionItemsTests(unittest.TestCase):
             health_engine.calls[0]["positions"][0].ticker,
             "PZU",
         )
+        self.assertEqual(
+            result.ai_advisor.headline,
+            "Odbuduj bufor gotówkowy",
+        )
+        self.assertEqual(len(advisor.calls), 1)
+        self.assertIs(
+            advisor.calls[0]["portfolio_health"],
+            result.portfolio_health,
+        )
+        self.assertEqual(
+            advisor.calls[0]["decision_items"][0].ticker,
+            "PZU",
+        )
+        self.assertIsNone(advisor.calls[0]["action_plan"])
 
 
     def test_portfolio_health_failure_does_not_stop_dashboard(self):
@@ -161,6 +196,7 @@ class DashboardDecisionItemsTests(unittest.TestCase):
             action_recommendation_engine_instance=SimpleNamespace(),
             decision_item_builder_instance=FakeDecisionItemBuilder(),
             portfolio_health_engine_instance=FailingHealthEngine(),
+            portfolio_ai_advisor_instance=FakePortfolioAIAdvisor(),
             decision_service_instance=FakeDecisionService(),
             events_service_instance=EmptyEventsService(),
             priority_engine_instance=EmptyPriorityEngine(),
@@ -179,6 +215,37 @@ class DashboardDecisionItemsTests(unittest.TestCase):
             result.decision_items[0].ticker,
             "PZU",
         )
+
+
+    def test_ai_advisor_failure_does_not_stop_dashboard(self):
+        class FailingAdvisor:
+            def build(self, **kwargs):
+                raise RuntimeError("advisor unavailable")
+
+        dashboard = DashboardIntelligence(
+            portfolio_service_instance=FakePortfolioService(),
+            portfolio_intelligence_instance=FakePortfolioIntelligence(),
+            purchase_service_instance=FakePurchaseService(),
+            decision_engine_instance=FakeDecisionEngine(),
+            action_recommendation_engine_instance=SimpleNamespace(),
+            decision_item_builder_instance=FakeDecisionItemBuilder(),
+            portfolio_health_engine_instance=FakePortfolioHealthEngine(),
+            portfolio_ai_advisor_instance=FailingAdvisor(),
+            decision_service_instance=FakeDecisionService(),
+            events_service_instance=EmptyEventsService(),
+            priority_engine_instance=EmptyPriorityEngine(),
+        )
+
+        result = dashboard.build(force_refresh=True)
+
+        self.assertIsNone(result.ai_advisor)
+        self.assertTrue(
+            any(
+                error.startswith("portfolio_ai_advisor:")
+                for error in result.errors
+            )
+        )
+        self.assertEqual(result.decision_items[0].ticker, "PZU")
 
 
 if __name__ == "__main__":
