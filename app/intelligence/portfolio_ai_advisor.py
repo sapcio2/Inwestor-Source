@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.3.0b.3:
+RC1.3.0c.3:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -16,7 +16,7 @@ RC1.3.0b.3:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
 from app.intelligence.advisor_narrative import (
@@ -66,6 +66,7 @@ class PortfolioAIAdvisor:
         portfolio_health: Any | None = None,
         decision_items: Iterable[Any] = (),
         action_plan: Any | None = None,
+        market_context: Any | None = None,
     ) -> PortfolioAdvisorReport:
         items = self._items(decision_items)
         recommendations: list[AdvisorRecommendation] = []
@@ -75,12 +76,22 @@ class PortfolioAIAdvisor:
         )
         recommendations.extend(health_recommendations)
 
-        blocking = self._buy_blocking_issue(portfolio_health)
+        market_recommendation = self._market_recommendation(
+            market_context
+        )
+        if market_recommendation is not None:
+            recommendations.append(market_recommendation)
+
+        blocking = self._buy_blocking_issue(
+            portfolio_health,
+            market_context,
+        )
 
         opportunity = self._best_opportunity(
             items=items,
             action_plan=action_plan,
             blocking_issue=blocking,
+            market_context=market_context,
         )
         if opportunity is not None:
             recommendations.append(opportunity)
@@ -120,6 +131,7 @@ class PortfolioAIAdvisor:
         )
         strategy = self._strategy_of_the_day(
             portfolio_health=portfolio_health,
+            market_context=market_context,
             recommendations=recommendations,
             opportunity=selected_opportunity,
             risk=selected_risk,
@@ -130,6 +142,7 @@ class PortfolioAIAdvisor:
             opportunity=selected_opportunity,
             risk=selected_risk,
             portfolio_health=portfolio_health,
+            market_context=market_context,
         )
 
         return PortfolioAdvisorReport(
@@ -145,6 +158,7 @@ class PortfolioAIAdvisor:
         self,
         *,
         portfolio_health: Any | None,
+        market_context: Any | None,
         recommendations: list[AdvisorRecommendation],
         opportunity: AdvisorRecommendation | None,
         risk: AdvisorRecommendation | None,
@@ -159,7 +173,9 @@ class PortfolioAIAdvisor:
 
         preferred_codes = (
             "BUILD_CASH_BUFFER",
+            "MARKET_AVOID",
             "REDUCE_PORTFOLIO_RISK",
+            "MARKET_DEFENSIVE",
             "REDUCE_CONCENTRATION",
             "COMPLETE_SECTOR_DATA",
             "DIVERSIFY_SECTORS",
@@ -177,7 +193,7 @@ class PortfolioAIAdvisor:
         )
 
         if source is not None:
-            return self._strategy_from_portfolio_recommendation(source)
+            return self._strategy_from_recommendation(source)
 
         if opportunity is not None and not opportunity.blocking_issue:
             return AdvisorRecommendation(
@@ -221,7 +237,7 @@ class PortfolioAIAdvisor:
 
         return None
 
-    def _strategy_from_portfolio_recommendation(
+    def _strategy_from_recommendation(
         self,
         source: AdvisorRecommendation,
     ) -> AdvisorRecommendation:
@@ -251,6 +267,18 @@ class PortfolioAIAdvisor:
             ),
             "DEPLOY_EXCESS_CASH": (
                 "Rozpocznij kontrolowane wykorzystanie nadwyżki gotówki"
+            ),
+            "MARKET_AVOID": (
+                "Wstrzymaj nowe zakupy do czasu stabilizacji rynku"
+            ),
+            "MARKET_DEFENSIVE": (
+                "Ogranicz nowe zakupy i zmniejsz wielkość transz"
+            ),
+            "MARKET_SELECTIVE": (
+                "Kupuj wyłącznie najwyżej ocenione okazje"
+            ),
+            "MARKET_FAVORABLE": (
+                "Realizuj najlepsze plany bez przekraczania limitów ryzyka"
             ),
         }.get(source.source_code, source.title)
 
@@ -293,6 +321,119 @@ class PortfolioAIAdvisor:
                 "Uzupełnij dane sektorowe przed kolejnymi decyzjami"
             ),
         }.get(code, "Najpierw ogranicz największe ryzyko portfela")
+
+    def _market_recommendation(
+        self,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation | None:
+        if market_context is None:
+            return None
+
+        environment = self._text(
+            self._read(
+                market_context,
+                "buying_environment",
+                default="UNKNOWN",
+            )
+        ).upper()
+        phase = self._text(
+            self._read(
+                market_context,
+                "market_phase",
+                default="UNKNOWN",
+            )
+        ).upper()
+        confidence = self._score(
+            self._read(
+                market_context,
+                "confidence",
+                default=0,
+            )
+        )
+        summary = self._text(
+            self._read(
+                market_context,
+                "summary",
+                default="",
+            )
+        )
+        benchmark = self._text(
+            self._read(
+                market_context,
+                "benchmark",
+                default="",
+            )
+        ).upper()
+
+        definitions = {
+            "FAVORABLE": {
+                "priority": 45,
+                "title": "Otoczenie rynku sprzyja zakupom",
+                "action": (
+                    "Realizuj tylko najlepsze gotowe plany i nadal "
+                    "przestrzegaj limitów pozycji oraz gotówki."
+                ),
+                "impact": 2,
+                "code": "MARKET_FAVORABLE",
+            },
+            "SELECTIVE": {
+                "priority": 60,
+                "title": "Rynek wymaga selektywnych zakupów",
+                "action": (
+                    "Kupuj selektywnie — wyłącznie najwyżej ocenione "
+                    "okazje z odpowiednim marginesem bezpieczeństwa."
+                ),
+                "impact": 0,
+                "code": "MARKET_SELECTIVE",
+            },
+            "DEFENSIVE": {
+                "priority": 88,
+                "title": "Przejdź na defensywny tryb zakupów",
+                "action": (
+                    "Ogranicz liczbę nowych zakupów i stosuj "
+                    "mniejsze transze do czasu poprawy rynku."
+                ),
+                "impact": 5,
+                "code": "MARKET_DEFENSIVE",
+            },
+            "AVOID": {
+                "priority": 96,
+                "title": "Wstrzymaj nowe zakupy do stabilizacji rynku",
+                "action": (
+                    "Chroń gotówkę i nie otwieraj nowych pozycji, "
+                    "dopóki rynek nie wyjdzie z fazy napięcia."
+                ),
+                "impact": 8,
+                "code": "MARKET_AVOID",
+            },
+        }
+        definition = definitions.get(environment)
+        if definition is None:
+            return None
+
+        reason_parts = [
+            part
+            for part in (
+                f"Faza rynku: {phase}" if phase else "",
+                f"benchmark: {benchmark}" if benchmark else "",
+                summary,
+            )
+            if part
+        ]
+
+        return AdvisorRecommendation(
+            priority=definition["priority"],
+            category="MARKET",
+            title=definition["title"],
+            summary=summary or definition["action"],
+            reason=". ".join(reason_parts).rstrip(".") + ".",
+            action=definition["action"],
+            expected_impact=definition["impact"],
+            affected_ticker="",
+            confidence=confidence,
+            blocking_issue="",
+            source_code=definition["code"],
+        )
 
     def _health_recommendations(
         self,
@@ -366,6 +507,7 @@ class PortfolioAIAdvisor:
         items: list[Any],
         action_plan: Any | None,
         blocking_issue: str,
+        market_context: Any | None,
     ) -> AdvisorRecommendation | None:
         candidates = [
             item
@@ -471,7 +613,7 @@ class PortfolioAIAdvisor:
             + (5 if status == "READY" else 0),
         )
 
-        return AdvisorRecommendation(
+        opportunity = AdvisorRecommendation(
             priority=priority,
             category="OPPORTUNITY",
             title=f"Najlepsza okazja: {ticker}",
@@ -501,6 +643,63 @@ class PortfolioAIAdvisor:
             blocking_issue="",
             source_code="BEST_OPPORTUNITY",
         )
+        return self._adjust_opportunity_for_market(
+            opportunity,
+            market_context,
+        )
+
+    def _adjust_opportunity_for_market(
+        self,
+        opportunity: AdvisorRecommendation,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation:
+        environment = self._text(
+            self._read(
+                market_context,
+                "buying_environment",
+                default="UNKNOWN",
+            )
+        ).upper()
+
+        if environment == "FAVORABLE":
+            return replace(
+                opportunity,
+                priority=min(99, opportunity.priority + 2),
+                expected_impact=min(
+                    10,
+                    opportunity.expected_impact + 1,
+                ),
+                action=(
+                    opportunity.action
+                    + " Otoczenie rynku wspiera realizację planu."
+                ),
+            )
+
+        if environment == "SELECTIVE":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 3),
+                action=(
+                    "Realizuj tylko wtedy, gdy spółka pozostaje "
+                    "wśród najwyżej ocenionych okazji i plan jest gotowy."
+                ),
+            )
+
+        if environment == "DEFENSIVE":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 12),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 2,
+                ),
+                action=(
+                    "Jeżeli plan nadal jest ważny, zastosuj mniejszą "
+                    "transzę i zachowaj większy bufor gotówkowy."
+                ),
+            )
+
+        return opportunity
 
     def _largest_risk(
         self,
@@ -607,8 +806,22 @@ class PortfolioAIAdvisor:
     def _buy_blocking_issue(
         self,
         portfolio_health: Any | None,
+        market_context: Any | None = None,
     ) -> str:
+        environment = self._text(
+            self._read(
+                market_context,
+                "buying_environment",
+                default="UNKNOWN",
+            )
+        ).upper()
+
         if portfolio_health is None:
+            if environment == "AVOID":
+                return (
+                    "Otoczenie rynkowe jest napięte i nie sprzyja "
+                    "otwieraniu nowych pozycji."
+                )
             return ""
 
         cash_pct = self._number(
@@ -635,6 +848,12 @@ class PortfolioAIAdvisor:
         }
         if "HIGH_PORTFOLIO_RISK" in alerts:
             return "Łączne ryzyko portfela jest wysokie."
+
+        if environment == "AVOID":
+            return (
+                "Otoczenie rynkowe jest napięte i nie sprzyja "
+                "otwieraniu nowych pozycji."
+            )
 
         return ""
 

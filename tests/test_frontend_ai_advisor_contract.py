@@ -60,6 +60,8 @@ class FrontendAIAdvisorContractTests(unittest.TestCase):
             "Co odblokuje decyzję?",
             "Co dalej?",
             "ai-advisor-explanation",
+            "MARKET",
+            "ai-advisor-row-market",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.advisor)
@@ -73,6 +75,7 @@ class FrontendAIAdvisorContractTests(unittest.TestCase):
             ".ai-advisor-health",
             ".ai-advisor-blocker",
             ".ai-advisor-explanation",
+            ".ai-advisor-row-market",
         ):
             with self.subTest(selector=selector):
                 self.assertIn(selector, self.styles)

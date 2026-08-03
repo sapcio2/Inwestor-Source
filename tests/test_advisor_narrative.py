@@ -112,5 +112,56 @@ class AdvisorNarrativeTests(unittest.TestCase):
         self.assertEqual(result.summary.count("gotówk"), 1)
 
 
+    def test_market_context_is_added_to_summary(self):
+        strategy = SimpleNamespace(
+            title="Rozważ realizację planu dla KGH",
+            summary="KGH ma najwyższy łączny potencjał.",
+            action="Zrealizuj plan wejścia.",
+            reason="Score 92/100.",
+            source_code="STRATEGY_FROM_OPPORTUNITY",
+        )
+        market_context = SimpleNamespace(
+            buying_environment="FAVORABLE",
+            summary=(
+                "Otoczenie rynku sprzyja zakupom, ale nadal "
+                "obowiązują limity ryzyka."
+            ),
+        )
+
+        result = build_advisor_narrative(
+            strategy=strategy,
+            opportunity=None,
+            risk=None,
+            portfolio_health=None,
+            market_context=market_context,
+        )
+
+        self.assertIn("sprzyja zakupom", result.summary)
+        self.assertIn("KGH", result.summary)
+
+    def test_market_strategy_does_not_duplicate_market_summary(self):
+        strategy = SimpleNamespace(
+            title="Wstrzymaj nowe zakupy do stabilizacji rynku",
+            summary="Rynek jest napięty.",
+            action="Wstrzymaj zakupy.",
+            reason="Faza rynku: STRESSED.",
+            source_code="STRATEGY_MARKET_AVOID",
+        )
+        market_context = SimpleNamespace(
+            buying_environment="AVOID",
+            summary="Rynek jest napięty.",
+        )
+
+        result = build_advisor_narrative(
+            strategy=strategy,
+            opportunity=None,
+            risk=None,
+            portfolio_health=None,
+            market_context=market_context,
+        )
+
+        self.assertEqual(result.summary.count("Rynek jest napięty"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

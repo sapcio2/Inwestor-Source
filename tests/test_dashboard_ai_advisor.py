@@ -4,10 +4,38 @@ import unittest
 from app.intelligence.dashboard_intelligence import (
     DashboardIntelligence,
 )
+from app.intelligence.portfolio_ai_advisor import (
+    PortfolioAIAdvisor,
+)
+
+
+class RecordingAdvisor:
+    """Records arguments while delegating to the real advisor engine."""
+
+    def __init__(self):
+        self.calls = []
+        self.delegate = PortfolioAIAdvisor()
+
+    def build(self, **kwargs):
+        self.calls.append(kwargs)
+        return self.delegate.build(**kwargs)
+
+
+class FixedMarketAdapter:
+    def load(self):
+        return {
+            "benchmark": "WIG20_PROXY",
+            "change_1d_pct": 0.5,
+            "change_20d_pct": 5.5,
+            "volatility_pct": 16.0,
+            "source": "YAHOO_FINANCE_ETF_PROXY",
+        }
 
 
 class PortfolioServiceStub:
     def get_summary(self):
+        # 500 PLN przy 39 000 PLN pozycji daje około 1,27% gotówki,
+        # czyli poniżej progu CRITICAL_CASH_PCT = 2%.
         return SimpleNamespace(available_cash=500.0)
 
     def get_positions(self):
@@ -83,6 +111,7 @@ class PriorityEngineStub:
 
 class DashboardAIAdvisorIntegrationTests(unittest.TestCase):
     def test_real_advisor_uses_dashboard_health_and_decisions(self):
+        advisor = RecordingAdvisor()
         dashboard = DashboardIntelligence(
             portfolio_service_instance=PortfolioServiceStub(),
             portfolio_intelligence_instance=PortfolioIntelligenceStub(),
@@ -90,6 +119,8 @@ class DashboardAIAdvisorIntegrationTests(unittest.TestCase):
             decision_engine_instance=DecisionEngineStub(),
             action_recommendation_engine_instance=SimpleNamespace(),
             decision_item_builder_instance=DecisionItemBuilderStub(),
+            portfolio_ai_advisor_instance=advisor,
+            market_context_adapter_instance=FixedMarketAdapter(),
             decision_service_instance=DecisionServiceStub(),
             events_service_instance=EventsServiceStub(),
             priority_engine_instance=PriorityEngineStub(),
@@ -114,6 +145,21 @@ class DashboardAIAdvisorIntegrationTests(unittest.TestCase):
             result.ai_advisor.opportunity.blocking_issue.lower(),
         )
         self.assertEqual(result.errors, ())
+        self.assertEqual(len(advisor.calls), 1)
+        self.assertIs(
+            advisor.calls[0]["market_context"],
+            result.market_context,
+        )
+        self.assertEqual(
+            result.market_context.buying_environment,
+            "FAVORABLE",
+        )
+        self.assertTrue(
+            any(
+                item.source_code == "MARKET_FAVORABLE"
+                for item in result.ai_advisor.recommendations
+            )
+        )
 
 
 if __name__ == "__main__":

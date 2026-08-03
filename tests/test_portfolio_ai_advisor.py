@@ -77,6 +77,23 @@ def decision(
     )
 
 
+
+def market(
+    *,
+    environment="SELECTIVE",
+    phase="NEUTRAL",
+    confidence=80,
+    summary="Rynek wymaga selektywnego podejścia.",
+    benchmark="WIG20_PROXY",
+):
+    return SimpleNamespace(
+        buying_environment=environment,
+        market_phase=phase,
+        confidence=confidence,
+        summary=summary,
+        benchmark=benchmark,
+    )
+
 def plan(ticker, status="READY"):
     return SimpleNamespace(
         ticker=ticker,
@@ -441,6 +458,124 @@ class PortfolioAIAdvisorTests(unittest.TestCase):
         self.assertIn("0.67%", result.summary)
         self.assertIn("OPM", result.summary)
         self.assertIn("odłożyć", result.summary)
+
+
+    def test_stressed_market_blocks_ready_opportunity(self):
+        result = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision("KGH", score=92, confidence=88, margin=24),
+            ),
+            action_plan=plan("KGH", "READY"),
+            market_context=market(
+                environment="AVOID",
+                phase="STRESSED",
+                summary="Rynek jest napięty.",
+            ),
+        )
+
+        self.assertEqual(
+            result.opportunity.source_code,
+            "BLOCKED_OPPORTUNITY",
+        )
+        self.assertIn(
+            "Otoczenie rynkowe",
+            result.opportunity.blocking_issue,
+        )
+        self.assertEqual(
+            result.primary.source_code,
+            "STRATEGY_MARKET_AVOID",
+        )
+
+    def test_defensive_market_reduces_opportunity_priority_and_impact(self):
+        baseline = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision("KGH", score=92, confidence=88, margin=24),
+            ),
+            action_plan=plan("KGH", "READY"),
+        )
+        defensive = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision("KGH", score=92, confidence=88, margin=24),
+            ),
+            action_plan=plan("KGH", "READY"),
+            market_context=market(
+                environment="DEFENSIVE",
+                phase="BEARISH",
+            ),
+        )
+
+        self.assertLess(
+            defensive.opportunity.priority,
+            baseline.opportunity.priority,
+        )
+        self.assertLess(
+            defensive.opportunity.expected_impact,
+            baseline.opportunity.expected_impact,
+        )
+        self.assertIn(
+            "mniejszą transzę",
+            defensive.opportunity.action,
+        )
+
+    def test_favorable_market_strengthens_ready_opportunity(self):
+        baseline = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision("KGH", score=92, confidence=88, margin=24),
+            ),
+            action_plan=plan("KGH", "READY"),
+        )
+        favorable = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision("KGH", score=92, confidence=88, margin=24),
+            ),
+            action_plan=plan("KGH", "READY"),
+            market_context=market(
+                environment="FAVORABLE",
+                phase="BULLISH",
+            ),
+        )
+
+        self.assertGreater(
+            favorable.opportunity.priority,
+            baseline.opportunity.priority,
+        )
+        self.assertGreater(
+            favorable.opportunity.expected_impact,
+            baseline.opportunity.expected_impact,
+        )
+        self.assertTrue(
+            any(
+                item.source_code == "MARKET_FAVORABLE"
+                for item in favorable.recommendations
+            )
+        )
+
+    def test_selective_market_adds_market_guidance(self):
+        result = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(decision("PZU", score=88),),
+            market_context=market(),
+        )
+
+        market_item = next(
+            item
+            for item in result.recommendations
+            if item.category == "MARKET"
+        )
+        self.assertEqual(
+            market_item.source_code,
+            "MARKET_SELECTIVE",
+        )
+        self.assertIn("Kupuj selektywnie", market_item.action)
+        self.assertEqual(
+            market_item.source_code,
+            "MARKET_SELECTIVE",
+        )
 
 
 if __name__ == "__main__":

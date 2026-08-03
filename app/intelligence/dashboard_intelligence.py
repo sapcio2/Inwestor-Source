@@ -377,6 +377,7 @@ class DashboardIntelligence:
                 portfolio_health=portfolio_health,
                 decision_items=decision_items,
                 action_plan=action_recommendation,
+                market_context=market_context,
             )
         except Exception as exc:
             errors.append(

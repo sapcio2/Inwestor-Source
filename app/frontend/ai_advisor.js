@@ -110,6 +110,7 @@ export class AIAdvisorView {
       RISK: "ai-advisor-row-risk",
       OPPORTUNITY: "ai-advisor-row-opportunity",
       PORTFOLIO: "ai-advisor-row-portfolio",
+      MARKET: "ai-advisor-row-market",
     }[String(category || "").toUpperCase()] || "ai-advisor-row-portfolio";
   }
 

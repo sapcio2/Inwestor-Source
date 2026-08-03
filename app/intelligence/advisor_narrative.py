@@ -23,6 +23,7 @@ def build_advisor_narrative(
     opportunity: Any | None,
     risk: Any | None,
     portfolio_health: Any | None,
+    market_context: Any | None = None,
 ) -> AdvisorNarrative:
     if strategy is None:
         return AdvisorNarrative(
@@ -39,6 +40,7 @@ def build_advisor_narrative(
 
     parts = [
         _health_phrase(portfolio_health),
+        _market_phrase(market_context, strategy),
         _sentence(_read(strategy, "summary", "action", default="")),
         _opportunity_phrase(opportunity),
         _risk_phrase(risk, strategy),
@@ -93,6 +95,41 @@ def _health_phrase(portfolio_health: Any | None) -> str:
             f"Kondycja portfela jest osłabiona ({overall:.0f}/100), "
             "dlatego pierwszeństwo mają działania ochronne."
         )
+
+    return ""
+
+
+def _market_phrase(
+    market_context: Any | None,
+    strategy: Any | None,
+) -> str:
+    if market_context is None:
+        return ""
+
+    strategy_code = _text(
+        _read(strategy, "source_code", default="")
+    )
+    if strategy_code.startswith("STRATEGY_MARKET_"):
+        return ""
+
+    environment = _text(
+        _read(
+            market_context,
+            "buying_environment",
+            default="UNKNOWN",
+        )
+    ).upper()
+    summary = _sentence(
+        _read(market_context, "summary", default="")
+    )
+
+    if environment in {
+        "FAVORABLE",
+        "SELECTIVE",
+        "DEFENSIVE",
+        "AVOID",
+    }:
+        return summary
 
     return ""
 

@@ -1721,3 +1721,15 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   font-size: .76rem;
   letter-spacing: .03em;
 }
+
+
+/* RC1.3.0c.3 — Market Context Intelligence */
+
+.ai-advisor-row-market {
+  border-left-color: #d6a84e;
+}
+
+.ai-advisor-row-market .ai-advisor-priority {
+  background: #5a461f;
+  color: #ffe5a3;
+}
