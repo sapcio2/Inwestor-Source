@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Iterable
+
+
+def _read(value: Any, *names: str, default: Any = None) -> Any:
+    for name in names:
+        if isinstance(value, dict) and name in value:
+            return value[name]
+        if value is not None and hasattr(value, name):
+            return getattr(value, name)
+    return default
+
+
+def _items(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, tuple):
+        return list(value)
+    if isinstance(value, Iterable) and not isinstance(
+        value,
+        (str, bytes, dict),
+    ):
+        return list(value)
+    return []
+
+
+def _text(value: Any) -> str:
+    return str(value or "").strip()
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(round(float(value or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _float(value: Any) -> float:
+    try:
+        return float(value or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _optional_float(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _risk(value: Any) -> str:
+    normalized = _text(value).upper()
+    return {
+        "LOW": "LOW",
+        "NISKIE": "LOW",
+        "MEDIUM": "MEDIUM",
+        "MODERATE": "MEDIUM",
+        "ŚREDNIE": "MEDIUM",
+        "HIGH": "HIGH",
+        "WYSOKIE": "HIGH",
+    }.get(normalized, "UNKNOWN")
+
+
+def _advisor_item(source: Any) -> dict[str, Any] | None:
+    if source is None:
+        return None
+
+    return {
+        "priority": max(
+            0,
+            min(100, _int(_read(source, "priority", default=0))),
+        ),
+        "category": _text(
+            _read(source, "category", default="PORTFOLIO")
+        ).upper() or "PORTFOLIO",
+        "title": _text(_read(source, "title", default="")),
+        "summary": _text(_read(source, "summary", default="")),
+        "reason": _text(_read(source, "reason", default="")),
+        "action": _text(_read(source, "action", default="")),
+        "expected_impact": _int(
+            _read(source, "expected_impact", default=0)
+        ),
+        "affected_ticker": _text(
+            _read(source, "affected_ticker", default="")
+        ).upper(),
+        "confidence": max(
+            0,
+            min(100, _int(_read(source, "confidence", default=0))),
+        ),
+        "blocking_issue": _text(
+            _read(source, "blocking_issue", default="")
+        ),
+        "source_code": _text(
+            _read(source, "source_code", default="")
+        ).upper(),
+    }
+
+
+def _portfolio_alert(source: Any) -> dict[str, Any]:
+    return {
+        "code": _text(_read(source, "code", default="")).upper(),
+        "severity": _text(
+            _read(source, "severity", default="MEDIUM")
+        ).upper() or "MEDIUM",
+        "title": _text(_read(source, "title", default="")),
+        "message": _text(_read(source, "message", default="")),
+        "ticker": _text(_read(source, "ticker", default="")).upper(),
+        "value": _optional_float(
+            _read(source, "value", default=None)
+        ),
+        "threshold": _optional_float(
+            _read(source, "threshold", default=None)
+        ),
+    }
+
+
+def _portfolio_recommendation(source: Any) -> dict[str, Any]:
+    return {
+        "code": _text(_read(source, "code", default="")).upper(),
+        "priority": max(
+            0,
+            min(100, _int(_read(source, "priority", default=0))),
+        ),
+        "title": _text(_read(source, "title", default="")),
+        "action": _text(_read(source, "action", default="")),
+        "reason": _text(_read(source, "reason", default="")),
+        "ticker": _text(_read(source, "ticker", default="")).upper(),
+    }
+
+
+def _portfolio_health(source: Any) -> dict[str, Any] | None:
+    if source is None:
+        return None
+
+    alerts = [
+        _portfolio_alert(item)
+        for item in _items(_read(source, "alerts", default=[]))
+        if _text(_read(item, "code", default=""))
+    ]
+    recommendations = [
+        _portfolio_recommendation(item)
+        for item in _items(
+            _read(source, "recommendations", default=[])
+        )
+        if _text(_read(item, "code", default=""))
+    ]
+
+    return {
+        "overall_score": max(
+            0,
+            min(100, _int(_read(source, "overall_score", default=0))),
+        ),
+        "risk_score": max(
+            0,
+            min(100, _int(_read(source, "risk_score", default=0))),
+        ),
+        "risk_level": _risk(
+            _read(source, "risk_level", default="UNKNOWN")
+        ),
+        "diversification_score": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        source,
+                        "diversification_score",
+                        default=0,
+                    )
+                ),
+            ),
+        ),
+        "cash_score": max(
+            0,
+            min(100, _int(_read(source, "cash_score", default=0))),
+        ),
+        "concentration_score": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        source,
+                        "concentration_score",
+                        default=0,
+                    )
+                ),
+            ),
+        ),
+        "cash_pct": _float(_read(source, "cash_pct", default=0)),
+        "largest_position_ticker": _text(
+            _read(source, "largest_position_ticker", default="")
+        ).upper(),
+        "largest_position_pct": _float(
+            _read(source, "largest_position_pct", default=0)
+        ),
+        "largest_market": _text(
+            _read(source, "largest_market", default="")
+        ).upper(),
+        "largest_market_pct": _float(
+            _read(source, "largest_market_pct", default=0)
+        ),
+        "largest_currency": _text(
+            _read(source, "largest_currency", default="")
+        ).upper(),
+        "largest_currency_pct": _float(
+            _read(source, "largest_currency_pct", default=0)
+        ),
+        "sector_data_coverage_pct": _float(
+            _read(source, "sector_data_coverage_pct", default=0)
+        ),
+        "alerts": alerts,
+        "recommendations": recommendations,
+    }
+
+
+def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
+    source = _read(snapshot, "ai_advisor", default=None)
+
+    if source is None:
+        generated_at = _text(
+            _read(snapshot, "generated_at", default="")
+        ) or datetime.now(timezone.utc).isoformat()
+
+        return {
+            "generated_at": generated_at,
+            "headline": "Brak raportu AI Advisor",
+            "summary": "Raport AI Advisor nie jest jeszcze dostępny.",
+            "primary_decision": None,
+            "best_opportunity": None,
+            "largest_risk": None,
+            "recommendations": [],
+            "portfolio_health": _portfolio_health(
+                _read(snapshot, "portfolio_health", default=None)
+            ),
+        }
+
+    generated_at = _text(
+        _read(snapshot, "generated_at", default="")
+    ) or datetime.now(timezone.utc).isoformat()
+
+    recommendations = [
+        item
+        for item in (
+            _advisor_item(raw)
+            for raw in _items(
+                _read(source, "recommendations", default=[])
+            )
+        )
+        if item is not None
+    ]
+
+    recommendations.sort(
+        key=lambda item: (
+            -int(item["priority"]),
+            str(item["category"]),
+            str(item["affected_ticker"]),
+            str(item["source_code"]),
+        )
+    )
+
+    return {
+        "generated_at": generated_at,
+        "headline": _text(
+            _read(source, "headline", default="")
+        ) or "Brak pilnych działań",
+        "summary": _text(_read(source, "summary", default="")),
+        "primary_decision": _advisor_item(
+            _read(source, "primary", default=None)
+        ),
+        "best_opportunity": _advisor_item(
+            _read(source, "opportunity", default=None)
+        ),
+        "largest_risk": _advisor_item(
+            _read(source, "risk", default=None)
+        ),
+        "recommendations": recommendations,
+        "portfolio_health": _portfolio_health(
+            _read(snapshot, "portfolio_health", default=None)
+        ),
+    }
