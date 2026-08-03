@@ -71,6 +71,9 @@ from app.intelligence.market_context_engine import (
     MarketContext,
     MarketContextEngine,
 )
+from app.market.market_context_adapter import (
+    MarketContextDataAdapter,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +124,7 @@ class DashboardIntelligence:
         portfolio_health_engine_instance: Any | None = None,
         portfolio_ai_advisor_instance: Any | None = None,
         market_context_engine_instance: Any | None = None,
+        market_context_adapter_instance: Any | None = None,
         decision_service_instance: Any | None = None,
         events_service_instance: Any | None = None,
         priority_engine_instance: Any | None = None,
@@ -165,6 +169,10 @@ class DashboardIntelligence:
         self.market_context_engine = (
             market_context_engine_instance
             or MarketContextEngine()
+        )
+        self.market_context_adapter = (
+            market_context_adapter_instance
+            or MarketContextDataAdapter()
         )
         self.decision_service = (
             decision_service_instance
@@ -352,7 +360,10 @@ class DashboardIntelligence:
             )
 
         try:
-            market_context = self.market_context_engine.build()
+            market_context_inputs = self.market_context_adapter.load()
+            market_context = self.market_context_engine.build(
+                **market_context_inputs
+            )
         except Exception as exc:
             errors.append(
                 self._format_error(

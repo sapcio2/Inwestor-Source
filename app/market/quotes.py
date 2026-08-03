@@ -1,19 +1,282 @@
 
-from datetime import datetime
+from csv import DictReader
+from datetime import date, datetime, timedelta
+from io import StringIO
+from math import sqrt
+from time import monotonic
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
 import yfinance as yf
 from app.market.provider_tickers import resolve_provider_ticker
 from app.config import load_config
 from app.core.services.manual_valuation_snapshot import refresh_manual_valuation_snapshots
 
+
+_HISTORY_CACHE = {}
+_HISTORY_CACHE_TTL = 900.0
+_STOOQ_CACHE = {}
+_STOOQ_CACHE_TTL = 900.0
+
 def provider_ticker(ticker: str, ticker_full: str = "", market: str = "") -> str:
     return resolve_provider_ticker(ticker, ticker_full, market)
 
 def latest_price(symbol):
-    hist=yf.Ticker(symbol).history(period="5d",interval="1d",auto_adjust=False)
+    hist = history(
+        symbol,
+        period="5d",
+        interval="1d",
+        auto_adjust=False,
+    )
     if hist.empty:
         return None
-    close=hist["Close"].dropna()
+    close = hist["Close"].dropna()
     return float(close.iloc[-1]) if not close.empty else None
+
+
+
+
+def history(
+    symbol,
+    *,
+    period="3mo",
+    interval="1d",
+    auto_adjust=False,
+    use_cache=True,
+):
+    """Return provider history with a short in-memory cache."""
+    cache_key = (
+        str(symbol or "").strip(),
+        str(period or "3mo"),
+        str(interval or "1d"),
+        bool(auto_adjust),
+    )
+    now = monotonic()
+
+    if use_cache:
+        cached = _HISTORY_CACHE.get(cache_key)
+        if cached is not None:
+            timestamp, frame = cached
+            if now - timestamp < _HISTORY_CACHE_TTL:
+                return frame.copy()
+
+    frame = yf.Ticker(cache_key[0]).history(
+        period=cache_key[1],
+        interval=cache_key[2],
+        auto_adjust=cache_key[3],
+    )
+
+    if use_cache:
+        _HISTORY_CACHE[cache_key] = (now, frame.copy())
+
+    return frame
+
+
+def clear_history_cache():
+    """Clear cached provider history. Mainly useful in tests."""
+    _HISTORY_CACHE.clear()
+    _STOOQ_CACHE.clear()
+
+
+def stooq_history(
+    symbol="wig20",
+    *,
+    days=120,
+    use_cache=True,
+    opener=urlopen,
+):
+    """Return daily Stooq rows parsed from the public CSV endpoint."""
+    symbol_name = str(symbol or "wig20").strip().lower()
+    end = date.today()
+    start = end - timedelta(days=max(30, int(days or 120)))
+    cache_key = (symbol_name, start.isoformat(), end.isoformat())
+    now = monotonic()
+
+    if use_cache:
+        cached = _STOOQ_CACHE.get(cache_key)
+        if cached is not None:
+            timestamp, rows = cached
+            if now - timestamp < _STOOQ_CACHE_TTL:
+                return [dict(row) for row in rows]
+
+    query = urlencode(
+        {
+            "s": symbol_name,
+            "d1": start.strftime("%Y%m%d"),
+            "d2": end.strftime("%Y%m%d"),
+            "i": "d",
+        }
+    )
+    request = Request(
+        f"https://stooq.pl/q/d/l/?{query}",
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 Inwestor/5.0 "
+                "(market-context; historical benchmark)"
+            )
+        },
+    )
+
+    with opener(request, timeout=15) as response:
+        payload = response.read().decode("utf-8-sig", errors="replace")
+
+    rows = []
+    for raw in DictReader(StringIO(payload)):
+        close_value = raw.get("Zamkniecie") or raw.get("Close")
+        date_value = raw.get("Data") or raw.get("Date")
+        try:
+            close = float(str(close_value).replace(",", "."))
+        except (TypeError, ValueError):
+            continue
+        if close <= 0:
+            continue
+        rows.append(
+            {
+                "date": str(date_value or "").strip(),
+                "close": close,
+            }
+        )
+
+    rows.sort(key=lambda item: item["date"])
+
+    if use_cache:
+        _STOOQ_CACHE[cache_key] = (
+            now,
+            [dict(row) for row in rows],
+        )
+
+    return rows
+
+
+def _snapshot_from_closes(
+    closes,
+    *,
+    benchmark,
+    symbol,
+    source,
+):
+    normalized = [
+        float(value)
+        for value in closes
+        if float(value) > 0
+    ]
+    if len(normalized) < 2:
+        return None
+
+    current = normalized[-1]
+    previous = normalized[-2]
+    base_20 = (
+        normalized[-21]
+        if len(normalized) >= 21
+        else normalized[0]
+    )
+
+    change_1d_pct = (current / previous - 1.0) * 100.0
+    change_20d_pct = (current / base_20 - 1.0) * 100.0
+
+    returns = [
+        right / left - 1.0
+        for left, right in zip(normalized, normalized[1:])
+        if left > 0
+    ]
+
+    volatility_pct = None
+    if len(returns) >= 2:
+        mean = sum(returns) / len(returns)
+        variance = sum(
+            (value - mean) ** 2
+            for value in returns
+        ) / (len(returns) - 1)
+        volatility_pct = sqrt(variance) * sqrt(252.0) * 100.0
+
+    return {
+        "benchmark": str(benchmark or "").strip().upper(),
+        "symbol": str(symbol or "").strip(),
+        "current_price": current,
+        "change_1d_pct": change_1d_pct,
+        "change_20d_pct": change_20d_pct,
+        "volatility_pct": volatility_pct,
+        "source": str(source or "").strip().upper(),
+    }
+
+
+def benchmark_snapshot(
+    symbol="WIG20.WA",
+    *,
+    benchmark="WIG20",
+    period="3mo",
+    use_cache=True,
+    stooq_symbol="wig20",
+    proxy_symbol="ETFBW20TR.WA",
+):
+    """
+    Build normalized benchmark statistics.
+
+    Provider order:
+    1. Yahoo Finance WIG20 index,
+    2. Yahoo Finance Beta ETF WIG20TR proxy,
+    3. None, allowing the caller to use FOUNDATION.
+
+    The ETF fallback is explicitly marked as a proxy and must not be
+    presented as the official WIG20 index history.
+    """
+    try:
+        frame = history(
+            symbol,
+            period=period,
+            interval="1d",
+            auto_adjust=False,
+            use_cache=use_cache,
+        )
+    except Exception:
+        frame = None
+
+    if frame is not None and not frame.empty and "Close" in frame:
+        yahoo_closes = [
+            float(value)
+            for value in frame["Close"].dropna().tolist()
+            if float(value) > 0
+        ]
+        result = _snapshot_from_closes(
+            yahoo_closes,
+            benchmark=benchmark,
+            symbol=symbol,
+            source="YAHOO_FINANCE",
+        )
+        if result is not None:
+            return result
+
+    try:
+        proxy_frame = history(
+            proxy_symbol,
+            period=period,
+            interval="1d",
+            auto_adjust=False,
+            use_cache=use_cache,
+        )
+    except Exception:
+        proxy_frame = None
+
+    if (
+        proxy_frame is not None
+        and not proxy_frame.empty
+        and "Close" in proxy_frame
+    ):
+        proxy_closes = [
+            float(value)
+            for value in proxy_frame["Close"].dropna().tolist()
+            if float(value) > 0
+        ]
+        proxy_result = _snapshot_from_closes(
+            proxy_closes,
+            benchmark=f"{benchmark}_PROXY",
+            symbol=proxy_symbol,
+            source="YAHOO_FINANCE_ETF_PROXY",
+        )
+        if proxy_result is not None:
+            return proxy_result
+
+    return None
 
 
 def load_quote_targets(conn):

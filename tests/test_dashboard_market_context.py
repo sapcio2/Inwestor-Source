@@ -49,8 +49,23 @@ class PriorityEngineStub:
         return None
 
 
+class FoundationAdapter:
+    def load(self):
+        return {
+            "benchmark": "WIG20",
+            "change_1d_pct": None,
+            "change_20d_pct": None,
+            "volatility_pct": None,
+            "source": "FOUNDATION",
+        }
+
+
 class DashboardMarketContextTests(unittest.TestCase):
-    def build_dashboard(self, market_engine=None):
+    def build_dashboard(
+        self,
+        market_engine=None,
+        market_adapter=None,
+    ):
         return DashboardIntelligence(
             portfolio_service_instance=PortfolioServiceStub(),
             portfolio_intelligence_instance=PortfolioIntelligenceStub(),
@@ -59,12 +74,15 @@ class DashboardMarketContextTests(unittest.TestCase):
             action_recommendation_engine_instance=SimpleNamespace(),
             decision_item_builder_instance=DecisionItemBuilderStub(),
             market_context_engine_instance=market_engine,
+            market_context_adapter_instance=(
+                market_adapter or FoundationAdapter()
+            ),
             decision_service_instance=DecisionServiceStub(),
             events_service_instance=EventsServiceStub(),
             priority_engine_instance=PriorityEngineStub(),
         )
 
-    def test_real_market_context_foundation_is_added(self):
+    def test_foundation_market_context_is_added(self):
         result = self.build_dashboard().build(force_refresh=True)
 
         self.assertIsNotNone(result.market_context)

@@ -1,0 +1,74 @@
+"""
+Real Market Data Adapter
+========================
+
+Adapter translating benchmark history from app.market.quotes
+into inputs accepted by MarketContextEngine.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from app.market.quotes import benchmark_snapshot
+
+
+class MarketContextDataAdapter:
+    """Loads real benchmark statistics with a safe foundation fallback."""
+
+    def __init__(
+        self,
+        *,
+        snapshot_loader: Callable[..., Any] = benchmark_snapshot,
+        benchmark: str = "WIG20",
+        symbol: str = "WIG20.WA",
+        stooq_symbol: str = "wig20",
+        proxy_symbol: str = "ETFBW20TR.WA",
+    ) -> None:
+        self.snapshot_loader = snapshot_loader
+        self.benchmark = str(benchmark or "WIG20").strip().upper()
+        self.symbol = str(symbol or "WIG20.WA").strip()
+        self.stooq_symbol = str(
+            stooq_symbol or "wig20"
+        ).strip().lower()
+        self.proxy_symbol = str(
+            proxy_symbol or "ETFBW20TR.WA"
+        ).strip().upper()
+
+    def load(self) -> dict[str, Any]:
+        try:
+            snapshot = self.snapshot_loader(
+                self.symbol,
+                benchmark=self.benchmark,
+                stooq_symbol=self.stooq_symbol,
+                proxy_symbol=self.proxy_symbol,
+            )
+        except Exception:
+            return self._foundation()
+
+        if not snapshot:
+            return self._foundation()
+
+        return {
+            "benchmark": str(
+                snapshot.get("benchmark") or self.benchmark
+            ).strip().upper(),
+            "change_1d_pct": snapshot.get("change_1d_pct"),
+            "change_20d_pct": snapshot.get("change_20d_pct"),
+            "volatility_pct": snapshot.get("volatility_pct"),
+            "source": str(
+                snapshot.get("source") or "YAHOO_FINANCE"
+            ).strip().upper(),
+        }
+
+    def _foundation(self) -> dict[str, Any]:
+        return {
+            "benchmark": self.benchmark,
+            "change_1d_pct": None,
+            "change_20d_pct": None,
+            "volatility_pct": None,
+            "source": "FOUNDATION",
+        }
+
+
+market_context_data_adapter = MarketContextDataAdapter()
