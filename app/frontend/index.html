@@ -43,6 +43,7 @@
       <button class="view-tab is-active" type="button" data-view-target="portfolio-view">Portfolio</button>
       <button class="view-tab" type="button" data-view-target="watchlist-view">Watchlista</button>
       <button class="view-tab" type="button" data-view-target="decision-center-view">AI Decision Center</button>
+      <button class="view-tab" type="button" data-view-target="ai-advisor-view">AI Advisor</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
@@ -434,6 +435,62 @@
         </section>
       </section>
 
+      <section id="ai-advisor-view" class="app-view" hidden>
+        <section class="section-heading ai-advisor-page-heading">
+          <div>
+            <p class="section-label">RC1.3.0b.1</p>
+            <h2>AI Advisor</h2>
+            <p class="muted">
+              Osobny moduł webowy: strategia dnia, najlepsza okazja,
+              największe ryzyko i uporządkowany plan działań.
+            </p>
+          </div>
+          <span id="ai-advisor-generated-at" class="muted">—</span>
+        </section>
+
+        <section class="card ai-advisor-hero">
+          <div>
+            <p class="section-label">Dzisiejszy raport</p>
+            <h3 id="ai-advisor-headline">Oczekiwanie na raport AI Advisor</h3>
+            <p id="ai-advisor-summary" class="muted">
+              Dane zostaną pobrane z dedykowanego API.
+            </p>
+          </div>
+          <div class="ai-advisor-hero-badge">
+            <span>AI</span>
+            <strong>Portfolio Advisor</strong>
+          </div>
+        </section>
+
+        <section id="ai-advisor-focus-grid" class="ai-advisor-focus-grid">
+          <article class="card ai-advisor-loading">
+            <p class="muted">Ładowanie strategii dnia…</p>
+          </article>
+        </section>
+
+        <section class="ai-advisor-lower-grid">
+          <article class="card">
+            <div class="ai-advisor-section-heading">
+              <div>
+                <p class="section-label">Plan działań</p>
+                <h3>Rekomendacje według priorytetu</h3>
+              </div>
+            </div>
+            <div id="ai-advisor-recommendations" class="ai-advisor-recommendations">
+              <p class="muted">Oczekiwanie na rekomendacje…</p>
+            </div>
+          </article>
+
+          <article class="card">
+            <p class="section-label">Portfolio Health</p>
+            <h3>Kontekst portfela</h3>
+            <div id="ai-advisor-health" class="ai-advisor-health">
+              <p class="muted">Oczekiwanie na dane kondycji portfela…</p>
+            </div>
+          </article>
+        </section>
+      </section>
+
       <section id="orders-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
@@ -744,7 +801,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.2.0b.1</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.3.0b.1</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

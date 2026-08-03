@@ -141,6 +141,11 @@ function getDecisionCenter(forceRefresh = false) {
   return requestJson(`/api/v1/decision-center${query}`);
 }
 
+function getAIAdvisor(forceRefresh = false) {
+  const query = forceRefresh ? "?force_refresh=true" : "";
+  return requestJson(`/api/v1/ai-advisor${query}`);
+}
+
 export {
   updateUser,
   setUserEnabled,
@@ -155,6 +160,7 @@ export {
   getWatchlist,
   getWatchlistFilters,
   getDecisionCenter,
+  getAIAdvisor,
   getWebDashboardSummary,
   readResponseBody,
   login,

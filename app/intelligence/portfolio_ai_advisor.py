@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.2.0b.9a.1:
+RC1.3.0b.2:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -98,7 +98,6 @@ class PortfolioAIAdvisor:
             )
         )
 
-        primary = recommendations[0] if recommendations else None
         selected_opportunity = next(
             (
                 item
@@ -115,23 +114,182 @@ class PortfolioAIAdvisor:
             ),
             None,
         )
+        strategy = self._strategy_of_the_day(
+            portfolio_health=portfolio_health,
+            recommendations=recommendations,
+            opportunity=selected_opportunity,
+            risk=selected_risk,
+        )
 
         return PortfolioAdvisorReport(
             headline=(
-                primary.title
-                if primary is not None
+                strategy.title
+                if strategy is not None
                 else "Brak pilnych działań"
             ),
             summary=self._report_summary(
-                primary=primary,
+                primary=strategy,
                 opportunity=selected_opportunity,
                 risk=selected_risk,
             ),
-            primary=primary,
+            primary=strategy,
             opportunity=selected_opportunity,
             risk=selected_risk,
             recommendations=tuple(recommendations),
         )
+
+    def _strategy_of_the_day(
+        self,
+        *,
+        portfolio_health: Any | None,
+        recommendations: list[AdvisorRecommendation],
+        opportunity: AdvisorRecommendation | None,
+        risk: AdvisorRecommendation | None,
+    ) -> AdvisorRecommendation | None:
+        """Buduje zalecenie wykonawcze niezależne od diagnozy ryzyka."""
+
+        by_code = {
+            item.source_code: item
+            for item in recommendations
+            if item.source_code
+        }
+
+        preferred_codes = (
+            "BUILD_CASH_BUFFER",
+            "REDUCE_PORTFOLIO_RISK",
+            "REDUCE_CONCENTRATION",
+            "COMPLETE_SECTOR_DATA",
+            "DIVERSIFY_SECTORS",
+            "DIVERSIFY_MARKETS",
+            "DIVERSIFY_CURRENCIES",
+            "DEPLOY_EXCESS_CASH",
+        )
+        source = next(
+            (
+                by_code[code]
+                for code in preferred_codes
+                if code in by_code
+            ),
+            None,
+        )
+
+        if source is not None:
+            return self._strategy_from_portfolio_recommendation(source)
+
+        if opportunity is not None and not opportunity.blocking_issue:
+            return AdvisorRecommendation(
+                priority=opportunity.priority,
+                category="STRATEGY",
+                title=(
+                    f"Rozważ realizację planu dla "
+                    f"{opportunity.affected_ticker}"
+                ),
+                summary=opportunity.summary,
+                reason=opportunity.reason,
+                action=opportunity.action,
+                expected_impact=opportunity.expected_impact,
+                affected_ticker=opportunity.affected_ticker,
+                confidence=opportunity.confidence,
+                blocking_issue="",
+                source_code="STRATEGY_FROM_OPPORTUNITY",
+            )
+
+        if risk is not None:
+            return AdvisorRecommendation(
+                priority=risk.priority,
+                category="STRATEGY",
+                title=self._strategy_title_for_risk(risk.source_code),
+                summary=(
+                    risk.action
+                    or "Najpierw ogranicz wskazane ryzyko portfela."
+                ),
+                reason=risk.reason or risk.summary,
+                action=risk.action,
+                expected_impact=risk.expected_impact,
+                affected_ticker=risk.affected_ticker,
+                confidence=risk.confidence,
+                blocking_issue="",
+                source_code=(
+                    f"STRATEGY_{risk.source_code}"
+                    if risk.source_code
+                    else "STRATEGY_FROM_RISK"
+                ),
+            )
+
+        return None
+
+    def _strategy_from_portfolio_recommendation(
+        self,
+        source: AdvisorRecommendation,
+    ) -> AdvisorRecommendation:
+        title = {
+            "BUILD_CASH_BUFFER": (
+                "Odbuduj bufor gotówkowy przed kolejnymi zakupami"
+            ),
+            "REDUCE_PORTFOLIO_RISK": (
+                "Najpierw zmniejsz łączne ryzyko portfela"
+            ),
+            "REDUCE_CONCENTRATION": (
+                f"Nie zwiększaj pozycji {source.affected_ticker}"
+                if source.affected_ticker
+                else "Najpierw zmniejsz koncentrację portfela"
+            ),
+            "COMPLETE_SECTOR_DATA": (
+                "Uzupełnij dane sektorowe przed kolejną oceną"
+            ),
+            "DIVERSIFY_SECTORS": (
+                "Kieruj nowe środki do słabiej reprezentowanych sektorów"
+            ),
+            "DIVERSIFY_MARKETS": (
+                "Stopniowo zwiększ dywersyfikację rynkową"
+            ),
+            "DIVERSIFY_CURRENCIES": (
+                "Stopniowo zwiększ dywersyfikację walutową"
+            ),
+            "DEPLOY_EXCESS_CASH": (
+                "Rozpocznij kontrolowane wykorzystanie nadwyżki gotówki"
+            ),
+        }.get(source.source_code, source.title)
+
+        return AdvisorRecommendation(
+            priority=source.priority,
+            category="STRATEGY",
+            title=title,
+            summary=source.action or source.summary,
+            reason=source.reason,
+            action=source.action,
+            expected_impact=source.expected_impact,
+            affected_ticker=source.affected_ticker,
+            confidence=source.confidence,
+            blocking_issue="",
+            source_code=f"STRATEGY_{source.source_code}",
+        )
+
+    @staticmethod
+    def _strategy_title_for_risk(code: str) -> str:
+        return {
+            "LOW_CASH": (
+                "Wstrzymaj nowe zakupy i odbuduj bufor gotówkowy"
+            ),
+            "HIGH_PORTFOLIO_RISK": (
+                "Nie zwiększaj ekspozycji do czasu obniżenia ryzyka"
+            ),
+            "CONCENTRATED_POSITION": (
+                "Nie zwiększaj największej pozycji portfela"
+            ),
+            "SECTOR_CONCENTRATION": (
+                "Nie zwiększaj dominującego sektora"
+            ),
+            "MARKET_CONCENTRATION": (
+                "Nowe środki kieruj poza dominujący rynek"
+            ),
+            "CURRENCY_CONCENTRATION": (
+                "Nowe środki kieruj poza dominującą walutę"
+            ),
+            "SECTOR_DATA_MISSING": (
+                "Uzupełnij dane sektorowe przed kolejnymi decyzjami"
+            ),
+        }.get(code, "Najpierw ogranicz największe ryzyko portfela")
 
     def _health_recommendations(
         self,
@@ -614,12 +772,19 @@ class PortfolioAIAdvisor:
             return "System nie wykrył pilnych działań."
 
         parts = [primary.summary]
-        if opportunity is not None and opportunity is not primary:
-            parts.append(
-                f"Najlepsza okazja: {opportunity.affected_ticker or opportunity.title}."
-            )
-        if risk is not None and risk is not primary:
-            parts.append(f"Największe ryzyko: {risk.summary}")
+        if opportunity is not None:
+            ticker = opportunity.affected_ticker or opportunity.title
+            if opportunity.blocking_issue:
+                parts.append(
+                    f"{ticker} pozostaje najlepszą okazją, "
+                    "ale zakup jest obecnie zablokowany."
+                )
+            else:
+                parts.append(f"Najlepsza okazja: {ticker}.")
+        if risk is not None:
+            primary_code = primary.source_code.removeprefix("STRATEGY_")
+            if primary_code != risk.source_code:
+                parts.append(f"Największe ryzyko: {risk.summary}")
         return " ".join(parts)
 
     @staticmethod

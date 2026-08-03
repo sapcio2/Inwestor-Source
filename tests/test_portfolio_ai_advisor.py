@@ -240,7 +240,7 @@ class PortfolioAIAdvisorTests(unittest.TestCase):
         self.assertEqual(item.expected_impact, 8)
         self.assertEqual(item.priority, 90)
 
-    def test_primary_is_highest_priority_recommendation(self):
+    def test_strategy_is_independent_from_largest_risk(self):
         result = self.advisor.build(
             portfolio_health=health(
                 alerts=(
@@ -264,8 +264,17 @@ class PortfolioAIAdvisorTests(unittest.TestCase):
             decision_items=(decision("PZU", score=90),),
         )
 
-        self.assertEqual(result.primary.priority, 98)
-        self.assertEqual(result.primary.category, "RISK")
+        self.assertEqual(result.primary.category, "STRATEGY")
+        self.assertEqual(
+            result.primary.source_code,
+            "STRATEGY_BUILD_CASH_BUFFER",
+        )
+        self.assertIn(
+            "Odbuduj bufor gotówkowy",
+            result.primary.title,
+        )
+        self.assertEqual(result.risk.source_code, "LOW_CASH")
+        self.assertNotEqual(result.primary.title, result.risk.title)
 
     def test_recommendations_are_sorted_by_priority(self):
         result = self.advisor.build(
@@ -369,6 +378,66 @@ class PortfolioAIAdvisorTests(unittest.TestCase):
             result.opportunity.affected_ticker,
             "MSFT",
         )
+
+
+    def test_ready_opportunity_can_become_strategy_without_portfolio_actions(self):
+        result = self.advisor.build(
+            portfolio_health=health(cash_pct=15),
+            decision_items=(
+                decision(
+                    "KGH",
+                    score=92,
+                    confidence=88,
+                    margin=24,
+                ),
+            ),
+            action_plan=plan("KGH", "READY"),
+        )
+
+        self.assertEqual(
+            result.primary.source_code,
+            "STRATEGY_FROM_OPPORTUNITY",
+        )
+        self.assertEqual(result.primary.category, "STRATEGY")
+        self.assertEqual(result.primary.affected_ticker, "KGH")
+        self.assertIsNot(result.primary, result.opportunity)
+
+    def test_blocked_opportunity_does_not_replace_portfolio_strategy(self):
+        result = self.advisor.build(
+            portfolio_health=health(
+                cash_pct=0.67,
+                alerts=(
+                    alert(
+                        "LOW_CASH",
+                        "HIGH",
+                        "Niski poziom gotówki",
+                        "Gotówka poniżej 5%.",
+                    ),
+                ),
+                recommendations=(
+                    health_recommendation(
+                        "BUILD_CASH_BUFFER",
+                        90,
+                        "Odbuduj bufor gotówkowy",
+                        "Wstrzymaj zakupy.",
+                        "Gotówka jest zbyt niska.",
+                    ),
+                ),
+            ),
+            decision_items=(decision("OPM", score=84, confidence=100),),
+            action_plan=plan("OPM", "READY"),
+        )
+
+        self.assertEqual(
+            result.primary.source_code,
+            "STRATEGY_BUILD_CASH_BUFFER",
+        )
+        self.assertEqual(
+            result.opportunity.source_code,
+            "BLOCKED_OPPORTUNITY",
+        )
+        self.assertEqual(result.risk.source_code, "LOW_CASH")
+        self.assertNotEqual(result.primary.title, result.risk.title)
 
 
 if __name__ == "__main__":

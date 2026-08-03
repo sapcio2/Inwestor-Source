@@ -48,23 +48,23 @@ SNAPSHOT = {
         ],
     },
     "ai_advisor": {
-        "headline": "Największe ryzyko: Niski poziom gotówki",
+        "headline": "Odbuduj bufor gotówkowy przed kolejnymi zakupami",
         "summary": (
             "Wolna gotówka stanowi mniej niż 5% portfela. "
             "Najlepsza okazja: OPM."
         ),
         "primary": {
-            "priority": 98,
-            "category": "RISK",
-            "title": "Największe ryzyko: Niski poziom gotówki",
-            "summary": "Wolna gotówka stanowi mniej niż 5% portfela.",
-            "reason": "Wolna gotówka stanowi mniej niż 5% portfela.",
-            "action": "Wstrzymaj nowe zakupy i odbuduj bufor gotówkowy.",
+            "priority": 90,
+            "category": "STRATEGY",
+            "title": "Odbuduj bufor gotówkowy przed kolejnymi zakupami",
+            "summary": "Ogranicz nowe zakupy.",
+            "reason": "Niski poziom gotówki.",
+            "action": "Ogranicz nowe zakupy.",
             "expected_impact": 8,
             "affected_ticker": "",
-            "confidence": 95,
+            "confidence": 90,
             "blocking_issue": "",
-            "source_code": "LOW_CASH",
+            "source_code": "STRATEGY_BUILD_CASH_BUFFER",
         },
         "opportunity": {
             "priority": 84,
@@ -161,11 +161,11 @@ class BackendAIAdvisorTests(unittest.TestCase):
 
         self.assertEqual(
             data["headline"],
-            "Największe ryzyko: Niski poziom gotówki",
+            "Odbuduj bufor gotówkowy przed kolejnymi zakupami",
         )
         self.assertEqual(
             data["primary_decision"]["source_code"],
-            "LOW_CASH",
+            "STRATEGY_BUILD_CASH_BUFFER",
         )
         self.assertEqual(
             data["best_opportunity"]["affected_ticker"],

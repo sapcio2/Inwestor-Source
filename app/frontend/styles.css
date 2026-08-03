@@ -1348,3 +1348,345 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     width: 100%;
   }
 }
+
+
+/* RC1.3.0b.1 — Web AI Advisor Foundation */
+
+.ai-advisor-page-heading {
+  margin-bottom: 16px;
+}
+
+.ai-advisor-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: center;
+  background:
+    radial-gradient(circle at 92% 15%, rgba(110, 95, 245, .28), transparent 24rem),
+    linear-gradient(145deg, rgba(31, 43, 79, .98), rgba(14, 21, 42, .98));
+}
+
+.ai-advisor-hero h3 {
+  margin: 0 0 10px;
+  font-size: clamp(1.35rem, 2.6vw, 2.1rem);
+}
+
+.ai-advisor-hero-badge {
+  min-width: 190px;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  border: 1px solid #5364a9;
+  border-radius: 18px;
+  padding: 18px;
+  background: rgba(14, 23, 49, .78);
+}
+
+.ai-advisor-hero-badge span {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #5c6ee6, #8c6fe7);
+  font-size: 1.25rem;
+  font-weight: 950;
+}
+
+.ai-advisor-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.ai-advisor-loading {
+  grid-column: 1 / -1;
+}
+
+.ai-advisor-focus-card {
+  min-height: 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-top-width: 4px;
+}
+
+.ai-advisor-strategy {
+  border-top-color: #7d8cf1;
+}
+
+.ai-advisor-opportunity {
+  border-top-color: #4ac18b;
+}
+
+.ai-advisor-risk {
+  border-top-color: #e16679;
+}
+
+.ai-advisor-card-heading,
+.ai-advisor-recommendation-heading,
+.ai-advisor-section-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.ai-advisor-card-heading h3,
+.ai-advisor-section-heading h3 {
+  margin: 0;
+}
+
+.ai-advisor-ticker {
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: #24376d;
+  color: #dce4ff;
+  font-size: .78rem;
+  font-weight: 900;
+}
+
+.ai-advisor-card-summary {
+  color: #dce3f7;
+  line-height: 1.6;
+}
+
+.ai-advisor-card-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ai-advisor-card-meta span {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #2c3a60;
+  border-radius: 10px;
+  padding: 10px;
+  color: #8694ba;
+  font-size: .7rem;
+  text-transform: uppercase;
+}
+
+.ai-advisor-card-meta strong {
+  color: #f4f7ff;
+  font-size: .88rem;
+}
+
+.ai-advisor-blocker {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #79404a;
+  border-radius: 11px;
+  padding: 11px 12px;
+  background: rgba(75, 28, 39, .48);
+  color: #ffc1cb;
+  line-height: 1.45;
+}
+
+.ai-advisor-action {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  border-top: 1px solid #2d3a5d;
+  padding-top: 14px;
+}
+
+.ai-advisor-action span {
+  color: #8592b6;
+  font-size: .7rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.ai-advisor-action strong {
+  line-height: 1.5;
+}
+
+.ai-advisor-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, .7fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.ai-advisor-recommendations {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ai-advisor-recommendation-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: start;
+  border: 1px solid #2c3a60;
+  border-left-width: 4px;
+  border-radius: 12px;
+  padding: 12px;
+  background: rgba(12, 20, 39, .68);
+}
+
+.ai-advisor-row-risk {
+  border-left-color: #dd667a;
+}
+
+.ai-advisor-row-opportunity {
+  border-left-color: #48bd89;
+}
+
+.ai-advisor-row-portfolio {
+  border-left-color: #7a89e8;
+}
+
+.ai-advisor-priority {
+  min-width: 42px;
+  border-radius: 10px;
+  padding: 8px 6px;
+  background: #24376c;
+  color: #eef1ff;
+  font-weight: 950;
+  text-align: center;
+}
+
+.ai-advisor-recommendation-content {
+  min-width: 0;
+}
+
+.ai-advisor-recommendation-heading span {
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: #1b294e;
+  color: #bdcaf0;
+  font-size: .68rem;
+  font-weight: 900;
+}
+
+.ai-advisor-recommendation-content p {
+  margin: 5px 0;
+  color: #d4dcf2;
+  line-height: 1.45;
+}
+
+.ai-advisor-recommendation-content small {
+  color: #8794b7;
+  line-height: 1.4;
+}
+
+.ai-advisor-impact {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: #8290b4;
+  font-size: .7rem;
+  text-transform: uppercase;
+}
+
+.ai-advisor-impact strong {
+  color: #82dfb5;
+  font-size: .85rem;
+}
+
+.ai-advisor-health {
+  display: grid;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.ai-advisor-health-score {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 7px;
+  align-items: end;
+  border: 1px solid #394973;
+  border-radius: 14px;
+  padding: 15px;
+  background: #111b34;
+}
+
+.ai-advisor-health-score span {
+  color: #8f9cc0;
+  font-size: .74rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.ai-advisor-health-score strong {
+  font-size: 2rem;
+}
+
+.ai-advisor-health-score small {
+  color: #8592b7;
+}
+
+.ai-advisor-health-facts {
+  display: grid;
+  gap: 9px;
+}
+
+.ai-advisor-health-facts > div {
+  display: grid;
+  gap: 4px;
+  border-bottom: 1px solid #2c395c;
+  padding-bottom: 9px;
+}
+
+.ai-advisor-health-facts > div:last-child {
+  border-bottom: 0;
+}
+
+.ai-advisor-health-facts span {
+  color: #8290b4;
+  font-size: .7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1150px) {
+  .ai-advisor-focus-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ai-advisor-focus-card:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .ai-advisor-lower-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .ai-advisor-hero {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ai-advisor-hero-badge {
+    min-width: 0;
+    justify-items: start;
+  }
+
+  .ai-advisor-focus-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-advisor-focus-card:first-child {
+    grid-column: auto;
+  }
+
+  .ai-advisor-card-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-advisor-recommendation-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ai-advisor-impact {
+    grid-column: 2;
+    justify-items: start;
+  }
+}

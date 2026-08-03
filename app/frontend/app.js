@@ -1,12 +1,13 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getCurrentUser, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, login, logout } from "./api.js";
+import { getAIAdvisor, getCurrentUser, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
 import { RealtimeClient } from "./websocket.js";
 import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
+import { AIAdvisorView } from "./ai_advisor.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -15,7 +16,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.2.0b.1",
+  version: "RC1.3.0b.1",
   loading: false,
   user: null,
   dashboard: null,
@@ -25,6 +26,7 @@ const state = {
   watchlist: null,
   watchlistFilters: null,
   decisionCenter: null,
+  aiAdvisor: null,
   error: null,
   realtimeConnected: false,
   recentEvents: [],
@@ -57,6 +59,7 @@ const authView = new AuthView({
     state.watchlist = null;
     state.watchlistFilters = null;
     state.decisionCenter = null;
+    state.aiAdvisor = null;
     authView.setUser(null);
     await usersView.setCurrentUser(null);
     authView.showLogin("Sesja została zakończona.");
@@ -69,6 +72,7 @@ const transactionsView = new TransactionsView(document);
 const portfolioView = new PortfolioView(document);
 const watchlistView = new WatchlistView(document);
 const decisionCenterView = new DecisionCenterView(document);
+const aiAdvisorView = new AIAdvisorView(document);
 
 function money(value) {
   return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -124,6 +128,7 @@ function render() {
   if (state.portfolio) portfolioView.setData(state.portfolio);
   if (state.watchlist) watchlistView.setData(state.watchlist, state.watchlistFilters);
   if (state.decisionCenter) decisionCenterView.setData(state.decisionCenter);
+  aiAdvisorView.setData(state.aiAdvisor);
   renderEvents();
 }
 
@@ -141,6 +146,7 @@ async function loadDashboard() {
     ["watchlist", getWatchlist()],
     ["watchlistFilters", getWatchlistFilters()],
     ["decisionCenter", getDecisionCenter()],
+    ["aiAdvisor", getAIAdvisor()],
   ];
   const results = await Promise.allSettled(
     requests.map(([, promise]) => promise),
@@ -275,4 +281,4 @@ window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";
 bootstrap();
 
-export { REFRESHABLE_EVENTS, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+export { REFRESHABLE_EVENTS, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
