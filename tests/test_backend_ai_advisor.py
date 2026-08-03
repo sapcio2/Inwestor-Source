@@ -50,8 +50,11 @@ SNAPSHOT = {
     "ai_advisor": {
         "headline": "Odbuduj bufor gotówkowy przed kolejnymi zakupami",
         "summary": (
-            "Wolna gotówka stanowi mniej niż 5% portfela. "
-            "Najlepsza okazja: OPM."
+            "Portfel pozostaje operacyjnie ograniczony, ponieważ "
+            "wolna gotówka stanowi jedynie 0.66% jego wartości. "
+            "Ogranicz nowe zakupy. Najlepszą okazją pozostaje OPM, "
+            "jednak realizację należy odłożyć do czasu usunięcia "
+            "wskazanej blokady."
         ),
         "primary": {
             "priority": 90,
@@ -167,6 +170,8 @@ class BackendAIAdvisorTests(unittest.TestCase):
             data["primary_decision"]["source_code"],
             "STRATEGY_BUILD_CASH_BUFFER",
         )
+        self.assertIn("0.66%", data["summary"])
+        self.assertIn("OPM", data["summary"])
         self.assertEqual(
             data["best_opportunity"]["affected_ticker"],
             "OPM",

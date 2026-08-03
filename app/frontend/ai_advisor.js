@@ -54,7 +54,7 @@ export class AIAdvisorView {
     const blocker = item.blocking_issue
       ? `
         <div class="ai-advisor-blocker">
-          <strong>Blokada</strong>
+          <strong>Co odblokuje decyzję?</strong>
           <span>${escapeHtml(item.blocking_issue)}</span>
         </div>
       `
@@ -82,8 +82,15 @@ export class AIAdvisorView {
 
         ${blocker}
 
+        ${item.reason ? `
+          <div class="ai-advisor-explanation">
+            <span>Dlaczego teraz?</span>
+            <p>${escapeHtml(item.reason)}</p>
+          </div>
+        ` : ""}
+
         <div class="ai-advisor-action">
-          <span>${kind === "strategy" ? "Pierwszy krok" : "Zalecane działanie"}</span>
+          <span>${kind === "strategy" ? "Pierwszy krok" : "Co dalej?"}</span>
           <strong>${escapeHtml(item.action || "Brak działania.")}</strong>
         </div>
       </article>

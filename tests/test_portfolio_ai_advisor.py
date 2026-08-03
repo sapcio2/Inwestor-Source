@@ -438,6 +438,9 @@ class PortfolioAIAdvisorTests(unittest.TestCase):
         )
         self.assertEqual(result.risk.source_code, "LOW_CASH")
         self.assertNotEqual(result.primary.title, result.risk.title)
+        self.assertIn("0.67%", result.summary)
+        self.assertIn("OPM", result.summary)
+        self.assertIn("odłożyć", result.summary)
 
 
 if __name__ == "__main__":

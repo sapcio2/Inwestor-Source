@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.3.0b.2:
+RC1.3.0b.3:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -18,6 +18,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Iterable
+
+from app.intelligence.advisor_narrative import (
+    build_advisor_narrative,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,17 +125,16 @@ class PortfolioAIAdvisor:
             risk=selected_risk,
         )
 
+        narrative = build_advisor_narrative(
+            strategy=strategy,
+            opportunity=selected_opportunity,
+            risk=selected_risk,
+            portfolio_health=portfolio_health,
+        )
+
         return PortfolioAdvisorReport(
-            headline=(
-                strategy.title
-                if strategy is not None
-                else "Brak pilnych działań"
-            ),
-            summary=self._report_summary(
-                primary=strategy,
-                opportunity=selected_opportunity,
-                risk=selected_risk,
-            ),
+            headline=narrative.headline,
+            summary=narrative.summary,
             primary=strategy,
             opportunity=selected_opportunity,
             risk=selected_risk,

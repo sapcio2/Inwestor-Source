@@ -56,6 +56,10 @@ class FrontendAIAdvisorContractTests(unittest.TestCase):
             "affected_ticker",
             'kind === "strategy" ? "Pierwszy krok"',
             'data-advisor-kind="${kind}"',
+            "Dlaczego teraz?",
+            "Co odblokuje decyzję?",
+            "Co dalej?",
+            "ai-advisor-explanation",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.advisor)
@@ -68,6 +72,7 @@ class FrontendAIAdvisorContractTests(unittest.TestCase):
             ".ai-advisor-recommendation-row",
             ".ai-advisor-health",
             ".ai-advisor-blocker",
+            ".ai-advisor-explanation",
         ):
             with self.subTest(selector=selector):
                 self.assertIn(selector, self.styles)

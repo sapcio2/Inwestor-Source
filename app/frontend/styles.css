@@ -1690,3 +1690,34 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     justify-items: start;
   }
 }
+
+
+/* RC1.3.0b.3 — Natural Language Advisor */
+
+.ai-advisor-explanation {
+  display: grid;
+  gap: 7px;
+  border: 1px solid #314164;
+  border-radius: 11px;
+  padding: 12px;
+  background: rgba(15, 25, 48, .76);
+}
+
+.ai-advisor-explanation span {
+  color: #91a2d0;
+  font-size: .7rem;
+  font-weight: 850;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.ai-advisor-explanation p {
+  margin: 0;
+  color: #d5ddf2;
+  line-height: 1.5;
+}
+
+.ai-advisor-blocker strong {
+  font-size: .76rem;
+  letter-spacing: .03em;
+}
