@@ -336,6 +336,124 @@ def _market_regime(snapshot: Any) -> dict[str, Any] | None:
     }
 
 
+def _transaction_sizing(snapshot: Any) -> dict[str, Any] | None:
+    advisor = _read(snapshot, "ai_advisor", default=None)
+    sizing = _read(advisor, "transaction_sizing", default=None)
+
+    if sizing is None:
+        return None
+
+    return {
+        "ticker": _text(_read(sizing, "ticker", default="")).upper(),
+        "status": _text(
+            _read(sizing, "status", default="INSUFFICIENT_DATA")
+        ).upper() or "INSUFFICIENT_DATA",
+        "suggested_quantity": max(
+            0,
+            _int(_read(sizing, "suggested_quantity", default=0)),
+        ),
+        "suggested_amount": max(
+            0.0,
+            _float(_read(sizing, "suggested_amount", default=0.0)),
+        ),
+        "standard_amount": max(
+            0.0,
+            _float(_read(sizing, "standard_amount", default=0.0)),
+        ),
+        "regime_adjusted_amount": max(
+            0.0,
+            _float(
+                _read(sizing, "regime_adjusted_amount", default=0.0)
+            ),
+        ),
+        "max_position_amount": max(
+            0.0,
+            _float(_read(sizing, "max_position_amount", default=0.0)),
+        ),
+        "available_cash": max(
+            0.0,
+            _float(_read(sizing, "available_cash", default=0.0)),
+        ),
+        "cash_after_purchase": max(
+            0.0,
+            _float(_read(sizing, "cash_after_purchase", default=0.0)),
+        ),
+        "cash_pct_after_purchase": max(
+            0.0,
+            _float(
+                _read(sizing, "cash_pct_after_purchase", default=0.0)
+            ),
+        ),
+        "position_weight_after_pct": max(
+            0.0,
+            _float(
+                _read(
+                    sizing,
+                    "position_weight_after_pct",
+                    default=0.0,
+                )
+            ),
+        ),
+        "position_size_pct": max(
+            0,
+            min(
+                100,
+                _int(_read(sizing, "position_size_pct", default=0)),
+            ),
+        ),
+        "blocking_reason": _text(
+            _read(sizing, "blocking_reason", default="")
+        ),
+        "summary": _text(_read(sizing, "summary", default="")),
+        "max_affordable_amount": max(
+            0.0,
+            _float(
+                _read(sizing, "max_affordable_amount", default=0.0)
+            ),
+        ),
+        "missing_cash_for_standard_amount": max(
+            0.0,
+            _float(
+                _read(
+                    sizing,
+                    "missing_cash_for_standard_amount",
+                    default=0.0,
+                )
+            ),
+        ),
+        "standard_amount_usage_pct": max(
+            0.0,
+            _float(
+                _read(
+                    sizing,
+                    "standard_amount_usage_pct",
+                    default=0.0,
+                )
+            ),
+        ),
+        "required_cash_buffer_amount": max(
+            0.0,
+            _float(
+                _read(
+                    sizing,
+                    "required_cash_buffer_amount",
+                    default=0.0,
+                )
+            ),
+        ),
+        "missing_cash_to_start_purchase": max(
+            0.0,
+            _float(
+                _read(
+                    sizing,
+                    "missing_cash_to_start_purchase",
+                    default=0.0,
+                )
+            ),
+        ),
+    }
+
+
 def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
     source = _read(snapshot, "ai_advisor", default=None)
 
@@ -357,6 +475,7 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
             ),
             "market_breadth": _market_breadth(snapshot),
             "market_regime": _market_regime(snapshot),
+            "transaction_sizing": _transaction_sizing(snapshot),
         }
 
     generated_at = _text(
@@ -404,4 +523,5 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
         ),
         "market_breadth": _market_breadth(snapshot),
         "market_regime": _market_regime(snapshot),
+        "transaction_sizing": _transaction_sizing(snapshot),
     }

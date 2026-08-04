@@ -196,6 +196,70 @@ export class AIAdvisorView {
     `;
   }
 
+  renderTransactionSizing(sizing) {
+    if (!sizing) return "";
+
+    const status = String(sizing.status || "").toUpperCase();
+    const blocked = ["WATCH", "BLOCKED", "INSUFFICIENT_DATA"].includes(status);
+    const blocker = sizing.blocking_reason
+      ? `<p class="ai-advisor-blocker">${escapeHtml(sizing.blocking_reason)}</p>`
+      : "";
+
+    const facts = blocked
+      ? `
+        <div>
+          <span>Dostępna gotówka</span>
+          <strong>${number(sizing.available_cash, 2)} PLN</strong>
+        </div>
+        <div>
+          <span>Wymagany bufor gotówki</span>
+          <strong>${number(sizing.required_cash_buffer_amount ?? 0, 2)} PLN</strong>
+        </div>
+        <div>
+          <span>Maksymalna bezpieczna kwota</span>
+          <strong>${number(sizing.max_affordable_amount ?? 0, 2)} PLN</strong>
+        </div>
+        <div>
+          <span>Brak do pełnej standardowej transzy</span>
+          <strong>${number(sizing.missing_cash_for_standard_amount ?? 0, 2)} PLN</strong>
+        </div>
+        <div>
+          <span>Brakująca gotówka do rozpoczęcia zakupu</span>
+          <strong>${number(sizing.missing_cash_to_start_purchase ?? 0, 2)} PLN</strong>
+        </div>
+      `
+      : `
+        <div>
+          <span>Liczba akcji</span>
+          <strong>${number(sizing.suggested_quantity)}</strong>
+        </div>
+        <div>
+          <span>Kwota zakupu</span>
+          <strong>${number(sizing.suggested_amount, 2)} PLN</strong>
+        </div>
+        <div>
+          <span>Gotówka po zakupie</span>
+          <strong>${number(sizing.cash_pct_after_purchase, 2)}%</strong>
+        </div>
+        <div>
+          <span>Udział pozycji po zakupie</span>
+          <strong>${number(sizing.position_weight_after_pct, 2)}%</strong>
+        </div>
+      `;
+
+    return `
+      <div class="ai-advisor-transaction-sizing">
+        <div>
+          <span>Proponowana transakcja</span>
+          <strong>${escapeHtml(sizing.status || "—")}</strong>
+        </div>
+        ${facts}
+        <p>${escapeHtml(sizing.summary || "")}</p>
+        ${blocker}
+      </div>
+    `;
+  }
+
   renderHealth(health) {
     const container = this.el("ai-advisor-health");
     if (!container) return;
@@ -219,6 +283,7 @@ export class AIAdvisorView {
       </div>
       ${this.renderBreadth(this.report?.market_breadth)}
       ${this.renderMarketRegime(this.report?.market_regime)}
+      ${this.renderTransactionSizing(this.report?.transaction_sizing)}
     `;
   }
 

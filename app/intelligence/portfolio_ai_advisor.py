@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.3.0d.4a:
+RC1.3.0e.1a:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -21,6 +21,10 @@ from typing import Any, Iterable
 
 from app.intelligence.advisor_narrative import (
     build_advisor_narrative,
+)
+from app.intelligence.transaction_sizing_engine import (
+    TransactionSizing,
+    TransactionSizingEngine,
 )
 
 
@@ -49,10 +53,20 @@ class PortfolioAdvisorReport:
     recommendations: tuple[AdvisorRecommendation, ...] = field(
         default_factory=tuple
     )
+    transaction_sizing: TransactionSizing | None = None
 
 
 class PortfolioAIAdvisor:
     """Buduje priorytety działań z istniejących danych analitycznych."""
+
+    def __init__(
+        self,
+        *,
+        transaction_sizing_engine: TransactionSizingEngine | None = None,
+    ) -> None:
+        self.transaction_sizing_engine = (
+            transaction_sizing_engine or TransactionSizingEngine()
+        )
 
     CRITICAL_CASH_PCT = 2.0
     LOW_CASH_PCT = 5.0
@@ -67,6 +81,8 @@ class PortfolioAIAdvisor:
         decision_items: Iterable[Any] = (),
         action_plan: Any | None = None,
         market_context: Any | None = None,
+        portfolio_summary: Any | None = None,
+        positions: Iterable[Any] = (),
     ) -> PortfolioAdvisorReport:
         items = self._items(decision_items)
         recommendations: list[AdvisorRecommendation] = []
@@ -149,6 +165,15 @@ class PortfolioAIAdvisor:
             risk=selected_risk,
         )
 
+        transaction_sizing = self._transaction_sizing(
+            opportunity=selected_opportunity,
+            decision_items=items,
+            portfolio_health=portfolio_health,
+            portfolio_summary=portfolio_summary,
+            positions=positions,
+            market_context=market_context,
+        )
+
         narrative = build_advisor_narrative(
             strategy=strategy,
             opportunity=selected_opportunity,
@@ -164,6 +189,98 @@ class PortfolioAIAdvisor:
             opportunity=selected_opportunity,
             risk=selected_risk,
             recommendations=tuple(recommendations),
+            transaction_sizing=transaction_sizing,
+        )
+
+    def _transaction_sizing(
+        self,
+        *,
+        opportunity: AdvisorRecommendation | None,
+        decision_items: list[Any],
+        portfolio_health: Any | None,
+        portfolio_summary: Any | None,
+        positions: Iterable[Any],
+        market_context: Any | None,
+    ) -> TransactionSizing | None:
+        if opportunity is None:
+            return None
+
+        ticker = opportunity.affected_ticker
+        decision = next(
+            (
+                item
+                for item in decision_items
+                if self._text(
+                    self._read(item, "ticker", default="")
+                ).upper() == ticker
+            ),
+            None,
+        )
+        if decision is None:
+            return None
+
+        portfolio_value = self._read(
+            portfolio_health,
+            "portfolio_value",
+            default=None,
+        )
+        if portfolio_value is None:
+            positions_value = self._read(
+                portfolio_summary,
+                "portfolio_value",
+                default=0.0,
+            )
+            cash = self._read(
+                portfolio_summary,
+                "available_cash",
+                default=0.0,
+            )
+            portfolio_value = self._number(positions_value) + self._number(cash)
+        else:
+            health_cash = self._read(
+                portfolio_health,
+                "cash",
+                default=None,
+            )
+            summary_cash = self._read(
+                portfolio_summary,
+                "available_cash",
+                default=0.0,
+            )
+            cash = (
+                health_cash
+                if health_cash is not None
+                and self._number(health_cash) > 0.0
+                else summary_cash
+            )
+
+        return self.transaction_sizing_engine.build(
+            ticker=ticker,
+            current_price=self._read(
+                decision,
+                "current_price",
+                default=0.0,
+            ),
+            score=self._read(decision, "score", default=0),
+            confidence=self._read(
+                decision,
+                "confidence",
+                default=0,
+            ),
+            risk=self._read(
+                decision,
+                "risk",
+                default="UNKNOWN",
+            ),
+            portfolio_value=portfolio_value,
+            available_cash=cash,
+            positions=positions,
+            market_regime=self._read(
+                market_context,
+                "regime",
+                default=None,
+            ),
+            blocking_reason=opportunity.blocking_issue,
         )
 
     def _strategy_of_the_day(

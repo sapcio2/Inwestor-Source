@@ -399,6 +399,34 @@ class MarketRegimeResponse(StrictModel):
     source: str
 
 
+class TransactionSizingResponse(StrictModel):
+    ticker: str
+    status: Literal[
+        "READY",
+        "REDUCED",
+        "WATCH",
+        "BLOCKED",
+        "INSUFFICIENT_DATA",
+    ]
+    suggested_quantity: int = Field(ge=0)
+    suggested_amount: float = Field(ge=0)
+    standard_amount: float = Field(ge=0)
+    regime_adjusted_amount: float = Field(ge=0)
+    max_position_amount: float = Field(ge=0)
+    available_cash: float = Field(ge=0)
+    cash_after_purchase: float = Field(ge=0)
+    cash_pct_after_purchase: float = Field(ge=0)
+    position_weight_after_pct: float = Field(ge=0)
+    position_size_pct: int = Field(ge=0, le=100)
+    blocking_reason: str
+    summary: str
+    max_affordable_amount: float = Field(ge=0)
+    missing_cash_for_standard_amount: float = Field(ge=0)
+    standard_amount_usage_pct: float = Field(ge=0)
+    required_cash_buffer_amount: float = Field(ge=0)
+    missing_cash_to_start_purchase: float = Field(ge=0)
+
+
 class AIAdvisorResponse(StrictModel):
     generated_at: str
     headline: str
@@ -410,6 +438,7 @@ class AIAdvisorResponse(StrictModel):
     portfolio_health: AIAdvisorPortfolioHealthResponse | None
     market_breadth: MarketBreadthResponse | None = None
     market_regime: MarketRegimeResponse | None = None
+    transaction_sizing: TransactionSizingResponse | None = None
 
 
 class TransactionSummaryResponse(StrictModel):

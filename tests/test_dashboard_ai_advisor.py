@@ -147,6 +147,14 @@ class DashboardAIAdvisorIntegrationTests(unittest.TestCase):
         self.assertEqual(result.errors, ())
         self.assertEqual(len(advisor.calls), 1)
         self.assertIs(
+            advisor.calls[0]["portfolio_summary"],
+            result.summary,
+        )
+        self.assertEqual(
+            advisor.calls[0]["portfolio_summary"].available_cash,
+            500.0,
+        )
+        self.assertIs(
             advisor.calls[0]["market_context"],
             result.market_context,
         )
