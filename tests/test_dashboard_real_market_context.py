@@ -57,6 +57,11 @@ class FakeAdapter:
             "change_20d_pct": 5.2,
             "volatility_pct": 14.0,
             "source": "YAHOO_FINANCE",
+            "advances": 28,
+            "declines": 8,
+            "unchanged": 4,
+            "above_ma_pct": 72.5,
+            "breadth_source": "TEST_BREADTH",
         }
 
 
@@ -92,6 +97,14 @@ class DashboardRealMarketContextTests(unittest.TestCase):
         self.assertEqual(
             result.market_context.buying_environment,
             "FAVORABLE",
+        )
+        self.assertEqual(
+            result.market_context.breadth.state,
+            "BROAD_STRENGTH",
+        )
+        self.assertEqual(
+            result.market_context.breadth.source,
+            "TEST_BREADTH",
         )
         self.assertEqual(result.errors, ())
 

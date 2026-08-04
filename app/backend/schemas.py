@@ -359,6 +359,46 @@ class AIAdvisorPortfolioHealthResponse(StrictModel):
     recommendations: list[AIAdvisorPortfolioRecommendationResponse]
 
 
+class MarketBreadthResponse(StrictModel):
+    state: Literal[
+        "BROAD_STRENGTH",
+        "NARROW_STRENGTH",
+        "MIXED",
+        "BROAD_WEAKNESS",
+        "UNKNOWN",
+    ]
+    confidence: int = Field(ge=0, le=100)
+    advances: int | None
+    declines: int | None
+    unchanged: int | None
+    advancing_pct: float | None
+    above_ma_pct: float | None
+    summary: str
+    source: str
+
+
+class MarketRegimeResponse(StrictModel):
+    regime: Literal[
+        "STRONG_BULL",
+        "HEALTHY_BULL",
+        "NARROW_BULL",
+        "SIDEWAYS",
+        "DISTRIBUTION",
+        "CORRECTION",
+        "PANIC",
+        "UNKNOWN",
+    ]
+    confidence: int = Field(ge=0, le=100)
+    summary: str
+    recommended_exposure_pct: int = Field(ge=0, le=100)
+    position_size_pct: int = Field(ge=0, le=100)
+    cash_target_min_pct: int = Field(ge=0, le=100)
+    cash_target_max_pct: int = Field(ge=0, le=100)
+    buy_policy: str
+    risk_multiplier: float = Field(ge=0)
+    source: str
+
+
 class AIAdvisorResponse(StrictModel):
     generated_at: str
     headline: str
@@ -368,6 +408,8 @@ class AIAdvisorResponse(StrictModel):
     largest_risk: AIAdvisorRecommendationResponse | None
     recommendations: list[AIAdvisorRecommendationResponse]
     portfolio_health: AIAdvisorPortfolioHealthResponse | None
+    market_breadth: MarketBreadthResponse | None = None
+    market_regime: MarketRegimeResponse | None = None
 
 
 class TransactionSummaryResponse(StrictModel):

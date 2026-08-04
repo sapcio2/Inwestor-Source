@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.3.0c.3:
+RC1.3.0d.4a:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -81,6 +81,18 @@ class PortfolioAIAdvisor:
         )
         if market_recommendation is not None:
             recommendations.append(market_recommendation)
+
+        breadth_recommendation = self._market_breadth_recommendation(
+            market_context
+        )
+        if breadth_recommendation is not None:
+            recommendations.append(breadth_recommendation)
+
+        regime_recommendation = self._market_regime_recommendation(
+            market_context
+        )
+        if regime_recommendation is not None:
+            recommendations.append(regime_recommendation)
 
         blocking = self._buy_blocking_issue(
             portfolio_health,
@@ -176,6 +188,10 @@ class PortfolioAIAdvisor:
             "MARKET_AVOID",
             "REDUCE_PORTFOLIO_RISK",
             "MARKET_DEFENSIVE",
+            "MARKET_REGIME_PANIC",
+            "MARKET_REGIME_CORRECTION",
+            "MARKET_REGIME_DISTRIBUTION",
+            "MARKET_BREADTH_NEGATIVE",
             "REDUCE_CONCENTRATION",
             "COMPLETE_SECTOR_DATA",
             "DIVERSIFY_SECTORS",
@@ -279,6 +295,21 @@ class PortfolioAIAdvisor:
             ),
             "MARKET_FAVORABLE": (
                 "Realizuj najlepsze plany bez przekraczania limitów ryzyka"
+            ),
+            "MARKET_BREADTH_NEGATIVE": (
+                "Ogranicz nowe zakupy przy szerokiej słabości rynku"
+            ),
+            "MARKET_BREADTH_POSITIVE": (
+                "Wykorzystuj tylko najlepsze okazje potwierdzone przez rynek"
+            ),
+            "MARKET_REGIME_PANIC": (
+                "Chroń gotówkę i wstrzymaj standardowe zakupy"
+            ),
+            "MARKET_REGIME_CORRECTION": (
+                "Ogranicz zakupy do małych transz w czasie korekty"
+            ),
+            "MARKET_REGIME_DISTRIBUTION": (
+                "Zmniejsz ekspozycję i obserwuj dystrybucję"
             ),
         }.get(source.source_code, source.title)
 
@@ -433,6 +464,202 @@ class PortfolioAIAdvisor:
             confidence=confidence,
             blocking_issue="",
             source_code=definition["code"],
+        )
+
+    def _market_breadth_recommendation(
+        self,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation | None:
+        breadth = self._read(
+            market_context,
+            "breadth",
+            default=None,
+        )
+        if breadth is None:
+            return None
+
+        state = self._text(
+            self._read(breadth, "state", default="UNKNOWN")
+        ).upper()
+        confidence = self._score(
+            self._read(breadth, "confidence", default=0)
+        )
+        summary = self._text(
+            self._read(breadth, "summary", default="")
+        )
+
+        if state == "BROAD_STRENGTH":
+            return AdvisorRecommendation(
+                priority=50,
+                category="MARKET",
+                title="Szerokość rynku potwierdza trend",
+                summary=summary,
+                reason=summary,
+                action=(
+                    "Preferuj najlepsze gotowe plany, ponieważ wzrost "
+                    "jest potwierdzany przez szeroki rynek."
+                ),
+                expected_impact=2,
+                affected_ticker="",
+                confidence=confidence,
+                blocking_issue="",
+                source_code="MARKET_BREADTH_POSITIVE",
+            )
+
+        if state == "NARROW_STRENGTH":
+            return AdvisorRecommendation(
+                priority=62,
+                category="MARKET",
+                title="Wzrost rynku pozostaje wąski",
+                summary=summary,
+                reason=summary,
+                action=(
+                    "Zachowaj selektywność i nie zwiększaj automatycznie "
+                    "wielkości nowych pozycji."
+                ),
+                expected_impact=1,
+                affected_ticker="",
+                confidence=confidence,
+                blocking_issue="",
+                source_code="MARKET_BREADTH_NARROW",
+            )
+
+        if state == "BROAD_WEAKNESS":
+            return AdvisorRecommendation(
+                priority=86,
+                category="MARKET",
+                title="Szeroka słabość rynku wymaga ostrożności",
+                summary=summary,
+                reason=summary,
+                action=(
+                    "Ogranicz nowe zakupy i stosuj mniejsze transze, "
+                    "dopóki szerokość rynku się nie poprawi."
+                ),
+                expected_impact=6,
+                affected_ticker="",
+                confidence=confidence,
+                blocking_issue="",
+                source_code="MARKET_BREADTH_NEGATIVE",
+            )
+
+        return None
+
+    def _market_regime_recommendation(
+        self,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation | None:
+        regime = self._read(
+            market_context,
+            "regime",
+            default=None,
+        )
+        if regime is None:
+            return None
+
+        regime_name = self._text(
+            self._read(regime, "regime", default="UNKNOWN")
+        ).upper()
+        confidence = self._score(
+            self._read(regime, "confidence", default=0)
+        )
+        summary = self._text(
+            self._read(regime, "summary", default="")
+        )
+        buy_policy = self._text(
+            self._read(regime, "buy_policy", default="")
+        )
+        position_size = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "position_size_pct",
+                        default=50,
+                    )
+                ),
+            ),
+        )
+        exposure = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "recommended_exposure_pct",
+                        default=50,
+                    )
+                ),
+            ),
+        )
+        cash_min = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "cash_target_min_pct",
+                        default=25,
+                    )
+                ),
+            ),
+        )
+        cash_max = max(
+            cash_min,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "cash_target_max_pct",
+                        default=40,
+                    )
+                ),
+            ),
+        )
+
+        priority_by_regime = {
+            "STRONG_BULL": 48,
+            "HEALTHY_BULL": 52,
+            "NARROW_BULL": 62,
+            "SIDEWAYS": 66,
+            "DISTRIBUTION": 84,
+            "CORRECTION": 90,
+            "PANIC": 96,
+            "UNKNOWN": 55,
+        }
+        impact_by_regime = {
+            "STRONG_BULL": 2,
+            "HEALTHY_BULL": 2,
+            "NARROW_BULL": 3,
+            "SIDEWAYS": 3,
+            "DISTRIBUTION": 6,
+            "CORRECTION": 8,
+            "PANIC": 10,
+            "UNKNOWN": 2,
+        }
+
+        if regime_name not in priority_by_regime:
+            return None
+
+        return AdvisorRecommendation(
+            priority=priority_by_regime[regime_name],
+            category="MARKET",
+            title=f"Polityka reżimu: {regime_name}",
+            summary=summary,
+            reason=(
+                f"Zalecana ekspozycja {exposure}%, standardowa transza "
+                f"{position_size}%, docelowa gotówka {cash_min}–{cash_max}%."
+            ),
+            action=buy_policy,
+            expected_impact=impact_by_regime[regime_name],
+            affected_ticker="",
+            confidence=confidence,
+            blocking_issue="",
+            source_code=f"MARKET_REGIME_{regime_name}",
         )
 
     def _health_recommendations(
@@ -643,7 +870,15 @@ class PortfolioAIAdvisor:
             blocking_issue="",
             source_code="BEST_OPPORTUNITY",
         )
-        return self._adjust_opportunity_for_market(
+        opportunity = self._adjust_opportunity_for_market(
+            opportunity,
+            market_context,
+        )
+        opportunity = self._adjust_opportunity_for_breadth(
+            opportunity,
+            market_context,
+        )
+        return self._adjust_opportunity_for_regime(
             opportunity,
             market_context,
         )
@@ -696,6 +931,256 @@ class PortfolioAIAdvisor:
                 action=(
                     "Jeżeli plan nadal jest ważny, zastosuj mniejszą "
                     "transzę i zachowaj większy bufor gotówkowy."
+                ),
+            )
+
+        return opportunity
+
+    def _adjust_opportunity_for_breadth(
+        self,
+        opportunity: AdvisorRecommendation,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation:
+        breadth = self._read(
+            market_context,
+            "breadth",
+            default=None,
+        )
+        state = self._text(
+            self._read(breadth, "state", default="UNKNOWN")
+        ).upper()
+
+        if state == "BROAD_STRENGTH":
+            return replace(
+                opportunity,
+                priority=min(99, opportunity.priority + 10),
+                expected_impact=min(
+                    10,
+                    opportunity.expected_impact + 1,
+                ),
+                action=(
+                    opportunity.action
+                    + " Szerokość rynku potwierdza siłę trendu."
+                ),
+            )
+
+        if state == "NARROW_STRENGTH":
+            return replace(
+                opportunity,
+                priority=min(99, opportunity.priority + 4),
+                action=(
+                    opportunity.action
+                    + " Trend jest jednak wąski, dlatego zachowaj "
+                    "selektywność i standardową wielkość transzy."
+                ),
+            )
+
+        if state == "BROAD_WEAKNESS":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 15),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 1,
+                ),
+                action=(
+                    "Większość rynku pozostaje słaba. Jeżeli plan nadal "
+                    "jest ważny, ogranicz wielkość transzy i wymagaj "
+                    "dodatkowego potwierdzenia."
+                ),
+            )
+
+        return opportunity
+
+    def _adjust_opportunity_for_regime(
+        self,
+        opportunity: AdvisorRecommendation,
+        market_context: Any | None,
+    ) -> AdvisorRecommendation:
+        regime = self._read(
+            market_context,
+            "regime",
+            default=None,
+        )
+        if regime is None:
+            return opportunity
+
+        regime_name = self._text(
+            self._read(regime, "regime", default="UNKNOWN")
+        ).upper()
+        position_size = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "position_size_pct",
+                        default=50,
+                    )
+                ),
+            ),
+        )
+        exposure = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "recommended_exposure_pct",
+                        default=50,
+                    )
+                ),
+            ),
+        )
+        cash_min = max(
+            0,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "cash_target_min_pct",
+                        default=25,
+                    )
+                ),
+            ),
+        )
+        cash_max = max(
+            cash_min,
+            min(
+                100,
+                self._score(
+                    self._read(
+                        regime,
+                        "cash_target_max_pct",
+                        default=40,
+                    )
+                ),
+            ),
+        )
+        buy_policy = self._text(
+            self._read(regime, "buy_policy", default="")
+        )
+
+        if regime_name == "STRONG_BULL":
+            return replace(
+                opportunity,
+                priority=min(99, opportunity.priority + 3),
+                expected_impact=min(
+                    10,
+                    opportunity.expected_impact + 1,
+                ),
+                action=(
+                    opportunity.action
+                    + f" Reżim STRONG_BULL dopuszcza {position_size}% "
+                    "standardowej transzy."
+                ),
+            )
+
+        if regime_name == "HEALTHY_BULL":
+            return replace(
+                opportunity,
+                action=(
+                    opportunity.action
+                    + f" Reżim HEALTHY_BULL sugeruje {position_size}% "
+                    "standardowej transzy."
+                ),
+            )
+
+        if regime_name == "NARROW_BULL":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 5),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 1,
+                ),
+                action=(
+                    f"Zastosuj około {position_size}% standardowej transzy. "
+                    f"{buy_policy}"
+                ),
+            )
+
+        if regime_name == "SIDEWAYS":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 8),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 1,
+                ),
+                action=(
+                    f"Zastosuj około {position_size}% standardowej transzy "
+                    "i podziel zakup na etapy. "
+                    f"{buy_policy}"
+                ),
+            )
+
+        if regime_name == "DISTRIBUTION":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 18),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 2,
+                ),
+                action=(
+                    f"Ogranicz transzę do około {position_size}%. "
+                    f"Utrzymuj gotówkę w przedziale {cash_min}–{cash_max}%. "
+                    f"{buy_policy}"
+                ),
+            )
+
+        if regime_name == "CORRECTION":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 25),
+                expected_impact=max(
+                    0,
+                    opportunity.expected_impact - 3,
+                ),
+                action=(
+                    f"Dopuszczalna jest najwyżej około {position_size}% "
+                    "standardowej transzy, wyłącznie dla wyjątkowo mocnego "
+                    f"planu. {buy_policy}"
+                ),
+            )
+
+        if regime_name == "PANIC":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 35),
+                title=(
+                    f"Obserwuj {opportunity.affected_ticker}, "
+                    "ale nie realizuj standardowego zakupu"
+                ),
+                summary=(
+                    opportunity.summary
+                    + " Reżim PANIC blokuje standardową realizację."
+                ),
+                action=(
+                    f"Wstrzymaj standardowy zakup. Reżim dopuszcza jedynie "
+                    f"wyjątkową transzę do {position_size}% po dodatkowym "
+                    "potwierdzeniu."
+                ),
+                expected_impact=0,
+                blocking_issue=(
+                    "Reżim PANIC: standardowe zakupy są wstrzymane; "
+                    f"zalecana ekspozycja wynosi {exposure}%."
+                ),
+                source_code="BLOCKED_REGIME_OPPORTUNITY",
+            )
+
+        if regime_name == "UNKNOWN":
+            return replace(
+                opportunity,
+                priority=max(0, opportunity.priority - 5),
+                action=(
+                    f"Brak pełnej klasyfikacji rynku. Ogranicz transzę "
+                    f"do około {position_size}% i zachowaj dodatkowy "
+                    "bufor bezpieczeństwa."
                 ),
             )
 

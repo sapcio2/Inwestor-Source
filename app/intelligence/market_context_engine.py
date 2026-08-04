@@ -17,6 +17,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from app.intelligence.market_breadth_engine import (
+    MarketBreadth,
+    MarketBreadthEngine,
+)
+from app.intelligence.market_regime_engine import (
+    MarketRegime,
+    MarketRegimeEngine,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class MarketContext:
@@ -31,10 +40,21 @@ class MarketContext:
     change_1d_pct: float | None = None
     change_20d_pct: float | None = None
     volatility_pct: float | None = None
+    breadth: MarketBreadth | None = None
+    regime: MarketRegime | None = None
 
 
 class MarketContextEngine:
     """Buduje ustandaryzowany kontekst rynku z opcjonalnych danych."""
+
+    def __init__(
+        self,
+        *,
+        breadth_engine: MarketBreadthEngine | None = None,
+        regime_engine: MarketRegimeEngine | None = None,
+    ) -> None:
+        self.breadth_engine = breadth_engine or MarketBreadthEngine()
+        self.regime_engine = regime_engine or MarketRegimeEngine()
 
     VALID_PHASES = {
         "BULLISH",
@@ -71,6 +91,11 @@ class MarketContextEngine:
         change_20d_pct: float | None = None,
         volatility_pct: float | None = None,
         source: str = "FOUNDATION",
+        advances: int | None = None,
+        declines: int | None = None,
+        unchanged: int | None = None,
+        above_ma_pct: float | None = None,
+        breadth_source: str = "FOUNDATION",
     ) -> MarketContext:
         benchmark_name = str(benchmark or "").strip().upper()
         source_name = str(source or "FOUNDATION").strip().upper()
@@ -78,12 +103,27 @@ class MarketContextEngine:
         one_day = self._optional_float(change_1d_pct)
         twenty_days = self._optional_float(change_20d_pct)
         volatility = self._optional_float(volatility_pct)
+        breadth = self.breadth_engine.build(
+            advances=advances,
+            declines=declines,
+            unchanged=unchanged,
+            above_ma_pct=above_ma_pct,
+            source=breadth_source,
+        )
 
         if (
             one_day is None
             and twenty_days is None
             and volatility is None
         ):
+            regime = self.regime_engine.build(
+                market_phase="NEUTRAL",
+                trend="SIDEWAYS",
+                volatility="UNKNOWN",
+                buying_environment="SELECTIVE",
+                breadth=breadth,
+                source="MARKET_CONTEXT",
+            )
             return MarketContext(
                 market_phase="NEUTRAL",
                 confidence=50,
@@ -99,6 +139,8 @@ class MarketContextEngine:
                 change_1d_pct=None,
                 change_20d_pct=None,
                 volatility_pct=None,
+                breadth=breadth,
+                regime=regime,
             )
 
         trend = self._trend(twenty_days)
@@ -117,6 +159,14 @@ class MarketContextEngine:
             twenty_days=twenty_days,
             volatility=volatility,
         )
+        regime = self.regime_engine.build(
+            market_phase=phase,
+            trend=trend,
+            volatility=volatility_level,
+            buying_environment=environment,
+            breadth=breadth,
+            source="MARKET_CONTEXT",
+        )
 
         return MarketContext(
             market_phase=phase,
@@ -134,6 +184,8 @@ class MarketContextEngine:
             change_1d_pct=one_day,
             change_20d_pct=twenty_days,
             volatility_pct=volatility,
+            breadth=breadth,
+            regime=regime,
         )
 
     @staticmethod

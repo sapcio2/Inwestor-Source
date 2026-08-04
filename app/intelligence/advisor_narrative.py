@@ -41,6 +41,8 @@ def build_advisor_narrative(
     parts = [
         _health_phrase(portfolio_health),
         _market_phrase(market_context, strategy),
+        _breadth_phrase(market_context, strategy),
+        _regime_phrase(market_context, strategy),
         _sentence(_read(strategy, "summary", "action", default="")),
         _opportunity_phrase(opportunity),
         _risk_phrase(risk, strategy),
@@ -130,6 +132,117 @@ def _market_phrase(
         "AVOID",
     }:
         return summary
+
+    return ""
+
+
+def _breadth_phrase(
+    market_context: Any | None,
+    strategy: Any | None,
+) -> str:
+    breadth = _read(market_context, "breadth", default=None)
+    if breadth is None:
+        return ""
+
+    strategy_code = _text(
+        _read(strategy, "source_code", default="")
+    )
+    if strategy_code.startswith(
+        "STRATEGY_MARKET_BREADTH_"
+    ):
+        return ""
+
+    state = _text(
+        _read(breadth, "state", default="UNKNOWN")
+    ).upper()
+
+    if state == "BROAD_STRENGTH":
+        return (
+            "Szerokość rynku potwierdza siłę obecnego trendu, "
+            "dlatego najlepsze okazje otrzymują wyższy priorytet."
+        )
+    if state == "NARROW_STRENGTH":
+        return (
+            "Wzrost rynku jest wąski, dlatego nowe zakupy "
+            "wymagają większej selektywności."
+        )
+    if state == "BROAD_WEAKNESS":
+        return (
+            "Większość rynku pozostaje słaba, dlatego atrakcyjne "
+            "wyceny nie uzasadniają zwiększania wielkości transz."
+        )
+    return ""
+
+
+def _regime_phrase(
+    market_context: Any | None,
+    strategy: Any | None,
+) -> str:
+    regime = _read(market_context, "regime", default=None)
+    if regime is None:
+        return ""
+
+    strategy_code = _text(
+        _read(strategy, "source_code", default="")
+    )
+    if strategy_code.startswith("STRATEGY_MARKET_REGIME_"):
+        return ""
+
+    regime_name = _text(
+        _read(regime, "regime", default="UNKNOWN")
+    ).upper()
+    position_size = _number(
+        _read(regime, "position_size_pct", default=None)
+    )
+    exposure = _number(
+        _read(regime, "recommended_exposure_pct", default=None)
+    )
+    cash_min = _number(
+        _read(regime, "cash_target_min_pct", default=None)
+    )
+    cash_max = _number(
+        _read(regime, "cash_target_max_pct", default=None)
+    )
+
+    if (
+        position_size is None
+        or exposure is None
+        or cash_min is None
+        or cash_max is None
+    ):
+        return ""
+
+    if regime_name in {"STRONG_BULL", "HEALTHY_BULL"}:
+        return (
+            f"Reżim {regime_name} pozwala wykorzystać około "
+            f"{position_size:.0f}% standardowej transzy przy zalecanej "
+            f"ekspozycji {exposure:.0f}%."
+        )
+
+    if regime_name in {
+        "NARROW_BULL",
+        "SIDEWAYS",
+        "DISTRIBUTION",
+        "CORRECTION",
+    }:
+        return (
+            f"Reżim {regime_name} ogranicza nową transzę do około "
+            f"{position_size:.0f}% i sugeruje utrzymanie gotówki "
+            f"w przedziale {cash_min:.0f}–{cash_max:.0f}%."
+        )
+
+    if regime_name == "PANIC":
+        return (
+            "Reżim PANIC wstrzymuje standardowe zakupy; priorytetem "
+            f"jest ochrona gotówki na poziomie {cash_min:.0f}–"
+            f"{cash_max:.0f}%."
+        )
+
+    if regime_name == "UNKNOWN":
+        return (
+            f"Brak pełnego obrazu rynku ogranicza nową transzę do "
+            f"około {position_size:.0f}%."
+        )
 
     return ""
 

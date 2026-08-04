@@ -47,6 +47,31 @@ SNAPSHOT = {
             }
         ],
     },
+    "market_context": {
+        "breadth": {
+            "state": "BROAD_STRENGTH",
+            "confidence": 90,
+            "advances": 70,
+            "declines": 20,
+            "unchanged": 10,
+            "advancing_pct": 70.0,
+            "above_ma_pct": 68.0,
+            "summary": "Szeroki rynek potwierdza siłę trendu.",
+            "source": "TEST_BREADTH",
+        },
+        "regime": {
+            "regime": "STRONG_BULL",
+            "confidence": 95,
+            "summary": "Silny rynek byka.",
+            "recommended_exposure_pct": 90,
+            "position_size_pct": 100,
+            "cash_target_min_pct": 10,
+            "cash_target_max_pct": 20,
+            "buy_policy": "Realizuj najlepsze gotowe plany.",
+            "risk_multiplier": 1.0,
+            "source": "MARKET_CONTEXT",
+        }
+    },
     "ai_advisor": {
         "headline": "Odbuduj bufor gotówkowy przed kolejnymi zakupami",
         "summary": (
@@ -195,6 +220,22 @@ class BackendAIAdvisorTests(unittest.TestCase):
         self.assertEqual(
             data["portfolio_health"]["alerts"][0]["code"],
             "LOW_CASH",
+        )
+        self.assertEqual(
+            data["market_breadth"]["state"],
+            "BROAD_STRENGTH",
+        )
+        self.assertEqual(
+            data["market_breadth"]["source"],
+            "TEST_BREADTH",
+        )
+        self.assertEqual(
+            data["market_regime"]["regime"],
+            "STRONG_BULL",
+        )
+        self.assertEqual(
+            data["market_regime"]["position_size_pct"],
+            100,
         )
         self.assertEqual(FakeAPI.calls, [True])
         self.assertEqual(FakeAPI.closed, 1)

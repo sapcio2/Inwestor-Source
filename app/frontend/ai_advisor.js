@@ -147,6 +147,55 @@ export class AIAdvisorView {
     `).join("");
   }
 
+  renderBreadth(breadth) {
+    if (!breadth) return "";
+
+    return `
+      <div class="ai-advisor-market-breadth">
+        <div>
+          <span>Szerokość rynku</span>
+          <strong>${escapeHtml(breadth.state || "UNKNOWN")}</strong>
+        </div>
+        <div>
+          <span>Spółki rosnące</span>
+          <strong>${number(breadth.advancing_pct, 1)}%</strong>
+        </div>
+        <div>
+          <span>Powyżej średniej</span>
+          <strong>${number(breadth.above_ma_pct, 1)}%</strong>
+        </div>
+        <p>${escapeHtml(breadth.summary || "")}</p>
+      </div>
+    `;
+  }
+
+  renderMarketRegime(regime) {
+    if (!regime) return "";
+
+    return `
+      <div class="ai-advisor-market-regime">
+        <div>
+          <span>Reżim rynku</span>
+          <strong>${escapeHtml(regime.regime || "UNKNOWN")}</strong>
+        </div>
+        <div>
+          <span>Zalecana ekspozycja</span>
+          <strong>${number(regime.recommended_exposure_pct)}%</strong>
+        </div>
+        <div>
+          <span>Wielkość nowej pozycji</span>
+          <strong>${number(regime.position_size_pct)}%</strong>
+        </div>
+        <div>
+          <span>Docelowa gotówka</span>
+          <strong>${number(regime.cash_target_min_pct)}–${number(regime.cash_target_max_pct)}%</strong>
+        </div>
+        <p>${escapeHtml(regime.summary || "")}</p>
+        <small>${escapeHtml(regime.buy_policy || "")}</small>
+      </div>
+    `;
+  }
+
   renderHealth(health) {
     const container = this.el("ai-advisor-health");
     if (!container) return;
@@ -168,6 +217,8 @@ export class AIAdvisorView {
         <div><span>Największa pozycja</span><strong>${escapeHtml(health.largest_position_ticker || "—")} · ${number(health.largest_position_pct, 1)}%</strong></div>
         <div><span>Dominujący rynek</span><strong>${escapeHtml(health.largest_market || "—")} · ${number(health.largest_market_pct, 1)}%</strong></div>
       </div>
+      ${this.renderBreadth(this.report?.market_breadth)}
+      ${this.renderMarketRegime(this.report?.market_regime)}
     `;
   }
 

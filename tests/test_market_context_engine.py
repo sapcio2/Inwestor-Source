@@ -65,6 +65,39 @@ class MarketContextEngineTests(unittest.TestCase):
         self.assertEqual(result.trend, "SIDEWAYS")
         self.assertEqual(result.buying_environment, "SELECTIVE")
 
+    def test_breadth_is_attached_to_market_context(self):
+        result = self.engine.build(
+            change_20d_pct=5.0,
+            volatility_pct=14.0,
+            advances=70,
+            declines=20,
+            unchanged=10,
+            above_ma_pct=68.0,
+            breadth_source="TEST",
+        )
+
+        self.assertIsNotNone(result.breadth)
+        self.assertEqual(
+            result.breadth.state,
+            "BROAD_STRENGTH",
+        )
+        self.assertEqual(result.breadth.source, "TEST")
+
+    def test_market_regime_is_attached(self):
+        result = self.engine.build(
+            change_1d_pct=0.8,
+            change_20d_pct=6.2,
+            volatility_pct=13.0,
+            advances=70,
+            declines=20,
+            unchanged=10,
+            above_ma_pct=68.0,
+        )
+
+        self.assertIsNotNone(result.regime)
+        self.assertEqual(result.regime.regime, "STRONG_BULL")
+        self.assertEqual(result.regime.position_size_pct, 100)
+
     def test_invalid_numbers_are_treated_as_missing(self):
         result = self.engine.build(
             change_1d_pct="bad",

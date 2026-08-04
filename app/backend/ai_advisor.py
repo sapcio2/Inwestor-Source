@@ -221,6 +221,121 @@ def _portfolio_health(source: Any) -> dict[str, Any] | None:
     }
 
 
+def _market_breadth(snapshot: Any) -> dict[str, Any] | None:
+    market_context = _read(snapshot, "market_context", default=None)
+    breadth = _read(market_context, "breadth", default=None)
+
+    if breadth is None:
+        return None
+
+    return {
+        "state": _text(
+            _read(breadth, "state", default="UNKNOWN")
+        ).upper() or "UNKNOWN",
+        "confidence": max(
+            0,
+            min(
+                100,
+                _int(_read(breadth, "confidence", default=0)),
+            ),
+        ),
+        "advances": (
+            _int(_read(breadth, "advances", default=0))
+            if _read(breadth, "advances", default=None) is not None
+            else None
+        ),
+        "declines": (
+            _int(_read(breadth, "declines", default=0))
+            if _read(breadth, "declines", default=None) is not None
+            else None
+        ),
+        "unchanged": (
+            _int(_read(breadth, "unchanged", default=0))
+            if _read(breadth, "unchanged", default=None) is not None
+            else None
+        ),
+        "advancing_pct": _optional_float(
+            _read(breadth, "advancing_pct", default=None)
+        ),
+        "above_ma_pct": _optional_float(
+            _read(breadth, "above_ma_pct", default=None)
+        ),
+        "summary": _text(
+            _read(breadth, "summary", default="")
+        ),
+        "source": _text(
+            _read(breadth, "source", default="FOUNDATION")
+        ).upper() or "FOUNDATION",
+    }
+
+
+def _market_regime(snapshot: Any) -> dict[str, Any] | None:
+    market_context = _read(snapshot, "market_context", default=None)
+    regime = _read(market_context, "regime", default=None)
+
+    if regime is None:
+        return None
+
+    return {
+        "regime": _text(
+            _read(regime, "regime", default="UNKNOWN")
+        ).upper() or "UNKNOWN",
+        "confidence": max(
+            0,
+            min(
+                100,
+                _int(_read(regime, "confidence", default=0)),
+            ),
+        ),
+        "summary": _text(
+            _read(regime, "summary", default="")
+        ),
+        "recommended_exposure_pct": max(
+            0,
+            min(
+                100,
+                _int(
+                    _read(
+                        regime,
+                        "recommended_exposure_pct",
+                        default=50,
+                    )
+                ),
+            ),
+        ),
+        "position_size_pct": max(
+            0,
+            min(
+                100,
+                _int(_read(regime, "position_size_pct", default=50)),
+            ),
+        ),
+        "cash_target_min_pct": max(
+            0,
+            min(
+                100,
+                _int(_read(regime, "cash_target_min_pct", default=25)),
+            ),
+        ),
+        "cash_target_max_pct": max(
+            0,
+            min(
+                100,
+                _int(_read(regime, "cash_target_max_pct", default=40)),
+            ),
+        ),
+        "buy_policy": _text(
+            _read(regime, "buy_policy", default="")
+        ),
+        "risk_multiplier": _float(
+            _read(regime, "risk_multiplier", default=0.6)
+        ),
+        "source": _text(
+            _read(regime, "source", default="ENGINE")
+        ).upper() or "ENGINE",
+    }
+
+
 def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
     source = _read(snapshot, "ai_advisor", default=None)
 
@@ -240,6 +355,8 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
             "portfolio_health": _portfolio_health(
                 _read(snapshot, "portfolio_health", default=None)
             ),
+            "market_breadth": _market_breadth(snapshot),
+            "market_regime": _market_regime(snapshot),
         }
 
     generated_at = _text(
@@ -285,4 +402,6 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
         "portfolio_health": _portfolio_health(
             _read(snapshot, "portfolio_health", default=None)
         ),
+        "market_breadth": _market_breadth(snapshot),
+        "market_regime": _market_regime(snapshot),
     }

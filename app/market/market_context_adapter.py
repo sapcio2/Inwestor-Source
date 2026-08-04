@@ -59,6 +59,13 @@ class MarketContextDataAdapter:
             "source": str(
                 snapshot.get("source") or "YAHOO_FINANCE"
             ).strip().upper(),
+            "advances": snapshot.get("advances"),
+            "declines": snapshot.get("declines"),
+            "unchanged": snapshot.get("unchanged"),
+            "above_ma_pct": snapshot.get("above_ma_pct"),
+            "breadth_source": str(
+                snapshot.get("breadth_source") or "FOUNDATION"
+            ).strip().upper(),
         }
 
     def _foundation(self) -> dict[str, Any]:
@@ -68,6 +75,11 @@ class MarketContextDataAdapter:
             "change_20d_pct": None,
             "volatility_pct": None,
             "source": "FOUNDATION",
+            "advances": None,
+            "declines": None,
+            "unchanged": None,
+            "above_ma_pct": None,
+            "breadth_source": "FOUNDATION",
         }
 
 
