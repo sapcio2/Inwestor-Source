@@ -30,6 +30,16 @@ def _percent(value: Any) -> float | None:
     return number
 
 
+def _dividend_percent(value: Any) -> float | None:
+    """Normalizuje Yahoo dividendYield do wartości procentowej."""
+    number = _number(value)
+    if number is None:
+        return None
+    if abs(number) < 0.1:
+        return number * 100.0
+    return number
+
+
 def _growth_score(value: float | None) -> float:
     if value is None:
         return 5
@@ -209,7 +219,9 @@ def fetch_fundamentals(symbol: str) -> dict[str, Any]:
         "earnings_growth": _percent(info.get("earningsGrowth")),
         "debt_to_equity": _number(info.get("debtToEquity")),
         "current_ratio": _number(info.get("currentRatio")),
-        "dividend_yield": _percent(info.get("dividendYield")),
+        "dividend_yield": _dividend_percent(
+            info.get("dividendYield")
+        ),
         "payout_ratio": _percent(info.get("payoutRatio")),
         "market_cap": _number(info.get("marketCap")),
         "enterprise_value": _number(info.get("enterpriseValue")),

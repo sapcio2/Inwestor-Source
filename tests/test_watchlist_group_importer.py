@@ -21,7 +21,7 @@ def create_connection():
         """
         CREATE TABLE watchlist (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ticker TEXT NOT NULL UNIQUE,
+            ticker TEXT NOT NULL,
             name TEXT NOT NULL DEFAULT '',
             market TEXT NOT NULL DEFAULT '',
             currency TEXT NOT NULL DEFAULT '',
@@ -36,7 +36,8 @@ def create_connection():
             take_profit REAL,
             target_weight REAL,
             notes TEXT NOT NULL DEFAULT '',
-            enabled INTEGER NOT NULL DEFAULT 1
+            enabled INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(market, ticker)
         )
         """
     )
@@ -293,7 +294,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         insert_existing(
             self.connection,
             name="Moja nazwa",
-            market="MÓJ RYNEK",
+            market="GPW",
             currency="EUR",
             sector="Mój sektor",
         )
@@ -305,7 +306,7 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         ).fetchone()
 
         self.assertEqual(row["name"], "Moja nazwa")
-        self.assertEqual(row["market"], "MÓJ RYNEK")
+        self.assertEqual(row["market"], "GPW")
         self.assertEqual(row["currency"], "EUR")
         self.assertEqual(row["sector"], "Mój sektor")
         self.assertEqual(row["group_name"], "WIG20")
@@ -358,6 +359,59 @@ class WatchlistGroupImporterTest(unittest.TestCase):
         ).fetchone()
 
         self.assertIsNone(row)
+
+    def test_import_uses_market_and_ticker_identity(self):
+        self.connection.execute(
+            """
+            INSERT INTO watchlist(
+                ticker, name, market, currency, group_name, sector
+            ) VALUES('ABC', 'USA ABC', 'USA', 'USD', 'USA', '')
+            """
+        )
+        definition = GroupDefinition(
+            name="mWIG40",
+            companies=(GroupCompany("ABC", "GPW ABC", "GPW", "PLN"),),
+        )
+
+        result = self.importer.import_definition(definition)
+        rows = self.connection.execute(
+            """
+            SELECT market, ticker FROM watchlist
+            WHERE ticker = 'ABC' ORDER BY market
+            """
+        ).fetchall()
+
+        self.assertEqual(result.added, 1)
+        self.assertEqual([tuple(row) for row in rows],
+                         [("GPW", "ABC"), ("USA", "ABC")])
+
+
+    def test_blank_market_legacy_row_is_migrated_and_updated(self):
+        insert_existing(
+            self.connection,
+            market="",
+            name="",
+            currency="",
+            sector="",
+            group_name="Stara grupa",
+        )
+
+        result = self.importer.import_definition(self.definition)
+
+        rows = self.connection.execute(
+            """
+            SELECT ticker, name, market, currency, group_name, sector
+            FROM watchlist
+            WHERE ticker = 'ALE'
+            """
+        ).fetchall()
+
+        self.assertEqual(result.updated, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["market"], "GPW")
+        self.assertEqual(rows[0]["name"], "Allegro")
+        self.assertEqual(rows[0]["currency"], "PLN")
+        self.assertEqual(rows[0]["group_name"], "WIG20")
 
 
 if __name__ == "__main__":

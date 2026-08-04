@@ -791,12 +791,12 @@ class WatchlistService:
                     """
                     UPDATE watchlist
                     SET index_name = ?
-                    WHERE group_name = ?
+                    WHERE UPPER(TRIM(group_name)) = ?
                       AND TRIM(COALESCE(index_name, '')) = ''
                     """,
                     (
                         index_name,
-                        str(group_name).strip(),
+                        str(group_name).strip().upper(),
                     ),
                 )
 

@@ -115,14 +115,23 @@ class WatchlistGroupSyncService:
     ) -> SyncPreview:
         """Porównuje przekazaną definicję z tabelą ``watchlist``."""
 
-        existing_by_ticker = self._load_existing_rows()
+        existing_by_identity = self._load_existing_rows()
 
         companies = tuple(
             self._compare_company(
                 definition.name,
                 company,
-                existing_by_ticker.get(
-                    self._normalize_ticker(company.ticker)
+                existing_by_identity.get(
+                    (
+                        self._normalize_upper(company.market),
+                        self._normalize_ticker(company.ticker),
+                    )
+                )
+                or existing_by_identity.get(
+                    (
+                        "",
+                        self._normalize_ticker(company.ticker),
+                    )
                 ),
             )
             for company in definition.companies
@@ -133,7 +142,7 @@ class WatchlistGroupSyncService:
             companies=companies,
         )
 
-    def _load_existing_rows(self) -> dict[str, object]:
+    def _load_existing_rows(self) -> dict[tuple[str, str], object]:
         rows = self.connection.execute(
             """
             SELECT
@@ -147,10 +156,24 @@ class WatchlistGroupSyncService:
             """
         ).fetchall()
 
-        return {
-            self._normalize_ticker(row["ticker"]): row
+        result = {
+            (
+                self._normalize_upper(row["market"]),
+                self._normalize_ticker(row["ticker"]),
+            ): row
             for row in rows
         }
+
+        blank_market_by_ticker = {
+            self._normalize_ticker(row["ticker"]): row
+            for row in rows
+            if not self._normalize_upper(row["market"])
+        }
+
+        for ticker, row in blank_market_by_ticker.items():
+            result[("", ticker)] = row
+
+        return result
 
     def _compare_company(
         self,

@@ -20,7 +20,7 @@ def create_connection():
         """
         CREATE TABLE watchlist (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ticker TEXT NOT NULL UNIQUE,
+            ticker TEXT NOT NULL,
             name TEXT NOT NULL DEFAULT '',
             market TEXT NOT NULL DEFAULT '',
             currency TEXT NOT NULL DEFAULT '',
@@ -35,7 +35,8 @@ def create_connection():
             take_profit REAL,
             target_weight REAL,
             notes TEXT NOT NULL DEFAULT '',
-            enabled INTEGER NOT NULL DEFAULT 1
+            enabled INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(market, ticker)
         )
         """
     )
@@ -178,7 +179,7 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
         insert_existing(
             self.connection,
             name="Moja nazwa",
-            market="MÓJ RYNEK",
+            market="GPW",
             currency="EUR",
             sector="Mój sektor",
             group_name="WIG20",
@@ -282,6 +283,42 @@ class WatchlistGroupSyncServiceTest(unittest.TestCase):
             ("DNP",),
         )
         self.assertEqual(preview.to_update, ())
+
+    def test_preview_uses_market_and_ticker_identity(self):
+        insert_existing(
+            self.connection,
+            ticker="ABC",
+            market="USA",
+            currency="USD",
+            group_name="USA",
+        )
+        definition = GroupDefinition(
+            name="mWIG40",
+            companies=(GroupCompany("ABC", "GPW ABC", "GPW", "PLN"),),
+        )
+
+        preview = self.service.preview_definition(definition)
+
+        self.assertEqual(preview.added, 1)
+        self.assertEqual(preview.updated, 0)
+
+
+    def test_blank_market_legacy_row_is_reported_as_update(self):
+        insert_existing(
+            self.connection,
+            market="",
+            name="",
+            currency="",
+            sector="",
+            group_name="Stara grupa",
+        )
+
+        preview = self.service.preview_definition(self.definition)
+
+        self.assertEqual(preview.added, 0)
+        self.assertEqual(preview.updated, 1)
+        self.assertIn("market", preview.companies[0].changed_fields)
+        self.assertIn("group_name", preview.companies[0].changed_fields)
 
 
 if __name__ == "__main__":

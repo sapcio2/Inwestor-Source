@@ -70,7 +70,7 @@ class WatchlistGroupImporter:
             )
 
         existing = self._load_existing(
-            company.ticker
+            (company.market, company.ticker)
             for company in companies
         )
 
@@ -81,7 +81,8 @@ class WatchlistGroupImporter:
 
         for company in companies:
             ticker = self._normalize_ticker(company.ticker)
-            current = existing.get(ticker)
+            market = self._normalize_market(company.market)
+            current = existing.get((market, ticker))
             company_info = get_company(ticker)
             catalog_sector = (
                 company_info.sector
@@ -108,7 +109,7 @@ class WatchlistGroupImporter:
                 (
                     ticker,
                     str(company.name).strip() or ticker,
-                    str(company.market).strip().upper(),
+                    market,
                     str(company.currency).strip().upper(),
                     str(definition.name).strip(),
                     str(catalog_sector).strip(),
@@ -116,6 +117,35 @@ class WatchlistGroupImporter:
             )
 
         if rows_to_save:
+            for (
+                ticker,
+                _name,
+                market,
+                _currency,
+                _group_name,
+                _sector,
+            ) in rows_to_save:
+                self.connection.execute(
+                    """
+                    UPDATE watchlist
+                    SET market = ?
+                    WHERE UPPER(ticker) = ?
+                      AND TRIM(COALESCE(market, '')) = ''
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM watchlist AS existing
+                          WHERE UPPER(existing.market) = ?
+                            AND UPPER(existing.ticker) = ?
+                      )
+                    """,
+                    (
+                        market,
+                        ticker,
+                        market,
+                        ticker,
+                    ),
+                )
+
             self.connection.executemany(
                 """
                 INSERT INTO watchlist(
@@ -127,7 +157,7 @@ class WatchlistGroupImporter:
                     sector
                 )
                 VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(ticker) DO UPDATE SET
+                ON CONFLICT(market, ticker) DO UPDATE SET
                     name = CASE
                         WHEN TRIM(watchlist.name) = ''
                         THEN excluded.name
@@ -162,44 +192,80 @@ class WatchlistGroupImporter:
 
     def _load_existing(
         self,
-        tickers,
-    ) -> dict[str, object]:
-        """Pobiera wszystkie istniejące rekordy grupy jednym zapytaniem."""
+        identities,
+    ) -> dict[tuple[str, str], object]:
+        """Pobiera istniejące rekordy według ``(market, ticker)``."""
 
-        normalized_tickers = tuple(
+        normalized = tuple(
             dict.fromkeys(
-                self._normalize_ticker(ticker)
-                for ticker in tickers
-                if self._normalize_ticker(ticker)
+                (
+                    self._normalize_market(market),
+                    self._normalize_ticker(ticker),
+                )
+                for market, ticker in identities
+                if (
+                    self._normalize_market(market)
+                    and self._normalize_ticker(ticker)
+                )
             )
         )
-
-        if not normalized_tickers:
+        if not normalized:
             return {}
 
-        placeholders = ", ".join(
+        conditions = " OR ".join(
+            "(UPPER(market) = ? AND UPPER(ticker) = ?)"
+            for _ in normalized
+        )
+        parameters = tuple(
+            value for identity in normalized for value in identity
+        )
+
+        ticker_placeholders = ", ".join(
             "?"
-            for _ in normalized_tickers
+            for _ in normalized
+        )
+        ticker_parameters = tuple(
+            ticker
+            for _, ticker in normalized
         )
 
         rows = self.connection.execute(
             f"""
-            SELECT
-                ticker,
-                name,
-                market,
-                currency,
-                group_name,
-                sector
+            SELECT ticker, name, market, currency, group_name, sector
             FROM watchlist
-            WHERE ticker IN ({placeholders})
+            WHERE {conditions}
+               OR (
+                    TRIM(COALESCE(market, '')) = ''
+                    AND UPPER(ticker) IN ({ticker_placeholders})
+               )
             """,
-            normalized_tickers,
+            parameters + ticker_parameters,
         ).fetchall()
 
-        return {
+        result = {
+            (
+                self._normalize_market(row["market"]),
+                self._normalize_ticker(row["ticker"]),
+            ): row
+            for row in rows
+        }
+
+        blank_market_by_ticker = {
             self._normalize_ticker(row["ticker"]): row
             for row in rows
+            if not self._normalize_market(row["market"])
+        }
+
+        for market, ticker in normalized:
+            result.setdefault(
+                (market, ticker),
+                blank_market_by_ticker.get(ticker),
+            )
+
+        return {
+            identity: row
+            for identity, row in result.items()
+            if row is not None
         }
 
     @staticmethod
@@ -233,3 +299,7 @@ class WatchlistGroupImporter:
     @staticmethod
     def _normalize_ticker(ticker: str) -> str:
         return str(ticker).strip().upper()
+
+    @staticmethod
+    def _normalize_market(market: str) -> str:
+        return str(market).strip().upper()

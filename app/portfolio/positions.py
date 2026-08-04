@@ -49,9 +49,27 @@ def fx_rates(conn):
 def valued_positions(conn):
     rates=fx_rates(conn)
     quotes={r["ticker"]:r for r in conn.execute("SELECT * FROM quotes")}
-    metadata={r["ticker"]:r for r in conn.execute(
-        "SELECT ticker,sector,liquidity_risk FROM company_metadata"
-    )}
+    fundamentals={
+        (
+            str(r["market"] or "").strip().upper(),
+            str(r["ticker"] or "").strip().upper(),
+        ): r
+        for r in conn.execute(
+            """
+            SELECT ticker,market,sector
+            FROM fundamentals
+            """
+        )
+    }
+    metadata={
+        str(r["ticker"] or "").strip().upper(): r
+        for r in conn.execute(
+            """
+            SELECT ticker,sector,liquidity_risk
+            FROM company_metadata
+            """
+        )
+    }
     out=[]
     for p in calculate_positions(conn):
         q=quotes.get(p["ticker"])
@@ -61,7 +79,27 @@ def valued_positions(conn):
         native_cost=p["shares"]*p["avg_price"]
         value_pln=native_value*fx if fx else 0.0
         cost_pln=native_cost*fx if fx else 0.0
-        meta=metadata.get(p["ticker"])
+        ticker_key=str(p["ticker"] or "").strip().upper()
+        market_key=str(p["market"] or "").strip().upper()
+        meta=metadata.get(ticker_key)
+        fundamental=fundamentals.get((market_key,ticker_key))
+
+        fundamental_sector=(
+            str(fundamental["sector"] or "").strip()
+            if fundamental is not None
+            else ""
+        )
+        metadata_sector=(
+            str(meta["sector"] or "").strip()
+            if meta is not None
+            else ""
+        )
+        effective_sector=(
+            fundamental_sector
+            or metadata_sector
+            or "Nieprzypisany"
+        )
+
         p.update({
             "current_price":price,
             "fx":fx,
@@ -69,7 +107,7 @@ def valued_positions(conn):
             "unrealized_pln":value_pln-cost_pln if value_pln else 0.0,
             "return_pct":((native_value/native_cost)-1)*100 if native_value and native_cost else 0.0,
             "quote_time":q["quote_time"] if q else "",
-            "sector":meta["sector"] if meta else "Nieprzypisany",
+            "sector":effective_sector,
             "liquidity_risk":meta["liquidity_risk"] if meta else "NORMALNE",
         })
         out.append(p)

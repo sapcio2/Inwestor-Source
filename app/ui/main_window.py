@@ -1022,7 +1022,8 @@ class MainWindow(tk.Tk):
 
         try:
             result = watchlist_service.import_group(group_name)
-        except (ValueError, RuntimeError) as exc:
+        except Exception as exc:
+            log_exception("Import grupy Watchlisty", exc)
             messagebox.showerror(
                 "Import grupy",
                 str(exc),
