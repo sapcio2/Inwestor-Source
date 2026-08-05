@@ -8,6 +8,7 @@ import sqlite3
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
+from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
@@ -139,6 +140,17 @@ class InwestorAPI:
             },
             "positions": positions,
         }
+
+    def scanner_profiles(self) -> dict[str, Any]:
+        return scanner_profiles()
+
+    def scanner_results(self, **filters: Any) -> dict[str, Any]:
+        return scanner_results(self.connection, **filters)
+
+    def scanner_run(self, *, profile: str, period: str = "1y") -> dict[str, Any]:
+        result = scanner_run(self.connection, profile=profile, period=period)
+        event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
+        return result
 
     def market_data_status(self) -> dict[str, Any]:
         return market_data_status(self.connection)

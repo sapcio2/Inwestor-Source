@@ -1822,3 +1822,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .market-data-result-grid strong { color: var(--text); font-size: 1.05rem; }
 @media (max-width: 850px) { .market-data-layout { grid-template-columns: 1fr; } .market-data-result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .market-data-actions .button { width: 100%; } .market-data-result-grid { grid-template-columns: 1fr; } }
+
+
+/* RC1.5.0c Market Scanner Web */
+.scanner-controls,.scanner-toolbar{display:flex;gap:1rem;align-items:end;flex-wrap:wrap}.scanner-controls label,.scanner-toolbar label{display:grid;gap:.35rem}.scanner-controls select,.scanner-toolbar input,.scanner-toolbar select{min-height:42px}.scanner-message{margin:0 0 .5rem}.scanner-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0}.scanner-panel{padding:0;overflow:hidden}.scanner-toolbar{padding:1rem;border-bottom:1px solid var(--border)}.scanner-table td small{display:block;color:var(--muted);margin-top:.2rem}.scanner-signal{font-weight:700;font-size:.82rem}.scanner-table tbody tr:first-child{background:rgba(38,132,255,.06)}@media(max-width:800px){.scanner-summary-grid{grid-template-columns:1fr}.scanner-controls>*{width:100%}.scanner-controls .button{width:100%}}

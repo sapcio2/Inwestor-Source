@@ -162,6 +162,16 @@ async function xtbRequest(path, file) {
 }
 
 
+
+function getScannerProfiles() { return requestJson("/api/v1/scanner/profiles"); }
+function getScannerResults(params = {}) {
+  const query = new URLSearchParams(params);
+  return requestJson(`/api/v1/scanner/results${query.toString() ? `?${query}` : ""}`);
+}
+function runScanner(payload) {
+  return requestJson("/api/v1/scanner/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+}
+
 function getMarketDataStatus() {
   return requestJson("/api/v1/market-data/status");
 }
@@ -178,6 +188,9 @@ function previewXTBImport(file) { return xtbRequest("/preview", file); }
 function importXTBFile(file) { return xtbRequest("", file); }
 
 export {
+  getScannerProfiles,
+  getScannerResults,
+  runScanner,
   getMarketDataStatus,
   refreshMarketData,
   previewXTBImport,

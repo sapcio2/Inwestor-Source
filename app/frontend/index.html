@@ -48,6 +48,7 @@
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
       <button class="view-tab" type="button" data-view-target="xtb-import-view">Import XTB</button>
       <button class="view-tab" type="button" data-view-target="market-data-view">Notowania</button>
+      <button class="view-tab" type="button" data-view-target="scanner-view">Skaner</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
@@ -846,6 +847,14 @@
           <p class="section-label">Ostatni wynik</p>
           <div id="market-data-result"><p class="muted">Brak aktualizacji w tej sesji.</p></div>
         </section>
+      </section>
+
+
+      <section id="scanner-view" class="app-view" hidden>
+        <section class="section-heading"><div><p class="section-label">RC1.5.0c</p><h2>Skaner rynku</h2><p class="muted">Ranking techniczny instrumentów z istniejącego silnika skanera.</p></div><div id="scanner-count" class="count-badge">0 / 0</div></section>
+        <section class="card scanner-controls"><label><span>Profil</span><select id="scanner-profile"></select></label><label><span>Okres</span><select id="scanner-period"></select></label><button id="scanner-run" class="button" type="button">Uruchom skaner</button><p id="scanner-message" class="scanner-message muted">Wybierz profil i uruchom analizę.</p></section>
+        <section class="scanner-summary-grid"><article class="card"><p class="section-label">Ostatni skan</p><p id="scanner-last-run" class="metric-value">—</p></article><article class="card"><p class="section-label">Wynik uruchomienia</p><p id="scanner-run-summary" class="metric-value">—</p></article></section>
+        <section class="card scanner-panel"><div class="scanner-toolbar"><input id="scanner-search" type="search" placeholder="Szukaj ticker lub nazwę…"><select id="scanner-market-filter"><option value="">Wszystkie rynki</option></select><label><span>Min. ocena: <strong id="scanner-score-value">0</strong></span><input id="scanner-score-filter" type="range" min="0" max="100" value="0"></label></div><div class="table-wrap"><table class="portfolio-table scanner-table"><thead><tr><th>#</th><th>Instrument</th><th>Rynek</th><th>Ocena</th><th>Sygnał</th><th>Trend</th><th>Kurs</th><th>RSI</th><th>Wsparcie</th><th>Opór</th><th>Wolumen</th></tr></thead><tbody id="scanner-results-body"><tr><td colspan="11" class="empty-state">Oczekiwanie na wyniki skanera…</td></tr></tbody></table></div></section>
       </section>
 
       <section id="users-view" class="app-view" hidden>

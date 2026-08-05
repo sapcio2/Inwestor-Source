@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getMarketDataStatus, refreshMarketData, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
+import { getAIAdvisor, getCurrentUser, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -10,15 +10,16 @@ import { DecisionCenterView } from "./decision_center.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
+import { ScannerView } from "./scanner.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
   "orders.created", "orders.updated", "orders.executed", "orders.cancelled", "orders.deleted",
-  "portfolio.updated", "portfolio.imported", "quotes.updated",
+  "portfolio.updated", "portfolio.imported", "quotes.updated", "scanner.finished",
 ]);
 
 const state = {
-  version: "RC1.5.0b",
+  version: "RC1.5.0c",
   loading: false,
   user: null,
   dashboard: null,
@@ -84,6 +85,7 @@ const xtbImportView = new XTBImportView(document, {
     await loadDashboard();
   },
 });
+const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,
   refresh: refreshMarketData,
@@ -298,10 +300,10 @@ function activateView(targetId) {
   document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
 }
 
-document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); }));
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";
 bootstrap();
 
-export { REFRESHABLE_EVENTS, marketDataView, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+export { REFRESHABLE_EVENTS, scannerView, marketDataView, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };

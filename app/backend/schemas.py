@@ -720,3 +720,55 @@ class MarketDataRefreshResponse(StrictModel):
     failed_count: int
     failed: list[str]
     manual_snapshots: int
+
+class ScannerProfileResponse(StrictModel):
+    name: str
+    instrument_count: int
+
+class ScannerProfilesResponse(StrictModel):
+    profiles: list[ScannerProfileResponse]
+    periods: list[str]
+
+class ScannerItemResponse(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    currency: str
+    provider_ticker: str
+    scan_time: str
+    price: float
+    ema20: float
+    ema50: float
+    ema200: float
+    rsi: float
+    macd: float
+    macd_signal: float
+    atr: float
+    volume_ratio: float
+    support: float
+    resistance: float
+    distance_support_pct: float
+    upside_resistance_pct: float
+    trend: str
+    score: float
+    scan_signal: str
+
+class ScannerResultsResponse(StrictModel):
+    items: list[ScannerItemResponse]
+    total: int
+    latest_scan_time: str
+
+class ScannerRunRequest(StrictModel):
+    profile: str = "Wszystkie"
+    period: str = "1y"
+
+class ScannerRunResponse(StrictModel):
+    profile: str
+    period: str
+    scan_time: str
+    duration_ms: int
+    total: int
+    success: int
+    failed_count: int
+    failed: list[str]
+    items: list[ScannerItemResponse]
