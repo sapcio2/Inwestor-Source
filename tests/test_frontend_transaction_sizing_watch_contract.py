@@ -9,13 +9,16 @@ class FrontendTransactionSizingWatchContractTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         for token in (
-            '["WATCH", "BLOCKED", "INSUFFICIENT_DATA"]',
+            "WATCH:",
+            "BLOCKED:",
+            "INSUFFICIENT_DATA:",
             "Dostępna gotówka",
-            "Maksymalna bezpieczna kwota",
-            "Brak do pełnej standardowej transzy",
-            "Brakująca gotówka do rozpoczęcia zakupu",
+            "Wymagany bufor",
+            "Brakuje",
+            "Bezpieczna transza",
+            "missing_cash_to_start_purchase",
+            "required_cash_buffer_amount",
             "max_affordable_amount",
-            "missing_cash_for_standard_amount",
         ):
             self.assertIn(token, source)
 

@@ -23,10 +23,23 @@ function impactLabel(value) {
   return "0 pkt";
 }
 
+function ensureDecisionCardStyles(documentRef) {
+  if (!documentRef || documentRef.querySelector("#ai-advisor-decision-css")) {
+    return;
+  }
+
+  const link = documentRef.createElement("link");
+  link.id = "ai-advisor-decision-css";
+  link.rel = "stylesheet";
+  link.href = "/static/ai_advisor_decision.css";
+  documentRef.head?.appendChild(link);
+}
+
 export class AIAdvisorView {
   constructor(documentRef = document) {
     this.document = documentRef;
     this.report = null;
+    ensureDecisionCardStyles(documentRef);
   }
 
   el(id) {
@@ -196,67 +209,114 @@ export class AIAdvisorView {
     `;
   }
 
-  renderTransactionSizing(sizing) {
-    if (!sizing) return "";
+  transactionDecisionModel(sizing) {
+    if (!sizing) return null;
 
-    const status = String(sizing.status || "").toUpperCase();
-    const blocked = ["WATCH", "BLOCKED", "INSUFFICIENT_DATA"].includes(status);
-    const blocker = sizing.blocking_reason
-      ? `<p class="ai-advisor-blocker">${escapeHtml(sizing.blocking_reason)}</p>`
-      : "";
+    const status = String(sizing.status || "INSUFFICIENT_DATA").toUpperCase();
+    const missing = Number(sizing.missing_cash_to_start_purchase || 0);
+    const available = Number(sizing.available_cash || 0);
+    const buffer = Number(sizing.required_cash_buffer_amount || 0);
+    const safeAmount = Number(sizing.max_affordable_amount || 0);
 
-    const facts = blocked
+    const modelByStatus = {
+      READY: {
+        tone: "buy",
+        icon: "●",
+        label: "KUP TERAZ",
+        headline: "Warunki pozwalają rozpocząć realizację planu.",
+        reason: sizing.summary || "Transakcja mieści się w limitach ryzyka.",
+        action: "Zrealizuj zakup zgodnie z ustaloną transzą i limitem pozycji.",
+      },
+      REDUCED: {
+        tone: "buy",
+        icon: "●",
+        label: "KUP TERAZ",
+        headline: "Zakup jest możliwy, ale w zmniejszonej transzy.",
+        reason: sizing.summary || "Silnik ograniczył wielkość transakcji.",
+        action: "Zrealizuj wyłącznie sugerowaną, zmniejszoną transzę.",
+      },
+      WATCH: {
+        tone: "wait",
+        icon: "●",
+        label: "POCZEKAJ",
+        headline: "Zakup obecnie nie jest zalecany.",
+        reason: missing > 0
+          ? `Brakuje ${number(missing, 2)} PLN, aby rozpocząć zakup z zachowaniem bufora gotówki.`
+          : (sizing.blocking_reason || "Warunki zakupu nie są jeszcze spełnione."),
+        action: "Poczekaj na zwiększenie wolnej gotówki lub zmianę warunków rynkowych.",
+      },
+      BLOCKED: {
+        tone: "stop",
+        icon: "●",
+        label: "NIE KUPUJ",
+        headline: "Zakup jest obecnie zablokowany.",
+        reason: sizing.blocking_reason || "Aktywny warunek bezpieczeństwa blokuje transakcję.",
+        action: "Nie otwieraj pozycji, dopóki blokada nie zostanie usunięta.",
+      },
+      INSUFFICIENT_DATA: {
+        tone: "wait",
+        icon: "●",
+        label: "POCZEKAJ",
+        headline: "Brakuje danych do wiarygodnej decyzji.",
+        reason: sizing.blocking_reason || "Uzupełnij dane ceny i portfela.",
+        action: "Odśwież dane i ponownie sprawdź rekomendację.",
+      },
+    };
+
+    return {
+      ...(modelByStatus[status] || modelByStatus.INSUFFICIENT_DATA),
+      status,
+      available,
+      buffer,
+      safeAmount,
+      missing,
+      quantity: Number(sizing.suggested_quantity || 0),
+      amount: Number(sizing.suggested_amount || 0),
+      cashAfterPct: Number(sizing.cash_pct_after_purchase || 0),
+      positionAfterPct: Number(sizing.position_weight_after_pct || 0),
+    };
+  }
+
+  renderTransactionDecision(sizing) {
+    const model = this.transactionDecisionModel(sizing);
+    if (!model) return "";
+
+    const details = model.status === "READY" || model.status === "REDUCED"
       ? `
-        <div>
-          <span>Dostępna gotówka</span>
-          <strong>${number(sizing.available_cash, 2)} PLN</strong>
-        </div>
-        <div>
-          <span>Wymagany bufor gotówki</span>
-          <strong>${number(sizing.required_cash_buffer_amount ?? 0, 2)} PLN</strong>
-        </div>
-        <div>
-          <span>Maksymalna bezpieczna kwota</span>
-          <strong>${number(sizing.max_affordable_amount ?? 0, 2)} PLN</strong>
-        </div>
-        <div>
-          <span>Brak do pełnej standardowej transzy</span>
-          <strong>${number(sizing.missing_cash_for_standard_amount ?? 0, 2)} PLN</strong>
-        </div>
-        <div>
-          <span>Brakująca gotówka do rozpoczęcia zakupu</span>
-          <strong>${number(sizing.missing_cash_to_start_purchase ?? 0, 2)} PLN</strong>
-        </div>
+        <div><span>Liczba akcji</span><strong>${number(model.quantity)}</strong></div>
+        <div><span>Kwota zakupu</span><strong>${number(model.amount, 2)} PLN</strong></div>
+        <div><span>Gotówka po zakupie</span><strong>${number(model.cashAfterPct, 2)}%</strong></div>
+        <div><span>Udział pozycji po zakupie</span><strong>${number(model.positionAfterPct, 2)}%</strong></div>
       `
       : `
-        <div>
-          <span>Liczba akcji</span>
-          <strong>${number(sizing.suggested_quantity)}</strong>
-        </div>
-        <div>
-          <span>Kwota zakupu</span>
-          <strong>${number(sizing.suggested_amount, 2)} PLN</strong>
-        </div>
-        <div>
-          <span>Gotówka po zakupie</span>
-          <strong>${number(sizing.cash_pct_after_purchase, 2)}%</strong>
-        </div>
-        <div>
-          <span>Udział pozycji po zakupie</span>
-          <strong>${number(sizing.position_weight_after_pct, 2)}%</strong>
-        </div>
+        <div><span>Dostępna gotówka</span><strong>${number(model.available, 2)} PLN</strong></div>
+        <div><span>Wymagany bufor</span><strong>${number(model.buffer, 2)} PLN</strong></div>
+        <div><span>Brakuje</span><strong>${number(model.missing, 2)} PLN</strong></div>
+        <div><span>Bezpieczna transza</span><strong>${number(model.safeAmount, 2)} PLN</strong></div>
       `;
 
     return `
-      <div class="ai-advisor-transaction-sizing">
-        <div>
-          <span>Proponowana transakcja</span>
-          <strong>${escapeHtml(sizing.status || "—")}</strong>
+      <article class="card ai-advisor-decision-card ai-advisor-decision-${model.tone}">
+        <div class="ai-advisor-decision-topline">
+          <span class="ai-advisor-decision-dot" aria-hidden="true">${model.icon}</span>
+          <strong>${escapeHtml(model.label)}</strong>
         </div>
-        ${facts}
-        <p>${escapeHtml(sizing.summary || "")}</p>
-        ${blocker}
-      </div>
+
+        <h2>${escapeHtml(model.headline)}</h2>
+        <p class="ai-advisor-decision-reason">${escapeHtml(model.reason)}</p>
+
+        <div class="ai-advisor-decision-action">
+          <span>Co zrobić teraz?</span>
+          <strong>${escapeHtml(model.action)}</strong>
+        </div>
+
+        <details class="ai-advisor-decision-details">
+          <summary>Pokaż szczegóły</summary>
+          <div class="ai-advisor-decision-metrics">
+            ${details}
+          </div>
+        </details>
+      </article>
     `;
   }
 
@@ -283,7 +343,6 @@ export class AIAdvisorView {
       </div>
       ${this.renderBreadth(this.report?.market_breadth)}
       ${this.renderMarketRegime(this.report?.market_regime)}
-      ${this.renderTransactionSizing(this.report?.transaction_sizing)}
     `;
   }
 
@@ -326,6 +385,9 @@ export class AIAdvisorView {
 
     if (focus) {
       focus.innerHTML = [
+        this.renderTransactionDecision(
+          this.report.transaction_sizing,
+        ),
         this.renderRecommendationCard(
           this.report.primary_decision,
           "strategy",
