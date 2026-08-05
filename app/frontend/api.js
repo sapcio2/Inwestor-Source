@@ -161,10 +161,25 @@ async function xtbRequest(path, file) {
   return body;
 }
 
+
+function getMarketDataStatus() {
+  return requestJson("/api/v1/market-data/status");
+}
+
+function refreshMarketData(scope = "ALL") {
+  return requestJson("/api/v1/market-data/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scope }),
+  });
+}
+
 function previewXTBImport(file) { return xtbRequest("/preview", file); }
 function importXTBFile(file) { return xtbRequest("", file); }
 
 export {
+  getMarketDataStatus,
+  refreshMarketData,
   previewXTBImport,
   importXTBFile,
   updateUser,

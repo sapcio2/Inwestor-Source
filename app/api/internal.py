@@ -7,6 +7,7 @@ import sqlite3
 
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
+from app.backend.market_data import market_data_status, refresh_market_data
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
@@ -138,6 +139,14 @@ class InwestorAPI:
             },
             "positions": positions,
         }
+
+    def market_data_status(self) -> dict[str, Any]:
+        return market_data_status(self.connection)
+
+    def market_data_refresh(self, *, scope: str = "ALL") -> dict[str, Any]:
+        result = refresh_market_data(self.connection, scope=scope)
+        event_bus.publish("quotes.updated", **result)
+        return result
 
     def xtb_import_preview(self, *, filename: str, content: bytes) -> dict[str, Any]:
         return preview_report(filename, content)

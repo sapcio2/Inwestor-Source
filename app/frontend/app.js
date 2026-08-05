@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
+import { getAIAdvisor, getCurrentUser, getMarketDataStatus, refreshMarketData, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -9,6 +9,7 @@ import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
+import { MarketDataView } from "./market_data.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -17,7 +18,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.5.0a",
+  version: "RC1.5.0b",
   loading: false,
   user: null,
   dashboard: null,
@@ -83,6 +84,18 @@ const xtbImportView = new XTBImportView(document, {
     await loadDashboard();
   },
 });
+const marketDataView = new MarketDataView(document, {
+  getStatus: getMarketDataStatus,
+  refresh: refreshMarketData,
+});
+document.addEventListener("inwestor:market-data-updated", async () => {
+  state.portfolio = null;
+  state.watchlist = null;
+  state.decisionCenter = null;
+  state.aiAdvisor = null;
+  await loadDashboard();
+});
+
 
 function money(value) {
   return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -285,10 +298,10 @@ function activateView(targetId) {
   document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
 }
 
-document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => activateView(button.dataset.viewTarget)));
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); }));
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";
 bootstrap();
 
-export { REFRESHABLE_EVENTS, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+export { REFRESHABLE_EVENTS, marketDataView, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };

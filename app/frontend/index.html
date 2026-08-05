@@ -47,6 +47,7 @@
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
       <button class="view-tab" type="button" data-view-target="xtb-import-view">Import XTB</button>
+      <button class="view-tab" type="button" data-view-target="market-data-view">Notowania</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
@@ -813,6 +814,37 @@
         <section class="card xtb-result-card">
           <p class="section-label">Ostatni wynik importu</p>
           <div id="xtb-import-result" class="xtb-import-result"><span class="muted">Brak importu w tej sesji.</span></div>
+        </section>
+      </section>
+
+      <section id="market-data-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.5.0b</p>
+            <h2>Aktualizacja notowań</h2>
+            <p class="muted">Odśwież kursy portfela i watchlisty dla wszystkich rynków, GPW albo USA.</p>
+          </div>
+          <button id="market-data-status-refresh" class="button button-secondary" type="button">Odśwież status</button>
+        </section>
+        <section class="market-data-layout">
+          <article class="card">
+            <p class="section-label">Zakres aktualizacji</p>
+            <div class="market-data-actions">
+              <button class="button" type="button" data-market-refresh="ALL">Aktualizuj wszystko</button>
+              <button class="button button-secondary" type="button" data-market-refresh="GPW">Aktualizuj GPW</button>
+              <button class="button button-secondary" type="button" data-market-refresh="USA">Aktualizuj USA</button>
+            </div>
+            <div id="market-data-progress" class="market-data-progress" hidden><span></span><p>Pobieranie notowań…</p></div>
+            <p id="market-data-message" class="market-data-message market-data-message-neutral">Wybierz zakres aktualizacji.</p>
+          </article>
+          <article class="card">
+            <p class="section-label">Stan danych rynkowych</p>
+            <div id="market-data-status" class="market-data-status"><p class="muted">Status zostanie pobrany po otwarciu widoku.</p></div>
+          </article>
+        </section>
+        <section class="card market-data-result-card">
+          <p class="section-label">Ostatni wynik</p>
+          <div id="market-data-result"><p class="muted">Brak aktualizacji w tej sesji.</p></div>
         </section>
       </section>
 

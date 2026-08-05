@@ -30,6 +30,7 @@ OPENAPI_TAGS = [
     {"name": "Orders", "description": "Odczyt i zarządzanie zleceniami."},
     {"name": "Transactions", "description": "Historia transakcji kupna i sprzedaży."},
     {"name": "Imports", "description": "Podgląd i import raportów brokera XTB."},
+    {"name": "Market Data", "description": "Aktualizacja notowań instrumentów i kursów walut."},
 ]
 
 OPENAPI_SERVERS = [

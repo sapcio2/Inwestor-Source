@@ -315,11 +315,16 @@ def load_quote_targets(conn):
     ).fetchall()
 
 
-def refresh_all(conn):
+def refresh_all(conn, *, market=None):
     now=datetime.now().isoformat(timespec="seconds")
     updated=0; failed=[]
     updated_tickers=set()
-    for item in load_quote_targets(conn):
+    selected_market = str(market or "").strip().upper()
+    targets = [
+        item for item in load_quote_targets(conn)
+        if not selected_market or str(item["market"] or "").strip().upper() == selected_market
+    ]
+    for item in targets:
         symbol=provider_ticker(item["ticker"],item["ticker_full"],item["market"])
         try:
             price=latest_price(symbol)
@@ -362,6 +367,7 @@ def refresh_all(conn):
 
     conn.commit()
     return {
+        "targets": len(targets),
         "updated": updated,
         "failed": failed,
         "manual_snapshots": manual_result["created"],

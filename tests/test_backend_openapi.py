@@ -40,6 +40,7 @@ class BackendOpenApiTests(unittest.TestCase):
                 "Transactions",
                 "AI Decision Center",
                 "Imports",
+                "Market Data",
             },
         )
         self.assertEqual(
@@ -66,6 +67,8 @@ class BackendOpenApiTests(unittest.TestCase):
             "decision_center.item",
             "imports.xtb.preview",
             "imports.xtb.create",
+            "market_data.status",
+            "market_data.refresh",
         ):
             self.assertIn(expected, operation_ids)
 

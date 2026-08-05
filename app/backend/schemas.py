@@ -690,3 +690,33 @@ class XTBImportResultResponse(StrictModel):
     account_type: str
     source_rows: int
     warnings: list[str]
+
+
+class MarketDataTargetResponse(StrictModel):
+    market: str
+    count: int
+
+
+class MarketDataStatusResponse(StrictModel):
+    target_count: int
+    quote_count: int
+    fx_count: int
+    last_quote_time: str
+    last_fx_time: str
+    targets_by_market: list[MarketDataTargetResponse]
+
+
+class MarketDataRefreshRequest(StrictModel):
+    scope: Literal["ALL", "GPW", "USA"] = "ALL"
+
+
+class MarketDataRefreshResponse(StrictModel):
+    scope: Literal["ALL", "GPW", "USA"]
+    started_at: str
+    finished_at: str
+    duration_ms: int
+    targets: int
+    updated: int
+    failed_count: int
+    failed: list[str]
+    manual_snapshots: int
