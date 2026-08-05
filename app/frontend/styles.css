@@ -1777,3 +1777,25 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-column: auto;
   }
 }
+
+/* RC1.5.0a — XTB Import Web Foundation */
+.xtb-import-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.xtb-upload-card { display: flex; flex-direction: column; gap: .9rem; }
+.xtb-drop-zone { min-height: 180px; border: 2px dashed var(--border); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; padding: 1.5rem; text-align: center; cursor: pointer; background: color-mix(in srgb, var(--panel) 88%, var(--accent) 12%); transition: border-color .2s ease, transform .2s ease; }
+.xtb-drop-zone:hover, .xtb-drop-zone.is-dragging { border-color: var(--accent); transform: translateY(-1px); }
+.xtb-selected-file { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.xtb-message { margin: 0; border-radius: 10px; padding: .75rem .85rem; }
+.xtb-message-neutral, .xtb-message-pending { background: var(--surface-muted); }
+.xtb-message-success { background: rgba(29, 185, 84, .12); color: var(--positive); }
+.xtb-message-warning { background: rgba(245, 158, 11, .14); }
+.xtb-message-error { background: rgba(220, 38, 38, .12); color: var(--negative); }
+.xtb-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.xtb-preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin: 0; }
+.xtb-preview-grid div { border-bottom: 1px solid var(--border); padding-bottom: .65rem; }
+.xtb-preview-grid dt { color: var(--muted); font-size: .82rem; }
+.xtb-preview-grid dd { margin: .2rem 0 0; font-weight: 800; }
+.xtb-warning-list { margin: 1rem 0 0; padding-left: 1.2rem; }
+.xtb-result-card { margin-top: 1rem; }
+.xtb-import-result { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+@media (max-width: 900px) { .xtb-import-layout { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .xtb-preview-grid { grid-template-columns: 1fr; } .xtb-actions .button { width: 100%; } }

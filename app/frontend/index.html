@@ -46,6 +46,7 @@
       <button class="view-tab" type="button" data-view-target="ai-advisor-view">AI Advisor</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
+      <button class="view-tab" type="button" data-view-target="xtb-import-view">Import XTB</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
@@ -777,6 +778,41 @@
           <div id="transactions-table-summary" class="table-summary">
             0 transakcji
           </div>
+        </section>
+      </section>
+
+
+      <section id="xtb-import-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.5.0a</p>
+            <h2>Import danych XTB</h2>
+            <p class="muted">Sprawdź raport CSV, zobacz wykryty rachunek i zakres danych, a następnie bezpiecznie zaimportuj go do Inwestora.</p>
+          </div>
+        </section>
+        <section class="xtb-import-layout">
+          <article class="card xtb-upload-card">
+            <p class="section-label">Plik raportu</p>
+            <label id="xtb-drop-zone" class="xtb-drop-zone" for="xtb-file-input">
+              <strong>Przeciągnij raport CSV tutaj</strong>
+              <span>lub kliknij, aby wybrać plik</span>
+              <input id="xtb-file-input" type="file" accept=".csv,text/csv" hidden>
+            </label>
+            <p id="xtb-selected-file" class="xtb-selected-file">Nie wybrano pliku</p>
+            <p id="xtb-import-message" class="xtb-message xtb-message-neutral">Wybierz raport CSV wyeksportowany z XTB.</p>
+            <div class="xtb-actions">
+              <button id="xtb-import-button" class="button" type="button" disabled>Importuj do Inwestora</button>
+              <button id="xtb-clear-button" class="button button-secondary" type="button" disabled>Wyczyść</button>
+            </div>
+          </article>
+          <article class="card">
+            <p class="section-label">Podgląd raportu</p>
+            <div id="xtb-preview-details"><p class="muted">Podgląd pojawi się po wybraniu pliku.</p></div>
+          </article>
+        </section>
+        <section class="card xtb-result-card">
+          <p class="section-label">Ostatni wynik importu</p>
+          <div id="xtb-import-result" class="xtb-import-result"><span class="muted">Brak importu w tej sesji.</span></div>
         </section>
       </section>
 

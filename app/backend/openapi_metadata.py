@@ -29,6 +29,7 @@ OPENAPI_TAGS = [
     {"name": "AI Decision Center", "description": "Ranking, rekomendacje i wyjaśnienia silnika decyzyjnego."},
     {"name": "Orders", "description": "Odczyt i zarządzanie zleceniami."},
     {"name": "Transactions", "description": "Historia transakcji kupna i sprzedaży."},
+    {"name": "Imports", "description": "Podgląd i import raportów brokera XTB."},
 ]
 
 OPENAPI_SERVERS = [

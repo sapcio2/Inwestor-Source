@@ -662,3 +662,31 @@ class OwnPasswordChangeRequest(StrictModel):
 
 class PasswordChangedResponse(StrictModel):
     status: Literal["password_changed"]
+
+
+class XTBOperationTypeResponse(StrictModel):
+    name: str
+    count: int
+
+
+class XTBImportPreviewResponse(StrictModel):
+    file: str
+    size_bytes: int
+    account_number: str
+    account_type: str
+    row_count: int
+    trade_rows: int
+    cash_rows: int
+    operation_types: list[XTBOperationTypeResponse]
+    warnings: list[str]
+    ready: bool
+
+
+class XTBImportResultResponse(StrictModel):
+    file: str
+    trades: int
+    cash: int
+    account_number: str
+    account_type: str
+    source_rows: int
+    warnings: list[str]

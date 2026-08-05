@@ -6,6 +6,8 @@ from typing import Any
 import sqlite3
 
 from app.core.services.identity import IdentityService
+from app.backend.xtb_import import import_report, preview_report
+from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
@@ -136,6 +138,14 @@ class InwestorAPI:
             },
             "positions": positions,
         }
+
+    def xtb_import_preview(self, *, filename: str, content: bytes) -> dict[str, Any]:
+        return preview_report(filename, content)
+
+    def xtb_import_file(self, *, filename: str, content: bytes) -> dict[str, Any]:
+        result = import_report(self.connection, filename, content)
+        event_bus.publish("portfolio.imported", **result)
+        return result
 
     def watchlist_items(
         self,

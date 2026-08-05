@@ -146,7 +146,27 @@ function getAIAdvisor(forceRefresh = false) {
   return requestJson(`/api/v1/ai-advisor${query}`);
 }
 
+async function xtbRequest(path, file) {
+  const response = await fetch(`/api/v1/imports/xtb${path}?filename=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/csv" },
+    body: await file.arrayBuffer(),
+  });
+  const body = await readResponseBody(response);
+  if (!response.ok) {
+    const error = new Error(errorDetail(body, `Błąd importu XTB (${response.status}).`));
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+function previewXTBImport(file) { return xtbRequest("/preview", file); }
+function importXTBFile(file) { return xtbRequest("", file); }
+
 export {
+  previewXTBImport,
+  importXTBFile,
   updateUser,
   setUserEnabled,
   resetUserPassword,

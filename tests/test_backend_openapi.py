@@ -3,13 +3,19 @@ import unittest
 from app.backend.application import create_app
 from app.backend.config import BackendSettings
 
+
 class _FakeAPI:
     def close(self):
         return None
 
+
 class BackendOpenApiTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app(settings=BackendSettings(), api_factory=_FakeAPI, initialize_runtime=False)
+        self.app = create_app(
+            settings=BackendSettings(),
+            api_factory=_FakeAPI,
+            initialize_runtime=False,
+        )
         self.schema = self.app.openapi()
 
     def test_info_metadata(self):
@@ -24,18 +30,22 @@ class BackendOpenApiTests(unittest.TestCase):
         self.assertEqual(
             {tag["name"] for tag in self.schema["tags"]},
             {
-            "System",
-            "Authentication",
-            "Users",
-            "Portfolio",
-            "Watchlist",
-            "Dashboard",
-            "Orders",
-            "Transactions",
-            "AI Decision Center",
-        },
+                "System",
+                "Authentication",
+                "Users",
+                "Portfolio",
+                "Watchlist",
+                "Dashboard",
+                "Orders",
+                "Transactions",
+                "AI Decision Center",
+                "Imports",
+            },
         )
-        self.assertEqual(self.schema["servers"][0]["url"], "http://127.0.0.1:8000")
+        self.assertEqual(
+            self.schema["servers"][0]["url"],
+            "http://127.0.0.1:8000",
+        )
 
     def test_operation_ids_are_unique(self):
         operation_ids = [
@@ -54,6 +64,8 @@ class BackendOpenApiTests(unittest.TestCase):
             "transactions.list",
             "decision_center.list",
             "decision_center.item",
+            "imports.xtb.preview",
+            "imports.xtb.create",
         ):
             self.assertIn(expected, operation_ids)
 
@@ -70,6 +82,7 @@ class BackendOpenApiTests(unittest.TestCase):
     def test_health_alias_is_hidden(self):
         self.assertIn("/api/v1/health", self.schema["paths"])
         self.assertNotIn("/health", self.schema["paths"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, login, logout } from "./api.js";
+import { getAIAdvisor, getCurrentUser, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -8,6 +8,7 @@ import { RealtimeClient } from "./websocket.js";
 import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
 import { AIAdvisorView } from "./ai_advisor.js";
+import { XTBImportView } from "./xtb_import.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -16,7 +17,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.4.0a",
+  version: "RC1.5.0a",
   loading: false,
   user: null,
   dashboard: null,
@@ -73,6 +74,15 @@ const portfolioView = new PortfolioView(document);
 const watchlistView = new WatchlistView(document);
 const decisionCenterView = new DecisionCenterView(document);
 const aiAdvisorView = new AIAdvisorView(document);
+const xtbImportView = new XTBImportView(document, {
+  preview: previewXTBImport,
+  importFile: importXTBFile,
+  onImported: async () => {
+    state.portfolio = null;
+    state.transactionsData = null;
+    await loadDashboard();
+  },
+});
 
 function money(value) {
   return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
