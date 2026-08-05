@@ -16,7 +16,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.3.0b.1",
+  version: "RC1.4.0a",
   loading: false,
   user: null,
   dashboard: null,

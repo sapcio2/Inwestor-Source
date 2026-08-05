@@ -31,9 +31,11 @@ class BackendFrontendTests(unittest.TestCase):
             response.headers["content-type"],
         )
         self.assertIn(
-            "Live Web Dashboard · AI Decision Center",
+            "Live Web Dashboard · Portfolio",
             response.text,
         )
+        self.assertIn("AI Decision Center", response.text)
+        self.assertIn("RC1.4.0a", response.text)
         self.assertIn(
             'src="/static/app.js"',
             response.text,

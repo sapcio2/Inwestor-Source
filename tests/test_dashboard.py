@@ -1,33 +1,29 @@
 """Testy Centrum Dowodzenia Inwestora 4.0."""
 
-import tkinter as tk
 import unittest
 
 from app.dashboard.dashboard import DashboardFrame
 from app.intelligence.priority_engine import PriorityEngine
+from tests.tk_test_support import TkTestCaseMixin
 
 
-class DashboardFrameTests(unittest.TestCase):
+class DashboardFrameTests(TkTestCaseMixin, unittest.TestCase):
     def setUp(self):
-        try:
-            self.root = tk.Tk()
-            self.root.withdraw()
-        except tk.TclError as exc:
-            self.skipTest(f"Brak środowiska graficznego: {exc}")
+        self.create_test_root()
+        self.dashboard = None
 
     def tearDown(self):
-        if hasattr(self, "root"):
-            self.root.destroy()
+        self.cleanup_tk(self.dashboard)
 
     def test_dashboard_contains_status_widget(self):
-        dashboard = DashboardFrame(
+        self.dashboard = DashboardFrame(
             self.root,
             priority_engine=PriorityEngine(),
         )
 
-        self.assertIsNotNone(dashboard.status_widget)
+        self.assertIsNotNone(self.dashboard.status_widget)
         self.assertEqual(
-            dashboard.status_widget.message_var.get(),
+            self.dashboard.status_widget.message_var.get(),
             "Brak zdarzeń wymagających uwagi.",
         )
 

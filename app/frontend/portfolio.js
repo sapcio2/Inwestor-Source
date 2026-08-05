@@ -76,6 +76,7 @@ class PortfolioView {
     this.renderSummary();
     this.renderFilterOptions();
     this.renderTable();
+    this.renderInsights();
     this.renderAllocations();
     this.renderCashAccounts();
   }
@@ -187,6 +188,58 @@ class PortfolioView {
     this.element("portfolio-table-summary").textContent = `${positions.length} z ${this.positions.length} pozycji · ${money(total)}`;
   }
 
+  renderInsights() {
+    const positions = [...this.positions].sort(
+      (left, right) => Number(right.value_pln || 0) - Number(left.value_pln || 0),
+    );
+    const largest = positions[0];
+    const best = [...this.positions].sort(
+      (left, right) => Number(right.return_pct || 0) - Number(left.return_pct || 0),
+    )[0];
+    const top3Weight = positions
+      .slice(0, 3)
+      .reduce((sum, item) => sum + Number(item.position_weight_pct || 0), 0);
+
+    this.element("portfolio-largest-position").textContent = largest
+      ? `${largest.ticker} · ${money(largest.value_pln)}`
+      : "Brak pozycji";
+    this.element("portfolio-largest-weight").textContent = largest
+      ? `${number(largest.position_weight_pct, 1)}% wartości pozycji`
+      : "—";
+    this.element("portfolio-top3-weight").textContent = `${number(top3Weight, 1)}%`;
+    this.element("portfolio-concentration-label").textContent = top3Weight >= 60
+      ? "Wysoka koncentracja"
+      : top3Weight >= 40
+        ? "Umiarkowana koncentracja"
+        : "Rozproszony portfel";
+    this.element("portfolio-best-position").textContent = best
+      ? `${best.ticker} · ${percent(best.return_pct)}`
+      : "Brak pozycji";
+    this.element("portfolio-best-return").textContent = best
+      ? `${money(best.unrealized_pln)} wyniku niezrealizowanego`
+      : "—";
+
+    const quoteTimes = this.positions
+      .map((position) => ({
+        ticker: position.ticker,
+        raw: String(position.quote_time || "").trim(),
+        date: new Date(position.quote_time),
+      }))
+      .filter((item) => item.raw && !Number.isNaN(item.date.getTime()))
+      .sort((left, right) => left.date - right.date);
+    const coverage = this.positions.length
+      ? (quoteTimes.length / this.positions.length) * 100
+      : 0;
+    this.element("portfolio-quotes-freshness").textContent = this.positions.length
+      ? `${quoteTimes.length}/${this.positions.length}`
+      : "Brak pozycji";
+    this.element("portfolio-oldest-quote").textContent = quoteTimes.length
+      ? `Najstarsze: ${quoteTimes[0].ticker} · ${quoteTimes[0].date.toLocaleString("pl-PL")}`
+      : "Brak znaczników czasu notowań";
+    this.element("portfolio-quotes-freshness").className =
+      `insight-value ${coverage === 100 ? "positive" : coverage < 70 ? "negative" : ""}`.trim();
+  }
+
   renderAllocation(containerId, items) {
     const container = this.element(containerId);
     if (!container) return;
@@ -204,6 +257,8 @@ class PortfolioView {
   renderAllocations() {
     this.renderAllocation("portfolio-market-allocation", this.report?.allocation?.markets || []);
     this.renderAllocation("portfolio-sector-allocation", this.report?.allocation?.sectors || []);
+    this.renderAllocation("portfolio-account-allocation", this.report?.allocation?.account_types || []);
+    this.renderAllocation("portfolio-currency-allocation", this.report?.allocation?.currencies || []);
   }
 
   renderCashAccounts() {

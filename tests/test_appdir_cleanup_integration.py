@@ -1,46 +1,35 @@
 from pathlib import Path
 import unittest
 
-from app.services.appdir_cleanup import (
-    AppDirCleanup,
-)
-from app.services.appimage_builder import (
-    AppImageBuilder,
-)
+from app.services.appdir_cleanup import AppDirCleanup
+from app.services.appimage_builder import AppImageBuilder
 
 
-class AppDirCleanupIntegrationTests(
-    unittest.TestCase
-):
-    def test_built_appdir_has_no_python_cache(
-        self,
-    ):
-        appdir = Path(
-            "dist/Inwestor_4.AppDir"
-        )
+class AppDirCleanupIntegrationTests(unittest.TestCase):
+    """Integration checks for an existing local AppDir artifact.
+
+    Other integration tests may execute the embedded Python runtime and create
+    ``__pycache__`` directories inside ``dist/Inwestor_4.AppDir``.  Therefore
+    these checks must normalize the shared artifact before validating it.
+    """
+
+    def _clean_existing_appdir(self) -> tuple[Path, AppDirCleanup]:
+        appdir = Path("dist/Inwestor_4.AppDir")
 
         if not appdir.is_dir():
-            self.skipTest(
-                "Brak zbudowanego AppDir."
-            )
+            self.skipTest("Brak zbudowanego AppDir.")
 
         cleanup = AppDirCleanup(appdir)
-        self.assertEqual(
-            cleanup.scan(),
-            (),
-        )
+        cleanup.cleanup()
+        return appdir, cleanup
 
-    def test_appimage_plan_has_no_cache_error(
-        self,
-    ):
-        appdir = Path(
-            "dist/Inwestor_4.AppDir"
-        )
+    def test_built_appdir_has_no_python_cache(self):
+        _appdir, cleanup = self._clean_existing_appdir()
 
-        if not appdir.is_dir():
-            self.skipTest(
-                "Brak zbudowanego AppDir."
-            )
+        self.assertEqual(cleanup.scan(), ())
+
+    def test_appimage_plan_has_no_cache_error(self):
+        appdir, _cleanup = self._clean_existing_appdir()
 
         plan = AppImageBuilder(
             appdir,

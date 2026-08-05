@@ -27,7 +27,7 @@
     <header class="topbar">
       <div>
         <p class="eyebrow">INWESTOR 5.0</p>
-        <h1>Live Web Dashboard · AI Decision Center</h1>
+        <h1>Live Web Dashboard · Portfolio</h1>
       </div>
       <div class="topbar-actions">
         <div id="current-user" class="current-user" hidden>
@@ -78,9 +78,9 @@
       <section id="portfolio-view" class="app-view">
       <section class="section-heading">
         <div>
-          <p class="section-label">RC1.0.0b</p>
-          <h2>Portfolio</h2>
-          <p class="muted">Pozycje, wynik, gotówka i alokacja w jednym widoku.</p>
+          <p class="section-label">RC1.4.0a</p>
+          <h2>Portfolio Web</h2>
+          <p class="muted">Pełny przegląd pozycji, wyniku, koncentracji, jakości notowań i alokacji.</p>
         </div>
         <div id="portfolio-count" class="count-badge">0 pozycji</div>
       </section>
@@ -105,6 +105,29 @@
           <p class="section-label">Majątek netto</p>
           <p id="portfolio-net-worth" class="summary-value">—</p>
           <p id="portfolio-total-cash" class="muted">—</p>
+        </article>
+      </section>
+
+      <section class="portfolio-insight-grid" aria-label="Szybka ocena portfela">
+        <article class="card portfolio-insight-card">
+          <p class="section-label">Największa pozycja</p>
+          <p id="portfolio-largest-position" class="insight-value">—</p>
+          <p id="portfolio-largest-weight" class="muted">—</p>
+        </article>
+        <article class="card portfolio-insight-card">
+          <p class="section-label">Top 3 koncentracja</p>
+          <p id="portfolio-top3-weight" class="insight-value">—</p>
+          <p id="portfolio-concentration-label" class="muted">—</p>
+        </article>
+        <article class="card portfolio-insight-card">
+          <p class="section-label">Najlepsza pozycja</p>
+          <p id="portfolio-best-position" class="insight-value positive">—</p>
+          <p id="portfolio-best-return" class="muted">—</p>
+        </article>
+        <article class="card portfolio-insight-card">
+          <p class="section-label">Aktualność notowań</p>
+          <p id="portfolio-quotes-freshness" class="insight-value">—</p>
+          <p id="portfolio-oldest-quote" class="muted">—</p>
         </article>
       </section>
 
@@ -165,6 +188,14 @@
           <div id="portfolio-sector-allocation" class="allocation-list"><p class="muted">Brak danych.</p></div>
         </article>
         <article class="card">
+          <p class="section-label">Alokacja — rachunki</p>
+          <div id="portfolio-account-allocation" class="allocation-list"><p class="muted">Brak danych.</p></div>
+        </article>
+        <article class="card">
+          <p class="section-label">Alokacja — waluty</p>
+          <div id="portfolio-currency-allocation" class="allocation-list"><p class="muted">Brak danych.</p></div>
+        </article>
+        <article class="card portfolio-cash-card">
           <p class="section-label">Gotówka na rachunkach</p>
           <div id="portfolio-cash-accounts" class="cash-list"><p class="muted">Brak danych.</p></div>
         </article>

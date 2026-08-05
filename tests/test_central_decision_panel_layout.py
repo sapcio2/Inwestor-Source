@@ -1,74 +1,41 @@
 from __future__ import annotations
 
-import tkinter as tk
 import unittest
 
-from app.dashboard.widgets.central_decision_panel import (
-    CentralDecisionPanel,
-)
+from app.dashboard.widgets.central_decision_panel import CentralDecisionPanel
+from tests.tk_test_support import TkTestCaseMixin
 
 
-class CentralDecisionPanelLayoutTests(unittest.TestCase):
+class CentralDecisionPanelLayoutTests(TkTestCaseMixin, unittest.TestCase):
     """Regresja układu AI Command Center."""
 
     def setUp(self):
-        try:
-            self.root = tk.Tk()
-            self.root.withdraw()
-        except tk.TclError as exc:
-            self.skipTest(f"Tk niedostępny: {exc}")
-
+        self.create_test_root()
         self.panel = CentralDecisionPanel(self.root)
         self.root.update_idletasks()
 
     def tearDown(self):
-        if hasattr(self, "root"):
-            self.root.destroy()
+        self.cleanup_tk(self.panel)
 
     def test_panel_uses_current_decision_center_title(self):
-        self.assertEqual(
-            self.panel.cget("text"),
-            "🎯 CENTRUM DECYZJI",
-        )
-        self.assertEqual(
-            self.panel.command_title_label.cget("text"),
-            "",
-        )
+        self.assertEqual(self.panel.cget("text"), "🎯 CENTRUM DECYZJI")
+        self.assertEqual(self.panel.command_title_label.cget("text"), "")
 
     def test_layout_contains_explainability_fields(self):
-        self.assertEqual(
-            self.panel.confidence_caption_label.cget("text"),
-            "PEWNOŚĆ AI",
-        )
-        self.assertEqual(
-            self.panel.risk_caption_label.cget("text"),
-            "RYZYKO",
-        )
-
-        self.assertTrue(
-            self.panel.confidence_value_label.cget("text")
-        )
-        self.assertTrue(
-            self.panel.risk_value_label.cget("text")
-        )
+        self.assertEqual(self.panel.confidence_caption_label.cget("text"), "PEWNOŚĆ AI")
+        self.assertEqual(self.panel.risk_caption_label.cget("text"), "RYZYKO")
+        self.assertTrue(self.panel.confidence_value_label.cget("text"))
+        self.assertTrue(self.panel.risk_value_label.cget("text"))
 
     def test_existing_refresh_targets_are_preserved(self):
         attrs = (
-            "title_label",
-            "score_label",
-            "score_canvas",
-            "score_status_label",
-            "focus_ticker_label",
-            "summary_caption",
-            "summary_label",
-            "priority_labels",
-            "assistant_label",
+            "title_label", "score_label", "score_canvas", "score_status_label",
+            "focus_ticker_label", "summary_caption", "summary_label",
+            "priority_labels", "assistant_label",
         )
-
         for attr in attrs:
             with self.subTest(attr=attr):
                 self.assertTrue(hasattr(self.panel, attr))
-
         self.assertEqual(len(self.panel.priority_labels), 3)
 
 
