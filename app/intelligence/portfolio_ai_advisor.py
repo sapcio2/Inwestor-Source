@@ -4,7 +4,7 @@ Portfolio AI Advisor
 
 Silnik priorytetyzujący działania dla całego portfela.
 
-RC1.3.0e.1a:
+RC1.3.0e.1:
 - wybór najważniejszej decyzji,
 - wybór najlepszej okazji,
 - wskazanie największego ryzyka,
@@ -25,6 +25,18 @@ from app.intelligence.advisor_narrative import (
 from app.intelligence.transaction_sizing_engine import (
     TransactionSizing,
     TransactionSizingEngine,
+)
+from app.intelligence.advisor_action_plan_engine import (
+    AdvisorActionPlan,
+    AdvisorActionPlanEngine,
+)
+from app.intelligence.advisor_confidence_engine import (
+    AdvisorConfidence,
+    AdvisorConfidenceEngine,
+)
+from app.intelligence.advisor_explainability_engine import (
+    AdvisorExplainability,
+    AdvisorExplainabilityEngine,
 )
 
 
@@ -54,6 +66,9 @@ class PortfolioAdvisorReport:
         default_factory=tuple
     )
     transaction_sizing: TransactionSizing | None = None
+    action_plan_steps: AdvisorActionPlan | None = None
+    advisor_confidence: AdvisorConfidence | None = None
+    advisor_explainability: AdvisorExplainability | None = None
 
 
 class PortfolioAIAdvisor:
@@ -63,9 +78,21 @@ class PortfolioAIAdvisor:
         self,
         *,
         transaction_sizing_engine: TransactionSizingEngine | None = None,
+        action_plan_engine: AdvisorActionPlanEngine | None = None,
+        confidence_engine: AdvisorConfidenceEngine | None = None,
+        explainability_engine: AdvisorExplainabilityEngine | None = None,
     ) -> None:
         self.transaction_sizing_engine = (
             transaction_sizing_engine or TransactionSizingEngine()
+        )
+        self.action_plan_engine = (
+            action_plan_engine or AdvisorActionPlanEngine()
+        )
+        self.confidence_engine = (
+            confidence_engine or AdvisorConfidenceEngine()
+        )
+        self.explainability_engine = (
+            explainability_engine or AdvisorExplainabilityEngine()
         )
 
     CRITICAL_CASH_PCT = 2.0
@@ -173,6 +200,27 @@ class PortfolioAIAdvisor:
             positions=positions,
             market_context=market_context,
         )
+        action_plan_steps = self.action_plan_engine.build(
+            transaction_sizing=transaction_sizing,
+            market_context=market_context,
+        )
+        advisor_confidence = self.confidence_engine.build(
+            primary=strategy,
+            opportunity=selected_opportunity,
+            portfolio_health=portfolio_health,
+            market_context=market_context,
+            transaction_sizing=transaction_sizing,
+        )
+
+        advisor_explainability = self.explainability_engine.build(
+            primary=strategy,
+            opportunity=selected_opportunity,
+            risk=selected_risk,
+            portfolio_health=portfolio_health,
+            market_context=market_context,
+            transaction_sizing=transaction_sizing,
+            advisor_confidence=advisor_confidence,
+        )
 
         narrative = build_advisor_narrative(
             strategy=strategy,
@@ -190,6 +238,9 @@ class PortfolioAIAdvisor:
             risk=selected_risk,
             recommendations=tuple(recommendations),
             transaction_sizing=transaction_sizing,
+            action_plan_steps=action_plan_steps,
+            advisor_confidence=advisor_confidence,
+            advisor_explainability=advisor_explainability,
         )
 
     def _transaction_sizing(
@@ -237,21 +288,14 @@ class PortfolioAIAdvisor:
             )
             portfolio_value = self._number(positions_value) + self._number(cash)
         else:
-            health_cash = self._read(
+            cash = self._read(
                 portfolio_health,
                 "cash",
-                default=None,
-            )
-            summary_cash = self._read(
-                portfolio_summary,
-                "available_cash",
-                default=0.0,
-            )
-            cash = (
-                health_cash
-                if health_cash is not None
-                and self._number(health_cash) > 0.0
-                else summary_cash
+                default=self._read(
+                    portfolio_summary,
+                    "available_cash",
+                    default=0.0,
+                ),
             )
 
         return self.transaction_sizing_engine.build(

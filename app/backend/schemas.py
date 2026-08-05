@@ -427,6 +427,52 @@ class TransactionSizingResponse(StrictModel):
     missing_cash_to_start_purchase: float = Field(ge=0)
 
 
+class AIAdvisorActionStepResponse(StrictModel):
+    order: int = Field(ge=1)
+    title: str
+    detail: str
+    status: str
+
+
+class AIAdvisorActionPlanResponse(StrictModel):
+    status: str
+    headline: str
+    steps: list[AIAdvisorActionStepResponse]
+
+
+class AIAdvisorConfidenceFactorResponse(StrictModel):
+    code: str
+    label: str
+    impact: int = Field(ge=0)
+    direction: str
+    detail: str
+
+
+class AIAdvisorConfidenceResponse(StrictModel):
+    score: int = Field(ge=0, le=100)
+    level: str
+    summary: str
+    positive_factors: list[AIAdvisorConfidenceFactorResponse]
+    negative_factors: list[AIAdvisorConfidenceFactorResponse]
+    components: list[AIAdvisorConfidenceFactorResponse]
+
+
+class AIAdvisorExplanationReasonResponse(StrictModel):
+    order: int = Field(ge=1)
+    code: str
+    title: str
+    detail: str
+    impact: int = Field(ge=0, le=100)
+    tone: str
+
+
+class AIAdvisorExplainabilityResponse(StrictModel):
+    headline: str
+    primary_reason: str
+    positive_reasons: list[AIAdvisorExplanationReasonResponse]
+    caution_reasons: list[AIAdvisorExplanationReasonResponse]
+
+
 class AIAdvisorResponse(StrictModel):
     generated_at: str
     headline: str
@@ -439,6 +485,9 @@ class AIAdvisorResponse(StrictModel):
     market_breadth: MarketBreadthResponse | None = None
     market_regime: MarketRegimeResponse | None = None
     transaction_sizing: TransactionSizingResponse | None = None
+    action_plan_steps: AIAdvisorActionPlanResponse | None = None
+    advisor_confidence: AIAdvisorConfidenceResponse | None = None
+    advisor_explainability: AIAdvisorExplainabilityResponse | None = None
 
 
 class TransactionSummaryResponse(StrictModel):

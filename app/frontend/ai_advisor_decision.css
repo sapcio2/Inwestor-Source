@@ -115,3 +115,293 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* RC1.3.0e.2b — dynamic action plan */
+
+.ai-advisor-action-plan {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.ai-advisor-action-plan h3 {
+  margin: 0 0 14px;
+  font-size: 1rem;
+}
+
+.ai-advisor-action-plan ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-advisor-action-plan li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.ai-advisor-action-plan li > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  font-weight: 800;
+  background: rgba(59, 130, 246, 0.18);
+}
+
+.ai-advisor-action-plan li strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.ai-advisor-action-plan li p {
+  margin: 0;
+  opacity: 0.78;
+  line-height: 1.45;
+}
+
+
+/* RC1.3.0e.2c.1 — Advisor Confidence */
+
+.ai-advisor-confidence-card {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.52);
+}
+
+.ai-advisor-confidence-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+}
+
+.ai-advisor-confidence-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.ai-advisor-confidence-heading span {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+
+.ai-advisor-confidence-heading strong {
+  font-size: 1.55rem;
+}
+
+.ai-advisor-confidence-heading em {
+  font-style: normal;
+  font-weight: 800;
+  opacity: 0.78;
+}
+
+.ai-advisor-confidence-track {
+  height: 10px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.ai-advisor-confidence-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f59e0b, #22c55e);
+}
+
+.ai-advisor-confidence-card > p {
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
+
+.ai-advisor-confidence-factors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.ai-advisor-confidence-factors h4 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+
+.ai-advisor-confidence-factors ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-advisor-confidence-factors li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ai-advisor-confidence-factors li > span {
+  font-weight: 900;
+}
+
+.ai-advisor-confidence-positive > span {
+  color: #22c55e;
+}
+
+.ai-advisor-confidence-negative > span {
+  color: #f59e0b;
+}
+
+.ai-advisor-confidence-factors strong,
+.ai-advisor-confidence-factors small {
+  display: block;
+}
+
+.ai-advisor-confidence-factors small {
+  margin-top: 2px;
+  opacity: 0.72;
+  line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+  .ai-advisor-confidence-factors {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* RC1.3.0e.2c.1a — Confidence UI visibility fix */
+
+.ai-advisor-confidence-card {
+  grid-column: 1 / -1;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+}
+
+.ai-advisor-confidence-missing {
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.ai-advisor-confidence-missing .ai-advisor-confidence-heading strong,
+.ai-advisor-confidence-missing .ai-advisor-confidence-heading em {
+  opacity: 0.65;
+}
+
+
+/* RC1.3.0e.3 — Explainability 2.0 */
+
+.ai-advisor-explainability-card {
+  grid-column: 1 / -1;
+  padding: 22px;
+  border: 1px solid rgba(129, 140, 248, 0.38);
+}
+
+.ai-advisor-explainability-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: start;
+}
+
+.ai-advisor-explainability-heading span {
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  opacity: 0.7;
+}
+
+.ai-advisor-explainability-heading h3 {
+  margin: 6px 0 0;
+  font-size: 1.25rem;
+}
+
+.ai-advisor-explainability-heading > strong {
+  max-width: 420px;
+  text-align: right;
+  color: #c7d2fe;
+}
+
+.ai-advisor-explainability-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.ai-advisor-explainability-columns > div {
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.50);
+}
+
+.ai-advisor-explainability-columns h4 {
+  margin: 0 0 12px;
+  font-size: 0.96rem;
+}
+
+.ai-advisor-explainability-columns ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-advisor-explainability-columns li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.ai-advisor-explainability-columns li > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.ai-advisor-explainability-positive > span {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.ai-advisor-explainability-caution > span {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.ai-advisor-explainability-columns strong {
+  display: block;
+}
+
+.ai-advisor-explainability-columns p {
+  margin: 4px 0 0;
+  opacity: 0.76;
+  line-height: 1.42;
+}
+
+@media (max-width: 800px) {
+  .ai-advisor-explainability-heading {
+    display: grid;
+  }
+
+  .ai-advisor-explainability-heading > strong {
+    text-align: left;
+  }
+
+  .ai-advisor-explainability-columns {
+    grid-template-columns: 1fr;
+  }
+}

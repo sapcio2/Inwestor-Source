@@ -454,6 +454,161 @@ def _transaction_sizing(snapshot: Any) -> dict[str, Any] | None:
     }
 
 
+def _action_plan_steps(snapshot: Any) -> dict[str, Any] | None:
+    advisor = _read(snapshot, "ai_advisor", default=None)
+    plan = _read(advisor, "action_plan_steps", default=None)
+
+    if plan is None:
+        return None
+
+    steps = []
+    for raw in _items(_read(plan, "steps", default=[])):
+        steps.append(
+            {
+                "order": max(
+                    1,
+                    _int(_read(raw, "order", default=len(steps) + 1)),
+                ),
+                "title": _text(_read(raw, "title", default="")),
+                "detail": _text(_read(raw, "detail", default="")),
+                "status": _text(
+                    _read(raw, "status", default="PENDING")
+                ) or "PENDING",
+            }
+        )
+
+    steps.sort(key=lambda item: int(item["order"]))
+
+    return {
+        "status": _text(_read(plan, "status", default="")),
+        "headline": _text(
+            _read(plan, "headline", default="Plan działania")
+        ) or "Plan działania",
+        "steps": steps,
+    }
+
+
+def _advisor_confidence(snapshot: Any) -> dict[str, Any] | None:
+    advisor = _read(snapshot, "ai_advisor", default=None)
+    confidence = _read(advisor, "advisor_confidence", default=None)
+
+    if confidence is None:
+        return None
+
+    def factor(raw: Any) -> dict[str, Any]:
+        return {
+            "code": _text(_read(raw, "code", default="")),
+            "label": _text(_read(raw, "label", default="")),
+            "impact": max(
+                0,
+                _int(_read(raw, "impact", default=0)),
+            ),
+            "direction": _text(
+                _read(raw, "direction", default="NEGATIVE")
+            ) or "NEGATIVE",
+            "detail": _text(_read(raw, "detail", default="")),
+        }
+
+    return {
+        "score": max(
+            0,
+            min(
+                100,
+                _int(_read(confidence, "score", default=0)),
+            ),
+        ),
+        "level": _text(
+            _read(confidence, "level", default="VERY_LOW")
+        ) or "VERY_LOW",
+        "summary": _text(
+            _read(confidence, "summary", default="")
+        ),
+        "positive_factors": [
+            factor(item)
+            for item in _items(
+                _read(confidence, "positive_factors", default=[])
+            )
+        ],
+        "negative_factors": [
+            factor(item)
+            for item in _items(
+                _read(confidence, "negative_factors", default=[])
+            )
+        ],
+        "components": [
+            factor(item)
+            for item in _items(
+                _read(confidence, "components", default=[])
+            )
+        ],
+    }
+
+
+def _advisor_explainability(
+    snapshot: Any,
+) -> dict[str, Any] | None:
+    advisor = _read(snapshot, "ai_advisor", default=None)
+    explanation = _read(
+        advisor,
+        "advisor_explainability",
+        default=None,
+    )
+
+    if explanation is None:
+        return None
+
+    def reason(raw: Any) -> dict[str, Any]:
+        return {
+            "order": max(
+                1,
+                _int(_read(raw, "order", default=1)),
+            ),
+            "code": _text(_read(raw, "code", default="")),
+            "title": _text(_read(raw, "title", default="")),
+            "detail": _text(_read(raw, "detail", default="")),
+            "impact": max(
+                0,
+                min(
+                    100,
+                    _int(_read(raw, "impact", default=0)),
+                ),
+            ),
+            "tone": _text(
+                _read(raw, "tone", default="CAUTION")
+            ) or "CAUTION",
+        }
+
+    positive = [
+        reason(item)
+        for item in _items(
+            _read(explanation, "positive_reasons", default=[])
+        )
+    ]
+    caution = [
+        reason(item)
+        for item in _items(
+            _read(explanation, "caution_reasons", default=[])
+        )
+    ]
+    positive.sort(key=lambda item: int(item["order"]))
+    caution.sort(key=lambda item: int(item["order"]))
+
+    return {
+        "headline": _text(
+            _read(
+                explanation,
+                "headline",
+                default="Dlaczego AI podjęła taką decyzję?",
+            )
+        ) or "Dlaczego AI podjęła taką decyzję?",
+        "primary_reason": _text(
+            _read(explanation, "primary_reason", default="")
+        ),
+        "positive_reasons": positive,
+        "caution_reasons": caution,
+    }
+
+
 def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
     source = _read(snapshot, "ai_advisor", default=None)
 
@@ -476,6 +631,9 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
             "market_breadth": _market_breadth(snapshot),
             "market_regime": _market_regime(snapshot),
             "transaction_sizing": _transaction_sizing(snapshot),
+            "action_plan_steps": _action_plan_steps(snapshot),
+            "advisor_confidence": _advisor_confidence(snapshot),
+            "advisor_explainability": _advisor_explainability(snapshot),
         }
 
     generated_at = _text(
@@ -524,4 +682,7 @@ def build_ai_advisor_response(snapshot: Any) -> dict[str, Any]:
         "market_breadth": _market_breadth(snapshot),
         "market_regime": _market_regime(snapshot),
         "transaction_sizing": _transaction_sizing(snapshot),
+        "action_plan_steps": _action_plan_steps(snapshot),
+        "advisor_confidence": _advisor_confidence(snapshot),
+        "advisor_explainability": _advisor_explainability(snapshot),
     }

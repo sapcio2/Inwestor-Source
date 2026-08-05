@@ -277,6 +277,156 @@ export class AIAdvisorView {
     };
   }
 
+  renderActionPlan(plan) {
+    if (!plan || !Array.isArray(plan.steps) || plan.steps.length === 0) {
+      return "";
+    }
+
+    const steps = [...plan.steps]
+      .sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
+      .map((step) => `
+        <li>
+          <span>${number(step.order)}</span>
+          <div>
+            <strong>${escapeHtml(step.title || "Krok")}</strong>
+            <p>${escapeHtml(step.detail || "")}</p>
+          </div>
+        </li>
+      `)
+      .join("");
+
+    return `
+      <section class="ai-advisor-action-plan">
+        <h3>${escapeHtml(plan.headline || "Plan działania")}</h3>
+        <ol>${steps}</ol>
+      </section>
+    `;
+  }
+
+  renderAdvisorExplainability(explanation) {
+    if (!explanation) return "";
+
+    const renderReasons = (items, tone) => {
+      const reasons = Array.isArray(items) ? items : [];
+      if (reasons.length === 0) {
+        return '<p class="muted">Brak dodatkowych argumentów.</p>';
+      }
+
+      return `
+        <ol>
+          ${reasons.slice(0, 4).map((item) => `
+            <li class="ai-advisor-explainability-${tone}">
+              <span>${number(item.order)}</span>
+              <div>
+                <strong>${escapeHtml(item.title || "Argument")}</strong>
+                <p>${escapeHtml(item.detail || "")}</p>
+              </div>
+            </li>
+          `).join("")}
+        </ol>
+      `;
+    };
+
+    return `
+      <section class="card ai-advisor-explainability-card">
+        <div class="ai-advisor-explainability-heading">
+          <div>
+            <span>UZASADNIENIE AI</span>
+            <h3>${escapeHtml(explanation.headline || "Dlaczego AI podjęła taką decyzję?")}</h3>
+          </div>
+          ${explanation.primary_reason
+            ? `<strong>${escapeHtml(explanation.primary_reason)}</strong>`
+            : ""}
+        </div>
+
+        <div class="ai-advisor-explainability-columns">
+          <div>
+            <h4>Dlaczego decyzja ma podstawy?</h4>
+            ${renderReasons(explanation.positive_reasons, "positive")}
+          </div>
+          <div>
+            <h4>Co przemawia za ostrożnością?</h4>
+            ${renderReasons(explanation.caution_reasons, "caution")}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  renderAdvisorConfidence(confidence) {
+    if (!confidence) {
+      return `
+        <section class="card ai-advisor-confidence-card ai-advisor-confidence-missing">
+          <div class="ai-advisor-confidence-heading">
+            <div>
+              <span>Pewność decyzji</span>
+              <strong>—</strong>
+            </div>
+            <em>BRAK DANYCH</em>
+          </div>
+          <p>Raport nie zawiera jeszcze oceny pewności decyzji.</p>
+        </section>
+      `;
+    }
+
+    const score = Math.max(0, Math.min(100, Number(confidence.score || 0)));
+    const positives = Array.isArray(confidence.positive_factors)
+      ? confidence.positive_factors
+      : [];
+    const negatives = Array.isArray(confidence.negative_factors)
+      ? confidence.negative_factors
+      : [];
+
+    const factorList = (items, kind) => items.slice(0, 3).map((item) => `
+      <li class="ai-advisor-confidence-${kind}">
+        <span aria-hidden="true">${kind === "positive" ? "✓" : "!"}</span>
+        <div>
+          <strong>${escapeHtml(item.label || item.code || "Czynnik")}</strong>
+          <small>${escapeHtml(item.detail || "")}</small>
+        </div>
+      </li>
+    `).join("");
+
+    return `
+      <section class="ai-advisor-confidence-card">
+        <div class="ai-advisor-confidence-heading">
+          <div>
+            <span>Pewność decyzji</span>
+            <strong>${number(score)}%</strong>
+          </div>
+          <em>${escapeHtml(confidence.level || "VERY_LOW")}</em>
+        </div>
+
+        <div
+          class="ai-advisor-confidence-track"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="${number(score)}"
+        >
+          <span style="width: ${number(score)}%"></span>
+        </div>
+
+        <p>${escapeHtml(confidence.summary || "")}</p>
+
+        <div class="ai-advisor-confidence-factors">
+          ${positives.length ? `
+            <div>
+              <h4>Co wzmacnia decyzję?</h4>
+              <ul>${factorList(positives, "positive")}</ul>
+            </div>
+          ` : ""}
+          ${negatives.length ? `
+            <div>
+              <h4>Co obniża pewność?</h4>
+              <ul>${factorList(negatives, "negative")}</ul>
+            </div>
+          ` : ""}
+        </div>
+      </section>
+    `;
+  }
+
   renderTransactionDecision(sizing) {
     const model = this.transactionDecisionModel(sizing);
     if (!model) return "";
@@ -309,6 +459,8 @@ export class AIAdvisorView {
           <span>Co zrobić teraz?</span>
           <strong>${escapeHtml(model.action)}</strong>
         </div>
+
+        ${this.renderActionPlan(this.report?.action_plan_steps)}
 
         <details class="ai-advisor-decision-details">
           <summary>Pokaż szczegóły</summary>
@@ -387,6 +539,12 @@ export class AIAdvisorView {
       focus.innerHTML = [
         this.renderTransactionDecision(
           this.report.transaction_sizing,
+        ),
+        this.renderAdvisorConfidence(
+          this.report.advisor_confidence,
+        ),
+        this.renderAdvisorExplainability(
+          this.report.advisor_explainability,
         ),
         this.renderRecommendationCard(
           this.report.primary_decision,
