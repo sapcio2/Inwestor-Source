@@ -9,7 +9,7 @@ FRONTEND = ROOT / "app" / "frontend"
 class PortfolioWebFoundationTests(unittest.TestCase):
     def test_frontend_version_is_updated(self):
         app_js = (FRONTEND / "app.js").read_text(encoding="utf-8")
-        self.assertIn('version: "RC1.6.0d"', app_js)
+        self.assertIn('version: "RC1.6.0d.1"', app_js)
 
     def test_portfolio_module_renders_insights_and_allocation(self):
         source = (FRONTEND / "portfolio.js").read_text(encoding="utf-8")

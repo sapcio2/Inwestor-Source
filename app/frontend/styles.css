@@ -1866,3 +1866,12 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 /* RC1.6.0d Fair Value Engine */
 .fair-value-table small{display:block;color:var(--muted);margin-top:.2rem}.fair-value-help{margin-top:1rem}.status-pending{background:#fff3cd}.status-approved{background:#d1e7dd}.status-rejected{background:#f8d7da}
 @media(max-width:900px){.fair-value-table{min-width:980px}}
+
+
+/* RC1.6.0d.1 — Fair Value Proposal Actions */
+.operation-message{margin:0 0 1rem;padding:.75rem 1rem;border-radius:10px;background:var(--surface-muted,#eef2f7)}
+.operation-message-success{border-left:4px solid #27864b}.operation-message-warning{border-left:4px solid #b7791f}.operation-message-error{border-left:4px solid #c53030}
+.operation-issues{margin:0 0 1rem;padding:1rem 1rem 1rem 2rem;background:var(--surface-muted,#eef2f7);border-radius:10px}
+.mi-actions{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}.mi-actions small{flex-basis:100%}
+.fv-model-list{display:grid;gap:.55rem;min-width:260px;padding:.65rem 0}.fv-model-list div{display:grid}.fv-model-list span,.fv-model-list small{color:var(--muted,#667085)}
+@media (max-width:900px){.heading-actions{flex-wrap:wrap}.mi-actions .button{width:100%}}

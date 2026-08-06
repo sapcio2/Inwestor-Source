@@ -145,3 +145,44 @@ def history(connection: sqlite3.Connection, market: str='', ticker: str='') -> d
     sql+=' ORDER BY created_at DESC,id DESC'
     items=[dict(r) for r in connection.execute(sql,params).fetchall()]
     return {'total':len(items),'items':items}
+
+
+def proposal_state(connection: sqlite3.Connection) -> dict[tuple[str, str], dict[str, Any]]:
+    _ensure_tables(connection)
+    rows=connection.execute(
+        """SELECT p.* FROM fair_value_proposals p
+        JOIN (SELECT market,ticker,MAX(id) id FROM fair_value_proposals GROUP BY market,ticker) latest
+          ON latest.id=p.id"""
+    ).fetchall()
+    return {(str(r["market"]).upper(),str(r["ticker"]).upper()):_decode(dict(r)) for r in rows}
+
+
+def create_batch(connection: sqlite3.Connection, *, mode: str = "MISSING") -> dict[str, Any]:
+    mode=str(mode or "MISSING").upper()
+    if mode not in {"ALL","MISSING"}:
+        raise ValueError("Nieprawidłowy tryb wyliczania Fair Value.")
+    _ensure_tables(connection)
+    latest=proposal_state(connection)
+    rows=connection.execute(
+        """SELECT market,ticker FROM fundamentals
+        WHERE COALESCE(ticker,'')<>''
+        GROUP BY UPPER(market),UPPER(ticker)
+        ORDER BY UPPER(market),UPPER(ticker)"""
+    ).fetchall()
+    created=[]; skipped=[]; failed=[]
+    for row in rows:
+        market=str(row["market"] or "").upper(); ticker=str(row["ticker"] or "").upper()
+        previous=latest.get((market,ticker))
+        if mode=="MISSING" and previous is not None:
+            skipped.append({"market":market,"ticker":ticker,"reason":"Propozycja już istnieje."})
+            continue
+        try:
+            created.append(create_proposal(connection,market=market,ticker=ticker))
+        except ValueError as exc:
+            failed.append({"market":market,"ticker":ticker,"reason":str(exc)})
+    return {
+        "mode":mode,"total":len(rows),"created_count":len(created),
+        "skipped_count":len(skipped),"failed_count":len(failed),
+        "created":created,"skipped":skipped,"failed":failed,
+        "finished_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }

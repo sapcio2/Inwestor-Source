@@ -3,11 +3,16 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse
+from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse, FairValueBatchRequest, FairValueBatchResponse
 router=APIRouter(prefix='/api/v1/fair-value',tags=['Fair Value'])
 
 @router.get('/proposals',response_model=FairValueListResponse,summary='Lista propozycji Fair Value',description='Zwraca automatyczne propozycje wyceny wraz ze statusem ręcznej weryfikacji.',operation_id='fair_value.proposals.list')
 def proposals(api:Annotated[BackendAPI,Depends(get_backend_api)],status:str=Query(default='')): return api.fair_value_proposals(status=status)
+
+@router.post('/proposals/batch',response_model=FairValueBatchResponse,dependencies=[Depends(investment_writer)],summary='Wylicz wiele propozycji Fair Value',description='Wylicza propozycje dla wszystkich spółek z danymi fundamentalnymi albo tylko dla spółek bez wcześniejszej propozycji.',operation_id='fair_value.proposals.batch')
+def batch(payload:FairValueBatchRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try:return api.fair_value_create_batch(mode=payload.mode)
+    except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
 
 @router.post('/proposals/{proposal_id}/review',response_model=FairValueProposalResponse,dependencies=[Depends(investment_writer)],summary='Zweryfikuj propozycję Fair Value',description='Zatwierdza albo odrzuca propozycję. Tylko zatwierdzona wartość trafia do Watchlisty.',operation_id='fair_value.proposals.review')
 def review(proposal_id:int,payload:FairValueReviewRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]):

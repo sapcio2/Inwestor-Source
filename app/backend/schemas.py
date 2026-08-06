@@ -872,3 +872,23 @@ class FairValueHistoryItemResponse(StrictModel):
 class FairValueHistoryResponse(StrictModel):
     total: int
     items: list[FairValueHistoryItemResponse]
+
+
+class FairValueBatchRequest(StrictModel):
+    mode: Literal["ALL", "MISSING"] = "MISSING"
+
+class FairValueBatchIssueResponse(StrictModel):
+    market: str
+    ticker: str
+    reason: str
+
+class FairValueBatchResponse(StrictModel):
+    mode: Literal["ALL", "MISSING"]
+    total: int
+    created_count: int
+    skipped_count: int
+    failed_count: int
+    created: list[FairValueProposalResponse]
+    skipped: list[FairValueBatchIssueResponse]
+    failed: list[FairValueBatchIssueResponse]
+    finished_at: str

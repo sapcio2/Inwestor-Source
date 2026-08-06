@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getFairValueProposals, createFairValueProposal, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -18,11 +18,11 @@ import { FairValueView } from "./fair_value.js";
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
   "orders.created", "orders.updated", "orders.executed", "orders.cancelled", "orders.deleted",
-  "portfolio.updated", "portfolio.imported", "quotes.updated", "scanner.finished", "fundamentals.updated",
+  "portfolio.updated", "portfolio.imported", "quotes.updated", "scanner.finished", "fundamentals.updated", "fair_value.proposed", "fair_value.reviewed", "fair_value.batch_finished",
 ]);
 
 const state = {
-  version: "RC1.6.0d",
+  version: "RC1.6.0d.1",
   loading: false,
   user: null,
   dashboard: null,
@@ -89,8 +89,8 @@ const xtbImportView = new XTBImportView(document, {
   },
 });
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
-const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals });
-const fairValueView = new FairValueView(document,{list:getFairValueProposals,create:createFairValueProposal,review:reviewFairValueProposal,history:getFairValueHistory});
+const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, onFairValueChanged: () => fairValueView.load() });
+const fairValueView = new FairValueView(document,{list:getFairValueProposals,create:createFairValueProposal,batch:createFairValueBatch,review:reviewFairValueProposal,history:getFairValueHistory,onReviewed:()=>marketIntelligenceView.load()});
 
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,

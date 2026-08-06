@@ -233,5 +233,6 @@ export async function updateWatchlistLevels(market, ticker, values) {
 
 export const getFairValueProposals=(status="")=>request(`/api/v1/fair-value/proposals${status?`?status=${encodeURIComponent(status)}`:""}`);
 export const createFairValueProposal=(market,ticker)=>request(`/api/v1/fair-value/proposals/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`,{method:"POST"});
+export const createFairValueBatch=(mode="MISSING")=>request(`/api/v1/fair-value/proposals/batch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode})});
 export const reviewFairValueProposal=(id,action,note="")=>request(`/api/v1/fair-value/proposals/${id}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note})});
 export const getFairValueHistory=()=>request('/api/v1/fair-value/history');
