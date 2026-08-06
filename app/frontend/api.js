@@ -215,3 +215,12 @@ export {
   logout,
   requestJson,
 };
+export async function updateWatchlistLevels(market, ticker, values) {
+  return requestJson(`/api/v1/watchlist/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/levels`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+}
+
+

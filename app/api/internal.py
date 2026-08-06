@@ -199,6 +199,170 @@ class InwestorAPI:
                 return asdict(item)
         return None
 
+    def watchlist_update_levels(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        values: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        selected_market = str(market).strip().upper()
+        selected_ticker = str(ticker).strip().upper()
+        row = self.connection.execute(
+            """
+            SELECT *
+            FROM watchlist
+            WHERE UPPER(market) = ? AND UPPER(ticker) = ?
+            LIMIT 1
+            """,
+            (selected_market, selected_ticker),
+        ).fetchone()
+        if row is None:
+            return None
+
+        allowed = (
+            "buy1", "buy2", "buy3", "stop_loss",
+            "take_profit", "fair_value", "target_weight", "notes",
+        )
+        merged = {key: row[key] for key in allowed}
+        for key, value in values.items():
+            if key in allowed:
+                merged[key] = value
+
+        numeric = ("buy1", "buy2", "buy3", "stop_loss", "take_profit", "fair_value", "target_weight")
+        for key in numeric:
+            value = merged[key]
+            if value is not None and float(value) < 0:
+                raise ValueError(f"{key} nie może być ujemne.")
+
+        levels = [merged["buy1"], merged["buy2"], merged["buy3"]]
+        present = [float(value) for value in levels if value is not None]
+        if len(present) > 1 and present != sorted(present, reverse=True):
+            raise ValueError("Poziomy muszą spełniać Kup 1 >= Kup 2 >= Kup 3.")
+        if merged["stop_loss"] is not None and merged["buy3"] is not None:
+            if float(merged["stop_loss"]) >= float(merged["buy3"]):
+                raise ValueError("Stop Loss musi być niższy od Kup 3.")
+
+        self.connection.execute(
+            """
+            UPDATE watchlist
+            SET buy1 = ?, buy2 = ?, buy3 = ?, stop_loss = ?,
+                take_profit = ?, fair_value = ?, target_weight = ?, notes = ?
+            WHERE UPPER(market) = ? AND UPPER(ticker) = ?
+            """,
+            (
+                merged["buy1"], merged["buy2"], merged["buy3"],
+                merged["stop_loss"], merged["take_profit"],
+                merged["fair_value"], merged["target_weight"],
+                str(merged["notes"] or "").strip(),
+                selected_market, selected_ticker,
+            ),
+        )
+        self.connection.commit()
+        event_bus.publish(
+            "watchlist.updated",
+            market=selected_market,
+            ticker=selected_ticker,
+        )
+
+        updated = self.connection.execute(
+            """
+            SELECT
+                w.*,
+                COALESCE(q.price, 0.0) AS current_price,
+                COALESCE(q.quote_time, '') AS quote_time,
+                v.fair_value AS valuation_fair_value,
+                v.margin_of_safety_pct,
+                v.upside_pct,
+                v.confidence AS valuation_confidence,
+                COALESCE(v.rating, '') AS valuation_rating,
+                COALESCE(v.created_at, '') AS valuation_created_at,
+                f.dividend_yield,
+                COALESCE(d.ex_date, '') AS next_dividend_ex_date,
+                COALESCE(d.payment_date, '') AS next_dividend_payment_date
+            FROM watchlist w
+            LEFT JOIN quotes q ON q.ticker = w.ticker
+            LEFT JOIN fundamentals f ON f.ticker = w.ticker
+            LEFT JOIN dividend_history_external d
+                ON d.id = (
+                    SELECT dd.id
+                    FROM dividend_history_external dd
+                    WHERE dd.ticker = w.ticker
+                      AND date(dd.ex_date) >= date('now')
+                    ORDER BY date(dd.ex_date) ASC, dd.id DESC
+                    LIMIT 1
+                )
+            LEFT JOIN valuation_snapshots v
+                ON v.id = (
+                    SELECT vv.id
+                    FROM valuation_snapshots vv
+                    WHERE vv.ticker = w.ticker
+                    ORDER BY vv.created_at DESC, vv.id DESC
+                    LIMIT 1
+                )
+            WHERE UPPER(w.market) = ? AND UPPER(w.ticker) = ?
+            LIMIT 1
+            """,
+            (selected_market, selected_ticker),
+        ).fetchone()
+        if updated is None:
+            return None
+
+        fair_value = updated["valuation_fair_value"]
+        if fair_value is None:
+            fair_value = updated["fair_value"]
+        current_price = float(updated["current_price"] or 0.0)
+        margin = updated["margin_of_safety_pct"]
+        if margin is None and fair_value not in (None, 0, 0.0) and current_price > 0:
+            margin = ((float(fair_value) - current_price) / float(fair_value)) * 100.0
+        upside = updated["upside_pct"]
+        if upside is None and current_price > 0 and fair_value is not None:
+            upside = ((float(fair_value) - current_price) / current_price) * 100.0
+
+        buy1 = updated["buy1"]
+        buy2 = updated["buy2"]
+        buy3 = updated["buy3"]
+        signal = ""
+        if current_price > 0:
+            if buy3 is not None and current_price <= float(buy3):
+                signal = "KUP 3"
+            elif buy2 is not None and current_price <= float(buy2):
+                signal = "KUP 2"
+            elif buy1 is not None and current_price <= float(buy1):
+                signal = "KUP 1"
+
+        return {
+            "id": int(updated["id"]),
+            "ticker": str(updated["ticker"] or ""),
+            "name": str(updated["name"] or updated["ticker"] or ""),
+            "market": str(updated["market"] or ""),
+            "currency": str(updated["currency"] or ""),
+            "group_name": str(updated["group_name"] or ""),
+            "sector": str(updated["sector"] or ""),
+            "index_name": str(updated["index_name"] or ""),
+            "current_price": current_price,
+            "quote_time": str(updated["quote_time"] or ""),
+            "buy1": updated["buy1"],
+            "buy2": updated["buy2"],
+            "buy3": updated["buy3"],
+            "fair_value": fair_value,
+            "fair_value_source": str(updated["fair_value_source"] or ""),
+            "margin_of_safety_pct": margin,
+            "upside_pct": upside,
+            "valuation_confidence": updated["valuation_confidence"],
+            "valuation_rating": str(updated["valuation_rating"] or ""),
+            "valuation_created_at": str(updated["valuation_created_at"] or ""),
+            "dividend_yield": updated["dividend_yield"],
+            "next_dividend_ex_date": str(updated["next_dividend_ex_date"] or ""),
+            "next_dividend_payment_date": str(updated["next_dividend_payment_date"] or ""),
+            "stop_loss": updated["stop_loss"],
+            "take_profit": updated["take_profit"],
+            "target_weight": updated["target_weight"],
+            "notes": str(updated["notes"] or ""),
+            "enabled": bool(updated["enabled"]),
+            "signal": signal,
+        }
+
     def watchlist_filters(self) -> dict[str, list[str]]:
         return {
             "markets": watchlist_service.get_markets(),

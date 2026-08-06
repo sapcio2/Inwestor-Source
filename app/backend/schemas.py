@@ -121,6 +121,17 @@ class WatchlistItemResponse(StrictModel):
     quote_status: str = ""
 
 
+class WatchlistLevelsUpdateRequest(StrictModel):
+    buy1: float | None = None
+    buy2: float | None = None
+    buy3: float | None = None
+    stop_loss: float | None = None
+    take_profit: float | None = None
+    fair_value: float | None = None
+    target_weight: float | None = None
+    notes: str | None = None
+
+
 class WatchlistResponse(StrictModel):
     total: int
     items: list[WatchlistItemResponse]

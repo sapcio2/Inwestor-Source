@@ -9,7 +9,7 @@ from fastapi import (
     Query,
 )
 
-from app.backend.authorization import authenticated_user
+from app.backend.authorization import authenticated_user, investment_writer
 from app.backend.dependencies import (
     BackendAPI,
     get_backend_api,
@@ -17,6 +17,7 @@ from app.backend.dependencies import (
 from app.backend.schemas import (
     WatchlistFiltersResponse,
     WatchlistItemResponse,
+    WatchlistLevelsUpdateRequest,
     WatchlistResponse,
 )
 
@@ -223,6 +224,41 @@ def watchlist_opportunities(
         total=len(items),
         items=items,
     )
+
+
+@router.patch(
+    "/{market}/{ticker}/levels",
+    response_model=WatchlistItemResponse,
+    summary="Zapisz poziomy transakcyjne Watchlisty",
+    description=(
+        "Aktualizuje poziomy Kup 1/2/3, Stop Loss, Target, Fair Value, "
+        "udział docelowy i notatkę wskazanego instrumentu."
+    ),
+    response_description="Zaktualizowany instrument Watchlisty.",
+    operation_id="watchlist.update_levels",
+    dependencies=[Depends(investment_writer)],
+)
+def update_watchlist_levels(
+    market: str,
+    ticker: str,
+    request: WatchlistLevelsUpdateRequest,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> WatchlistItemResponse:
+    try:
+        item = api.watchlist_update_levels(
+            market=market,
+            ticker=ticker,
+            values=request.model_dump(exclude_unset=True),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    if item is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Nie znaleziono pozycji {market.upper()}:{ticker.upper()}.",
+        )
+    return WatchlistItemResponse(**_enrich(item))
 
 
 @router.get(

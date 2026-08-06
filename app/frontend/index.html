@@ -209,7 +209,7 @@
       <section id="watchlist-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
-            <p class="section-label">RC1.6.0a</p>
+            <p class="section-label">RC1.6.0b</p>
             <h2>Watchlista 2.0 Web</h2>
             <p class="muted">Nowoczesny przegląd grup, notowań, sygnałów i wycen z filtrowaniem na żywo.</p>
           </div>
@@ -275,19 +275,47 @@
                 <th class="numeric"><button type="button" data-watchlist-sort="current_price">Kurs</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="change_pct">Zmiana</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="buy1">Kup 1</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="buy2">Kup 2</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="buy3">Kup 3</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="stop_loss">Stop</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="take_profit">Target</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="fair_value">Fair value</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="margin_of_safety_pct">Margines</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="dividend_yield">Dywidenda</button></th>
                 <th><button type="button" data-watchlist-sort="signal">Sygnał</button></th>
                 <th><button type="button" data-watchlist-sort="quote_status">Status</button></th>
+                <th>Akcje</th>
               </tr></thead>
-              <tbody id="watchlist-items-body"><tr><td colspan="14" class="empty-state">Oczekiwanie na dane watchlisty…</td></tr></tbody>
+              <tbody id="watchlist-items-body"><tr><td colspan="19" class="empty-state">Oczekiwanie na dane watchlisty…</td></tr></tbody>
             </table>
           </div>
           <div id="watchlist-table-summary" class="table-summary">0 instrumentów</div>
         </section>
       </section>
 
+
+      <div id="watchlist-editor" class="modal-backdrop" hidden>
+        <section class="modal-card watchlist-editor-card" role="dialog" aria-modal="true" aria-labelledby="watchlist-editor-title">
+          <div class="modal-heading">
+            <div><p class="section-label">Watchlist 2.0 Advanced</p><h3 id="watchlist-editor-title">Edytuj poziomy</h3><p id="watchlist-editor-identity" class="muted">—</p></div>
+            <button id="watchlist-editor-close" class="icon-button" type="button" aria-label="Zamknij">×</button>
+          </div>
+          <form id="watchlist-editor-form" class="watchlist-editor-form">
+            <div class="watchlist-editor-grid">
+              <label><span>Kup 1</span><input id="watchlist-edit-buy1" type="number" min="0" step="0.01"></label>
+              <label><span>Kup 2</span><input id="watchlist-edit-buy2" type="number" min="0" step="0.01"></label>
+              <label><span>Kup 3</span><input id="watchlist-edit-buy3" type="number" min="0" step="0.01"></label>
+              <label><span>Stop Loss</span><input id="watchlist-edit-stop-loss" type="number" min="0" step="0.01"></label>
+              <label><span>Target</span><input id="watchlist-edit-take-profit" type="number" min="0" step="0.01"></label>
+              <label><span>Fair Value</span><input id="watchlist-edit-fair-value" type="number" min="0" step="0.01"></label>
+              <label><span>Udział docelowy %</span><input id="watchlist-edit-target-weight" type="number" min="0" max="100" step="0.1"></label>
+            </div>
+            <label><span>Notatka</span><textarea id="watchlist-edit-notes" rows="3"></textarea></label>
+            <p id="watchlist-editor-error" class="auth-error" role="alert" hidden></p>
+            <div class="modal-actions"><button id="watchlist-editor-cancel" class="button button-secondary" type="button">Anuluj</button><button id="watchlist-editor-save" class="button" type="submit">Zapisz poziomy</button></div>
+          </form>
+        </section>
+      </div>
 
       <section id="decision-center-view" class="app-view" hidden>
         <section class="section-heading">

@@ -30,6 +30,15 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any] | None:
         ...
 
+    def watchlist_update_levels(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        values: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        ...
+
     def watchlist_filters(self) -> dict[str, list[str]]:
         ...
 

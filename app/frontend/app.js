@@ -1,6 +1,7 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
+import { getAIAdvisor, getCurrentUser, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+  updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -19,7 +20,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.6.0a",
+  version: "RC1.6.0b",
   loading: false,
   user: null,
   dashboard: null,

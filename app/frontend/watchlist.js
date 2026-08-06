@@ -18,6 +18,8 @@ class WatchlistView {
     this.status = "";
     this.sortKey = "margin_of_safety_pct";
     this.sortDirection = "desc";
+    this.updateLevels = null;
+    this.editingItem = null;
     this.bind();
   }
 
@@ -44,6 +46,16 @@ class WatchlistView {
       this.render();
     });
     this.document.querySelectorAll("[data-watchlist-sort]").forEach((button) => button.addEventListener("click", () => this.changeSort(button.dataset.watchlistSort)));
+    this.el("watchlist-items-body")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-watchlist-edit]");
+      if (!button) return;
+      const item = this.items.find((row) => `${row.market}:${row.ticker}` === button.dataset.watchlistEdit);
+      if (item) this.openEditor(item);
+    });
+    this.el("watchlist-editor-close")?.addEventListener("click", () => this.closeEditor());
+    this.el("watchlist-editor-cancel")?.addEventListener("click", () => this.closeEditor());
+    this.el("watchlist-editor")?.addEventListener("click", (event) => { if (event.target === this.el("watchlist-editor")) this.closeEditor(); });
+    this.el("watchlist-editor-form")?.addEventListener("submit", (event) => this.saveEditor(event));
   }
 
   normalize(item) {
@@ -54,6 +66,39 @@ class WatchlistView {
       monitoring_status: item.monitoring_status || (enabled ? "AKTYWNY" : "WYŁĄCZONY"),
       quote_status: quoteStatus,
     };
+  }
+
+  configure({ updateLevels } = {}) { this.updateLevels = updateLevels || null; }
+
+  inputNumber(id) { const value = this.el(id)?.value?.trim(); return value === "" ? null : Number(value); }
+  setInput(id, value) { const input = this.el(id); if (input) input.value = number(value) === null ? "" : value; }
+
+  openEditor(item) {
+    this.editingItem = item;
+    if (this.el("watchlist-editor-title")) this.el("watchlist-editor-title").textContent = `Edytuj ${item.ticker}`;
+    if (this.el("watchlist-editor-identity")) this.el("watchlist-editor-identity").textContent = `${item.market} · ${item.name || item.ticker}`;
+    [["watchlist-edit-buy1", item.buy1], ["watchlist-edit-buy2", item.buy2], ["watchlist-edit-buy3", item.buy3], ["watchlist-edit-stop-loss", item.stop_loss], ["watchlist-edit-take-profit", item.take_profit], ["watchlist-edit-fair-value", item.fair_value], ["watchlist-edit-target-weight", item.target_weight]].forEach(([id, value]) => this.setInput(id, value));
+    if (this.el("watchlist-edit-notes")) this.el("watchlist-edit-notes").value = item.notes || "";
+    const error = this.el("watchlist-editor-error"); if (error) { error.hidden = true; error.textContent = ""; }
+    if (this.el("watchlist-editor")) this.el("watchlist-editor").hidden = false;
+  }
+
+  closeEditor() { if (this.el("watchlist-editor")) this.el("watchlist-editor").hidden = true; this.editingItem = null; }
+
+  async saveEditor(event) {
+    event.preventDefault();
+    if (!this.editingItem || !this.updateLevels) return;
+    const values = { buy1: this.inputNumber("watchlist-edit-buy1"), buy2: this.inputNumber("watchlist-edit-buy2"), buy3: this.inputNumber("watchlist-edit-buy3"), stop_loss: this.inputNumber("watchlist-edit-stop-loss"), take_profit: this.inputNumber("watchlist-edit-take-profit"), fair_value: this.inputNumber("watchlist-edit-fair-value"), target_weight: this.inputNumber("watchlist-edit-target-weight"), notes: this.el("watchlist-edit-notes")?.value || "" };
+    const levels = [values.buy1, values.buy2, values.buy3].filter((value) => value !== null);
+    const error = this.el("watchlist-editor-error");
+    if (levels.some((value, index) => index > 0 && levels[index - 1] < value)) { if (error) { error.textContent = "Poziomy muszą spełniać Kup 1 ≥ Kup 2 ≥ Kup 3."; error.hidden = false; } return; }
+    const save = this.el("watchlist-editor-save"); if (save) save.disabled = true;
+    try {
+      const updated = await this.updateLevels(this.editingItem.market, this.editingItem.ticker, values);
+      this.items = this.items.map((item) => item.market === updated.market && item.ticker === updated.ticker ? this.normalize(updated) : item);
+      this.closeEditor(); this.render();
+    } catch (problem) { if (error) { error.textContent = problem?.message || "Nie udało się zapisać poziomów."; error.hidden = false; } }
+    finally { if (save) save.disabled = false; }
   }
 
   setData(report, filters = null) {
@@ -152,12 +197,17 @@ class WatchlistView {
         <td class="numeric">${money(item.current_price, item.currency || "PLN")}<small>${esc(item.quote_time || "brak notowania")}</small></td>
         <td class="numeric ${number(item.change_pct) >= 0 ? "positive" : "negative"}">${percent(item.change_pct)}</td>
         <td class="numeric">${money(item.buy1, item.currency || "PLN")}</td>
+        <td class="numeric">${money(item.buy2, item.currency || "PLN")}</td>
+        <td class="numeric">${money(item.buy3, item.currency || "PLN")}</td>
+        <td class="numeric negative">${money(item.stop_loss, item.currency || "PLN")}</td>
+        <td class="numeric positive">${money(item.take_profit, item.currency || "PLN")}</td>
         <td class="numeric">${money(item.fair_value, item.currency || "PLN")}</td>
         <td class="numeric ${number(item.margin_of_safety_pct) >= 0 ? "positive" : "negative"}">${percent(item.margin_of_safety_pct)}</td>
         <td class="numeric">${percent(item.dividend_yield)}</td>
         <td><span class="signal-badge ${this.signalClass(item.signal)}">${esc(item.signal || "CZEKAJ")}</span></td>
         <td><span class="watchlist-status ${this.statusClass(item.quote_status)}">${esc(item.quote_status)}</span><small>${esc(item.monitoring_status)}</small></td>
-      </tr>`).join("") : '<tr><td colspan="14" class="empty-state">Brak instrumentów spełniających kryteria.</td></tr>';
+        <td><button class="button button-secondary watchlist-edit-button" type="button" data-watchlist-edit="${esc(`${item.market}:${item.ticker}`)}">Edytuj</button></td>
+      </tr>`).join("") : '<tr><td colspan="19" class="empty-state">Brak instrumentów spełniających kryteria.</td></tr>';
 
     const buySignals = this.items.filter((item) => text(item.signal).toUpperCase().startsWith("KUP")).length;
     const attractive = this.items.filter((item) => (number(item.margin_of_safety_pct) ?? -1) > 0).length;

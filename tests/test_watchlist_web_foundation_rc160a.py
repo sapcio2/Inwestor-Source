@@ -43,7 +43,7 @@ class WatchlistWebFoundationRC160aTests(unittest.TestCase):
             html = client.get("/").text
             js = client.get("/static/watchlist.js").text
             css = client.get("/static/styles.css").text
-        for token in ("RC1.6.0a", "watchlist-group-chips", "watchlist-status-filter", "watchlist-quote-gaps", 'data-watchlist-sort="change_pct"', 'data-watchlist-sort="quote_status"'):
+        for token in ("RC1.6.0b", "watchlist-group-chips", "watchlist-status-filter", "watchlist-quote-gaps", 'data-watchlist-sort="change_pct"', 'data-watchlist-sort="quote_status"'):
             self.assertIn(token, html)
         for token in ("renderGroupChips()", "statusClass(status)", "monitoring_status", "quote_status"):
             self.assertIn(token, js)

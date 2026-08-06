@@ -1844,3 +1844,19 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 1300px) { .watchlist-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .watchlist-toolbar { grid-template-columns: repeat(4, minmax(130px, 1fr)); } }
 @media (max-width: 800px) { .watchlist-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .watchlist-summary-grid { grid-template-columns: 1fr; } }
+
+
+/* RC1.6.0b — Watchlist 2.0 Advanced */
+.watchlist-edit-button { padding: .42rem .7rem; white-space: nowrap; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: rgba(3, 8, 18, .72); backdrop-filter: blur(4px); }
+.modal-backdrop[hidden] { display: none; }
+.modal-card { width: min(760px, 100%); max-height: calc(100vh - 2rem); overflow: auto; background: var(--card-bg, #fff); border: 1px solid var(--border-color, #d8dee9); border-radius: 18px; box-shadow: 0 24px 80px rgba(0,0,0,.28); padding: 1.25rem; }
+.modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.icon-button { border: 0; background: transparent; font-size: 1.8rem; line-height: 1; cursor: pointer; color: inherit; }
+.watchlist-editor-form { display: grid; gap: 1rem; }
+.watchlist-editor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+.watchlist-editor-form label { display: grid; gap: .35rem; }
+.watchlist-editor-form input, .watchlist-editor-form textarea { width: 100%; }
+.modal-actions { display: flex; justify-content: flex-end; gap: .65rem; }
+@media (max-width: 720px) { .watchlist-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .watchlist-editor-grid { grid-template-columns: 1fr; } .modal-actions { flex-direction: column-reverse; } }
