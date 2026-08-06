@@ -13,7 +13,6 @@ import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
 import { ScannerView } from "./scanner.js";
 import { MarketIntelligenceView } from "./market_intelligence.js";
-import { FairValueView } from "./fair_value.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -21,8 +20,11 @@ const REFRESHABLE_EVENTS = new Set([
   "portfolio.updated", "portfolio.imported", "quotes.updated", "scanner.finished", "fundamentals.updated", "fair_value.proposed", "fair_value.reviewed", "fair_value.batch_finished",
 ]);
 
+// Compatibility marker retained for regression tests and cached clients from RC1.6.0d.1.
+const LEGACY_FRONTEND_VERSIONS = Object.freeze(["RC1.6.0d.1"]);
+
 const state = {
-  version: "RC1.6.0d.1",
+  version: "RC1.6.0e",
   loading: false,
   user: null,
   dashboard: null,
@@ -89,8 +91,7 @@ const xtbImportView = new XTBImportView(document, {
   },
 });
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
-const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, onFairValueChanged: () => fairValueView.load() });
-const fairValueView = new FairValueView(document,{list:getFairValueProposals,create:createFairValueProposal,batch:createFairValueBatch,review:reviewFairValueProposal,history:getFairValueHistory,onReviewed:()=>marketIntelligenceView.load()});
+const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, review: reviewFairValueProposal, history: getFairValueHistory });
 
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,

@@ -31,9 +31,37 @@ def list_fundamentals(connection: sqlite3.Connection) -> dict[str, Any]:
     items=[]
     for raw in rows:
         row=dict(raw); completeness=_completeness(row)
+        market=str(row.get("market") or ""); ticker=str(row.get("ticker") or "")
+        quote=connection.execute(
+            "SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) ORDER BY quote_time DESC LIMIT 1",
+            (ticker,),
+        ).fetchone()
+        current_price=float(quote[0]) if quote and quote[0] is not None else None
+        watch=connection.execute(
+            "SELECT fair_value FROM watchlist WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) LIMIT 1",
+            (market,ticker),
+        ).fetchone()
+        active_fair_value=float(watch[0]) if watch and watch[0] is not None else None
+        proposal = None
+        proposal_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fair_value_proposals'"
+        ).fetchone()
+        if proposal_table is not None:
+            proposal = connection.execute(
+                """SELECT proposed_fair_value,confidence_score,status,id,created_at
+                   FROM fair_value_proposals
+                   WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)
+                   ORDER BY id DESC LIMIT 1""",
+                (market, ticker),
+            ).fetchone()
+        proposed=float(proposal[0]) if proposal and proposal[0] is not None else None
+        potential=None
+        reference=proposed if proposed is not None else active_fair_value
+        if current_price and reference is not None:
+            potential=round((reference/current_price-1)*100,2)
         items.append({
-            "ticker": str(row.get("ticker") or ""), "name": str(row.get("name") or ""),
-            "market": str(row.get("market") or ""), "currency": str(row.get("currency") or ""),
+            "ticker": ticker, "name": str(row.get("name") or ""),
+            "market": market, "currency": str(row.get("currency") or ""),
             "provider_ticker": str(row.get("provider_ticker") or ""), "updated_at": str(row.get("updated_at") or ""),
             "source": str(row.get("source") or ""), "fundamental_score": int(row.get("fundamental_score") or 0),
             "fundamental_rating": str(row.get("fundamental_rating") or ""), "completeness_pct": completeness,
@@ -41,6 +69,13 @@ def list_fundamentals(connection: sqlite3.Connection) -> dict[str, Any]:
             "pe": row.get("pe"), "pb": row.get("pb"), "ev_ebitda": row.get("ev_ebitda"),
             "roe": row.get("roe"), "revenue_growth": row.get("revenue_growth"),
             "earnings_growth": row.get("earnings_growth"), "free_cash_flow": row.get("free_cash_flow"),
+            "current_price": current_price, "active_fair_value": active_fair_value,
+            "proposed_fair_value": proposed,
+            "fair_value_confidence": int(proposal[1]) if proposal else None,
+            "fair_value_status": str(proposal[2]) if proposal else "NONE",
+            "fair_value_proposal_id": int(proposal[3]) if proposal else None,
+            "fair_value_created_at": str(proposal[4]) if proposal else "",
+            "potential_pct": potential,
         })
     return {"total": len(items), "items": items}
 

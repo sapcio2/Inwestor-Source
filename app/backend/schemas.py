@@ -806,6 +806,14 @@ class FundamentalItemResponse(StrictModel):
     revenue_growth: float | None = None
     earnings_growth: float | None = None
     free_cash_flow: float | None = None
+    current_price: float | None = None
+    active_fair_value: float | None = None
+    proposed_fair_value: float | None = None
+    fair_value_confidence: int | None = None
+    fair_value_status: str = "NONE"
+    fair_value_proposal_id: int | None = None
+    fair_value_created_at: str = ""
+    potential_pct: float | None = None
 
 class FundamentalListResponse(StrictModel):
     total: int

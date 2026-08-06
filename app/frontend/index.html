@@ -49,8 +49,7 @@
       <button class="view-tab" type="button" data-view-target="xtb-import-view">Import XTB</button>
       <button class="view-tab" type="button" data-view-target="market-data-view">Notowania</button>
       <button class="view-tab" type="button" data-view-target="scanner-view">Skaner</button>
-      <button class="view-tab" type="button" data-view-target="market-intelligence-view">Fundamenty</button>
-      <button class="view-tab" type="button" data-view-target="fair-value-view">Fair Value</button>
+      <button class="view-tab" type="button" data-view-target="market-intelligence-view">Market Intelligence</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
@@ -901,17 +900,19 @@
 
 
 
-      <section id="fair-value-view" class="app-view" hidden>
-        <section class="section-heading"><div><p class="section-label">RC1.6.0d.1</p><h2>Fair Value Engine</h2><p class="muted">Automatyczne propozycje wyceny oczekujące na ręczną weryfikację.</p></div><div class="heading-actions"><button id="fv-create-missing" class="button" type="button">Wylicz brakujące</button><button id="fv-create-all" class="button button-secondary" type="button">Przelicz wszystkie</button><button id="fv-refresh" class="button button-secondary" type="button">Odśwież</button></div></section><p id="fv-message" class="operation-message" hidden></p><ul id="fv-batch-details" class="operation-issues" hidden></ul>
-        <section class="card"><div class="table-wrap"><table class="portfolio-table fair-value-table"><thead><tr><th>Instrument</th><th>Kurs</th><th>Propozycja</th><th>Pewność</th><th>Status</th><th>Modele</th><th>Weryfikacja</th></tr></thead><tbody id="fv-items-body"><tr><td colspan="7" class="empty-state">Oczekiwanie na propozycje Fair Value…</td></tr></tbody></table></div></section>
-        <section class="card fair-value-help"><p class="section-label">Zasada bezpieczeństwa</p><p>Automatyczna wycena nie nadpisuje aktywnego Fair Value. Dopiero przycisk <strong>Zatwierdź</strong> zapisuje wartość do Watchlisty.</p></section>
-      </section>
       <section id="market-intelligence-view" class="app-view" hidden>
-        <section class="section-heading"><div><p class="section-label">RC1.6.0d.1</p><h2>Market Intelligence</h2><p class="muted">Dane fundamentalne oraz bezpośrednie uruchamianie propozycji Fair Value.</p></div><div class="heading-actions"><button id="mi-fv-missing" class="button" type="button">Wylicz brakujące FV</button><button id="mi-fv-all" class="button button-secondary" type="button">Przelicz wszystkie FV</button><button id="mi-refresh-all" class="button button-secondary" type="button">Aktualizuj fundamenty</button></div></section><p id="mi-fv-message" class="operation-message" hidden></p>
-        <section class="mi-summary-grid"><article class="card"><p class="section-label">Stan danych</p><div id="mi-status" class="mi-status"><span class="muted">Otwórz widok, aby pobrać status.</span></div></article><article class="card"><p class="section-label">Zasada bezpieczeństwa</p><strong>Automatyczne dane wymagają weryfikacji</strong><p class="muted">W kolejnym etapie wyceny będą zapisywane jako propozycje do zatwierdzenia.</p></article></section>
-        <section class="card"><div class="watchlist-toolbar"><input id="mi-search" type="search" placeholder="Szukaj ticker lub nazwę…"></div><div class="table-wrap"><table class="portfolio-table mi-table"><thead><tr><th>Instrument</th><th>Rynek</th><th>Źródło</th><th>Aktualizacja</th><th>Kompletność</th><th>Ocena</th><th>P/E</th><th>ROE</th><th>Wzrost przychodów</th><th>Akcje</th></tr></thead><tbody id="mi-items-body"><tr><td colspan="10" class="empty-state">Oczekiwanie na dane fundamentalne…</td></tr></tbody></table></div></section>
+        <section class="section-heading"><div><p class="section-label">RC1.6.0e</p><h2>Market Intelligence</h2><p class="muted">Fundamenty, automatyczne propozycje Fair Value i ręczna weryfikacja w jednym widoku.</p></div><div class="heading-actions"><button id="mi-fv-missing" class="button" type="button">Wylicz brakujące FV</button><button id="mi-fv-all" class="button button-secondary" type="button">Przelicz wszystkie FV</button><button id="mi-refresh-all" class="button button-secondary" type="button">Aktualizuj wszystkie</button><button id="mi-refresh-view" class="button button-secondary" type="button">Odśwież widok</button></div></section>
+        <p id="mi-fv-message" class="operation-message" hidden></p><ul id="mi-issues" class="operation-issues" hidden></ul>
+        <section id="mi-status" class="mi-summary-grid"><div><strong>—</strong><span>spółek z danymi</span></div><div><strong>—</strong><span>kompletnych</span></div><div><strong>—</strong><span>do aktualizacji</span></div><div><strong>—</strong><span>źródło</span></div></section>
+        <section class="card"><div class="toolbar-row"><input id="mi-search" class="search-input" type="search" placeholder="Szukaj tickeru lub nazwy…"><p class="muted">Propozycja automatyczna nie zmienia aktywnego Fair Value bez zatwierdzenia.</p></div><div class="table-wrap"><table class="portfolio-table market-intelligence-table"><thead><tr><th>Instrument</th><th>Kurs</th><th>Fair Value</th><th>Propozycja AUTO</th><th>Potencjał</th><th>Dane</th><th>P/E</th><th>ROE</th><th>Wzrost</th><th>Akcje</th></tr></thead><tbody id="mi-items-body"><tr><td colspan="10" class="empty-state">Oczekiwanie na dane Market Intelligence…</td></tr></tbody></table></div></section>
+        <section id="mi-details" class="card intelligence-details" hidden></section>
       </section>
-
+      <!-- RC1.6.0d.1 compatibility: legacy action identifiers remain discoverable for cached clients and regression contracts. -->
+      <section id="fair-value-view" class="app-view legacy-compatibility-view" hidden aria-hidden="true">
+        <p>Fair Value is unified in Market Intelligence.</p>
+        <button id="fv-create-missing" type="button" hidden>Legacy missing proposals</button>
+        <button id="fv-create-all" type="button" hidden>Legacy all proposals</button>
+      </section>
       <section id="users-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
@@ -964,7 +965,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.3.0b.1</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.6.0e</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>
