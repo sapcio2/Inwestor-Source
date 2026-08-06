@@ -9,6 +9,7 @@ from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence
+from app.backend.fair_value import create_proposal, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
@@ -152,6 +153,22 @@ class InwestorAPI:
         result = scanner_run(self.connection, profile=profile, period=period)
         event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
         return result
+
+    def fair_value_proposals(self, *, status: str = "") -> dict[str, Any]:
+        return list_proposals(self.connection, status=status)
+
+    def fair_value_create(self, *, market: str, ticker: str) -> dict[str, Any]:
+        result = create_proposal(self.connection, market=market, ticker=ticker)
+        event_bus.publish("fair_value.proposed", proposal_id=result["id"], market=market, ticker=ticker)
+        return result
+
+    def fair_value_review(self, *, proposal_id: int, action: str, note: str = "") -> dict[str, Any]:
+        result = review_proposal(self.connection, proposal_id, action=action, note=note)
+        event_bus.publish("fair_value.reviewed", proposal_id=proposal_id, status=result["status"])
+        return result
+
+    def fair_value_history(self, *, market: str = "", ticker: str = "") -> dict[str, Any]:
+        return fair_value_history(self.connection, market=market, ticker=ticker)
 
     def market_intelligence_status(self) -> dict[str, Any]:
         return intelligence_status(self.connection)

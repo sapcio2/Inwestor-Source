@@ -6,6 +6,55 @@ import sqlite3
 TARGET_SCHEMA_VERSION = 407
 
 
+def _table_exists(connection: sqlite3.Connection, table: str) -> bool:
+    return connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (table,),
+    ).fetchone() is not None
+
+
+def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
+    if not _table_exists(connection, table):
+        return set()
+    return {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+
+
+def _bootstrap_migration_dependencies(connection: sqlite3.Connection) -> None:
+    """Create only structural dependencies required by historical migrations.
+
+    init_schema normally creates the base application schema before migrate(),
+    but migration tests, recovery tools and very old installations can call the
+    migrator with a partial database.  These CREATE IF NOT EXISTS statements are
+    intentionally data-neutral and make that path deterministic.
+    """
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS calendar_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_date TEXT NOT NULL DEFAULT '',
+            ticker TEXT NOT NULL DEFAULT '',
+            event_type TEXT NOT NULL DEFAULT '',
+            title TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS automation_settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS analytics_settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS valuation_settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS capital_settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        );
+        """
+    )
+
+
+
 def _current_version(connection: sqlite3.Connection) -> int:
     connection.execute("""
         CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -22,6 +71,7 @@ def _current_version(connection: sqlite3.Connection) -> int:
 
 def migrate(connection: sqlite3.Connection) -> int:
     current = _current_version(connection)
+    _bootstrap_migration_dependencies(connection)
 
     migrations = {
         19: (
@@ -623,7 +673,56 @@ def migrate(connection: sqlite3.Connection) -> int:
 
         description, sql = migrations[version]
 
-        if version == 403:
+        if version == 401:
+            if not _table_exists(connection, "watchlist"):
+                connection.execute(
+                    """
+                    CREATE TABLE watchlist (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ticker TEXT NOT NULL,
+                        name TEXT NOT NULL DEFAULT '',
+                        market TEXT NOT NULL DEFAULT '',
+                        currency TEXT NOT NULL DEFAULT '',
+                        buy1 REAL, buy2 REAL, buy3 REAL,
+                        stop_loss REAL, take_profit REAL, target_weight REAL,
+                        notes TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        group_name TEXT NOT NULL DEFAULT ''
+                    )
+                    """
+                )
+            elif "group_name" not in _columns(connection, "watchlist"):
+                connection.execute(
+                    "ALTER TABLE watchlist ADD COLUMN group_name TEXT NOT NULL DEFAULT ''"
+                )
+        elif version == 402:
+            if not _table_exists(connection, "watchlist"):
+                connection.execute(
+                    """
+                    CREATE TABLE watchlist (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ticker TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+                        market TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '',
+                        buy1 REAL, buy2 REAL, buy3 REAL, stop_loss REAL,
+                        take_profit REAL, target_weight REAL, notes TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1, group_name TEXT NOT NULL DEFAULT '',
+                        fair_value REAL, fair_value_source TEXT NOT NULL DEFAULT ''
+                    )
+                    """
+                )
+            watchlist_columns = _columns(connection, "watchlist")
+
+            if "fair_value" not in watchlist_columns:
+                connection.execute(
+                    "ALTER TABLE watchlist ADD COLUMN fair_value REAL"
+                )
+
+            if "fair_value_source" not in watchlist_columns:
+                connection.execute(
+                    "ALTER TABLE watchlist "
+                    "ADD COLUMN fair_value_source TEXT NOT NULL DEFAULT ''"
+                )
+        elif version == 403:
             quotes_exists = connection.execute(
                 """
                 SELECT 1
@@ -634,7 +733,116 @@ def migrate(connection: sqlite3.Connection) -> int:
             ).fetchone()
 
             if quotes_exists:
-                connection.executescript(sql)
+                quote_columns = {
+                    row[1]
+                    for row in connection.execute(
+                        "PRAGMA table_info(quotes)"
+                    ).fetchall()
+                }
+
+                # Migration 403 must support every historical quotes schema,
+                # including minimal test/legacy tables such as
+                # quotes(ticker, price).  Read only columns that actually
+                # exist and provide deterministic defaults for missing data.
+                expressions = {
+                    "ticker": "ticker" if "ticker" in quote_columns else "''",
+                    "provider_ticker": (
+                        "provider_ticker"
+                        if "provider_ticker" in quote_columns
+                        else "''"
+                    ),
+                    "quote_time": (
+                        "quote_time" if "quote_time" in quote_columns else "''"
+                    ),
+                    "price": "price" if "price" in quote_columns else "0",
+                    "currency": (
+                        "currency" if "currency" in quote_columns else "''"
+                    ),
+                    "source": (
+                        "source" if "source" in quote_columns else "'MIGRATION_403'"
+                    ),
+                }
+
+                connection.execute(
+                    "ALTER TABLE quotes RENAME TO quotes_legacy_403"
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE quotes (
+                        ticker TEXT PRIMARY KEY,
+                        provider_ticker TEXT NOT NULL DEFAULT '',
+                        quote_time TEXT NOT NULL DEFAULT '',
+                        price REAL NOT NULL DEFAULT 0,
+                        currency TEXT NOT NULL DEFAULT '',
+                        source TEXT NOT NULL DEFAULT ''
+                    )
+                    """
+                )
+
+                # Empty/missing tickers cannot be represented safely as a
+                # primary key and are ignored.  Existing duplicate tickers are
+                # collapsed deterministically by INSERT OR REPLACE.
+                connection.execute(
+                    f"""
+                    INSERT OR REPLACE INTO quotes(
+                        ticker,
+                        provider_ticker,
+                        quote_time,
+                        price,
+                        currency,
+                        source
+                    )
+                    SELECT
+                        {expressions['ticker']},
+                        {expressions['provider_ticker']},
+                        {expressions['quote_time']},
+                        {expressions['price']},
+                        {expressions['currency']},
+                        {expressions['source']}
+                    FROM quotes_legacy_403
+                    WHERE TRIM(COALESCE({expressions['ticker']}, '')) <> ''
+                    """
+                )
+                connection.execute("DROP TABLE quotes_legacy_403")
+            else:
+                connection.execute(
+                    """
+                    CREATE TABLE quotes (
+                        ticker TEXT PRIMARY KEY,
+                        provider_ticker TEXT NOT NULL DEFAULT '',
+                        quote_time TEXT NOT NULL DEFAULT '',
+                        price REAL NOT NULL DEFAULT 0,
+                        currency TEXT NOT NULL DEFAULT '',
+                        source TEXT NOT NULL DEFAULT ''
+                    )
+                    """
+                )
+        elif version == 404:
+            if not _table_exists(connection, "watchlist"):
+                connection.execute(
+                    """
+                    CREATE TABLE watchlist (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ticker TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+                        market TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '',
+                        buy1 REAL, buy2 REAL, buy3 REAL, stop_loss REAL,
+                        take_profit REAL, target_weight REAL, notes TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1, group_name TEXT NOT NULL DEFAULT '',
+                        fair_value REAL, fair_value_source TEXT NOT NULL DEFAULT '',
+                        sector TEXT NOT NULL DEFAULT '', index_name TEXT NOT NULL DEFAULT ''
+                    )
+                    """
+                )
+            else:
+                columns = _columns(connection, "watchlist")
+                if "sector" not in columns:
+                    connection.execute(
+                        "ALTER TABLE watchlist ADD COLUMN sector TEXT NOT NULL DEFAULT ''"
+                    )
+                if "index_name" not in columns:
+                    connection.execute(
+                        "ALTER TABLE watchlist ADD COLUMN index_name TEXT NOT NULL DEFAULT ''"
+                    )
         elif version == 405:
             scanner_results_exists = connection.execute(
                 """
@@ -658,7 +866,145 @@ def migrate(connection: sqlite3.Connection) -> int:
             ).fetchone()
 
             if watchlist_exists:
-                connection.executescript(sql)
+                watchlist_columns = {
+                    row[1]
+                    for row in connection.execute(
+                        "PRAGMA table_info(watchlist)"
+                    ).fetchall()
+                }
+
+                # Historical and test databases may contain only a subset of
+                # Watchlist columns.  Rebuild the table from the columns that
+                # really exist and provide deterministic defaults for every
+                # missing field instead of assuming the newest legacy schema.
+                expressions = {
+                    "id": "id" if "id" in watchlist_columns else "NULL",
+                    "ticker": (
+                        "UPPER(TRIM(ticker))"
+                        if "ticker" in watchlist_columns
+                        else "''"
+                    ),
+                    "name": "COALESCE(name, '')" if "name" in watchlist_columns else "''",
+                    "market": (
+                        "UPPER(TRIM(COALESCE(market, '')))"
+                        if "market" in watchlist_columns
+                        else "''"
+                    ),
+                    "currency": (
+                        "UPPER(TRIM(COALESCE(currency, '')))"
+                        if "currency" in watchlist_columns
+                        else "''"
+                    ),
+                    "buy1": "buy1" if "buy1" in watchlist_columns else "NULL",
+                    "buy2": "buy2" if "buy2" in watchlist_columns else "NULL",
+                    "buy3": "buy3" if "buy3" in watchlist_columns else "NULL",
+                    "stop_loss": (
+                        "stop_loss" if "stop_loss" in watchlist_columns else "NULL"
+                    ),
+                    "take_profit": (
+                        "take_profit" if "take_profit" in watchlist_columns else "NULL"
+                    ),
+                    "target_weight": (
+                        "target_weight" if "target_weight" in watchlist_columns else "NULL"
+                    ),
+                    "notes": (
+                        "COALESCE(notes, '')" if "notes" in watchlist_columns else "''"
+                    ),
+                    "enabled": (
+                        "COALESCE(enabled, 1)" if "enabled" in watchlist_columns else "1"
+                    ),
+                    "group_name": (
+                        "COALESCE(group_name, '')"
+                        if "group_name" in watchlist_columns
+                        else "''"
+                    ),
+                    "fair_value": (
+                        "fair_value" if "fair_value" in watchlist_columns else "NULL"
+                    ),
+                    "fair_value_source": (
+                        "COALESCE(fair_value_source, '')"
+                        if "fair_value_source" in watchlist_columns
+                        else "''"
+                    ),
+                    "sector": (
+                        "COALESCE(sector, '')" if "sector" in watchlist_columns else "''"
+                    ),
+                    "index_name": (
+                        "COALESCE(index_name, '')"
+                        if "index_name" in watchlist_columns
+                        else "''"
+                    ),
+                }
+
+                connection.execute(
+                    "ALTER TABLE watchlist RENAME TO watchlist_legacy_406"
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE watchlist (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        ticker TEXT NOT NULL,
+                        name TEXT NOT NULL DEFAULT '',
+                        market TEXT NOT NULL DEFAULT '',
+                        currency TEXT NOT NULL DEFAULT '',
+                        buy1 REAL,
+                        buy2 REAL,
+                        buy3 REAL,
+                        stop_loss REAL,
+                        take_profit REAL,
+                        target_weight REAL,
+                        notes TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        group_name TEXT NOT NULL DEFAULT '',
+                        fair_value REAL,
+                        fair_value_source TEXT NOT NULL DEFAULT '',
+                        sector TEXT NOT NULL DEFAULT '',
+                        index_name TEXT NOT NULL DEFAULT '',
+                        UNIQUE(market, ticker)
+                    )
+                    """
+                )
+                connection.execute(
+                    f"""
+                    INSERT OR REPLACE INTO watchlist(
+                        id, ticker, name, market, currency,
+                        buy1, buy2, buy3, stop_loss, take_profit,
+                        target_weight, notes, enabled, group_name,
+                        fair_value, fair_value_source, sector, index_name
+                    )
+                    SELECT
+                        {expressions['id']},
+                        {expressions['ticker']},
+                        {expressions['name']},
+                        {expressions['market']},
+                        {expressions['currency']},
+                        {expressions['buy1']},
+                        {expressions['buy2']},
+                        {expressions['buy3']},
+                        {expressions['stop_loss']},
+                        {expressions['take_profit']},
+                        {expressions['target_weight']},
+                        {expressions['notes']},
+                        {expressions['enabled']},
+                        {expressions['group_name']},
+                        {expressions['fair_value']},
+                        {expressions['fair_value_source']},
+                        {expressions['sector']},
+                        {expressions['index_name']}
+                    FROM watchlist_legacy_406
+                    WHERE TRIM(COALESCE({expressions['ticker']}, '')) <> ''
+                    """
+                )
+                connection.execute("DROP TABLE watchlist_legacy_406")
+                connection.execute(
+                    "CREATE INDEX idx_watchlist_ticker ON watchlist(ticker)"
+                )
+                connection.execute(
+                    """
+                    CREATE INDEX idx_watchlist_enabled_market
+                    ON watchlist(enabled, market, ticker)
+                    """
+                )
         else:
             connection.executescript(sql)
 
@@ -674,6 +1020,29 @@ def migrate(connection: sqlite3.Connection) -> int:
             ),
         )
         connection.commit()
+
+    # Bootstrap tabel ustawień także dla historycznych/minimalnych schematów,
+    # w których schema_migrations może wskazywać nowszą wersję mimo braku tabel.
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS automation_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS analytics_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS valuation_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS capital_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        """
+    )
 
     defaults = {
         "auto_import_xtb": "1",

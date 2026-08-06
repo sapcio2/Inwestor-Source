@@ -26,6 +26,7 @@ from app.backend.routes.websocket import router as websocket_router
 from app.backend.routes.xtb_import import router as xtb_import_router
 from app.backend.routes.market_data import router as market_data_router
 from app.backend.routes.market_intelligence import router as market_intelligence_router
+from app.backend.routes.fair_value import router as fair_value_router
 from app.backend.routes.scanner import router as scanner_router
 from app.backend.routes.web_dashboard import router as web_dashboard_router
 from app.backend.websocket import WebSocketManager
@@ -100,6 +101,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(xtb_import_router)
     application.include_router(market_data_router)
     application.include_router(market_intelligence_router)
+    application.include_router(fair_value_router)
     application.include_router(scanner_router)
     application.include_router(websocket_router)
     application.include_router(frontend_router)

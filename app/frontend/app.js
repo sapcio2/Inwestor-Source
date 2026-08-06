@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getFairValueProposals, createFairValueProposal, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -13,6 +13,7 @@ import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
 import { ScannerView } from "./scanner.js";
 import { MarketIntelligenceView } from "./market_intelligence.js";
+import { FairValueView } from "./fair_value.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -21,7 +22,7 @@ const REFRESHABLE_EVENTS = new Set([
 ]);
 
 const state = {
-  version: "RC1.6.0c",
+  version: "RC1.6.0d",
   loading: false,
   user: null,
   dashboard: null,
@@ -89,6 +90,8 @@ const xtbImportView = new XTBImportView(document, {
 });
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
 const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals });
+const fairValueView = new FairValueView(document,{list:getFairValueProposals,create:createFairValueProposal,review:reviewFairValueProposal,history:getFairValueHistory});
+
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,
   refresh: refreshMarketData,

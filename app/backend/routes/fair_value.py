@@ -1,0 +1,23 @@
+from __future__ import annotations
+from typing import Annotated, Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from app.backend.authorization import investment_writer
+from app.backend.dependencies import BackendAPI, get_backend_api
+from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse
+router=APIRouter(prefix='/api/v1/fair-value',tags=['Fair Value'])
+
+@router.get('/proposals',response_model=FairValueListResponse,summary='Lista propozycji Fair Value',description='Zwraca automatyczne propozycje wyceny wraz ze statusem ręcznej weryfikacji.',operation_id='fair_value.proposals.list')
+def proposals(api:Annotated[BackendAPI,Depends(get_backend_api)],status:str=Query(default='')): return api.fair_value_proposals(status=status)
+
+@router.post('/proposals/{proposal_id}/review',response_model=FairValueProposalResponse,dependencies=[Depends(investment_writer)],summary='Zweryfikuj propozycję Fair Value',description='Zatwierdza albo odrzuca propozycję. Tylko zatwierdzona wartość trafia do Watchlisty.',operation_id='fair_value.proposals.review')
+def review(proposal_id:int,payload:FairValueReviewRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try:return api.fair_value_review(proposal_id=proposal_id,action=payload.action,note=payload.note)
+    except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+
+@router.post('/proposals/{market}/{ticker}',response_model=FairValueProposalResponse,dependencies=[Depends(investment_writer)],summary='Wylicz propozycję Fair Value',description='Buduje ważoną propozycję Fair Value z dostępnych danych fundamentalnych i zapisuje ją jako PENDING.',operation_id='fair_value.proposals.create')
+def create(market:str,ticker:str,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try:return api.fair_value_create(market=market,ticker=ticker)
+    except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+
+@router.get('/history',response_model=FairValueHistoryResponse,summary='Historia Fair Value',description='Zwraca historię propozycji oraz decyzji weryfikacyjnych.',operation_id='fair_value.history')
+def history(api:Annotated[BackendAPI,Depends(get_backend_api)],market:str='',ticker:str=''): return api.fair_value_history(market=market,ticker=ticker)

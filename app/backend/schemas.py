@@ -826,3 +826,49 @@ class FundamentalRefreshResponse(StrictModel):
     total: int = 0
     finished_at: str
     item: FundamentalItemResponse | None = None
+
+
+class FairValueModelResponse(StrictModel):
+    model: str
+    label: str
+    fair_value: float
+    weight: int
+    details: str
+
+class FairValueProposalResponse(StrictModel):
+    id: int
+    market: str
+    ticker: str
+    currency: str
+    current_price: float | None = None
+    proposed_fair_value: float
+    confidence_score: int
+    status: Literal["PENDING", "APPROVED", "REJECTED"]
+    models: list[FairValueModelResponse]
+    warnings: list[str]
+    fundamentals_updated_at: str
+    created_at: str
+    reviewed_at: str
+    review_note: str
+
+class FairValueListResponse(StrictModel):
+    total: int
+    items: list[FairValueProposalResponse]
+
+class FairValueReviewRequest(StrictModel):
+    action: Literal["APPROVE", "REJECT"]
+    note: str = ""
+
+class FairValueHistoryItemResponse(StrictModel):
+    id: int
+    proposal_id: int
+    market: str
+    ticker: str
+    action: str
+    fair_value: float
+    created_at: str
+    note: str
+
+class FairValueHistoryResponse(StrictModel):
+    total: int
+    items: list[FairValueHistoryItemResponse]

@@ -1862,3 +1862,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 460px) { .watchlist-editor-grid { grid-template-columns: 1fr; } .modal-actions { flex-direction: column-reverse; } }
 
 .mi-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-bottom:1rem}.mi-status{display:grid;gap:.35rem}.mi-status strong{font-size:1.8rem}.mi-status span,.mi-status small{display:block}.mi-table td:first-child strong,.mi-table td:first-child small{display:block}.status-badge{display:inline-flex;padding:.2rem .55rem;border-radius:999px;font-weight:700}.status-complete{background:#d9f7e5;color:#126b38}.status-partial{background:#fff3cd;color:#7a5800}.status-insufficient{background:#fde2e2;color:#8a2020}@media(max-width:900px){.mi-summary-grid{grid-template-columns:1fr}.mi-table{min-width:1100px}}
+
+/* RC1.6.0d Fair Value Engine */
+.fair-value-table small{display:block;color:var(--muted);margin-top:.2rem}.fair-value-help{margin-top:1rem}.status-pending{background:#fff3cd}.status-approved{background:#d1e7dd}.status-rejected{background:#f8d7da}
+@media(max-width:900px){.fair-value-table{min-width:980px}}
