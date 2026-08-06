@@ -209,9 +209,9 @@
       <section id="watchlist-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
-            <p class="section-label">RC1.0.0c</p>
-            <h2>Watchlista 2.0</h2>
-            <p class="muted">Notowania, sygnały, wyceny i poziomy transakcyjne obserwowanych instrumentów.</p>
+            <p class="section-label">RC1.6.0a</p>
+            <h2>Watchlista 2.0 Web</h2>
+            <p class="muted">Nowoczesny przegląd grup, notowań, sygnałów i wycen z filtrowaniem na żywo.</p>
           </div>
           <div id="watchlist-count" class="count-badge">0 instrumentów</div>
         </section>
@@ -235,8 +235,17 @@
           <article class="card summary-card">
             <p class="section-label">Rynki</p>
             <p id="watchlist-markets" class="summary-value">—</p>
-            <p class="muted">Aktywne grupy instrumentów</p>
+            <p class="muted">Aktywne rynki instrumentów</p>
           </article>
+          <article class="card summary-card">
+            <p class="section-label">Braki notowań</p>
+            <p id="watchlist-quote-gaps" class="summary-value">—</p>
+            <p class="muted">Instrumenty wymagające aktualizacji</p>
+          </article>
+        </section>
+
+        <section class="watchlist-group-strip" aria-label="Szybki wybór grup">
+          <div id="watchlist-group-chips" class="watchlist-group-chips"></div>
         </section>
 
         <section class="card watchlist-panel">
@@ -250,6 +259,7 @@
             <label><span>Sektor</span><select id="watchlist-sector-filter"><option value="">Wszystkie</option></select></label>
             <label><span>Indeks</span><select id="watchlist-index-filter"><option value="">Wszystkie</option></select></label>
             <label><span>Sygnał</span><select id="watchlist-signal-filter"><option value="">Wszystkie</option></select></label>
+            <label><span>Notowanie</span><select id="watchlist-status-filter"><option value="">Wszystkie</option></select></label>
             <button id="watchlist-clear-filters" class="button button-secondary" type="button">Wyczyść</button>
           </div>
 
@@ -263,13 +273,15 @@
                 <th><button type="button" data-watchlist-sort="sector">Sektor</button></th>
                 <th><button type="button" data-watchlist-sort="index_name">Indeks</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="current_price">Kurs</button></th>
+                <th class="numeric"><button type="button" data-watchlist-sort="change_pct">Zmiana</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="buy1">Kup 1</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="fair_value">Fair value</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="margin_of_safety_pct">Margines</button></th>
                 <th class="numeric"><button type="button" data-watchlist-sort="dividend_yield">Dywidenda</button></th>
                 <th><button type="button" data-watchlist-sort="signal">Sygnał</button></th>
+                <th><button type="button" data-watchlist-sort="quote_status">Status</button></th>
               </tr></thead>
-              <tbody id="watchlist-items-body"><tr><td colspan="12" class="empty-state">Oczekiwanie na dane watchlisty…</td></tr></tbody>
+              <tbody id="watchlist-items-body"><tr><td colspan="14" class="empty-state">Oczekiwanie na dane watchlisty…</td></tr></tbody>
             </table>
           </div>
           <div id="watchlist-table-summary" class="table-summary">0 instrumentów</div>

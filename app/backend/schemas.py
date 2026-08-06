@@ -116,6 +116,9 @@ class WatchlistItemResponse(StrictModel):
     notes: str
     enabled: bool
     signal: str
+    change_pct: float | None = None
+    monitoring_status: str = ""
+    quote_status: str = ""
 
 
 class WatchlistResponse(StrictModel):

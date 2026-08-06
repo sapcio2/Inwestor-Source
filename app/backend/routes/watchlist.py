@@ -76,6 +76,39 @@ def _matches(
     return True
 
 
+def _enrich(item: dict) -> dict:
+    enriched = dict(item)
+    enabled = bool(enriched.get("enabled", False))
+    price = enriched.get("current_price")
+    quote_time = str(enriched.get("quote_time", "")).strip()
+    enriched.setdefault("change_pct", None)
+    enriched["monitoring_status"] = "AKTYWNY" if enabled else "WYŁĄCZONY"
+    enriched["quote_status"] = (
+        "AKTUALNE"
+        if quote_time and price not in (None, "", 0, 0.0)
+        else "BRAK NOTOWANIA"
+    )
+    return enriched
+
+
+def _sort_items(items: list[dict], *, sort_by: str, order: str) -> list[dict]:
+    text_fields = {
+        "ticker", "name", "market", "group_name", "sector", "index_name",
+        "signal", "monitoring_status", "quote_status",
+    }
+
+    def key(item: dict):
+        value = item.get(sort_by)
+        if sort_by in text_fields:
+            return (value is None, str(value or "").casefold())
+        try:
+            return (value is None, float(value))
+        except (TypeError, ValueError):
+            return (True, 0.0)
+
+    return sorted(items, key=key, reverse=(order == "desc"))
+
+
 @router.get(
     "",
     response_model=WatchlistResponse,
@@ -102,6 +135,12 @@ def list_watchlist(
         "disabled",
     ] = "enabled",
     search: str | None = None,
+    sort_by: Literal[
+        "ticker", "name", "market", "group_name", "sector", "index_name",
+        "current_price", "change_pct", "fair_value", "margin_of_safety_pct",
+        "dividend_yield", "signal", "monitoring_status", "quote_status",
+    ] = "ticker",
+    order: Literal["asc", "desc"] = "asc",
 ) -> WatchlistResponse:
     items = api.watchlist_items(
         enabled_only=(status == "enabled"),
@@ -116,9 +155,11 @@ def list_watchlist(
             )
         ]
 
+    enriched = [_enrich(item) for item in items]
+
     filtered = [
         item
-        for item in items
+        for item in enriched
         if _matches(
             item,
             market=market,
@@ -129,9 +170,11 @@ def list_watchlist(
         )
     ]
 
+    ordered = _sort_items(filtered, sort_by=sort_by, order=order)
+
     return WatchlistResponse(
-        total=len(filtered),
-        items=filtered,
+        total=len(ordered),
+        items=ordered,
     )
 
 
@@ -213,5 +256,5 @@ def get_watchlist_item(
         )
 
     return WatchlistItemResponse(
-        **item
+        **_enrich(item)
     )
