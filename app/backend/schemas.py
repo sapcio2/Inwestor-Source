@@ -786,3 +786,43 @@ class ScannerRunResponse(StrictModel):
     failed_count: int
     failed: list[str]
     items: list[ScannerItemResponse]
+
+class FundamentalItemResponse(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    currency: str
+    provider_ticker: str
+    updated_at: str
+    source: str
+    fundamental_score: int
+    fundamental_rating: str
+    completeness_pct: int
+    status: Literal["COMPLETE", "PARTIAL", "INSUFFICIENT"]
+    pe: float | None = None
+    pb: float | None = None
+    ev_ebitda: float | None = None
+    roe: float | None = None
+    revenue_growth: float | None = None
+    earnings_growth: float | None = None
+    free_cash_flow: float | None = None
+
+class FundamentalListResponse(StrictModel):
+    total: int
+    items: list[FundamentalItemResponse]
+
+class MarketIntelligenceStatusResponse(StrictModel):
+    provider: str
+    target_count: int
+    cached_count: int
+    complete_count: int
+    pending_count: int
+    last_update: str
+
+class FundamentalRefreshResponse(StrictModel):
+    updated: int
+    failed_count: int = 0
+    failed: list[str] = []
+    total: int = 0
+    finished_at: str
+    item: FundamentalItemResponse | None = None

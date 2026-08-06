@@ -31,6 +31,7 @@ OPENAPI_TAGS = [
     {"name": "Transactions", "description": "Historia transakcji kupna i sprzedaży."},
     {"name": "Imports", "description": "Podgląd i import raportów brokera XTB."},
     {"name": "Market Data", "description": "Aktualizacja notowań instrumentów i kursów walut."},
+    {"name": "Market Intelligence", "description": "Dane fundamentalne, dostawcy, cache i kontrola jakości danych."},
     {"name": "Scanner", "description": "Uruchamianie skanera rynku i ranking sygnałów technicznych."},
 ]
 

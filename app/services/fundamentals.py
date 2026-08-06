@@ -250,6 +250,13 @@ def save_fundamentals(
     provider_ticker: str,
     data: dict[str, Any],
 ) -> None:
+    """Zapisz lub zaktualizuj dane fundamentalne.
+
+    Celowo nie używamy ``ON CONFLICT(ticker)``. Starsze bazy oraz lekkie
+    schematy testowe mogą nie mieć unikalnego indeksu na kolumnie ``ticker``.
+    Sekwencja UPDATE -> INSERT zachowuje kompatybilność z każdym wspieranym
+    wariantem schematu, a jednocześnie nie duplikuje istniejącego rekordu.
+    """
     payload = {
         "ticker": ticker,
         "name": name,
@@ -260,60 +267,85 @@ def save_fundamentals(
         **data,
     }
 
-    connection.execute(
-        """
-        INSERT INTO fundamentals(
-            ticker,name,market,currency,provider_ticker,updated_at,
-            pe,pb,ev_ebitda,roe,roa,gross_margin,operating_margin,
-            net_margin,revenue_growth,earnings_growth,debt_to_equity,
-            current_ratio,dividend_yield,payout_ratio,market_cap,
-            enterprise_value,free_cash_flow,operating_cash_flow,
-            total_revenue,net_income,beta,sector,industry,
-            fundamental_score,fundamental_rating,source
-        ) VALUES(
-            :ticker,:name,:market,:currency,:provider_ticker,:updated_at,
-            :pe,:pb,:ev_ebitda,:roe,:roa,:gross_margin,:operating_margin,
-            :net_margin,:revenue_growth,:earnings_growth,:debt_to_equity,
-            :current_ratio,:dividend_yield,:payout_ratio,:market_cap,
-            :enterprise_value,:free_cash_flow,:operating_cash_flow,
-            :total_revenue,:net_income,:beta,:sector,:industry,
-            :fundamental_score,:fundamental_rating,:source
-        )
-        ON CONFLICT(ticker) DO UPDATE SET
-            name=excluded.name,
-            market=excluded.market,
-            currency=excluded.currency,
-            provider_ticker=excluded.provider_ticker,
-            updated_at=excluded.updated_at,
-            pe=excluded.pe,
-            pb=excluded.pb,
-            ev_ebitda=excluded.ev_ebitda,
-            roe=excluded.roe,
-            roa=excluded.roa,
-            gross_margin=excluded.gross_margin,
-            operating_margin=excluded.operating_margin,
-            net_margin=excluded.net_margin,
-            revenue_growth=excluded.revenue_growth,
-            earnings_growth=excluded.earnings_growth,
-            debt_to_equity=excluded.debt_to_equity,
-            current_ratio=excluded.current_ratio,
-            dividend_yield=excluded.dividend_yield,
-            payout_ratio=excluded.payout_ratio,
-            market_cap=excluded.market_cap,
-            enterprise_value=excluded.enterprise_value,
-            free_cash_flow=excluded.free_cash_flow,
-            operating_cash_flow=excluded.operating_cash_flow,
-            total_revenue=excluded.total_revenue,
-            net_income=excluded.net_income,
-            beta=excluded.beta,
-            sector=excluded.sector,
-            industry=excluded.industry,
-            fundamental_score=excluded.fundamental_score,
-            fundamental_rating=excluded.fundamental_rating,
-            source=excluded.source
-        """,
+    # Dostawcy mogą zwracać częściowe dane. Każdy parametr używany przez
+    # zapytania SQL musi jednak istnieć w mapie bindowania. Braki zapisujemy
+    # jako NULL (lub pusty tekst dla pól opisowych), aby warstwa jakości mogła
+    # oznaczyć rekord jako PARTIAL/INSUFFICIENT zamiast przerywać aktualizację.
+    numeric_fields = (
+        "pe", "pb", "ev_ebitda", "roe", "roa", "gross_margin",
+        "operating_margin", "net_margin", "revenue_growth",
+        "earnings_growth", "debt_to_equity", "current_ratio",
+        "dividend_yield", "payout_ratio", "market_cap",
+        "enterprise_value", "free_cash_flow", "operating_cash_flow",
+        "total_revenue", "net_income", "beta", "fundamental_score",
+    )
+    text_fields = ("sector", "industry", "fundamental_rating", "source")
+    for field in numeric_fields:
+        payload.setdefault(field, None)
+    for field in text_fields:
+        payload.setdefault(field, "")
+
+    assignments = """
+        name=:name,
+        market=:market,
+        currency=:currency,
+        provider_ticker=:provider_ticker,
+        updated_at=:updated_at,
+        pe=:pe,
+        pb=:pb,
+        ev_ebitda=:ev_ebitda,
+        roe=:roe,
+        roa=:roa,
+        gross_margin=:gross_margin,
+        operating_margin=:operating_margin,
+        net_margin=:net_margin,
+        revenue_growth=:revenue_growth,
+        earnings_growth=:earnings_growth,
+        debt_to_equity=:debt_to_equity,
+        current_ratio=:current_ratio,
+        dividend_yield=:dividend_yield,
+        payout_ratio=:payout_ratio,
+        market_cap=:market_cap,
+        enterprise_value=:enterprise_value,
+        free_cash_flow=:free_cash_flow,
+        operating_cash_flow=:operating_cash_flow,
+        total_revenue=:total_revenue,
+        net_income=:net_income,
+        beta=:beta,
+        sector=:sector,
+        industry=:industry,
+        fundamental_score=:fundamental_score,
+        fundamental_rating=:fundamental_rating,
+        source=:source
+    """
+
+    cursor = connection.execute(
+        f"UPDATE fundamentals SET {assignments} WHERE ticker=:ticker",
         payload,
     )
+    if cursor.rowcount == 0:
+        connection.execute(
+            """
+            INSERT INTO fundamentals(
+                ticker,name,market,currency,provider_ticker,updated_at,
+                pe,pb,ev_ebitda,roe,roa,gross_margin,operating_margin,
+                net_margin,revenue_growth,earnings_growth,debt_to_equity,
+                current_ratio,dividend_yield,payout_ratio,market_cap,
+                enterprise_value,free_cash_flow,operating_cash_flow,
+                total_revenue,net_income,beta,sector,industry,
+                fundamental_score,fundamental_rating,source
+            ) VALUES(
+                :ticker,:name,:market,:currency,:provider_ticker,:updated_at,
+                :pe,:pb,:ev_ebitda,:roe,:roa,:gross_margin,:operating_margin,
+                :net_margin,:revenue_growth,:earnings_growth,:debt_to_equity,
+                :current_ratio,:dividend_yield,:payout_ratio,:market_cap,
+                :enterprise_value,:free_cash_flow,:operating_cash_flow,
+                :total_revenue,:net_income,:beta,:sector,:industry,
+                :fundamental_score,:fundamental_rating,:source
+            )
+            """,
+            payload,
+        )
     connection.commit()
 
 

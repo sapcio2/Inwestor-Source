@@ -172,6 +172,11 @@ function runScanner(payload) {
   return requestJson("/api/v1/scanner/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 }
 
+function getMarketIntelligenceStatus() { return requestJson("/api/v1/market-intelligence/status"); }
+function getFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals"); }
+function refreshFundamental(market, ticker) { return requestJson(`/api/v1/market-intelligence/fundamentals/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/refresh`, { method: "POST" }); }
+function refreshAllFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals/refresh", { method: "POST" }); }
+
 function getMarketDataStatus() {
   return requestJson("/api/v1/market-data/status");
 }
@@ -188,6 +193,7 @@ function previewXTBImport(file) { return xtbRequest("/preview", file); }
 function importXTBFile(file) { return xtbRequest("", file); }
 
 export {
+  getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,
   runScanner,

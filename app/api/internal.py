@@ -8,6 +8,7 @@ import sqlite3
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
+from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
@@ -150,6 +151,22 @@ class InwestorAPI:
     def scanner_run(self, *, profile: str, period: str = "1y") -> dict[str, Any]:
         result = scanner_run(self.connection, profile=profile, period=period)
         event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
+        return result
+
+    def market_intelligence_status(self) -> dict[str, Any]:
+        return intelligence_status(self.connection)
+
+    def market_intelligence_fundamentals(self) -> dict[str, Any]:
+        return list_fundamentals(self.connection)
+
+    def market_intelligence_refresh_one(self, *, market: str, ticker: str) -> dict[str, Any]:
+        result = refresh_one_intelligence(self.connection, market=market, ticker=ticker)
+        event_bus.publish("fundamentals.updated", market=market, ticker=ticker)
+        return result
+
+    def market_intelligence_refresh_all(self) -> dict[str, Any]:
+        result = refresh_all_intelligence(self.connection)
+        event_bus.publish("fundamentals.updated", updated=result["updated"], failed_count=result["failed_count"])
         return result
 
     def market_data_status(self) -> dict[str, Any]:

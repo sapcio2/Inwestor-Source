@@ -41,6 +41,7 @@ class BackendOpenApiTests(unittest.TestCase):
                 "AI Decision Center",
                 "Imports",
                 "Market Data",
+            "Market Intelligence",
             "Scanner",
             },
         )
