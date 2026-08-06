@@ -66,7 +66,7 @@ def _current_version(connection: sqlite3.Connection) -> int:
     row = connection.execute(
         "SELECT COALESCE(MAX(version),0) AS version FROM schema_migrations"
     ).fetchone()
-    return int(row["version"] if row else 0)
+    return int((row["version"] if isinstance(row, sqlite3.Row) else row[0]) if row else 0)
 
 
 def migrate(connection: sqlite3.Connection) -> int:
@@ -1020,6 +1020,63 @@ def migrate(connection: sqlite3.Connection) -> int:
             ),
         )
         connection.commit()
+
+    # RC1.6.0f Fix3: niezależne universum Market Intelligence.
+    # Utworzenie tabeli nie może zależeć od obecności tabeli instruments,
+    # ponieważ migrate() obsługuje również puste i minimalne bazy testowe.
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS market_intelligence_universe (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            currency TEXT NOT NULL DEFAULT '',
+            provider_ticker TEXT NOT NULL DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+            favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),
+            source TEXT NOT NULL DEFAULT 'MANUAL',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(market, ticker)
+        );
+        CREATE INDEX IF NOT EXISTS idx_mi_universe_enabled
+        ON market_intelligence_universe(enabled, market, ticker);
+        CREATE INDEX IF NOT EXISTS idx_mi_universe_source
+        ON market_intelligence_universe(source, market, ticker);
+        """
+    )
+
+    if _table_exists(connection, "instruments"):
+        instrument_columns = _columns(connection, "instruments")
+        if "ticker" in instrument_columns:
+            market_expr = (
+                "COALESCE(NULLIF(TRIM(market), ''), 'GPW')"
+                if "market" in instrument_columns
+                else "'GPW'"
+            )
+            name_expr = "COALESCE(name, '')" if "name" in instrument_columns else "''"
+            currency_expr = (
+                "COALESCE(currency, '')" if "currency" in instrument_columns else "''"
+            )
+            provider_expr = (
+                "COALESCE(ticker_full, '')"
+                if "ticker_full" in instrument_columns
+                else "''"
+            )
+            connection.execute(
+                f"""
+                INSERT OR IGNORE INTO market_intelligence_universe(
+                    market, ticker, name, currency, provider_ticker,
+                    enabled, favorite, source, created_at, updated_at
+                )
+                SELECT {market_expr}, UPPER(TRIM(ticker)),
+                       {name_expr}, {currency_expr}, {provider_expr},
+                       1, 0, 'INSTRUMENTS', datetime('now'), datetime('now')
+                FROM instruments
+                WHERE TRIM(COALESCE(ticker, '')) <> ''
+                """
+            )
 
     # Bootstrap tabel ustawień także dla historycznych/minimalnych schematów,
     # w których schema_migrations może wskazywać nowszą wersję mimo braku tabel.

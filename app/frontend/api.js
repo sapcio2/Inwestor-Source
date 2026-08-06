@@ -192,7 +192,14 @@ function refreshMarketData(scope = "ALL") {
 function previewXTBImport(file) { return xtbRequest("/preview", file); }
 function importXTBFile(file) { return xtbRequest("", file); }
 
-export {
+
+function getMarketIntelligenceUniverse() { return requestJson("/api/v1/market-intelligence/universe"); }
+function addMarketIntelligenceUniverse(item) { return requestJson("/api/v1/market-intelligence/universe", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(item)}); }
+function updateMarketIntelligenceUniverse(id, changes) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)}); }
+function deleteMarketIntelligenceUniverse(id) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"DELETE"}); }
+function importMarketIntelligenceUniverse(payload) { return requestJson("/api/v1/market-intelligence/universe/import", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}); }
+function getMarketIntelligenceGroups() { return requestJson("/api/v1/market-intelligence/universe/groups"); }
+export { getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
   getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,

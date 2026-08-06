@@ -788,6 +788,10 @@ class ScannerRunResponse(StrictModel):
     items: list[ScannerItemResponse]
 
 class FundamentalItemResponse(StrictModel):
+    universe_id: int | None = None
+    enabled: bool = True
+    favorite: bool = False
+    universe_source: str = ""
     ticker: str
     name: str
     market: str
@@ -900,3 +904,53 @@ class FairValueBatchResponse(StrictModel):
     skipped: list[FairValueBatchIssueResponse]
     failed: list[FairValueBatchIssueResponse]
     finished_at: str
+
+
+class MarketIntelligenceUniverseCreateRequest(StrictModel):
+    market: str
+    ticker: str
+    name: str = ""
+    currency: str = ""
+    provider_ticker: str = ""
+
+class MarketIntelligenceUniverseUpdateRequest(StrictModel):
+    name: str | None = None
+    currency: str | None = None
+    provider_ticker: str | None = None
+    enabled: bool | None = None
+    favorite: bool | None = None
+
+class MarketIntelligenceUniverseItemResponse(StrictModel):
+    id: int
+    market: str
+    ticker: str
+    name: str
+    currency: str
+    provider_ticker: str
+    enabled: bool
+    favorite: bool
+    source: str
+    created_at: str
+    updated_at: str
+
+class MarketIntelligenceUniverseListResponse(StrictModel):
+    total: int
+    enabled_count: int
+    items: list[MarketIntelligenceUniverseItemResponse]
+
+class MarketIntelligenceUniverseImportRequest(StrictModel):
+    source: Literal["PORTFOLIO","WATCHLIST","SCANNER","GROUP"]
+    group: str = ""
+    preview: bool = False
+
+class MarketIntelligenceUniverseImportResponse(StrictModel):
+    source: str
+    group: str
+    total: int
+    new_count: int
+    existing_count: int
+    imported_count: int
+    items: list[dict[str, Any]]
+
+class MarketIntelligenceUniverseGroupsResponse(StrictModel):
+    groups: list[str]

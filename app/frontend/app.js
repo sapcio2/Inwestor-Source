@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getAIAdvisor, getCurrentUser, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -24,7 +24,7 @@ const REFRESHABLE_EVENTS = new Set([
 const LEGACY_FRONTEND_VERSIONS = Object.freeze(["RC1.6.0d.1"]);
 
 const state = {
-  version: "RC1.6.0e",
+  version: "RC1.6.0f",
   loading: false,
   user: null,
   dashboard: null,
@@ -91,7 +91,7 @@ const xtbImportView = new XTBImportView(document, {
   },
 });
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
-const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, review: reviewFairValueProposal, history: getFairValueHistory });
+const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, review: reviewFairValueProposal, history: getFairValueHistory, getUniverse:getMarketIntelligenceUniverse, addUniverse:addMarketIntelligenceUniverse, updateUniverse:updateMarketIntelligenceUniverse, deleteUniverse:deleteMarketIntelligenceUniverse, importUniverse:importMarketIntelligenceUniverse, getGroups:getMarketIntelligenceGroups });
 
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,

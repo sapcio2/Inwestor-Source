@@ -8,7 +8,7 @@ import sqlite3
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
-from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence
+from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -190,6 +190,24 @@ class InwestorAPI:
         result = refresh_all_intelligence(self.connection)
         event_bus.publish("fundamentals.updated", updated=result["updated"], failed_count=result["failed_count"])
         return result
+
+    def market_intelligence_universe(self) -> dict[str, Any]:
+        return list_universe(self.connection)
+
+    def market_intelligence_universe_add(self, **values: Any) -> dict[str, Any]:
+        result=add_universe_item(self.connection, **values); event_bus.publish("market_intelligence.universe_updated", action="ADD", market=result["market"], ticker=result["ticker"]); return result
+
+    def market_intelligence_universe_update(self, item_id: int, **values: Any) -> dict[str, Any]:
+        result=update_universe_item(self.connection,item_id,**values); event_bus.publish("market_intelligence.universe_updated", action="UPDATE", item_id=item_id); return result
+
+    def market_intelligence_universe_delete(self, item_id: int) -> dict[str, Any]:
+        result=delete_universe_item(self.connection,item_id); event_bus.publish("market_intelligence.universe_updated", action="DELETE", item_id=item_id); return result
+
+    def market_intelligence_universe_import(self, **values: Any) -> dict[str, Any]:
+        result=import_universe(self.connection,**values); event_bus.publish("market_intelligence.universe_updated", action="IMPORT", source=result["source"], imported_count=result["imported_count"]); return result
+
+    def market_intelligence_universe_groups(self) -> dict[str, Any]:
+        return {"groups":available_groups(self.connection)}
 
     def market_data_status(self) -> dict[str, Any]:
         return market_data_status(self.connection)

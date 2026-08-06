@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -19,3 +19,28 @@ def refresh_one(market:str,ticker:str,api:Annotated[BackendAPI,Depends(get_backe
 
 @router.post("/fundamentals/refresh", response_model=FundamentalRefreshResponse, dependencies=[Depends(investment_writer)], summary="Aktualizuj wszystkie fundamenty", description="Pobiera dane fundamentalne wszystkich instrumentów i zapisuje wynik w cache.", operation_id="market_intelligence.fundamentals.refresh_all")
 def refresh_all(api:Annotated[BackendAPI,Depends(get_backend_api)]): return api.market_intelligence_refresh_all()
+
+
+@router.get("/universe/groups", response_model=MarketIntelligenceUniverseGroupsResponse, summary="Pobierz grupy do importu", description="Zwraca dostępne grupy watchlisty.", operation_id="market_intelligence.universe.groups")
+def universe_groups(api:Annotated[BackendAPI,Depends(get_backend_api)]): return api.market_intelligence_universe_groups()
+
+@router.get("/universe", response_model=MarketIntelligenceUniverseListResponse, summary="Pobierz universum Market Intelligence", description="Zwraca instrumenty zarządzane niezależnie od portfela i watchlisty.", operation_id="market_intelligence.universe.list")
+def universe_list(api:Annotated[BackendAPI,Depends(get_backend_api)]): return api.market_intelligence_universe()
+
+@router.post("/universe", response_model=MarketIntelligenceUniverseItemResponse, dependencies=[Depends(investment_writer)], summary="Dodaj instrument do universum", description="Dodaje lub ponownie aktywuje instrument Market Intelligence.", operation_id="market_intelligence.universe.create")
+def universe_create(payload:MarketIntelligenceUniverseCreateRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try: return api.market_intelligence_universe_add(**payload.model_dump())
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+@router.patch("/universe/{item_id}", response_model=MarketIntelligenceUniverseItemResponse, dependencies=[Depends(investment_writer)], summary="Zmień instrument universum", description="Aktualizuje nazwę, ticker dostawcy, aktywność lub oznaczenie ulubione.", operation_id="market_intelligence.universe.update")
+def universe_update(item_id:int,payload:MarketIntelligenceUniverseUpdateRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try: return api.market_intelligence_universe_update(item_id,**payload.model_dump(exclude_none=True))
+    except LookupError as exc: raise HTTPException(status_code=404,detail=str(exc)) from exc
+
+@router.delete("/universe/{item_id}", dependencies=[Depends(investment_writer)], summary="Usuń instrument z universum", description="Usuwa wyłącznie wpis Market Intelligence, bez zmian w portfelu i watchliście.", operation_id="market_intelligence.universe.delete")
+def universe_delete(item_id:int,api:Annotated[BackendAPI,Depends(get_backend_api)]):
+    try: return api.market_intelligence_universe_delete(item_id)
+    except LookupError as exc: raise HTTPException(status_code=404,detail=str(exc)) from exc
+
+@router.post("/universe/import", response_model=MarketIntelligenceUniverseImportResponse, dependencies=[Depends(investment_writer)], summary="Importuj instrumenty do universum", description="Obsługuje podgląd i import z portfela, watchlisty, skanera lub grupy.", operation_id="market_intelligence.universe.import")
+def universe_import(payload:MarketIntelligenceUniverseImportRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]): return api.market_intelligence_universe_import(**payload.model_dump())
