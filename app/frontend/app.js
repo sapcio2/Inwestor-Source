@@ -25,7 +25,7 @@ const REFRESHABLE_EVENTS = new Set([
 const LEGACY_FRONTEND_VERSIONS = Object.freeze(["RC1.6.0d.1"]);
 
 const state = {
-  version: "RC1.7.0b",
+  version: "RC1.7.0c",
   loading: false,
   user: null,
   dashboard: null,

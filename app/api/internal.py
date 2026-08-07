@@ -10,7 +10,7 @@ from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
-from app.backend.financial_statement_provider import NoopFinancialStatementProvider
+from app.backend.financial_statement_provider import get_default_financial_statement_provider
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -228,7 +228,7 @@ class InwestorAPI:
         ticker: str,
         provider: Any | None = None,
     ) -> dict[str, Any]:
-        provider = provider or NoopFinancialStatementProvider()
+        provider = provider or get_default_financial_statement_provider()
         row = self.connection.execute(
             """
             SELECT COALESCE(name,''), COALESCE(provider_ticker,''), COALESCE(currency,'')
@@ -256,7 +256,7 @@ class InwestorAPI:
         *,
         provider: Any | None = None,
     ) -> dict[str, Any]:
-        provider = provider or NoopFinancialStatementProvider()
+        provider = provider or get_default_financial_statement_provider()
         return import_financial_statements_universe(self.connection, provider=provider)
 
     def financial_statements_list(

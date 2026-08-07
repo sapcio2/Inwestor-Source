@@ -8,9 +8,9 @@ class FinancialStatementsWebRC170aTests(unittest.TestCase):
         app = Path("app/frontend/app.js").read_text()
         api = Path("app/frontend/api.js").read_text()
         module = Path("app/frontend/financial_statements.js").read_text()
-        for token in ("RC1.7.0b", "financial-statements-view", "financial-statements-items-body"):
+        for token in ("RC1.7.0c", "financial-statements-view", "financial-statements-items-body"):
             self.assertIn(token, html)
-        self.assertIn('version: "RC1.7.0b"', app)
+        self.assertIn('version: "RC1.7.0c"', app)
         self.assertIn("/api/v1/market-intelligence/financial-statements", api)
         self.assertIn("FinancialStatementsView", module)
 

@@ -20,6 +20,11 @@ export class FinancialStatementsView {
   bind() {
     this.el("financial-statements-refresh")?.addEventListener("click", () => this.load());
     this.el("financial-statements-import-universe")?.addEventListener("click", () => this.importUniverse());
+    this.el("financial-statements-items-body")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-fs-import-one]");
+      if (!button) return;
+      this.importOne(button.dataset.market, button.dataset.ticker, button);
+    });
     this.el("financial-statements-search")?.addEventListener("input", (event) => {
       this.search = String(event.target.value || "").trim().toUpperCase();
       this.renderItems(this.items || []);
@@ -44,7 +49,7 @@ export class FinancialStatementsView {
       this.renderStatus(status);
       this.renderImportStatus(importStatus);
       this.renderItems(this.items);
-      this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Dostawca danych zostanie podłączony w kolejnym etapie.");
+      this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Użyj importu Yahoo Finance, aby pobrać dostępne raporty.");
     } catch (error) {
       this.setMessage(error?.message || "Nie udało się pobrać sprawozdań.", true);
     } finally {
@@ -79,6 +84,26 @@ renderImportStatus(status) {
   node.textContent = `${last.status} · ${last.market}:${last.ticker} · zapisano ${last.saved_count} · ${last.finished_at || ""}`;
 }
 
+
+async importOne(market, ticker, button) {
+  if (!market || !ticker) return;
+  if (button) button.disabled = true;
+  this.setMessage(`Importowanie ${market}:${ticker} z Yahoo Finance…`);
+  try {
+    const result = await this.api.importOne(market, ticker);
+    if (result.status === "ERROR") {
+      this.setMessage(`Import ${market}:${ticker}: ${result.error || "błąd providera"}`, true);
+    } else {
+      this.setMessage(`Import ${market}:${ticker}: zapisano ${result.saved_count}, pominięto ${result.skipped_count}.`);
+      await this.load();
+    }
+  } catch (error) {
+    this.setMessage(error?.message || `Import ${market}:${ticker} nie powiódł się.`, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async importUniverse() {
   const button = this.el("financial-statements-import-universe");
   if (button) button.disabled = true;
@@ -102,7 +127,7 @@ async importUniverse() {
       return `${item.market} ${item.ticker}`.toUpperCase().includes(this.search);
     });
     if (!visible.length) {
-      body.innerHTML = '<tr><td colspan="12" class="empty-state">Brak sprawozdań spełniających kryteria.</td></tr>';
+      body.innerHTML = '<tr><td colspan="13" class="empty-state">Brak sprawozdań spełniających kryteria.</td></tr>';
       return;
     }
     body.innerHTML = visible.map((item) => `
@@ -119,6 +144,7 @@ async importUniverse() {
         <td class="numeric">${fmt(item.free_cash_flow, item.currency)}</td>
         <td class="numeric">${fmt(item.equity, item.currency)}</td>
         <td>${item.source || "—"}</td>
+        <td><button class="button button-small button-secondary" type="button" data-fs-import-one data-market="${item.market}" data-ticker="${item.ticker}">Importuj</button></td>
       </tr>
     `).join("");
   }
