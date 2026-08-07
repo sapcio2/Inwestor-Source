@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse, FairValueBatchRequest, FairValueBatchResponse, DCFAssumptionsRequest, DCFValuationResponse
+from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse, FairValueBatchRequest, FairValueBatchResponse, DCFAssumptionsRequest, DCFValuationResponse, ComparableValuationResponse
 router=APIRouter(prefix='/api/v1/fair-value',tags=['Fair Value'])
 
 @router.get('/proposals',response_model=FairValueListResponse,summary='Lista propozycji Fair Value',description='Zwraca automatyczne propozycje wyceny wraz ze statusem ręcznej weryfikacji.',operation_id='fair_value.proposals.list')
@@ -52,5 +52,24 @@ def dcf_calculate(
             terminal_growth_pct=payload.terminal_growth_pct,
             margin_of_safety_pct=payload.margin_of_safety_pct,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+
+@router.get(
+    "/comparables/{market}/{ticker}",
+    response_model=ComparableValuationResponse,
+    summary="Wylicz wycenę porównawczą spółki",
+    description="Wylicza Bear/Base/Bull na podstawie median i kwartylów P/E, EV/EBITDA, P/BV i P/S spółek porównywalnych. W pierwszej kolejności używa sektora, a przy zbyt małej próbie jawnie przechodzi na rynek.",
+    operation_id="fair_value.comparables.calculate",
+)
+def comparable_calculate(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    try:
+        return api.comparable_valuation(market=market, ticker=ticker)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

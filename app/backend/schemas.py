@@ -1166,3 +1166,43 @@ class DCFValuationResponse(StrictModel):
     margin_of_safety_value_per_share: float | None = None
     upside_pct: float | None = None
     warnings: list[str]
+
+
+
+class ComparableModelResponse(StrictModel):
+    model: str
+    label: str
+    weight: int
+    peer_source: Literal["SECTOR", "MARKET"]
+    peer_count: int
+    current_multiple: float | None = None
+    target_p25: float
+    target_median: float
+    target_p75: float
+    bear_value: float
+    base_value: float
+    bull_value: float
+    confidence_score: int
+
+
+class ComparableSkippedResponse(StrictModel):
+    model: str
+    reason: str
+
+
+class ComparableValuationResponse(StrictModel):
+    market: str
+    ticker: str
+    currency: str = ""
+    sector: str = ""
+    peer_source: Literal["SECTOR", "MARKET"]
+    peer_universe_count: int
+    current_price: float
+    bear_value: float
+    base_value: float
+    bull_value: float
+    upside_pct: float
+    confidence_score: int
+    models: list[ComparableModelResponse]
+    skipped: list[ComparableSkippedResponse]
+    warnings: list[str]

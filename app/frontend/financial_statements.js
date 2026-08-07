@@ -18,6 +18,7 @@ export class FinancialStatementsView {
   el(id) { return this.document.getElementById(id); }
 
   bind() {
+    this.el("comparable-form")?.addEventListener("submit", (event) => { event.preventDefault(); this.runComparables(); });
     this.el("dcf-form")?.addEventListener("submit", (event) => { event.preventDefault(); this.runDCF(); });
     this.el("financial-statements-refresh")?.addEventListener("click", () => this.load());
     this.el("financial-statements-import-universe")?.addEventListener("click", () => this.importUniverse());
@@ -38,6 +39,94 @@ export class FinancialStatementsView {
     });
   }
 
+
+
+async runComparables() {
+  const market = String(this.el("comparable-market")?.value || "").trim().toUpperCase();
+  const ticker = String(this.el("comparable-ticker")?.value || "").trim().toUpperCase();
+  if (!market || !ticker) return;
+  const button = this.el("comparable-form")?.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  this.setComparableMessage(`Wyliczanie porównawcze ${market}:${ticker}…`);
+  try {
+    const result = await this.api.calculateComparableValuation(market, ticker);
+    this.renderComparables(result);
+    this.setComparableMessage("Wycena porównawcza wyliczona.");
+  } catch (error) {
+    this.el("comparable-result")?.setAttribute("hidden", "");
+    this.setComparableMessage(error?.message || "Nie udało się wyliczyć wyceny porównawczej.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+setComparableMessage(text, error = false) {
+  const node = this.el("comparable-message");
+  if (!node) return;
+  node.textContent = text || "";
+  node.hidden = !text;
+  node.className = error ? "operation-message negative" : "operation-message";
+}
+
+renderComparables(result) {
+  const currency = result.currency || "";
+  const money = (value) => value === null || value === undefined
+    ? "—"
+    : `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(Number(value))}${currency ? ` ${currency}` : ""}`;
+  const number = (value) => value === null || value === undefined
+    ? "—"
+    : new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(Number(value));
+  const percent = (value) => value === null || value === undefined
+    ? "—"
+    : `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 1 }).format(Number(value))}%`;
+
+  const values = {
+    "comparable-bear": money(result.bear_value),
+    "comparable-base": money(result.base_value),
+    "comparable-bull": money(result.bull_value),
+    "comparable-price": money(result.current_price),
+    "comparable-upside": percent(result.upside_pct),
+    "comparable-confidence": `${result.confidence_score ?? 0}%`,
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const node = this.el(id);
+    if (node) node.textContent = value;
+  });
+
+  const source = this.el("comparable-source");
+  if (source) {
+    const basis = result.peer_source === "SECTOR" ? `sektor ${result.sector || "—"}` : `rynek ${result.market}`;
+    source.textContent = `Baza porównawcza: ${basis} · ${result.peer_universe_count} potencjalnych peerów.`;
+  }
+
+  const warnings = this.el("comparable-warnings");
+  if (warnings) {
+    const items = [
+      ...(result.warnings || []),
+      ...(result.skipped || []).map((item) => `${item.model}: ${item.reason}`),
+    ];
+    warnings.innerHTML = items.map((item) => `<li>${item}</li>`).join("");
+    warnings.hidden = !items.length;
+  }
+
+  const body = this.el("comparable-models-body");
+  if (body) {
+    body.innerHTML = (result.models || []).map((item) => `
+      <tr>
+        <td><strong>${item.label}</strong></td>
+        <td>${item.peer_count} · ${item.peer_source}</td>
+        <td class="numeric">${number(item.current_multiple)}</td>
+        <td class="numeric">${number(item.target_p25)}</td>
+        <td class="numeric">${number(item.target_median)}</td>
+        <td class="numeric">${number(item.target_p75)}</td>
+        <td class="numeric">${money(item.bear_value)}</td>
+        <td class="numeric">${money(item.base_value)}</td>
+        <td class="numeric">${money(item.bull_value)}</td>
+      </tr>
+    `).join("");
+  }
+  this.el("comparable-result")?.removeAttribute("hidden");
+}
 
 dcfNumber(id, fallback = null) {
   const raw = this.el(id)?.value;

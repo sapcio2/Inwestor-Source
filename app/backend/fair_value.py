@@ -7,6 +7,7 @@ import sqlite3
 from typing import Any
 
 from app.backend.dcf_valuation import dcf_valuation
+from app.backend.comparable_valuation import comparable_valuation
 
 
 def _ensure_tables(connection: sqlite3.Connection) -> None:
@@ -118,6 +119,27 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
         # W takim przypadku zachowujemy pełną kompatybilność legacy i po prostu
         # pomijamy DCF zamiast przerywać tworzenie propozycji.
         warnings.append(f'DCF: pominięto ({exc})')
+    try:
+        comparable=comparable_valuation(connection,market=market,ticker=ticker)
+        comparable_value=_number(comparable.get('base_value'))
+        if comparable_value and comparable_value>0:
+            models.append({
+                'model':'COMPARABLES',
+                'label':'Comparable Valuation',
+                'fair_value':round(comparable_value,2),
+                'weight':30,
+                'details':(
+                    f"Bear {comparable.get('bear_value',0):.2f}; "
+                    f"Base {comparable_value:.2f}; "
+                    f"Bull {comparable.get('bull_value',0):.2f}; "
+                    f"confidence {comparable.get('confidence_score',0)}%"
+                ),
+            })
+            warnings.extend(comparable.get('warnings') or [])
+        else:
+            warnings.append('Comparables: brak wiarygodnej wartości bazowej.')
+    except (ValueError, sqlite3.OperationalError) as exc:
+        warnings.append(f'Comparables: pominięto ({exc})')
     valid=[m for m in models if m['fair_value']>0]
     if not valid:
         raise ValueError('Nie można wyliczyć Fair Value z dostępnych danych.')

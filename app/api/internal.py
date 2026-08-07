@@ -15,6 +15,7 @@ from app.backend.financial_ratios import latest_ratios, ratios_history, universe
 from app.backend.financial_growth import growth_summary, growth_history, universe_growth
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.dcf_valuation import DCFAssumptions, dcf_valuation
+from app.backend.comparable_valuation import comparable_valuation
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
@@ -158,6 +159,18 @@ class InwestorAPI:
         result = scanner_run(self.connection, profile=profile, period=period)
         event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
         return result
+
+    def comparable_valuation(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> dict[str, Any]:
+        return comparable_valuation(
+            self.connection,
+            market=market,
+            ticker=ticker,
+        )
 
     def dcf_valuation(
         self,

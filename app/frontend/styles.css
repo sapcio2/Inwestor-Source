@@ -1952,3 +1952,17 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .dcf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dcf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* RC1.7.0g — Comparable Valuation Engine */
+.comparable-panel { margin-bottom: 1rem; }
+.comparable-form {
+  display: grid;
+  grid-template-columns: minmax(130px, .7fr) minmax(180px, 1fr) auto;
+  gap: .75rem;
+  align-items: end;
+}
+.comparable-form label { display: grid; gap: .3rem; }
+@media (max-width: 720px) {
+  .comparable-form { grid-template-columns: 1fr; }
+}

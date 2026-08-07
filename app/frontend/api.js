@@ -283,3 +283,7 @@ export const calculateDCF = (market, ticker, assumptions = {}) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(assumptions),
   });
+
+
+export const calculateComparableValuation = (market, ticker) =>
+  requestJson(`/api/v1/fair-value/comparables/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`);

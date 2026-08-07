@@ -905,7 +905,7 @@
 <section id="financial-statements-view" class="app-view" hidden>
   <section class="section-heading">
     <div>
-      <p class="section-label">RC1.7.0f</p>
+      <p class="section-label">RC1.7.0g</p>
       <h2>Financial Statements</h2>
       <p class="muted">Historia rocznych i kwartalnych danych finansowych. Import korzysta z Yahoo Finance i lokalnego cache Inwestora.</p>
     </div>
@@ -920,6 +920,47 @@
   <p id="financial-statements-message" class="operation-message" hidden></p><p id="financial-statements-import-status" class="muted financial-statements-import-status">Brak synchronizacji.</p>
   
 
+
+
+<section class="card comparable-panel">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">Comparable Valuation Engine</p>
+      <h3>Comparable Valuation</h3>
+      <p class="muted">P/E, EV/EBITDA, P/BV i P/S względem spółek porównywalnych. Wynik pokazuje Bear, Base i Bull oraz pewność próby.</p>
+    </div>
+  </div>
+  <form id="comparable-form" class="comparable-form">
+    <label><span>Rynek</span><select id="comparable-market"><option value="GPW">GPW</option><option value="USA">USA</option></select></label>
+    <label><span>Ticker</span><input id="comparable-ticker" required placeholder="np. PZU"></label>
+    <button class="button" type="submit">Wylicz Comparables</button>
+  </form>
+  <p id="comparable-message" class="operation-message" hidden></p>
+  <div id="comparable-result" hidden>
+    <div class="dcf-kpi-grid">
+      <div><span>Bear</span><strong id="comparable-bear">—</strong></div>
+      <div><span>Base</span><strong id="comparable-base">—</strong></div>
+      <div><span>Bull</span><strong id="comparable-bull">—</strong></div>
+      <div><span>Kurs</span><strong id="comparable-price">—</strong></div>
+      <div><span>Potencjał Base</span><strong id="comparable-upside">—</strong></div>
+      <div><span>Confidence</span><strong id="comparable-confidence">—</strong></div>
+    </div>
+    <p id="comparable-source" class="muted"></p>
+    <ul id="comparable-warnings" class="operation-issues" hidden></ul>
+    <div class="table-wrap">
+      <table class="portfolio-table comparable-table">
+        <thead>
+          <tr>
+            <th>Model</th><th>Peerzy</th><th class="numeric">Bieżący</th>
+            <th class="numeric">P25</th><th class="numeric">Mediana</th><th class="numeric">P75</th>
+            <th class="numeric">Bear</th><th class="numeric">Base</th><th class="numeric">Bull</th>
+          </tr>
+        </thead>
+        <tbody id="comparable-models-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
 
 <section class="card dcf-panel">
   <div class="section-heading compact-heading">
@@ -1091,7 +1132,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0f</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0g</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>
