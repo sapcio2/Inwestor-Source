@@ -1147,6 +1147,24 @@ def migrate(connection: sqlite3.Connection) -> int:
             )
             _financial_statement_columns.add(_column_name)
 
+    # RC1.7.0h.4a.1: dodatkowe pola wymagane przez klasyczny
+    # 8-variable Beneish model. Bootstrap jest idempotentny i zgodny
+    # z obecnym schema_version=407.
+    _financial_statement_columns = set(_columns(connection, "financial_statements"))
+    for _column_name, _column_type in (
+        ("accounts_receivable", "REAL"),
+        ("gross_profit", "REAL"),
+        ("property_plant_equipment", "REAL"),
+        ("depreciation", "REAL"),
+        ("sga_expense", "REAL"),
+        ("income_from_continuing_operations", "REAL"),
+    ):
+        if _column_name not in _financial_statement_columns:
+            connection.execute(
+                f"ALTER TABLE financial_statements ADD COLUMN {_column_name} {_column_type}"
+            )
+            _financial_statement_columns.add(_column_name)
+
     # Bootstrap tabel ustawień także dla historycznych/minimalnych schematów,
     # w których schema_migrations może wskazywać nowszą wersję mimo braku tabel.
     connection.executescript(

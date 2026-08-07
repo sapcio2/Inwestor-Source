@@ -56,6 +56,8 @@ def list_financial_statements(
                total_assets, total_liabilities, equity,
                current_assets, current_liabilities, total_debt,
                cash_and_cash_equivalents, pretax_income, tax_expense,
+               accounts_receivable, gross_profit, property_plant_equipment,
+               depreciation, sga_expense, income_from_continuing_operations,
                source, reported_at, created_at, updated_at
         FROM financial_statements
         {where}
@@ -124,6 +126,12 @@ def save_financial_statement(
     cash_and_cash_equivalents: float | None = None,
     pretax_income: float | None = None,
     tax_expense: float | None = None,
+    accounts_receivable: float | None = None,
+    gross_profit: float | None = None,
+    property_plant_equipment: float | None = None,
+    depreciation: float | None = None,
+    sga_expense: float | None = None,
+    income_from_continuing_operations: float | None = None,
     source: str = "MANUAL",
     reported_at: str | None = None,
 ) -> dict[str, Any]:
@@ -147,9 +155,11 @@ def save_financial_statement(
             operating_cash_flow, free_cash_flow, total_assets,
             total_liabilities, equity, current_assets, current_liabilities,
             total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
+            accounts_receivable, gross_profit, property_plant_equipment,
+            depreciation, sga_expense, income_from_continuing_operations,
             source, reported_at, created_at, updated_at
         ) VALUES(
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
         )
         ON CONFLICT(market, ticker, period_end, period_type) DO UPDATE SET
             fiscal_year=excluded.fiscal_year,
@@ -171,6 +181,12 @@ def save_financial_statement(
             cash_and_cash_equivalents=excluded.cash_and_cash_equivalents,
             pretax_income=excluded.pretax_income,
             tax_expense=excluded.tax_expense,
+            accounts_receivable=excluded.accounts_receivable,
+            gross_profit=excluded.gross_profit,
+            property_plant_equipment=excluded.property_plant_equipment,
+            depreciation=excluded.depreciation,
+            sga_expense=excluded.sga_expense,
+            income_from_continuing_operations=excluded.income_from_continuing_operations,
             source=excluded.source,
             reported_at=excluded.reported_at,
             updated_at=excluded.updated_at
@@ -181,6 +197,8 @@ def save_financial_statement(
             operating_cash_flow, free_cash_flow, total_assets, total_liabilities,
             equity, current_assets, current_liabilities, total_debt,
             cash_and_cash_equivalents, pretax_income, tax_expense,
+            accounts_receivable, gross_profit, property_plant_equipment,
+            depreciation, sga_expense, income_from_continuing_operations,
             str(source or "MANUAL"), reported_at, now, now,
         ),
     )
@@ -192,6 +210,8 @@ def save_financial_statement(
                eps, operating_cash_flow, free_cash_flow, total_assets,
                total_liabilities, equity, current_assets, current_liabilities,
                total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
+               accounts_receivable, gross_profit, property_plant_equipment,
+               depreciation, sga_expense, income_from_continuing_operations,
                source, reported_at, created_at, updated_at
         FROM financial_statements
         WHERE market=? AND ticker=? AND period_end=? AND period_type=?
@@ -388,6 +408,12 @@ def import_financial_statements_for_target(
                 cash_and_cash_equivalents=report.get("cash_and_cash_equivalents"),
                 pretax_income=report.get("pretax_income"),
                 tax_expense=report.get("tax_expense"),
+                accounts_receivable=report.get("accounts_receivable"),
+                gross_profit=report.get("gross_profit"),
+                property_plant_equipment=report.get("property_plant_equipment"),
+                depreciation=report.get("depreciation"),
+                sga_expense=report.get("sga_expense"),
+                income_from_continuing_operations=report.get("income_from_continuing_operations"),
                 source=report.get("source") or provider_name,
                 reported_at=report.get("reported_at"),
             )

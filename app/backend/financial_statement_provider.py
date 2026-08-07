@@ -102,6 +102,12 @@ class YahooFinanceFinancialStatementProvider:
         "CashCashEquivalentsAndShortTermInvestments": "cash_and_cash_equivalents",
         "PretaxIncome": "pretax_income",
         "TaxProvision": "tax_expense",
+        "AccountsReceivable": "accounts_receivable",
+        "GrossProfit": "gross_profit",
+        "NetPPE": "property_plant_equipment",
+        "ReconciledDepreciation": "depreciation",
+        "SellingGeneralAndAdministration": "sga_expense",
+        "NetIncomeContinuousOperations": "income_from_continuing_operations",
     }
 
     def __init__(
