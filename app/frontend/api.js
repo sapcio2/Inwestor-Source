@@ -173,6 +173,8 @@ function runScanner(payload) {
 }
 
 function getMarketIntelligenceStatus() { return requestJson("/api/v1/market-intelligence/status"); }
+function getFinancialStatementsStatus() { return requestJson("/api/v1/market-intelligence/financial-statements/status"); }
+function getFinancialStatements(params = {}) { const query = new URLSearchParams(params); return requestJson(`/api/v1/market-intelligence/financial-statements${query.toString() ? `?${query}` : ""}`); }
 function getFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals"); }
 function refreshFundamental(market, ticker) { return requestJson(`/api/v1/market-intelligence/fundamentals/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/refresh`, { method: "POST" }); }
 function refreshAllFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals/refresh", { method: "POST" }); }
@@ -199,7 +201,7 @@ function updateMarketIntelligenceUniverse(id, changes) { return requestJson(`/ap
 function deleteMarketIntelligenceUniverse(id) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"DELETE"}); }
 function importMarketIntelligenceUniverse(payload) { return requestJson("/api/v1/market-intelligence/universe/import", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}); }
 function getMarketIntelligenceGroups() { return requestJson("/api/v1/market-intelligence/universe/groups"); }
-export { getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
+export { getFinancialStatementsStatus, getFinancialStatements, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
   getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,

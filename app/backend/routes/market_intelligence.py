@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -44,3 +44,42 @@ def universe_delete(item_id:int,api:Annotated[BackendAPI,Depends(get_backend_api
 
 @router.post("/universe/import", response_model=MarketIntelligenceUniverseImportResponse, dependencies=[Depends(investment_writer)], summary="Importuj instrumenty do universum", description="Obsługuje podgląd i import z portfela, watchlisty, skanera lub grupy.", operation_id="market_intelligence.universe.import")
 def universe_import(payload:MarketIntelligenceUniverseImportRequest,api:Annotated[BackendAPI,Depends(get_backend_api)]): return api.market_intelligence_universe_import(**payload.model_dump())
+
+
+
+@router.get(
+    "/financial-statements/status",
+    response_model=FinancialStatementsStatusResponse,
+    summary="Pobierz stan sprawozdań finansowych",
+    description="Zwraca liczbę zapisanych raportów rocznych i kwartalnych oraz datę najnowszego raportu.",
+    operation_id="market_intelligence.financial_statements.status",
+)
+def financial_statements_status_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    return api.financial_statements_status()
+
+
+@router.get(
+    "/financial-statements",
+    response_model=FinancialStatementListResponse,
+    summary="Pobierz sprawozdania finansowe",
+    description="Zwraca historię rocznych i kwartalnych sprawozdań finansowych z lokalnego cache.",
+    operation_id="market_intelligence.financial_statements.list",
+)
+def financial_statements_list_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = "",
+    ticker: str = "",
+    period_type: str = "",
+    limit: int = 250,
+):
+    try:
+        return api.financial_statements_list(
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

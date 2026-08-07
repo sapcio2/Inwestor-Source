@@ -1882,3 +1882,29 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* RC1.6.0f Market Intelligence Universe */
 .mi-universe-panel{margin-bottom:1rem}.mi-universe-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem}.mi-universe-form,.mi-universe-imports{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.8rem}.mi-universe-form input,.mi-universe-form select,.mi-universe-imports select{min-height:40px}.mi-universe-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.55rem;margin-top:1rem;max-height:320px;overflow:auto}.mi-universe-item{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.65rem;border:1px solid var(--border);border-radius:10px}.mi-universe-item>div:first-child{display:flex;flex-direction:column}.mi-universe-item span{font-size:.8rem;color:var(--muted)}.mi-universe-item.is-disabled{opacity:.55}.mi-universe-item>div:last-child{display:flex;align-items:center;gap:.35rem}@media(max-width:760px){.mi-universe-form>*{flex:1 1 140px}.mi-universe-item{align-items:flex-start;flex-direction:column}}
+
+
+/* RC1.7.0a — Financial Statements Foundation */
+.financial-statements-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.financial-statements-toolbar {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.financial-statements-toolbar input { flex: 1; min-width: 220px; }
+.financial-statements-table td:first-child small {
+  display: block;
+  opacity: .7;
+  margin-top: .15rem;
+}
+.small-summary-value { font-size: 1.15rem; }
+@media (max-width: 900px) {
+  .financial-statements-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .financial-statements-toolbar { align-items: stretch; flex-direction: column; }
+}

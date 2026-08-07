@@ -1,0 +1,103 @@
+function fmt(value, currency = "") {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(n) + (currency ? ` ${currency}` : "");
+}
+
+export class FinancialStatementsView {
+  constructor(documentRef, api) {
+    this.document = documentRef;
+    this.api = api;
+    this.loading = false;
+    this.search = "";
+    this.periodType = "";
+    this.bind();
+  }
+
+  el(id) { return this.document.getElementById(id); }
+
+  bind() {
+    this.el("financial-statements-refresh")?.addEventListener("click", () => this.load());
+    this.el("financial-statements-search")?.addEventListener("input", (event) => {
+      this.search = String(event.target.value || "").trim().toUpperCase();
+      this.renderItems(this.items || []);
+    });
+    this.el("financial-statements-period-filter")?.addEventListener("change", (event) => {
+      this.periodType = String(event.target.value || "");
+      this.load();
+    });
+  }
+
+  async load() {
+    if (this.loading) return;
+    this.loading = true;
+    this.setMessage("Ładowanie sprawozdań…");
+    try {
+      const [status, data] = await Promise.all([
+        this.api.getStatus(),
+        this.api.getStatements(this.periodType ? { period_type: this.periodType } : {}),
+      ]);
+      this.items = data.items || [];
+      this.renderStatus(status);
+      this.renderItems(this.items);
+      this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Dostawca danych zostanie podłączony w kolejnym etapie.");
+    } catch (error) {
+      this.setMessage(error?.message || "Nie udało się pobrać sprawozdań.", true);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  renderStatus(status) {
+    const map = {
+      "financial-statements-total": status.total,
+      "financial-statements-instruments": status.instruments,
+      "financial-statements-annual": status.annual_count,
+      "financial-statements-quarterly": status.quarterly_count,
+    };
+    Object.entries(map).forEach(([id, value]) => {
+      const node = this.el(id);
+      if (node) node.textContent = value ?? 0;
+    });
+    const latest = this.el("financial-statements-latest");
+    if (latest) latest.textContent = status.latest_report || "—";
+  }
+
+  renderItems(items) {
+    const body = this.el("financial-statements-items-body");
+    if (!body) return;
+    const visible = items.filter((item) => {
+      if (!this.search) return true;
+      return `${item.market} ${item.ticker}`.toUpperCase().includes(this.search);
+    });
+    if (!visible.length) {
+      body.innerHTML = '<tr><td colspan="12" class="empty-state">Brak sprawozdań spełniających kryteria.</td></tr>';
+      return;
+    }
+    body.innerHTML = visible.map((item) => `
+      <tr>
+        <td><strong>${item.ticker}</strong><small>${item.market}</small></td>
+        <td>${item.period_end}</td>
+        <td>${item.period_type === "ANNUAL" ? "Roczny" : "Kwartalny"}</td>
+        <td class="numeric">${fmt(item.revenue, item.currency)}</td>
+        <td class="numeric">${fmt(item.ebitda, item.currency)}</td>
+        <td class="numeric">${fmt(item.ebit, item.currency)}</td>
+        <td class="numeric">${fmt(item.net_income, item.currency)}</td>
+        <td class="numeric">${fmt(item.eps, item.currency)}</td>
+        <td class="numeric">${fmt(item.operating_cash_flow, item.currency)}</td>
+        <td class="numeric">${fmt(item.free_cash_flow, item.currency)}</td>
+        <td class="numeric">${fmt(item.equity, item.currency)}</td>
+        <td>${item.source || "—"}</td>
+      </tr>
+    `).join("");
+  }
+
+  setMessage(text, error = false) {
+    const node = this.el("financial-statements-message");
+    if (!node) return;
+    node.hidden = !text;
+    node.textContent = text || "";
+    node.className = error ? "operation-message negative" : "operation-message";
+  }
+}

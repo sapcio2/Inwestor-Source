@@ -954,3 +954,43 @@ class MarketIntelligenceUniverseImportResponse(StrictModel):
 
 class MarketIntelligenceUniverseGroupsResponse(StrictModel):
     groups: list[str]
+
+
+
+class FinancialStatementItemResponse(StrictModel):
+    id: int
+    market: str
+    ticker: str
+    period_end: str
+    period_type: Literal["ANNUAL", "QUARTERLY"]
+    fiscal_year: int | None = None
+    fiscal_quarter: int | None = None
+    currency: str = ""
+    revenue: float | None = None
+    ebitda: float | None = None
+    ebit: float | None = None
+    net_income: float | None = None
+    eps: float | None = None
+    operating_cash_flow: float | None = None
+    free_cash_flow: float | None = None
+    total_assets: float | None = None
+    total_liabilities: float | None = None
+    equity: float | None = None
+    source: str
+    reported_at: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class FinancialStatementListResponse(StrictModel):
+    total: int
+    items: list[FinancialStatementItemResponse]
+
+
+class FinancialStatementsStatusResponse(StrictModel):
+    total: int
+    instruments: int
+    annual_count: int
+    quarterly_count: int
+    latest_report: str | None = None
+    provider: str

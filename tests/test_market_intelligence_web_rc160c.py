@@ -10,10 +10,10 @@ class MarketIntelligenceWebTests(unittest.TestCase):
         js = (ROOT / "app/frontend/market_intelligence.js").read_text()
         app = (ROOT / "app/frontend/app.js").read_text()
 
-        # RC1.6.0f supersedes the original RC1.6.0c foundation while keeping
+        # RC1.7.0a supersedes the original RC1.6.0c foundation while keeping
         # its functionality in the unified Fundamentals + Fair Value view.
         for token in (
-            "RC1.6.0f",
+            "RC1.7.0a",
             "market-intelligence-view",
             "mi-refresh-all",
             "mi-items-body",

@@ -9,6 +9,7 @@ from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
+from app.backend.financial_statements import financial_statements_status, list_financial_statements
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -208,6 +209,26 @@ class InwestorAPI:
 
     def market_intelligence_universe_groups(self) -> dict[str, Any]:
         return {"groups":available_groups(self.connection)}
+
+
+    def financial_statements_status(self) -> dict[str, Any]:
+        return financial_statements_status(self.connection)
+
+    def financial_statements_list(
+        self,
+        *,
+        market: str = "",
+        ticker: str = "",
+        period_type: str = "",
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        return list_financial_statements(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+            limit=limit,
+        )
 
     def market_data_status(self) -> dict[str, Any]:
         return market_data_status(self.connection)

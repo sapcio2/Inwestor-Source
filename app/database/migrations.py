@@ -1078,6 +1078,44 @@ def migrate(connection: sqlite3.Connection) -> int:
                 """
             )
 
+
+    # RC1.7.0a: Financial Statements Foundation.
+    # Tabela jest bootstrapowana niezależnie od historycznej wersji schematu,
+    # aby świeże i częściowo zmigrowane bazy zachowały kompatybilność.
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS financial_statements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            period_type TEXT NOT NULL CHECK(period_type IN ('ANNUAL','QUARTERLY')),
+            fiscal_year INTEGER,
+            fiscal_quarter INTEGER,
+            currency TEXT NOT NULL DEFAULT '',
+            revenue REAL,
+            ebitda REAL,
+            ebit REAL,
+            net_income REAL,
+            eps REAL,
+            operating_cash_flow REAL,
+            free_cash_flow REAL,
+            total_assets REAL,
+            total_liabilities REAL,
+            equity REAL,
+            source TEXT NOT NULL DEFAULT 'MANUAL',
+            reported_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(market, ticker, period_end, period_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_financial_statements_instrument
+        ON financial_statements(market, ticker, period_end DESC);
+        CREATE INDEX IF NOT EXISTS idx_financial_statements_period
+        ON financial_statements(period_type, period_end DESC);
+        """
+    )
+
     # Bootstrap tabel ustawień także dla historycznych/minimalnych schematów,
     # w których schema_migrations może wskazywać nowszą wersję mimo braku tabel.
     connection.executescript(
