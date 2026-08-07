@@ -275,3 +275,11 @@ export const createFairValueProposal=(market,ticker)=>requestJson(`/api/v1/fair-
 export const createFairValueBatch=(mode="MISSING")=>requestJson(`/api/v1/fair-value/proposals/batch`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode})});
 export const reviewFairValueProposal=(id,action,note="")=>requestJson(`/api/v1/fair-value/proposals/${id}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,note})});
 export const getFairValueHistory=()=>requestJson('/api/v1/fair-value/history');
+
+
+export const calculateDCF = (market, ticker, assumptions = {}) =>
+  requestJson(`/api/v1/fair-value/dcf/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(assumptions),
+  });

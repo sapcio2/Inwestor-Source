@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse, FairValueBatchRequest, FairValueBatchResponse
+from app.backend.schemas import FairValueListResponse, FairValueProposalResponse, FairValueReviewRequest, FairValueHistoryResponse, FairValueBatchRequest, FairValueBatchResponse, DCFAssumptionsRequest, DCFValuationResponse
 router=APIRouter(prefix='/api/v1/fair-value',tags=['Fair Value'])
 
 @router.get('/proposals',response_model=FairValueListResponse,summary='Lista propozycji Fair Value',description='Zwraca automatyczne propozycje wyceny wraz ze statusem ręcznej weryfikacji.',operation_id='fair_value.proposals.list')
@@ -26,3 +26,31 @@ def create(market:str,ticker:str,api:Annotated[BackendAPI,Depends(get_backend_ap
 
 @router.get('/history',response_model=FairValueHistoryResponse,summary='Historia Fair Value',description='Zwraca historię propozycji oraz decyzji weryfikacyjnych.',operation_id='fair_value.history')
 def history(api:Annotated[BackendAPI,Depends(get_backend_api)],market:str='',ticker:str=''): return api.fair_value_history(market=market,ticker=ticker)
+
+
+
+@router.post(
+    "/dcf/{market}/{ticker}",
+    response_model=DCFValuationResponse,
+    summary="Wylicz DCF dla spółki",
+    description="Wylicza 10-letni lub konfigurowalny model Discounted Cash Flow z jawnie pokazanymi założeniami, terminal value, enterprise value, equity value i wartością na akcję.",
+    operation_id="fair_value.dcf.calculate",
+)
+def dcf_calculate(
+    market: str,
+    ticker: str,
+    payload: DCFAssumptionsRequest,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    try:
+        return api.dcf_valuation(
+            market=market,
+            ticker=ticker,
+            forecast_years=payload.forecast_years,
+            forecast_growth_pct=payload.forecast_growth_pct,
+            wacc_pct=payload.wacc_pct,
+            terminal_growth_pct=payload.terminal_growth_pct,
+            margin_of_safety_pct=payload.margin_of_safety_pct,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -1125,3 +1125,44 @@ class FinancialGrowthHistoryResponse(StrictModel):
     period_type: str
     total: int
     items: list[FinancialGrowthHistoryItemResponse]
+
+
+
+class DCFAssumptionsRequest(StrictModel):
+    forecast_years: int = Field(default=10, ge=1, le=20)
+    forecast_growth_pct: float | None = Field(default=None, ge=-20.0, le=40.0)
+    wacc_pct: float = Field(default=10.0, gt=0.0, le=50.0)
+    terminal_growth_pct: float = Field(default=2.5, ge=-5.0, le=10.0)
+    margin_of_safety_pct: float = Field(default=20.0, ge=0.0, lt=100.0)
+
+
+class DCFForecastItemResponse(StrictModel):
+    year: int
+    free_cash_flow: float
+    discount_factor: float
+    present_value: float
+
+
+class DCFValuationResponse(StrictModel):
+    market: str
+    ticker: str
+    currency: str = ""
+    period_end: str
+    base_free_cash_flow: float
+    total_debt: float
+    cash_and_cash_equivalents: float
+    shares_outstanding: float | None = None
+    shares_source: str = ""
+    current_price: float | None = None
+    growth_source: str
+    assumptions: dict[str, Any]
+    forecast: list[DCFForecastItemResponse]
+    terminal_value: float
+    terminal_present_value: float
+    enterprise_value: float
+    net_debt: float
+    equity_value: float
+    intrinsic_value_per_share: float | None = None
+    margin_of_safety_value_per_share: float | None = None
+    upside_pct: float | None = None
+    warnings: list[str]

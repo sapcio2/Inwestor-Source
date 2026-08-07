@@ -6,6 +6,8 @@ import math
 import sqlite3
 from typing import Any
 
+from app.backend.dcf_valuation import dcf_valuation
+
 
 def _ensure_tables(connection: sqlite3.Connection) -> None:
     connection.executescript("""
@@ -90,6 +92,32 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
     if not price or price<=0:
         raise ValueError(f"Brak aktualnego kursu dla {market}:{ticker}.")
     models,warnings=_models(row,price)
+    try:
+        dcf=dcf_valuation(connection,market=market,ticker=ticker)
+        dcf_value=_number(dcf.get('intrinsic_value_per_share'))
+        if dcf_value and dcf_value>0:
+            assumptions=dcf.get('assumptions') or {}
+            models.append({
+                'model':'DCF',
+                'label':'DCF',
+                'fair_value':round(dcf_value,2),
+                'weight':35,
+                'details':(
+                    f"FCF {dcf.get('base_free_cash_flow',0):.2f}; "
+                    f"wzrost {assumptions.get('forecast_growth_pct',0):.2f}%; "
+                    f"WACC {assumptions.get('wacc_pct',0):.2f}%; "
+                    f"terminal {assumptions.get('terminal_growth_pct',0):.2f}%"
+                ),
+            })
+            warnings.extend(dcf.get('warnings') or [])
+        else:
+            warnings.append('DCF: brak wartości na akcję — sprawdź liczbę akcji lub market cap.')
+    except (ValueError, sqlite3.OperationalError) as exc:
+        # DCF jest modelem opcjonalnym. Historyczne/minimalne schematy
+        # używane przez Fair Value mogą nie mieć jeszcze financial_statements.
+        # W takim przypadku zachowujemy pełną kompatybilność legacy i po prostu
+        # pomijamy DCF zamiast przerywać tworzenie propozycji.
+        warnings.append(f'DCF: pominięto ({exc})')
     valid=[m for m in models if m['fair_value']>0]
     if not valid:
         raise ValueError('Nie można wyliczyć Fair Value z dostępnych danych.')

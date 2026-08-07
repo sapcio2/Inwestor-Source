@@ -905,7 +905,7 @@
 <section id="financial-statements-view" class="app-view" hidden>
   <section class="section-heading">
     <div>
-      <p class="section-label">RC1.7.0e</p>
+      <p class="section-label">RC1.7.0f</p>
       <h2>Financial Statements</h2>
       <p class="muted">Historia rocznych i kwartalnych danych finansowych. Import korzysta z Yahoo Finance i lokalnego cache Inwestora.</p>
     </div>
@@ -919,6 +919,46 @@
   </section>
   <p id="financial-statements-message" class="operation-message" hidden></p><p id="financial-statements-import-status" class="muted financial-statements-import-status">Brak synchronizacji.</p>
   
+
+
+<section class="card dcf-panel">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">DCF Valuation Engine</p>
+      <h3>Discounted Cash Flow</h3>
+      <p class="muted">Model oparty o FCF. Założenia są jawne i edytowalne; wynik może zostać użyty przez automatyczną propozycję Fair Value.</p>
+    </div>
+  </div>
+  <form id="dcf-form" class="dcf-form">
+    <label><span>Rynek</span><select id="dcf-market"><option value="GPW">GPW</option><option value="USA">USA</option></select></label>
+    <label><span>Ticker</span><input id="dcf-ticker" required placeholder="np. PZU"></label>
+    <label><span>Wzrost FCF %</span><input id="dcf-growth" type="number" step="0.1" placeholder="AUTO"></label>
+    <label><span>WACC %</span><input id="dcf-wacc" type="number" step="0.1" value="10.0"></label>
+    <label><span>Terminal growth %</span><input id="dcf-terminal-growth" type="number" step="0.1" value="2.5"></label>
+    <label><span>Lata prognozy</span><input id="dcf-years" type="number" min="1" max="20" value="10"></label>
+    <label><span>Margin of Safety %</span><input id="dcf-mos" type="number" min="0" max="99" step="1" value="20"></label>
+    <button class="button" type="submit">Wylicz DCF</button>
+  </form>
+  <p id="dcf-message" class="operation-message" hidden></p>
+  <div id="dcf-result" class="dcf-result" hidden>
+    <div class="dcf-kpi-grid">
+      <div><span>Intrinsic value / akcję</span><strong id="dcf-intrinsic">—</strong></div>
+      <div><span>Kurs</span><strong id="dcf-price">—</strong></div>
+      <div><span>Potencjał</span><strong id="dcf-upside">—</strong></div>
+      <div><span>Cena z MoS</span><strong id="dcf-mos-value">—</strong></div>
+      <div><span>Enterprise Value</span><strong id="dcf-ev">—</strong></div>
+      <div><span>Equity Value</span><strong id="dcf-equity">—</strong></div>
+    </div>
+    <p id="dcf-assumptions" class="muted"></p>
+    <ul id="dcf-warnings" class="operation-issues" hidden></ul>
+    <div class="table-wrap">
+      <table class="portfolio-table dcf-forecast-table">
+        <thead><tr><th>Rok</th><th class="numeric">FCF prognoza</th><th class="numeric">PV FCF</th></tr></thead>
+        <tbody id="dcf-forecast-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
 
 <section class="card financial-growth-panel">
   <div class="section-heading compact-heading">
@@ -1051,7 +1091,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0e</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0f</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

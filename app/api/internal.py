@@ -14,6 +14,7 @@ from app.backend.financial_statement_provider import get_default_financial_state
 from app.backend.financial_ratios import latest_ratios, ratios_history, universe_ratios
 from app.backend.financial_growth import growth_summary, growth_history, universe_growth
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
+from app.backend.dcf_valuation import DCFAssumptions, dcf_valuation
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
 from app.core.services.pending_order_service import PendingOrderService
@@ -157,6 +158,31 @@ class InwestorAPI:
         result = scanner_run(self.connection, profile=profile, period=period)
         event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
         return result
+
+    def dcf_valuation(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        forecast_years: int = 10,
+        forecast_growth_pct: float | None = None,
+        wacc_pct: float = 10.0,
+        terminal_growth_pct: float = 2.5,
+        margin_of_safety_pct: float = 20.0,
+    ) -> dict[str, Any]:
+        assumptions = DCFAssumptions(
+            forecast_years=forecast_years,
+            forecast_growth_pct=forecast_growth_pct,
+            wacc_pct=wacc_pct,
+            terminal_growth_pct=terminal_growth_pct,
+            margin_of_safety_pct=margin_of_safety_pct,
+        )
+        return dcf_valuation(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            assumptions=assumptions,
+        )
 
     def fair_value_proposals(self, *, status: str = "") -> dict[str, Any]:
         return list_proposals(self.connection, status=status)

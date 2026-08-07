@@ -1924,3 +1924,31 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 /* RC1.7.0e — Growth Engine */
 .financial-growth-panel { margin-bottom: 1rem; }
 .financial-growth-table td:first-child small { display: block; opacity: .7; margin-top: .15rem; }
+
+
+/* RC1.7.0f — DCF Valuation Engine */
+.dcf-panel { margin-bottom: 1rem; }
+.dcf-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+  align-items: end;
+}
+.dcf-form label { display: grid; gap: .3rem; }
+.dcf-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.dcf-kpi-grid > div {
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+.dcf-kpi-grid span { display: block; font-size: .8rem; opacity: .7; }
+.dcf-kpi-grid strong { display: block; font-size: 1.15rem; margin-top: .2rem; }
+@media (max-width: 900px) {
+  .dcf-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dcf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

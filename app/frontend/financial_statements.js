@@ -18,6 +18,7 @@ export class FinancialStatementsView {
   el(id) { return this.document.getElementById(id); }
 
   bind() {
+    this.el("dcf-form")?.addEventListener("submit", (event) => { event.preventDefault(); this.runDCF(); });
     this.el("financial-statements-refresh")?.addEventListener("click", () => this.load());
     this.el("financial-statements-import-universe")?.addEventListener("click", () => this.importUniverse());
     this.el("financial-statements-items-body")?.addEventListener("click", (event) => {
@@ -36,6 +37,98 @@ export class FinancialStatementsView {
       this.load();
     });
   }
+
+
+dcfNumber(id, fallback = null) {
+  const raw = this.el(id)?.value;
+  if (raw === "" || raw === null || raw === undefined) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+async runDCF() {
+  const market = String(this.el("dcf-market")?.value || "").trim().toUpperCase();
+  const ticker = String(this.el("dcf-ticker")?.value || "").trim().toUpperCase();
+  if (!market || !ticker) return;
+  const button = this.el("dcf-form")?.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  this.setDCFMessage(`Wyliczanie DCF dla ${market}:${ticker}…`);
+  try {
+    const result = await this.api.calculateDCF(market, ticker, {
+      forecast_years: this.dcfNumber("dcf-years", 10),
+      forecast_growth_pct: this.dcfNumber("dcf-growth", null),
+      wacc_pct: this.dcfNumber("dcf-wacc", 10),
+      terminal_growth_pct: this.dcfNumber("dcf-terminal-growth", 2.5),
+      margin_of_safety_pct: this.dcfNumber("dcf-mos", 20),
+    });
+    this.renderDCF(result);
+    this.setDCFMessage("DCF wyliczone.", false);
+  } catch (error) {
+    this.el("dcf-result")?.setAttribute("hidden", "");
+    this.setDCFMessage(error?.message || "Nie udało się wyliczyć DCF.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+setDCFMessage(text, error = false) {
+  const node = this.el("dcf-message");
+  if (!node) return;
+  node.textContent = text || "";
+  node.hidden = !text;
+  node.className = error ? "operation-message negative" : "operation-message";
+}
+
+renderDCF(result) {
+  const currency = result.currency || "";
+  const money = (value) => value === null || value === undefined
+    ? "—"
+    : `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(Number(value))}${currency ? ` ${currency}` : ""}`;
+  const percent = (value) => value === null || value === undefined
+    ? "—"
+    : `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(Number(value))}%`;
+
+  const values = {
+    "dcf-intrinsic": money(result.intrinsic_value_per_share),
+    "dcf-price": money(result.current_price),
+    "dcf-upside": percent(result.upside_pct),
+    "dcf-mos-value": money(result.margin_of_safety_value_per_share),
+    "dcf-ev": money(result.enterprise_value),
+    "dcf-equity": money(result.equity_value),
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const node = this.el(id);
+    if (node) node.textContent = value;
+  });
+
+  const assumptions = result.assumptions || {};
+  const assumptionsNode = this.el("dcf-assumptions");
+  if (assumptionsNode) {
+    assumptionsNode.textContent =
+      `FCF bazowy ${money(result.base_free_cash_flow)} · wzrost ${percent(assumptions.forecast_growth_pct)} (${result.growth_source}) · ` +
+      `WACC ${percent(assumptions.wacc_pct)} · terminal ${percent(assumptions.terminal_growth_pct)} · ` +
+      `${assumptions.forecast_years} lat · liczba akcji: ${result.shares_source || "brak"}`;
+  }
+
+  const warnings = this.el("dcf-warnings");
+  if (warnings) {
+    const items = result.warnings || [];
+    warnings.innerHTML = items.map((item) => `<li>${item}</li>`).join("");
+    warnings.hidden = !items.length;
+  }
+
+  const body = this.el("dcf-forecast-body");
+  if (body) {
+    body.innerHTML = (result.forecast || []).map((row) => `
+      <tr>
+        <td>${row.year}</td>
+        <td class="numeric">${money(row.free_cash_flow)}</td>
+        <td class="numeric">${money(row.present_value)}</td>
+      </tr>
+    `).join("");
+  }
+  this.el("dcf-result")?.removeAttribute("hidden");
+}
 
   async load() {
     if (this.loading) return;
