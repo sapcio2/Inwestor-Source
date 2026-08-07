@@ -136,6 +136,55 @@
         </article>
       </section>
 
+
+<section class="card portfolio-health-panel" aria-label="Financial Health portfela">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">RC1.7.0h.4c.6</p>
+      <h3>Portfolio Financial Health</h3>
+      <p class="muted">Ranking jakości finansowej pozycji, ważona średnia portfela, pokrycie danych i najważniejsze flagi ryzyka.</p>
+    </div>
+    <p id="portfolio-health-status" class="muted">Oczekiwanie na analizę…</p>
+  </div>
+
+  <div class="portfolio-health-kpis">
+    <article><span>Średni score</span><strong id="portfolio-health-average">—</strong></article>
+    <article><span>Pokrycie wartości</span><strong id="portfolio-health-coverage">—</strong></article>
+    <article><span>Pozycje ocenione</span><strong id="portfolio-health-scored">—</strong></article>
+    <article><span>Flagi ryzyka</span><strong id="portfolio-health-risk-count">—</strong></article>
+  </div>
+
+  <div id="portfolio-health-distribution" class="portfolio-health-distribution"></div>
+
+  <div class="portfolio-health-layout">
+    <section>
+      <p class="section-label">Ranking pozycji</p>
+      <div class="table-wrap">
+        <table class="portfolio-table portfolio-health-ranking">
+          <thead>
+            <tr>
+              <th>#</th><th>Instrument</th><th>Rynek</th>
+              <th class="numeric">Score</th><th>Rating</th>
+              <th class="numeric">Confidence</th>
+              <th class="numeric">Udział</th><th>Ryzyko</th>
+            </tr>
+          </thead>
+          <tbody id="portfolio-health-ranking-body">
+            <tr><td colspan="8" class="empty-state">Oczekiwanie na analizę…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <p class="section-label">Najważniejsze Risk Flags</p>
+      <ul id="portfolio-health-risk-flags" class="portfolio-health-risk-flags">
+        <li class="portfolio-health-empty">Oczekiwanie na analizę…</li>
+      </ul>
+    </section>
+  </div>
+</section>
+
       <section class="card portfolio-panel">
         <div class="portfolio-toolbar">
           <label class="search-field">

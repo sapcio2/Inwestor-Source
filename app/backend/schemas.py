@@ -1239,3 +1239,59 @@ class FinancialHealthSnapshotResponse(StrictModel):
     strongest_driver: FinancialHealthDriverResponse | None = None
     weakest_driver: FinancialHealthDriverResponse | None = None
     summary: str
+
+class PortfolioFinancialHealthDistributionResponse(StrictModel):
+    EXCELLENT: int
+    GOOD: int
+    WATCH: int
+    RISK: int
+    DISTRESS: int
+    INCOMPLETE: int
+
+
+class PortfolioFinancialHealthItemResponse(StrictModel):
+    market: str
+    ticker: str
+    name: str
+    value_pln: float
+    portfolio_weight_pct: float
+    score: float | None = None
+    rating: Literal["EXCELLENT", "GOOD", "WATCH", "RISK", "DISTRESS", "INCOMPLETE"]
+    confidence_pct: float
+    highest_severity: Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
+    risk_flag_count: int
+    summary: str
+
+
+class PortfolioFinancialHealthRiskFlagResponse(StrictModel):
+    market: str
+    ticker: str
+    name: str
+    portfolio_weight_pct: float
+    code: str
+    severity: Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
+    title: str
+    explanation: str
+    source: str
+
+
+class PortfolioFinancialHealthUnavailableResponse(StrictModel):
+    market: str
+    ticker: str
+    name: str
+    value_pln: float
+    reason: str
+
+
+class PortfolioFinancialHealthResponse(StrictModel):
+    portfolio_value_pln: float
+    position_count: int
+    scored_position_count: int
+    unavailable_position_count: int
+    weighted_average_score: float | None = None
+    coverage_pct: float
+    distribution: PortfolioFinancialHealthDistributionResponse
+    ranking: list[PortfolioFinancialHealthItemResponse]
+    top_risk_flags: list[PortfolioFinancialHealthRiskFlagResponse]
+    risk_flag_count: int
+    unavailable: list[PortfolioFinancialHealthUnavailableResponse]

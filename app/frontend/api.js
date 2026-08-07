@@ -128,6 +128,11 @@ function getPortfolio() {
   return requestJson("/api/v1/portfolio");
 }
 
+function getPortfolioFinancialHealth() {
+  return requestJson("/api/v1/portfolio/financial-health");
+}
+
+
 function getWatchlist() {
   return requestJson("/api/v1/watchlist?status=enabled");
 }
@@ -255,6 +260,7 @@ export { getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistor
   getOrders,
   getTransactions,
   getPortfolio,
+  getPortfolioFinancialHealth,
   getWatchlist,
   getWatchlistFilters,
   getDecisionCenter,

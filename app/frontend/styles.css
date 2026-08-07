@@ -2038,3 +2038,62 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 720px) {
   .financial-health-form { grid-template-columns: 1fr; }
 }
+
+/* RC1.7.0h.4c.6 — Portfolio Financial Health Dashboard */
+.portfolio-health-panel { margin-bottom: 1rem; }
+.portfolio-health-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.portfolio-health-kpis article {
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  padding: .8rem;
+}
+.portfolio-health-kpis span { display:block; font-size:.8rem; color:var(--muted); }
+.portfolio-health-kpis strong { display:block; font-size:1.2rem; margin-top:.2rem; }
+.portfolio-health-distribution {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:.5rem;
+  margin-bottom:1rem;
+}
+.portfolio-health-distribution>div {
+  border:1px solid var(--border);
+  border-radius:.65rem;
+  padding:.6rem;
+  text-align:center;
+}
+.portfolio-health-distribution strong { display:block; font-size:1.15rem; }
+.portfolio-health-distribution span { display:block; font-size:.72rem; color:var(--muted); }
+.portfolio-health-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(280px,.7fr);
+  gap:1rem;
+}
+.portfolio-health-ranking small { display:block; color:var(--muted); margin-top:.15rem; }
+.portfolio-health-risk-flags { list-style:none; margin:0; padding:0; display:grid; gap:.55rem; }
+.portfolio-health-risk-flags li {
+  border:1px solid var(--border);
+  border-radius:.7rem;
+  padding:.7rem .8rem;
+  display:grid;
+  gap:.2rem;
+}
+.portfolio-health-risk-flags li span,
+.portfolio-health-risk-flags li small { color:var(--muted); }
+.portfolio-health-risk-flags li[data-severity="CRITICAL"] { border-left:4px solid #c53030; }
+.portfolio-health-risk-flags li[data-severity="HIGH"] { border-left:4px solid #dd6b20; }
+.portfolio-health-risk-flags li[data-severity="WARNING"] { border-left:4px solid #b7791f; }
+.portfolio-health-risk-flags li[data-severity="INFO"] { border-left:4px solid #3182ce; }
+.portfolio-health-empty { color:var(--muted); }
+@media(max-width:1000px){
+  .portfolio-health-layout{grid-template-columns:1fr}
+  .portfolio-health-distribution{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:720px){
+  .portfolio-health-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .portfolio-health-distribution{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
