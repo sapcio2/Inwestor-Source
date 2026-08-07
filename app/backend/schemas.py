@@ -1082,3 +1082,46 @@ class FinancialRatioLatestResponse(StrictModel):
     ticker: str
     period_type: str
     item: FinancialRatioItemResponse | None = None
+
+
+
+class FinancialGrowthMetricResponse(StrictModel):
+    metric: str
+    label: str
+    latest_value: float | None = None
+    yoy_pct: float | None = None
+    cagr_3y_pct: float | None = None
+    cagr_5y_pct: float | None = None
+    trend: Literal["UP", "SIDEWAYS", "DOWN"]
+    consecutive_growth_periods: int
+
+
+class FinancialGrowthSummaryResponse(StrictModel):
+    market: str
+    ticker: str
+    period_type: str
+    latest_period_end: str | None = None
+    currency: str = ""
+    metrics: list[FinancialGrowthMetricResponse]
+
+
+class FinancialGrowthUniverseResponse(StrictModel):
+    total: int
+    items: list[FinancialGrowthSummaryResponse]
+
+
+class FinancialGrowthHistoryItemResponse(StrictModel):
+    period_end: str
+    fiscal_year: int | None = None
+    fiscal_quarter: int | None = None
+    value: float | None = None
+    yoy_pct: float | None = None
+
+
+class FinancialGrowthHistoryResponse(StrictModel):
+    market: str
+    ticker: str
+    metric: str
+    period_type: str
+    total: int
+    items: list[FinancialGrowthHistoryItemResponse]

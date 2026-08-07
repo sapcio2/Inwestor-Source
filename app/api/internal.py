@@ -12,6 +12,7 @@ from app.backend.market_intelligence import intelligence_status, list_fundamenta
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
 from app.backend.financial_statement_provider import get_default_financial_statement_provider
 from app.backend.financial_ratios import latest_ratios, ratios_history, universe_ratios
+from app.backend.financial_growth import growth_summary, growth_history, universe_growth
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -215,6 +216,48 @@ class InwestorAPI:
 
     def financial_statements_status(self) -> dict[str, Any]:
         return financial_statements_status(self.connection)
+
+    def financial_growth_summary(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        period_type: str = "ANNUAL",
+    ) -> dict[str, Any]:
+        return growth_summary(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+        )
+
+    def financial_growth_history(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        metric: str = "revenue",
+        period_type: str = "ANNUAL",
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        return growth_history(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            metric=metric,
+            period_type=period_type,
+            limit=limit,
+        )
+
+    def financial_growth_universe(
+        self,
+        *,
+        period_type: str = "ANNUAL",
+    ) -> dict[str, Any]:
+        return universe_growth(
+            self.connection,
+            period_type=period_type,
+        )
 
     def financial_ratios_latest(
         self,

@@ -40,11 +40,11 @@ class UnifiedViewStabilizationTests(unittest.TestCase):
     def test_frontend_keeps_current_and_legacy_contracts(self):
         app = (FRONTEND / "app.js").read_text(encoding="utf-8")
         html = (FRONTEND / "index.html").read_text(encoding="utf-8")
-        self.assertIn('version: "RC1.7.0d"', app)
+        self.assertIn('version: "RC1.7.0e"', app)
         self.assertIn('"RC1.6.0d.1"', app)
-        for token in ("RC1.7.0d", "RC1.6.0d.1", "fv-create-missing", "fv-create-all", "mi-fv-missing", "mi-fv-all"):
+        for token in ("RC1.7.0e", "RC1.6.0d.1", "fv-create-missing", "fv-create-all", "mi-fv-missing", "mi-fv-all"):
             self.assertIn(token, html)
-        self.assertIn('<span id="frontend-version">RC1.7.0d</span>', html)
+        self.assertIn('<span id="frontend-version">RC1.7.0e</span>', html)
 
 
 if __name__ == "__main__":

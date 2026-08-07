@@ -8,7 +8,7 @@ FRONTEND = ROOT / "app" / "frontend"
 class MarketIntelligenceRefactorCompatibilityRC160eTests(unittest.TestCase):
     def test_current_version_is_the_only_active_frontend_version(self):
         app = (FRONTEND / "app.js").read_text(encoding="utf-8")
-        self.assertIn('version: "RC1.7.0d"', app)
+        self.assertIn('version: "RC1.7.0e"', app)
 
     def test_unified_view_keeps_real_market_data_integration(self):
         app = (FRONTEND / "app.js").read_text(encoding="utf-8")

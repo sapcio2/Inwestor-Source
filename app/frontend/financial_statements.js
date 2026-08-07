@@ -30,6 +30,7 @@ export class FinancialStatementsView {
       this.renderItems(this.items || []);
     });
     this.el("financial-ratios-period-filter")?.addEventListener("change", () => this.loadRatios());
+    this.el("financial-growth-period-filter")?.addEventListener("change", () => this.loadGrowth());
     this.el("financial-statements-period-filter")?.addEventListener("change", (event) => {
       this.periodType = String(event.target.value || "");
       this.load();
@@ -51,6 +52,7 @@ export class FinancialStatementsView {
       this.renderImportStatus(importStatus);
       this.renderItems(this.items);
       await this.loadRatios();
+      await this.loadGrowth();
       this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Użyj importu Yahoo Finance, aby pobrać dostępne raporty.");
     } catch (error) {
       this.setMessage(error?.message || "Nie udało się pobrać sprawozdań.", true);
@@ -122,6 +124,57 @@ async importUniverse() {
 }
 
   
+
+growthMetric(item, metricName) {
+  return (item.metrics || []).find((metric) => metric.metric === metricName) || {};
+}
+
+trendLabel(value) {
+  if (value === "UP") return "↑ wzrostowy";
+  if (value === "DOWN") return "↓ spadkowy";
+  return "→ boczny";
+}
+
+async loadGrowth() {
+  const periodType = this.el("financial-growth-period-filter")?.value || "ANNUAL";
+  const body = this.el("financial-growth-body");
+  if (body) body.innerHTML = '<tr><td colspan="9" class="empty-state">Ładowanie analizy wzrostu…</td></tr>';
+  try {
+    const data = await this.api.getGrowthUniverse(periodType);
+    this.renderGrowth(data.items || []);
+  } catch (error) {
+    if (body) body.innerHTML = `<tr><td colspan="9" class="empty-state negative">${error?.message || "Nie udało się pobrać analizy wzrostu."}</td></tr>`;
+  }
+}
+
+renderGrowth(items) {
+  const body = this.el("financial-growth-body");
+  if (!body) return;
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="9" class="empty-state">Brak wystarczającej historii do analizy wzrostu.</td></tr>';
+    return;
+  }
+  body.innerHTML = items.map((item) => {
+    const revenue = this.growthMetric(item, "revenue");
+    const eps = this.growthMetric(item, "eps");
+    const netIncome = this.growthMetric(item, "net_income");
+    const fcf = this.growthMetric(item, "free_cash_flow");
+    return `
+      <tr>
+        <td><strong>${item.ticker}</strong><small>${item.market}</small></td>
+        <td>${item.latest_period_end || "—"}</td>
+        <td class="numeric">${this.ratio(revenue.yoy_pct, "%")}</td>
+        <td class="numeric">${this.ratio(revenue.cagr_3y_pct, "%")}</td>
+        <td class="numeric">${this.ratio(eps.yoy_pct, "%")}</td>
+        <td class="numeric">${this.ratio(netIncome.yoy_pct, "%")}</td>
+        <td class="numeric">${this.ratio(fcf.yoy_pct, "%")}</td>
+        <td>${this.trendLabel(revenue.trend)}</td>
+        <td>${revenue.consecutive_growth_periods ?? 0}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
 async loadRatios() {
   const periodType = this.el("financial-ratios-period-filter")?.value || "ANNUAL";
   const body = this.el("financial-ratios-body");

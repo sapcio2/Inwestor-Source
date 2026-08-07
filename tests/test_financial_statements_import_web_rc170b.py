@@ -8,10 +8,10 @@ class FinancialStatementsImportWebRC170bTests(unittest.TestCase):
         app = Path("app/frontend/app.js").read_text()
         api = Path("app/frontend/api.js").read_text()
         module = Path("app/frontend/financial_statements.js").read_text()
-        self.assertIn("RC1.7.0d", html)
+        self.assertIn("RC1.7.0e", html)
         self.assertIn("financial-statements-import-universe", html)
         self.assertIn("financial-statements-import-status", html)
-        self.assertIn('version: "RC1.7.0d"', app)
+        self.assertIn('version: "RC1.7.0e"', app)
         self.assertIn("/financial-statements/import-universe", api)
         self.assertIn("importUniverse()", module)
 

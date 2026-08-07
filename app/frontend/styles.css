@@ -1919,3 +1919,8 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .financial-ratios-panel { margin-bottom: 1rem; }
 .financial-ratios-table td:first-child small { display: block; opacity: .7; margin-top: .15rem; }
 .compact-heading { margin-bottom: .75rem; }
+
+
+/* RC1.7.0e — Growth Engine */
+.financial-growth-panel { margin-bottom: 1rem; }
+.financial-growth-table td:first-child small { display: block; opacity: .7; margin-top: .15rem; }

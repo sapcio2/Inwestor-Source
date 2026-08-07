@@ -905,7 +905,7 @@
 <section id="financial-statements-view" class="app-view" hidden>
   <section class="section-heading">
     <div>
-      <p class="section-label">RC1.7.0d</p>
+      <p class="section-label">RC1.7.0e</p>
       <h2>Financial Statements</h2>
       <p class="muted">Historia rocznych i kwartalnych danych finansowych. Import korzysta z Yahoo Finance i lokalnego cache Inwestora.</p>
     </div>
@@ -919,6 +919,34 @@
   </section>
   <p id="financial-statements-message" class="operation-message" hidden></p><p id="financial-statements-import-status" class="muted financial-statements-import-status">Brak synchronizacji.</p>
   
+
+<section class="card financial-growth-panel">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">Growth Engine</p>
+      <h3>Growth Analysis</h3>
+      <p class="muted">YoY, CAGR 3/5 lat i trend dla przychodów, EPS, zysku netto, FCF, EBIT oraz EBITDA.</p>
+    </div>
+    <select id="financial-growth-period-filter">
+      <option value="ANNUAL">Roczne</option>
+      <option value="QUARTERLY">Kwartalne</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table class="portfolio-table financial-growth-table">
+      <thead>
+        <tr>
+          <th>Instrument</th><th>Okres</th>
+          <th class="numeric">Revenue YoY</th><th class="numeric">Revenue CAGR 3Y</th>
+          <th class="numeric">EPS YoY</th><th class="numeric">Net Income YoY</th>
+          <th class="numeric">FCF YoY</th><th>Revenue trend</th><th>Seria wzrostu</th>
+        </tr>
+      </thead>
+      <tbody id="financial-growth-body"><tr><td colspan="9" class="empty-state">Oczekiwanie na analizę wzrostu…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
 <section class="card financial-ratios-panel">
   <div class="section-heading compact-heading">
     <div>
@@ -1023,7 +1051,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0d</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0e</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>
