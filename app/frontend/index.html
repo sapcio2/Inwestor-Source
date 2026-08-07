@@ -905,7 +905,7 @@
 <section id="financial-statements-view" class="app-view" hidden>
   <section class="section-heading">
     <div>
-      <p class="section-label">RC1.7.0c</p>
+      <p class="section-label">RC1.7.0d</p>
       <h2>Financial Statements</h2>
       <p class="muted">Historia rocznych i kwartalnych danych finansowych. Import korzysta z Yahoo Finance i lokalnego cache Inwestora.</p>
     </div>
@@ -918,7 +918,28 @@
     <article class="card summary-card"><p class="section-label">Najnowszy raport</p><p id="financial-statements-latest" class="summary-value small-summary-value">—</p><p class="muted">Data źródłowa</p></article>
   </section>
   <p id="financial-statements-message" class="operation-message" hidden></p><p id="financial-statements-import-status" class="muted financial-statements-import-status">Brak synchronizacji.</p>
-  <section class="card financial-statements-panel">
+  
+<section class="card financial-ratios-panel">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">Financial Ratios Engine</p>
+      <h3>Wskaźniki finansowe</h3>
+      <p class="muted">ROE, ROA, ROIC, marże, zadłużenie, płynność i efektywność. Brakujące dane pozostają puste — Inwestor ich nie zgaduje.</p>
+    </div>
+    <select id="financial-ratios-period-filter">
+      <option value="ANNUAL">Roczne</option>
+      <option value="QUARTERLY">Kwartalne</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table class="portfolio-table financial-ratios-table">
+      <thead><tr><th>Instrument</th><th>Okres</th><th class="numeric">ROE</th><th class="numeric">ROA</th><th class="numeric">ROIC</th><th class="numeric">EBITDA marża</th><th class="numeric">EBIT marża</th><th class="numeric">Net marża</th><th class="numeric">FCF marża</th><th class="numeric">D/E</th><th class="numeric">Current</th><th class="numeric">Asset turnover</th></tr></thead>
+      <tbody id="financial-ratios-body"><tr><td colspan="12" class="empty-state">Oczekiwanie na wskaźniki…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card financial-statements-panel">
     <div class="financial-statements-toolbar">
       <input id="financial-statements-search" type="search" placeholder="Szukaj tickeru lub rynku…" autocomplete="off">
       <select id="financial-statements-period-filter">
@@ -1002,7 +1023,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0c</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0d</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

@@ -976,6 +976,12 @@ class FinancialStatementItemResponse(StrictModel):
     total_assets: float | None = None
     total_liabilities: float | None = None
     equity: float | None = None
+    current_assets: float | None = None
+    current_liabilities: float | None = None
+    total_debt: float | None = None
+    cash_and_cash_equivalents: float | None = None
+    pretax_income: float | None = None
+    tax_expense: float | None = None
     source: str
     reported_at: str | None = None
     created_at: str
@@ -1039,3 +1045,40 @@ class FinancialStatementImportStatusResponse(StrictModel):
     last_sync: FinancialStatementSyncItemResponse | None = None
     successful_syncs: int
     failed_syncs: int
+
+
+
+class FinancialRatioItemResponse(StrictModel):
+    market: str
+    ticker: str
+    period_end: str
+    period_type: Literal["ANNUAL", "QUARTERLY"]
+    currency: str = ""
+    source: str = ""
+    roe_pct: float | None = None
+    roa_pct: float | None = None
+    roic_pct: float | None = None
+    ebitda_margin_pct: float | None = None
+    ebit_margin_pct: float | None = None
+    net_margin_pct: float | None = None
+    fcf_margin_pct: float | None = None
+    debt_to_equity: float | None = None
+    liabilities_to_equity: float | None = None
+    liabilities_to_assets_pct: float | None = None
+    current_ratio: float | None = None
+    asset_turnover: float | None = None
+    tax_rate_pct: float | None = None
+    invested_capital: float | None = None
+    nopat: float | None = None
+
+
+class FinancialRatioHistoryResponse(StrictModel):
+    total: int
+    items: list[FinancialRatioItemResponse]
+
+
+class FinancialRatioLatestResponse(StrictModel):
+    market: str
+    ticker: str
+    period_type: str
+    item: FinancialRatioItemResponse | None = None

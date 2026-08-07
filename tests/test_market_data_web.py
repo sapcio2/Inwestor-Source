@@ -23,7 +23,7 @@ class MarketDataWebTests(unittest.TestCase):
         app = (FRONTEND / "app.js").read_text(encoding="utf-8")
         api = (FRONTEND / "api.js").read_text(encoding="utf-8")
         module = (FRONTEND / "market_data.js").read_text(encoding="utf-8")
-        self.assertIn('version: "RC1.7.0c"', app)
+        self.assertIn('version: "RC1.7.0d"', app)
         self.assertIn("MarketDataView", app)
         self.assertIn("getMarketDataStatus", api)
         self.assertIn("refreshMarketData", api)

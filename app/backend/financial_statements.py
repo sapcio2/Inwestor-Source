@@ -54,6 +54,8 @@ def list_financial_statements(
                revenue, ebitda, ebit, net_income, eps,
                operating_cash_flow, free_cash_flow,
                total_assets, total_liabilities, equity,
+               current_assets, current_liabilities, total_debt,
+               cash_and_cash_equivalents, pretax_income, tax_expense,
                source, reported_at, created_at, updated_at
         FROM financial_statements
         {where}
@@ -116,6 +118,12 @@ def save_financial_statement(
     total_assets: float | None = None,
     total_liabilities: float | None = None,
     equity: float | None = None,
+    current_assets: float | None = None,
+    current_liabilities: float | None = None,
+    total_debt: float | None = None,
+    cash_and_cash_equivalents: float | None = None,
+    pretax_income: float | None = None,
+    tax_expense: float | None = None,
     source: str = "MANUAL",
     reported_at: str | None = None,
 ) -> dict[str, Any]:
@@ -137,9 +145,11 @@ def save_financial_statement(
             market, ticker, period_end, period_type, fiscal_year, fiscal_quarter,
             currency, revenue, ebitda, ebit, net_income, eps,
             operating_cash_flow, free_cash_flow, total_assets,
-            total_liabilities, equity, source, reported_at, created_at, updated_at
+            total_liabilities, equity, current_assets, current_liabilities,
+            total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
+            source, reported_at, created_at, updated_at
         ) VALUES(
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
         )
         ON CONFLICT(market, ticker, period_end, period_type) DO UPDATE SET
             fiscal_year=excluded.fiscal_year,
@@ -155,6 +165,12 @@ def save_financial_statement(
             total_assets=excluded.total_assets,
             total_liabilities=excluded.total_liabilities,
             equity=excluded.equity,
+            current_assets=excluded.current_assets,
+            current_liabilities=excluded.current_liabilities,
+            total_debt=excluded.total_debt,
+            cash_and_cash_equivalents=excluded.cash_and_cash_equivalents,
+            pretax_income=excluded.pretax_income,
+            tax_expense=excluded.tax_expense,
             source=excluded.source,
             reported_at=excluded.reported_at,
             updated_at=excluded.updated_at
@@ -163,7 +179,9 @@ def save_financial_statement(
             market, ticker, period_end, period_type, fiscal_year, fiscal_quarter,
             str(currency or "").upper(), revenue, ebitda, ebit, net_income, eps,
             operating_cash_flow, free_cash_flow, total_assets, total_liabilities,
-            equity, str(source or "MANUAL"), reported_at, now, now,
+            equity, current_assets, current_liabilities, total_debt,
+            cash_and_cash_equivalents, pretax_income, tax_expense,
+            str(source or "MANUAL"), reported_at, now, now,
         ),
     )
     connection.commit()
@@ -172,7 +190,9 @@ def save_financial_statement(
         SELECT id, market, ticker, period_end, period_type, fiscal_year,
                fiscal_quarter, currency, revenue, ebitda, ebit, net_income,
                eps, operating_cash_flow, free_cash_flow, total_assets,
-               total_liabilities, equity, source, reported_at, created_at, updated_at
+               total_liabilities, equity, current_assets, current_liabilities,
+               total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
+               source, reported_at, created_at, updated_at
         FROM financial_statements
         WHERE market=? AND ticker=? AND period_end=? AND period_type=?
         """,
@@ -362,6 +382,12 @@ def import_financial_statements_for_target(
                 total_assets=report.get("total_assets"),
                 total_liabilities=report.get("total_liabilities"),
                 equity=report.get("equity"),
+                current_assets=report.get("current_assets"),
+                current_liabilities=report.get("current_liabilities"),
+                total_debt=report.get("total_debt"),
+                cash_and_cash_equivalents=report.get("cash_and_cash_equivalents"),
+                pretax_income=report.get("pretax_income"),
+                tax_expense=report.get("tax_expense"),
                 source=report.get("source") or provider_name,
                 reported_at=report.get("reported_at"),
             )

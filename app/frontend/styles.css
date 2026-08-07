@@ -1913,3 +1913,9 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* RC1.7.0c */
 .financial-statements-table .button-small { white-space: nowrap; }
+
+
+/* RC1.7.0d — Financial Ratios Engine */
+.financial-ratios-panel { margin-bottom: 1rem; }
+.financial-ratios-table td:first-child small { display: block; opacity: .7; margin-top: .15rem; }
+.compact-heading { margin-bottom: .75rem; }

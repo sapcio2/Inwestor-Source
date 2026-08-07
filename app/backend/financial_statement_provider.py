@@ -96,6 +96,12 @@ class YahooFinanceFinancialStatementProvider:
         "TotalAssets": "total_assets",
         "TotalLiabilitiesNetMinorityInterest": "total_liabilities",
         "StockholdersEquity": "equity",
+        "CurrentAssets": "current_assets",
+        "CurrentLiabilities": "current_liabilities",
+        "TotalDebt": "total_debt",
+        "CashCashEquivalentsAndShortTermInvestments": "cash_and_cash_equivalents",
+        "PretaxIncome": "pretax_income",
+        "TaxProvision": "tax_expense",
     }
 
     def __init__(

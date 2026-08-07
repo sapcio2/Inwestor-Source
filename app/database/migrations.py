@@ -1131,6 +1131,22 @@ def migrate(connection: sqlite3.Connection) -> int:
         """
     )
 
+    # RC1.7.0d: pola wymagane przez Financial Ratios Engine.
+    _financial_statement_columns = set(_columns(connection, "financial_statements"))
+    for _column_name, _column_type in (
+        ("current_assets", "REAL"),
+        ("current_liabilities", "REAL"),
+        ("total_debt", "REAL"),
+        ("cash_and_cash_equivalents", "REAL"),
+        ("pretax_income", "REAL"),
+        ("tax_expense", "REAL"),
+    ):
+        if _column_name not in _financial_statement_columns:
+            connection.execute(
+                f"ALTER TABLE financial_statements ADD COLUMN {_column_name} {_column_type}"
+            )
+            _financial_statement_columns.add(_column_name)
+
     # Bootstrap tabel ustawień także dla historycznych/minimalnych schematów,
     # w których schema_migrations może wskazywać nowszą wersję mimo braku tabel.
     connection.executescript(

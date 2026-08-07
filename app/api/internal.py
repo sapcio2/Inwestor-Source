@@ -11,6 +11,7 @@ from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
 from app.backend.financial_statement_provider import get_default_financial_statement_provider
+from app.backend.financial_ratios import latest_ratios, ratios_history, universe_ratios
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -214,6 +215,46 @@ class InwestorAPI:
 
     def financial_statements_status(self) -> dict[str, Any]:
         return financial_statements_status(self.connection)
+
+    def financial_ratios_latest(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        period_type: str = "ANNUAL",
+    ) -> dict[str, Any]:
+        return latest_ratios(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+        )
+
+    def financial_ratios_history(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        period_type: str = "",
+        limit: int = 40,
+    ) -> dict[str, Any]:
+        return ratios_history(
+            self.connection,
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+            limit=limit,
+        )
+
+    def financial_ratios_universe(
+        self,
+        *,
+        period_type: str = "ANNUAL",
+    ) -> dict[str, Any]:
+        return universe_ratios(
+            self.connection,
+            period_type=period_type,
+        )
 
     def financial_statements_import_status(self) -> dict[str, Any]:
         return financial_statement_import_status(self.connection)

@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -139,3 +139,69 @@ def financial_statements_import_universe_endpoint(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ):
     return api.financial_statements_import_universe()
+
+
+
+@router.get(
+    "/financial-ratios/{market}/{ticker}/latest",
+    response_model=FinancialRatioLatestResponse,
+    summary="Pobierz najnowsze wskaźniki finansowe spółki",
+    description="Liczy wskaźniki finansowe z najnowszego dostępnego sprawozdania rocznego lub kwartalnego.",
+    operation_id="market_intelligence.financial_ratios.latest",
+)
+def financial_ratios_latest_endpoint(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    period_type: str = "ANNUAL",
+):
+    try:
+        return api.financial_ratios_latest(
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get(
+    "/financial-ratios/{market}/{ticker}/history",
+    response_model=FinancialRatioHistoryResponse,
+    summary="Pobierz historię wskaźników finansowych spółki",
+    description="Zwraca historię rentowności, marż, zadłużenia, płynności i efektywności dla kolejnych raportów.",
+    operation_id="market_intelligence.financial_ratios.history",
+)
+def financial_ratios_history_endpoint(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    period_type: str = "",
+    limit: int = 40,
+):
+    try:
+        return api.financial_ratios_history(
+            market=market,
+            ticker=ticker,
+            period_type=period_type,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get(
+    "/financial-ratios/universe",
+    response_model=FinancialRatioHistoryResponse,
+    summary="Pobierz najnowsze wskaźniki aktywnego universum",
+    description="Zwraca najnowsze dostępne wskaźniki dla aktywnych instrumentów Market Intelligence Universe.",
+    operation_id="market_intelligence.financial_ratios.universe",
+)
+def financial_ratios_universe_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    period_type: str = "ANNUAL",
+):
+    try:
+        return api.financial_ratios_universe(period_type=period_type)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

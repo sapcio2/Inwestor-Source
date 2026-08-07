@@ -29,6 +29,7 @@ export class FinancialStatementsView {
       this.search = String(event.target.value || "").trim().toUpperCase();
       this.renderItems(this.items || []);
     });
+    this.el("financial-ratios-period-filter")?.addEventListener("change", () => this.loadRatios());
     this.el("financial-statements-period-filter")?.addEventListener("change", (event) => {
       this.periodType = String(event.target.value || "");
       this.load();
@@ -49,6 +50,7 @@ export class FinancialStatementsView {
       this.renderStatus(status);
       this.renderImportStatus(importStatus);
       this.renderItems(this.items);
+      await this.loadRatios();
       this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Użyj importu Yahoo Finance, aby pobrać dostępne raporty.");
     } catch (error) {
       this.setMessage(error?.message || "Nie udało się pobrać sprawozdań.", true);
@@ -119,7 +121,52 @@ async importUniverse() {
   }
 }
 
-  renderItems(items) {
+  
+async loadRatios() {
+  const periodType = this.el("financial-ratios-period-filter")?.value || "ANNUAL";
+  const body = this.el("financial-ratios-body");
+  if (body) body.innerHTML = '<tr><td colspan="12" class="empty-state">Ładowanie wskaźników…</td></tr>';
+  try {
+    const data = await this.api.getRatiosUniverse(periodType);
+    this.renderRatios(data.items || []);
+  } catch (error) {
+    if (body) body.innerHTML = `<tr><td colspan="12" class="empty-state negative">${error?.message || "Nie udało się pobrać wskaźników."}</td></tr>`;
+  }
+}
+
+ratio(value, suffix = "") {
+  if (value === null || value === undefined || value === "") return "—";
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  return `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(number)}${suffix}`;
+}
+
+renderRatios(items) {
+  const body = this.el("financial-ratios-body");
+  if (!body) return;
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="12" class="empty-state">Brak danych wystarczających do wyliczenia wskaźników.</td></tr>';
+    return;
+  }
+  body.innerHTML = items.map((item) => `
+    <tr>
+      <td><strong>${item.ticker}</strong><small>${item.market}</small></td>
+      <td>${item.period_end}</td>
+      <td class="numeric">${this.ratio(item.roe_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.roa_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.roic_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.ebitda_margin_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.ebit_margin_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.net_margin_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.fcf_margin_pct, "%")}</td>
+      <td class="numeric">${this.ratio(item.debt_to_equity)}</td>
+      <td class="numeric">${this.ratio(item.current_ratio)}</td>
+      <td class="numeric">${this.ratio(item.asset_turnover)}</td>
+    </tr>
+  `).join("");
+}
+
+renderItems(items) {
     const body = this.el("financial-statements-items-body");
     if (!body) return;
     const visible = items.filter((item) => {
