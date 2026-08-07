@@ -6,6 +6,7 @@ import sqlite3
 from typing import Any, Protocol
 
 from app.services.fundamentals import fetch_fundamentals, provider_symbol, save_fundamentals
+from app.backend.financial_health_explainability import financial_health_explainability
 
 
 class FundamentalProvider(Protocol):
@@ -178,3 +179,37 @@ def refresh_all(connection: sqlite3.Connection, provider: FundamentalProvider | 
         try: save_fundamentals(connection,target["ticker"],target.get("name","") or "",target["market"],target.get("currency","") or "",symbol,selected.fetch(symbol)); updated+=1
         except Exception as exc: failed.append(f"{target['market']}:{target['ticker']}: {exc}")
     return {"updated":updated,"failed_count":len(failed),"failed":failed,"total":len(targets),"finished_at":_now()}
+
+def financial_health_snapshot(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+) -> dict[str, Any]:
+    market = str(market or "").strip().upper()
+    ticker = str(ticker or "").strip().upper()
+    if not market or not ticker:
+        raise ValueError("Rynek i ticker są wymagane.")
+
+    result = financial_health_explainability(
+        connection,
+        market=market,
+        ticker=ticker,
+    )
+    return {
+        "market": result["market"],
+        "ticker": result["ticker"],
+        "score": result.get("score"),
+        "rating": result.get("rating") or "INCOMPLETE",
+        "confidence_pct": float(result.get("confidence_pct") or 0.0),
+        "complete": bool(result.get("complete")),
+        "highest_severity": result.get("highest_severity") or "INFO",
+        "risk_flag_count": int(result.get("risk_flag_count") or 0),
+        "risk_flags": list(result.get("risk_flags") or []),
+        "drivers": list(result.get("drivers") or []),
+        "positive_drivers": list(result.get("positive_drivers") or []),
+        "negative_drivers": list(result.get("negative_drivers") or []),
+        "strongest_driver": result.get("strongest_driver"),
+        "weakest_driver": result.get("weakest_driver"),
+        "summary": str(result.get("summary") or ""),
+    }

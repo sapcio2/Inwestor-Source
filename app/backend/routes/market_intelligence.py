@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse, FinancialHealthSnapshotResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -273,3 +273,26 @@ def financial_growth_universe_endpoint(
         return api.financial_growth_universe(period_type=period_type)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@router.get(
+    "/financial-health/{market}/{ticker}",
+    response_model=FinancialHealthSnapshotResponse,
+    summary="Pobierz Financial Health instrumentu",
+    description=(
+        "Zwraca zintegrowany Financial Health Score, confidence, explainability "
+        "oraz flagi ryzyka dla wybranego instrumentu."
+    ),
+    operation_id="market_intelligence.financial_health.get",
+)
+def financial_health(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    try:
+        return api.market_intelligence_financial_health(
+            market=market,
+            ticker=ticker,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -1206,3 +1206,36 @@ class ComparableValuationResponse(StrictModel):
     models: list[ComparableModelResponse]
     skipped: list[ComparableSkippedResponse]
     warnings: list[str]
+
+class FinancialHealthDriverResponse(StrictModel):
+    model: str
+    normalized_score: float
+    weight: float
+    weighted_contribution: float
+
+
+class FinancialHealthRiskFlagResponse(StrictModel):
+    code: str
+    severity: Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
+    title: str
+    explanation: str
+    source: str
+    value: Any | None = None
+
+
+class FinancialHealthSnapshotResponse(StrictModel):
+    market: str
+    ticker: str
+    score: float | None = None
+    rating: Literal["EXCELLENT", "GOOD", "WATCH", "RISK", "DISTRESS", "INCOMPLETE"]
+    confidence_pct: float
+    complete: bool
+    highest_severity: Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
+    risk_flag_count: int
+    risk_flags: list[FinancialHealthRiskFlagResponse]
+    drivers: list[FinancialHealthDriverResponse]
+    positive_drivers: list[FinancialHealthDriverResponse]
+    negative_drivers: list[FinancialHealthDriverResponse]
+    strongest_driver: FinancialHealthDriverResponse | None = None
+    weakest_driver: FinancialHealthDriverResponse | None = None
+    summary: str

@@ -8,7 +8,7 @@ import sqlite3
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
-from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
+from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups, financial_health_snapshot
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
 from app.backend.financial_statement_provider import get_default_financial_statement_provider
 from app.backend.financial_ratios import latest_ratios, ratios_history, universe_ratios
@@ -223,6 +223,19 @@ class InwestorAPI:
 
     def market_intelligence_fundamentals(self) -> dict[str, Any]:
         return list_fundamentals(self.connection)
+
+    def market_intelligence_financial_health(
+        self,
+        *,
+        market: str,
+        ticker: str,
+    ) -> dict[str, Any]:
+        return financial_health_snapshot(
+            self.connection,
+            market=market,
+            ticker=ticker,
+        )
+
 
     def market_intelligence_refresh_one(self, *, market: str, ticker: str) -> dict[str, Any]:
         result = refresh_one_intelligence(self.connection, market=market, ticker=ticker)
