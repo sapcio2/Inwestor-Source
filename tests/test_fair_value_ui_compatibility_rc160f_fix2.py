@@ -10,7 +10,7 @@ class FairValueUICompatibilityRC160fFix2Tests(unittest.TestCase):
         js = (ROOT / "app/frontend/market_intelligence.js").read_text()
 
         for token in (
-            "RC1.7.0a",
+            "RC1.7.0b",
             "market-intelligence-view",
             "mi-fv-missing",
             "mi-fv-all",

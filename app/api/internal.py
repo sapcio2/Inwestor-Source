@@ -9,7 +9,8 @@ from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups
-from app.backend.financial_statements import financial_statements_status, list_financial_statements
+from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
+from app.backend.financial_statement_provider import NoopFinancialStatementProvider
 from app.backend.fair_value import create_proposal, create_batch, list_proposals, review_proposal, history as fair_value_history
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
@@ -213,6 +214,50 @@ class InwestorAPI:
 
     def financial_statements_status(self) -> dict[str, Any]:
         return financial_statements_status(self.connection)
+
+    def financial_statements_import_status(self) -> dict[str, Any]:
+        return financial_statement_import_status(self.connection)
+
+    def financial_statements_sync_history(self, *, limit: int = 100) -> dict[str, Any]:
+        return financial_statement_sync_history(self.connection, limit=limit)
+
+    def financial_statements_import_one(
+        self,
+        *,
+        market: str,
+        ticker: str,
+        provider: Any | None = None,
+    ) -> dict[str, Any]:
+        provider = provider or NoopFinancialStatementProvider()
+        row = self.connection.execute(
+            """
+            SELECT COALESCE(name,''), COALESCE(provider_ticker,''), COALESCE(currency,'')
+            FROM market_intelligence_universe
+            WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)
+            LIMIT 1
+            """,
+            (market, ticker),
+        ).fetchone()
+        name = provider_ticker = currency = ""
+        if row is not None:
+            name, provider_ticker, currency = row[0], row[1], row[2]
+        return import_financial_statements_for_target(
+            self.connection,
+            provider=provider,
+            market=market,
+            ticker=ticker,
+            name=name,
+            provider_ticker=provider_ticker,
+            currency=currency,
+        )
+
+    def financial_statements_import_universe(
+        self,
+        *,
+        provider: Any | None = None,
+    ) -> dict[str, Any]:
+        provider = provider or NoopFinancialStatementProvider()
+        return import_financial_statements_universe(self.connection, provider=provider)
 
     def financial_statements_list(
         self,

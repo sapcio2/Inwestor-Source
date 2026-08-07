@@ -19,6 +19,7 @@ export class FinancialStatementsView {
 
   bind() {
     this.el("financial-statements-refresh")?.addEventListener("click", () => this.load());
+    this.el("financial-statements-import-universe")?.addEventListener("click", () => this.importUniverse());
     this.el("financial-statements-search")?.addEventListener("input", (event) => {
       this.search = String(event.target.value || "").trim().toUpperCase();
       this.renderItems(this.items || []);
@@ -34,12 +35,14 @@ export class FinancialStatementsView {
     this.loading = true;
     this.setMessage("Ładowanie sprawozdań…");
     try {
-      const [status, data] = await Promise.all([
+      const [status, data, importStatus] = await Promise.all([
         this.api.getStatus(),
         this.api.getStatements(this.periodType ? { period_type: this.periodType } : {}),
+        this.api.getImportStatus(),
       ]);
       this.items = data.items || [];
       this.renderStatus(status);
+      this.renderImportStatus(importStatus);
       this.renderItems(this.items);
       this.setMessage(this.items.length ? "" : "Brak zapisanych sprawozdań. Dostawca danych zostanie podłączony w kolejnym etapie.");
     } catch (error) {
@@ -63,6 +66,33 @@ export class FinancialStatementsView {
     const latest = this.el("financial-statements-latest");
     if (latest) latest.textContent = status.latest_report || "—";
   }
+
+
+renderImportStatus(status) {
+  const last = status?.last_sync;
+  const node = this.el("financial-statements-import-status");
+  if (!node) return;
+  if (!last) {
+    node.textContent = "Brak synchronizacji.";
+    return;
+  }
+  node.textContent = `${last.status} · ${last.market}:${last.ticker} · zapisano ${last.saved_count} · ${last.finished_at || ""}`;
+}
+
+async importUniverse() {
+  const button = this.el("financial-statements-import-universe");
+  if (button) button.disabled = true;
+  this.setMessage("Importowanie sprawozdań aktywnego universum…");
+  try {
+    const result = await this.api.importUniverse();
+    this.setMessage(`Import zakończony: ${result.successful}/${result.targets} spółek, zapisano ${result.saved_count} raportów.`);
+    await this.load();
+  } catch (error) {
+    this.setMessage(error?.message || "Import universum nie powiódł się.", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
 
   renderItems(items) {
     const body = this.el("financial-statements-items-body");

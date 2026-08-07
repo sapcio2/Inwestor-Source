@@ -1908,3 +1908,5 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .financial-statements-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .financial-statements-toolbar { align-items: stretch; flex-direction: column; }
 }
+
+.financial-statements-import-status { margin: .25rem 0 1rem; }

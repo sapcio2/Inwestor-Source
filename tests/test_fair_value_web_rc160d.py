@@ -9,11 +9,11 @@ class FairValueWebTests(unittest.TestCase):
         unified_js = (base / "market_intelligence.js").read_text()
         app = (base / "app.js").read_text()
 
-        # Since RC1.7.0a Fair Value is intentionally rendered inside the
+        # Since RC1.7.0b Fair Value is intentionally rendered inside the
         # unified Market Intelligence view.  The old standalone table is no
         # longer a public UI contract.
         for token in (
-            "RC1.7.0a",
+            "RC1.7.0b",
             "market-intelligence-view",
             "mi-items-body",
             "mi-fv-missing",

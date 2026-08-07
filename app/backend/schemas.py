@@ -994,3 +994,48 @@ class FinancialStatementsStatusResponse(StrictModel):
     quarterly_count: int
     latest_report: str | None = None
     provider: str
+
+
+
+class FinancialStatementSyncItemResponse(StrictModel):
+    id: int | None = None
+    market: str
+    ticker: str
+    provider: str
+    status: Literal["OK", "ERROR"]
+    fetched_count: int
+    saved_count: int
+    skipped_count: int
+    error: str = ""
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class FinancialStatementImportOneResponse(StrictModel):
+    market: str
+    ticker: str
+    provider: str
+    fetched_count: int
+    saved_count: int
+    skipped_count: int
+    status: Literal["OK", "ERROR"]
+    error: str = ""
+
+
+class FinancialStatementImportBatchResponse(StrictModel):
+    targets: int
+    successful: int
+    failed: int
+    saved_count: int
+    items: list[FinancialStatementImportOneResponse]
+
+
+class FinancialStatementSyncHistoryResponse(StrictModel):
+    total: int
+    items: list[FinancialStatementSyncItemResponse]
+
+
+class FinancialStatementImportStatusResponse(StrictModel):
+    last_sync: FinancialStatementSyncItemResponse | None = None
+    successful_syncs: int
+    failed_syncs: int

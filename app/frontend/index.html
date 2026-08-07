@@ -905,11 +905,11 @@
 <section id="financial-statements-view" class="app-view" hidden>
   <section class="section-heading">
     <div>
-      <p class="section-label">RC1.7.0a</p>
+      <p class="section-label">RC1.7.0b</p>
       <h2>Financial Statements</h2>
       <p class="muted">Historia rocznych i kwartalnych danych finansowych używanych przez Market Intelligence i przyszłe modele Fair Value.</p>
     </div>
-    <button id="financial-statements-refresh" class="button button-secondary" type="button">Odśwież</button>
+    <div class="heading-actions"><button id="financial-statements-import-universe" class="button" type="button">Importuj całe universum</button><button id="financial-statements-refresh" class="button button-secondary" type="button">Odśwież</button></div>
   </section>
   <section class="financial-statements-summary-grid">
     <article class="card summary-card"><p class="section-label">Raporty</p><p id="financial-statements-total" class="summary-value">—</p><p class="muted">Łącznie w cache</p></article>
@@ -917,7 +917,7 @@
     <article class="card summary-card"><p class="section-label">Roczne / kwartalne</p><p class="summary-value"><span id="financial-statements-annual">—</span> / <span id="financial-statements-quarterly">—</span></p><p class="muted">Struktura raportów</p></article>
     <article class="card summary-card"><p class="section-label">Najnowszy raport</p><p id="financial-statements-latest" class="summary-value small-summary-value">—</p><p class="muted">Data źródłowa</p></article>
   </section>
-  <p id="financial-statements-message" class="operation-message" hidden></p>
+  <p id="financial-statements-message" class="operation-message" hidden></p><p id="financial-statements-import-status" class="muted financial-statements-import-status">Brak synchronizacji.</p>
   <section class="card financial-statements-panel">
     <div class="financial-statements-toolbar">
       <input id="financial-statements-search" type="search" placeholder="Szukaj tickeru lub rynku…" autocomplete="off">
@@ -1002,7 +1002,7 @@
       </section>
     </main>
 
-    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0a</span></footer>
+    <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0b</span></footer>
   </div>
   <script type="module" src="/static/app.js"></script>
 </body>

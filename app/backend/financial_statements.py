@@ -180,3 +180,258 @@ def save_financial_statement(
     ).fetchone()
     columns = [d[0] for d in connection.execute("SELECT * FROM financial_statements LIMIT 0").description]
     return _row_dict(row, columns)
+
+
+
+def _table_exists(connection: sqlite3.Connection, table: str) -> bool:
+    row = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (table,),
+    ).fetchone()
+    return row is not None
+
+
+def _known_periods(connection: sqlite3.Connection, market: str, ticker: str) -> set[tuple[str, str]]:
+    return {
+        (str(row[0]), str(row[1]))
+        for row in connection.execute(
+            """
+            SELECT period_end, period_type
+            FROM financial_statements
+            WHERE market=? AND ticker=?
+            """,
+            (market, ticker),
+        ).fetchall()
+    }
+
+
+def _record_sync(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+    provider: str,
+    status: str,
+    fetched_count: int,
+    saved_count: int,
+    skipped_count: int,
+    error: str = "",
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO financial_statement_sync_history(
+            market, ticker, provider, status, fetched_count, saved_count,
+            skipped_count, error, started_at, finished_at
+        ) VALUES(?,?,?,?,?,?,?,?,?,?)
+        """,
+        (
+            market, ticker, provider, status, fetched_count, saved_count,
+            skipped_count, error, _now(), _now(),
+        ),
+    )
+    connection.commit()
+
+
+def financial_statement_sync_history(
+    connection: sqlite3.Connection,
+    *,
+    limit: int = 100,
+) -> dict[str, Any]:
+    limit = max(1, min(int(limit), 500))
+    cursor = connection.execute(
+        """
+        SELECT id, market, ticker, provider, status, fetched_count,
+               saved_count, skipped_count, error, started_at, finished_at
+        FROM financial_statement_sync_history
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+    columns = [item[0] for item in cursor.description]
+    items = [_row_dict(row, columns) for row in cursor.fetchall()]
+    return {"total": len(items), "items": items}
+
+
+def financial_statement_import_status(connection: sqlite3.Connection) -> dict[str, Any]:
+    row = connection.execute(
+        """
+        SELECT id, market, ticker, provider, status, fetched_count,
+               saved_count, skipped_count, error, started_at, finished_at
+        FROM financial_statement_sync_history
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    if row is None:
+        return {
+            "last_sync": None,
+            "successful_syncs": 0,
+            "failed_syncs": 0,
+        }
+    cursor = connection.execute(
+        """
+        SELECT
+          SUM(CASE WHEN status='OK' THEN 1 ELSE 0 END) AS successful_syncs,
+          SUM(CASE WHEN status='ERROR' THEN 1 ELSE 0 END) AS failed_syncs
+        FROM financial_statement_sync_history
+        """
+    )
+    counts = cursor.fetchone()
+    if isinstance(counts, sqlite3.Row):
+        successful = int(counts["successful_syncs"] or 0)
+        failed = int(counts["failed_syncs"] or 0)
+    else:
+        successful = int(counts[0] or 0)
+        failed = int(counts[1] or 0)
+    cursor = connection.execute(
+        """
+        SELECT id, market, ticker, provider, status, fetched_count,
+               saved_count, skipped_count, error, started_at, finished_at
+        FROM financial_statement_sync_history
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    )
+    columns = [item[0] for item in cursor.description]
+    last_sync = _row_dict(cursor.fetchone(), columns)
+    return {
+        "last_sync": last_sync,
+        "successful_syncs": successful,
+        "failed_syncs": failed,
+    }
+
+
+def import_financial_statements_for_target(
+    connection: sqlite3.Connection,
+    *,
+    provider: Any,
+    market: str,
+    ticker: str,
+    name: str = "",
+    provider_ticker: str = "",
+    currency: str = "",
+) -> dict[str, Any]:
+    from app.backend.financial_statement_provider import FinancialStatementTarget
+
+    market = str(market or "").strip().upper()
+    ticker = str(ticker or "").strip().upper()
+    if not market or not ticker:
+        raise ValueError("market and ticker are required")
+
+    provider_name = str(getattr(provider, "name", provider.__class__.__name__) or "UNKNOWN")
+    known = _known_periods(connection, market, ticker)
+    target = FinancialStatementTarget(
+        market=market,
+        ticker=ticker,
+        name=str(name or ""),
+        provider_ticker=str(provider_ticker or ""),
+        currency=str(currency or "").upper(),
+    )
+
+    try:
+        reports = list(provider.fetch(target, known_periods=known) or [])
+        saved = 0
+        skipped = 0
+        for report in reports:
+            period_end = str(report.get("period_end") or "").strip()
+            period_type = str(report.get("period_type") or "").strip().upper()
+            if not period_end or period_type not in _PERIOD_TYPES:
+                skipped += 1
+                continue
+            key = (period_end, period_type)
+            if key in known and not bool(report.get("force_update")):
+                skipped += 1
+                continue
+            save_financial_statement(
+                connection,
+                market=market,
+                ticker=ticker,
+                period_end=period_end,
+                period_type=period_type,
+                fiscal_year=report.get("fiscal_year"),
+                fiscal_quarter=report.get("fiscal_quarter"),
+                currency=report.get("currency") or currency,
+                revenue=report.get("revenue"),
+                ebitda=report.get("ebitda"),
+                ebit=report.get("ebit"),
+                net_income=report.get("net_income"),
+                eps=report.get("eps"),
+                operating_cash_flow=report.get("operating_cash_flow"),
+                free_cash_flow=report.get("free_cash_flow"),
+                total_assets=report.get("total_assets"),
+                total_liabilities=report.get("total_liabilities"),
+                equity=report.get("equity"),
+                source=report.get("source") or provider_name,
+                reported_at=report.get("reported_at"),
+            )
+            saved += 1
+            known.add(key)
+        result = {
+            "market": market,
+            "ticker": ticker,
+            "provider": provider_name,
+            "fetched_count": len(reports),
+            "saved_count": saved,
+            "skipped_count": skipped,
+            "status": "OK",
+            "error": "",
+        }
+        _record_sync(connection, **result)
+        return result
+    except Exception as exc:
+        result = {
+            "market": market,
+            "ticker": ticker,
+            "provider": provider_name,
+            "fetched_count": 0,
+            "saved_count": 0,
+            "skipped_count": 0,
+            "status": "ERROR",
+            "error": str(exc),
+        }
+        _record_sync(connection, **result)
+        return result
+
+
+def import_financial_statements_universe(
+    connection: sqlite3.Connection,
+    *,
+    provider: Any,
+) -> dict[str, Any]:
+    if not _table_exists(connection, "market_intelligence_universe"):
+        return {"targets": 0, "successful": 0, "failed": 0, "saved_count": 0, "items": []}
+
+    rows = connection.execute(
+        """
+        SELECT market, ticker,
+               COALESCE(name,'') AS name,
+               COALESCE(provider_ticker,'') AS provider_ticker,
+               COALESCE(currency,'') AS currency
+        FROM market_intelligence_universe
+        WHERE enabled=1
+        ORDER BY market, ticker
+        """
+    ).fetchall()
+
+    items = []
+    for row in rows:
+        if isinstance(row, sqlite3.Row):
+            data = dict(row)
+        else:
+            data = dict(zip(("market","ticker","name","provider_ticker","currency"), row))
+        items.append(
+            import_financial_statements_for_target(
+                connection,
+                provider=provider,
+                **data,
+            )
+        )
+
+    return {
+        "targets": len(items),
+        "successful": sum(1 for item in items if item["status"] == "OK"),
+        "failed": sum(1 for item in items if item["status"] == "ERROR"),
+        "saved_count": sum(int(item["saved_count"]) for item in items),
+        "items": items,
+    }

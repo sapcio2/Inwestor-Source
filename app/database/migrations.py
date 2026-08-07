@@ -1113,6 +1113,21 @@ def migrate(connection: sqlite3.Connection) -> int:
         ON financial_statements(market, ticker, period_end DESC);
         CREATE INDEX IF NOT EXISTS idx_financial_statements_period
         ON financial_statements(period_type, period_end DESC);
+        CREATE TABLE IF NOT EXISTS financial_statement_sync_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            status TEXT NOT NULL,
+            fetched_count INTEGER NOT NULL DEFAULT 0,
+            saved_count INTEGER NOT NULL DEFAULT 0,
+            skipped_count INTEGER NOT NULL DEFAULT 0,
+            error TEXT NOT NULL DEFAULT '',
+            started_at TEXT NOT NULL,
+            finished_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_financial_statement_sync_history_target
+        ON financial_statement_sync_history(market, ticker, id DESC);
         """
     )
 

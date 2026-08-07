@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -83,3 +83,59 @@ def financial_statements_list_endpoint(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+@router.get(
+    "/financial-statements/import/status",
+    response_model=FinancialStatementImportStatusResponse,
+    summary="Pobierz status importu sprawozdań",
+    description="Zwraca wynik ostatniej synchronizacji sprawozdań oraz liczbę poprawnych i nieudanych synchronizacji.",
+    operation_id="market_intelligence.financial_statements.import_status",
+)
+def financial_statements_import_status_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    return api.financial_statements_import_status()
+
+
+@router.get(
+    "/financial-statements/import/history",
+    response_model=FinancialStatementSyncHistoryResponse,
+    summary="Pobierz historię synchronizacji sprawozdań",
+    description="Zwraca historię prób importu sprawozdań wraz z providerem, liczbą pobranych i zapisanych raportów oraz błędami.",
+    operation_id="market_intelligence.financial_statements.import_history",
+)
+def financial_statements_import_history_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    limit: int = 100,
+):
+    return api.financial_statements_sync_history(limit=limit)
+
+
+@router.post(
+    "/financial-statements/import/{market}/{ticker}",
+    response_model=FinancialStatementImportOneResponse,
+    summary="Zaimportuj sprawozdania dla jednej spółki",
+    description="Uruchamia import sprawozdań dla wskazanego rynku i tickera przy użyciu skonfigurowanego providera.",
+    operation_id="market_intelligence.financial_statements.import_one",
+)
+def financial_statements_import_one_endpoint(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    return api.financial_statements_import_one(market=market, ticker=ticker)
+
+
+@router.post(
+    "/financial-statements/import-universe",
+    response_model=FinancialStatementImportBatchResponse,
+    summary="Zaimportuj sprawozdania całego aktywnego universum",
+    description="Uruchamia import dla wszystkich aktywnych pozycji Market Intelligence Universe i zwraca zbiorcze wyniki.",
+    operation_id="market_intelligence.financial_statements.import_universe",
+)
+def financial_statements_import_universe_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+):
+    return api.financial_statements_import_universe()
