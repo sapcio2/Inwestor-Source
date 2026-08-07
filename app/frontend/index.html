@@ -922,6 +922,85 @@
 
 
 
+
+<section class="card financial-health-panel">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">Financial Health</p>
+      <h3>Financial Health Score</h3>
+      <p class="muted">Piotroski, Altman i Beneish w jednym wyniku 0–100. Confidence pokazuje jakość pokrycia danych, a flagi wskazują najważniejsze ryzyka.</p>
+    </div>
+  </div>
+
+  <form id="financial-health-form" class="financial-health-form">
+    <label>
+      <span>Rynek</span>
+      <select id="financial-health-market">
+        <option value="GPW">GPW</option>
+        <option value="USA">USA</option>
+      </select>
+    </label>
+    <label>
+      <span>Ticker</span>
+      <input id="financial-health-ticker" required placeholder="np. PZU">
+    </label>
+    <button class="button" type="submit">Analizuj Financial Health</button>
+  </form>
+
+  <p id="financial-health-message" class="operation-message" hidden></p>
+
+  <div id="financial-health-result" class="financial-health-result" hidden>
+    <div class="financial-health-kpi-grid">
+      <article>
+        <span>Score</span>
+        <strong id="financial-health-score">—</strong>
+      </article>
+      <article>
+        <span>Rating</span>
+        <strong id="financial-health-rating">—</strong>
+      </article>
+      <article>
+        <span>Confidence</span>
+        <strong id="financial-health-confidence">—</strong>
+      </article>
+      <article>
+        <span>Najwyższe ryzyko</span>
+        <strong id="financial-health-severity">—</strong>
+      </article>
+    </div>
+
+    <p id="financial-health-summary" class="financial-health-summary muted"></p>
+
+    <div class="financial-health-layout">
+      <section>
+        <p class="section-label">Risk Flags</p>
+        <ul id="financial-health-flags" class="financial-health-flags">
+          <li class="financial-health-empty">Brak danych.</li>
+        </ul>
+      </section>
+
+      <section>
+        <p class="section-label">Drivers</p>
+        <div class="table-wrap">
+          <table class="portfolio-table financial-health-drivers-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="numeric">Score</th>
+                <th class="numeric">Waga</th>
+                <th class="numeric">Wkład</th>
+              </tr>
+            </thead>
+            <tbody id="financial-health-drivers-body">
+              <tr><td colspan="4" class="empty-state">Brak danych.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
 <section class="card comparable-panel">
   <div class="section-heading compact-heading">
     <div>

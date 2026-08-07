@@ -1966,3 +1966,75 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 720px) {
   .comparable-form { grid-template-columns: 1fr; }
 }
+
+/* RC1.7.0h.4c.5 — Financial Health Web UI */
+.financial-health-panel { margin-bottom: 1rem; }
+.financial-health-form {
+  display: grid;
+  grid-template-columns: minmax(130px, .7fr) minmax(180px, 1fr) auto;
+  gap: .75rem;
+  align-items: end;
+}
+.financial-health-form label { display: grid; gap: .3rem; }
+.financial-health-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.financial-health-kpi-grid article {
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  padding: .85rem;
+}
+.financial-health-kpi-grid span {
+  display: block;
+  font-size: .8rem;
+  opacity: .7;
+}
+.financial-health-kpi-grid strong {
+  display: block;
+  font-size: 1.2rem;
+  margin-top: .2rem;
+}
+.financial-health-summary {
+  margin: .25rem 0 1rem;
+  line-height: 1.5;
+}
+.financial-health-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, .8fr) minmax(420px, 1.2fr);
+  gap: 1rem;
+}
+.financial-health-flags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .55rem;
+}
+.financial-health-flag {
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  padding: .7rem .8rem;
+  display: grid;
+  gap: .2rem;
+}
+.financial-health-flag span,
+.financial-health-flag small { color: var(--muted); }
+.financial-health-flag[data-severity="CRITICAL"] { border-left: 4px solid #c53030; }
+.financial-health-flag[data-severity="HIGH"] { border-left: 4px solid #dd6b20; }
+.financial-health-flag[data-severity="WARNING"] { border-left: 4px solid #b7791f; }
+.financial-health-flag[data-severity="INFO"] { border-left: 4px solid #3182ce; }
+.financial-health-empty { color: var(--muted); padding: .5rem 0; }
+.financial-health-result[data-rating="EXCELLENT"] #financial-health-rating,
+.financial-health-result[data-rating="GOOD"] #financial-health-rating { font-weight: 800; }
+.financial-health-result[data-rating="DISTRESS"] #financial-health-rating,
+.financial-health-result[data-rating="RISK"] #financial-health-rating { font-weight: 800; }
+@media (max-width: 900px) {
+  .financial-health-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .financial-health-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .financial-health-form { grid-template-columns: 1fr; }
+}

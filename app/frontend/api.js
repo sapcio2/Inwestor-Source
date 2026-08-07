@@ -174,6 +174,11 @@ function runScanner(payload) {
 
 function getMarketIntelligenceStatus() { return requestJson("/api/v1/market-intelligence/status"); }
 
+function getFinancialHealth(market, ticker) {
+  return requestJson(`/api/v1/market-intelligence/financial-health/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`);
+}
+
+
 
 function getFinancialGrowthSummary(market, ticker, periodType = "ANNUAL") {
   return requestJson(`/api/v1/market-intelligence/financial-growth/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/summary?period_type=${encodeURIComponent(periodType)}`);
@@ -231,7 +236,7 @@ function updateMarketIntelligenceUniverse(id, changes) { return requestJson(`/ap
 function deleteMarketIntelligenceUniverse(id) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"DELETE"}); }
 function importMarketIntelligenceUniverse(payload) { return requestJson("/api/v1/market-intelligence/universe/import", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}); }
 function getMarketIntelligenceGroups() { return requestJson("/api/v1/market-intelligence/universe/groups"); }
-export { getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
+export { getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
   getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,

@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -14,6 +14,7 @@ import { MarketDataView } from "./market_data.js";
 import { ScannerView } from "./scanner.js";
 import { MarketIntelligenceView } from "./market_intelligence.js";
 import { FinancialStatementsView } from "./financial_statements.js";
+import { FinancialHealthView } from "./financial_health.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -94,6 +95,7 @@ const xtbImportView = new XTBImportView(document, {
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
 const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, review: reviewFairValueProposal, history: getFairValueHistory, getUniverse:getMarketIntelligenceUniverse, addUniverse:addMarketIntelligenceUniverse, updateUniverse:updateMarketIntelligenceUniverse, deleteUniverse:deleteMarketIntelligenceUniverse, importUniverse:importMarketIntelligenceUniverse, getGroups:getMarketIntelligenceGroups });
 const financialStatementsView = new FinancialStatementsView(document, { getStatus: getFinancialStatementsStatus, getStatements: getFinancialStatements, getImportStatus: getFinancialStatementImportStatus, getImportHistory: getFinancialStatementImportHistory, importOne: importFinancialStatementsOne, importUniverse: importFinancialStatementsUniverse, getRatiosLatest: getFinancialRatiosLatest, getRatiosHistory: getFinancialRatiosHistory, getRatiosUniverse: getFinancialRatiosUniverse, getGrowthSummary: getFinancialGrowthSummary, getGrowthHistory: getFinancialGrowthHistory, getGrowthUniverse: getFinancialGrowthUniverse , calculateDCF , calculateComparableValuation });
+const financialHealthView = new FinancialHealthView(document, { getFinancialHealth });
 
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,
