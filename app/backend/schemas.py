@@ -1334,6 +1334,17 @@ class CompositeRatingEngineStatusResponse(StrictModel):
     ratios: bool
 
 
+
+
+class CompositeRatingDiagnosticResponse(StrictModel):
+    component: Literal["VALUATION", "FINANCIAL_HEALTH", "GROWTH", "QUALITY"]
+    status: Literal["AVAILABLE", "MISSING", "ERROR"]
+    available: bool
+    message: str
+    action: str | None = None
+    source: str | None = None
+
+
 class CompositeRatingResponse(StrictModel):
     market: str
     ticker: str
@@ -1347,4 +1358,5 @@ class CompositeRatingResponse(StrictModel):
     components: list[CompositeRatingComponentResponse]
     weights: dict[str, float]
     errors: list[CompositeRatingEngineErrorResponse]
+    diagnostics: list[CompositeRatingDiagnosticResponse] = []
     engine_status: CompositeRatingEngineStatusResponse

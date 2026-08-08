@@ -151,9 +151,28 @@ export function renderCompositeRating(root, data) {
       `).join("")}
     </div>
 
+    ${Array.isArray(data?.diagnostics) && data.diagnostics.length ? `
+      <details class="composite-rating__diagnostics" ${guard.allowed ? "" : "open"}>
+        <summary>Dlaczego brakuje danych? (${data.diagnostics.filter((item) => !item.available).length})</summary>
+        <div class="composite-rating__diagnostic-grid">
+          ${data.diagnostics.map((item) => `
+            <article class="composite-rating__diagnostic" data-status="${compositeText(item.status)}">
+              <div>
+                <strong>${COMPONENT_LABELS[item.component] || compositeText(item.component)}</strong>
+                <span>${compositeText(item.status)}</span>
+              </div>
+              <p>${compositeText(item.message)}</p>
+              ${item.action ? `<small><b>Co zrobić:</b> ${compositeText(item.action)}</small>` : ""}
+              ${item.source ? `<small>Źródło: ${compositeText(item.source)}</small>` : ""}
+            </article>
+          `).join("")}
+        </div>
+      </details>
+    ` : ""}
+
     ${Array.isArray(data?.errors) && data.errors.length ? `
-      <details class="composite-rating__diagnostics">
-        <summary>Diagnostyka brakujących źródeł (${data.errors.length})</summary>
+      <details class="composite-rating__diagnostics composite-rating__diagnostics--technical">
+        <summary>Błędy techniczne źródeł (${data.errors.length})</summary>
         <ul>
           ${data.errors.map((item) => `
             <li><strong>${compositeText(item.component)}</strong>: ${compositeText(item.error)}</li>

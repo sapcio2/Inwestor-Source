@@ -17,9 +17,15 @@ class CompositeRatingFix3aDetailsRC180eTests(unittest.TestCase):
         ):
             self.assertIn(token, js)
 
-    def test_diagnostics_for_source_errors_is_present(self):
+    def test_diagnostics_for_missing_sources_is_present(self):
         js = Path("app/frontend/composite_rating.js").read_text()
-        self.assertIn("Diagnostyka brakujących źródeł", js)
+
+        # FIX3b replaced the original single diagnostics heading with two
+        # clearer sections: user-facing missing-data diagnostics and
+        # a separate technical-errors section.
+        self.assertIn("Dlaczego brakuje danych?", js)
+        self.assertIn("Błędy techniczne źródeł", js)
+        self.assertIn("data.diagnostics", js)
         self.assertIn("data.errors", js)
 
 

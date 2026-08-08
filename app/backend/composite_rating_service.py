@@ -173,6 +173,175 @@ def _quality_ratio_payload(
     }
 
 
+
+
+def _diagnostic_entry(
+    component: str,
+    *,
+    available: bool,
+    message: str,
+    action: str | None = None,
+    source: str | None = None,
+    status: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "component": component,
+        "status": status or ("AVAILABLE" if available else "MISSING"),
+        "available": bool(available),
+        "message": message,
+        "action": action,
+        "source": source,
+    }
+
+
+def _build_component_diagnostics(
+    *,
+    valuation: Any,
+    financial_health: Any,
+    growth: Any,
+    piotroski: Any,
+    altman: Any,
+    beneish: Any,
+    ratios: Any,
+    errors: list[dict[str, str]],
+) -> list[dict[str, Any]]:
+    """Explain why each Composite Rating pillar is or is not available."""
+    error_by_component = {
+        str(item.get("component") or "").upper(): str(item.get("error") or "")
+        for item in errors
+    }
+
+    diagnostics: list[dict[str, Any]] = []
+
+    valuation_error = error_by_component.get("VALUATION")
+    if valuation_error:
+        diagnostics.append(_diagnostic_entry(
+            "VALUATION",
+            available=False,
+            status="ERROR",
+            message=f"Błąd źródła wyceny: {valuation_error}",
+            action="Sprawdź dane Fair Value oraz ostatnią propozycję wyceny.",
+            source="FAIR_VALUE_PROPOSAL",
+        ))
+    elif valuation is None:
+        diagnostics.append(_diagnostic_entry(
+            "VALUATION",
+            available=False,
+            message="Brak użytecznej propozycji Fair Value dla instrumentu.",
+            action="Wylicz Fair Value lub utwórz propozycję wyceny z aktualnym kursem.",
+            source="FAIR_VALUE_PROPOSAL",
+        ))
+    else:
+        diagnostics.append(_diagnostic_entry(
+            "VALUATION",
+            available=True,
+            message="Dostępna jest propozycja Fair Value używana przez Composite Rating.",
+            source="FAIR_VALUE_PROPOSAL",
+        ))
+
+    health_error = error_by_component.get("FINANCIAL_HEALTH")
+    if health_error:
+        diagnostics.append(_diagnostic_entry(
+            "FINANCIAL_HEALTH",
+            available=False,
+            status="ERROR",
+            message=f"Financial Health zwrócił błąd: {health_error}",
+            action="Sprawdź kompletność sprawozdań finansowych i uruchom ponownie analizę Financial Health.",
+            source="FINANCIAL_HEALTH",
+        ))
+    elif financial_health is None:
+        diagnostics.append(_diagnostic_entry(
+            "FINANCIAL_HEALTH",
+            available=False,
+            message="Financial Health nie zwrócił wyniku dla instrumentu.",
+            action="Zaimportuj roczne dane finansowe i sprawdź Piotroski, Altman oraz Beneish.",
+            source="FINANCIAL_HEALTH",
+        ))
+    else:
+        diagnostics.append(_diagnostic_entry(
+            "FINANCIAL_HEALTH",
+            available=True,
+            message="Financial Health jest dostępny i zasila Composite Rating.",
+            source="FINANCIAL_HEALTH",
+        ))
+
+    growth_error = error_by_component.get("GROWTH")
+    if growth_error:
+        diagnostics.append(_diagnostic_entry(
+            "GROWTH",
+            available=False,
+            status="ERROR",
+            message=f"Growth Engine zwrócił błąd: {growth_error}",
+            action="Sprawdź historię rocznych przychodów, zysku netto i wolnych przepływów pieniężnych.",
+            source="FINANCIAL_GROWTH",
+        ))
+    elif growth is None:
+        diagnostics.append(_diagnostic_entry(
+            "GROWTH",
+            available=False,
+            message="Brak wystarczającej historii wzrostu do zbudowania komponentu Growth.",
+            action="Potrzebne są roczne dane historyczne dla revenue, net income lub free cash flow.",
+            source="FINANCIAL_GROWTH",
+        ))
+    else:
+        diagnostics.append(_diagnostic_entry(
+            "GROWTH",
+            available=True,
+            message="Growth Engine ma wystarczające dane i zasila Composite Rating.",
+            source="FINANCIAL_GROWTH",
+        ))
+
+    quality_sources: list[str] = []
+    if piotroski is not None:
+        quality_sources.append("PIOTROSKI")
+    if ratios is not None:
+        quality_sources.append("RATIOS")
+
+    quality_errors = [
+        error_by_component[name]
+        for name in ("PIOTROSKI", "RATIOS")
+        if error_by_component.get(name)
+    ]
+    if quality_errors and not quality_sources:
+        diagnostics.append(_diagnostic_entry(
+            "QUALITY",
+            available=False,
+            status="ERROR",
+            message="Quality nie może zostać policzony: " + " | ".join(quality_errors),
+            action="Sprawdź dane wymagane przez Piotroski oraz roczne wskaźniki finansowe.",
+            source="PIOTROSKI+RATIOS",
+        ))
+    elif not quality_sources:
+        diagnostics.append(_diagnostic_entry(
+            "QUALITY",
+            available=False,
+            message="Brak Piotroski F-Score i użytecznych wskaźników jakościowych.",
+            action="Zaimportuj pełne roczne sprawozdania, aby policzyć Piotroski i Financial Ratios.",
+            source="PIOTROSKI+RATIOS",
+        ))
+    else:
+        diagnostics.append(_diagnostic_entry(
+            "QUALITY",
+            available=True,
+            message="Quality jest liczony na podstawie: " + ", ".join(quality_sources) + ".",
+            source="+".join(quality_sources),
+        ))
+
+    # Altman/Beneish are not separate Composite pillars, but they help explain
+    # why quality/health analysis may remain partial.
+    support_notes: list[str] = []
+    if altman is None:
+        support_notes.append("Altman: brak")
+    if beneish is None:
+        support_notes.append("Beneish: brak")
+    if support_notes:
+        for item in diagnostics:
+            if item["component"] == "FINANCIAL_HEALTH":
+                item["message"] += " " + "; ".join(support_notes) + "."
+                break
+
+    return diagnostics
+
 def composite_rating_service(
     connection: sqlite3.Connection,
     *,
@@ -278,11 +447,23 @@ def composite_rating_service(
         ratios=ratios,
     )
 
+    diagnostics = _build_component_diagnostics(
+        valuation=valuation,
+        financial_health=health,
+        growth=growth,
+        piotroski=piotroski,
+        altman=altman,
+        beneish=beneish,
+        ratios=ratios,
+        errors=errors,
+    )
+
     return {
         "market": market,
         "ticker": ticker,
         **result,
         "errors": errors,
+        "diagnostics": diagnostics,
         "engine_status": {
             "valuation": valuation is not None,
             "financial_health": health is not None,
