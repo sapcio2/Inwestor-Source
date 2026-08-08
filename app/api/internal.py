@@ -48,6 +48,9 @@ def _json_value(value: Any) -> Any:
     return value
 
 
+from app.backend.composite_rating_ranking import rank_composite_rating_universe
+from app.backend.composite_rating_universe import load_composite_rating_targets
+
 class InwestorAPI:
     def __init__(
         self,
@@ -954,3 +957,18 @@ class InwestorAPI:
     def close(self) -> None:
         if self._owns_connection:
             self.connection.close()
+
+    def composite_rating_ranking(
+        self,
+        *,
+        market: str | None = None,
+        limit: int = 100,
+        min_coverage_pct: float = 0.0,
+    ):
+        targets = load_composite_rating_targets(self.conn, market=market)
+        return rank_composite_rating_universe(
+            self.conn,
+            targets,
+            limit=limit,
+            min_coverage_pct=min_coverage_pct,
+        )

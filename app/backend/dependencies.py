@@ -103,6 +103,16 @@ class BackendAPI(Protocol):
     def fair_value_review(self, *, proposal_id: int, action: str, note: str = "") -> dict[str, Any]: ...
     def fair_value_history(self, *, market: str = "", ticker: str = "") -> dict[str, Any]: ...
 
+
+def market_intelligence_composite_rating_ranking(
+    self,
+    *,
+    market: str = "",
+    limit: int = 100,
+    min_coverage_pct: float = 0.0,
+) -> dict[str, Any]:
+    ...
+
     def market_intelligence_composite_rating(
         self,
         *,

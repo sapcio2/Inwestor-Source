@@ -1336,6 +1336,36 @@ class CompositeRatingEngineStatusResponse(StrictModel):
 
 
 
+
+class CompositeRatingRankingItemResponse(StrictModel):
+    market: str
+    ticker: str
+    name: str = ""
+    score: float | None = None
+    rating: str
+    coverage_pct: float
+    confidence_pct: float
+    available_components: int
+    total_components: int
+    valuation_score: float | None = None
+    financial_health_score: float | None = None
+    growth_score: float | None = None
+    quality_score: float | None = None
+
+class CompositeRatingRankingErrorResponse(StrictModel):
+    market: str
+    ticker: str
+    error: str
+
+class CompositeRatingRankingResponse(StrictModel):
+    items: list[CompositeRatingRankingItemResponse]
+    count: int
+    universe_count: int
+    error_count: int
+    errors: list[CompositeRatingRankingErrorResponse]
+    min_coverage_pct: float
+    limit: int
+
 class CompositeRatingDiagnosticResponse(StrictModel):
     component: Literal["VALUATION", "FINANCIAL_HEALTH", "GROWTH", "QUALITY"]
     status: Literal["AVAILABLE", "MISSING", "ERROR"]

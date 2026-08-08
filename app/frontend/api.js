@@ -294,12 +294,21 @@ export async function updateWatchlistLevels(market, ticker, values) {
   });
 }
 
+
 function getCompositeRating(market, ticker) {
   const safeMarket = encodeURIComponent(String(market || "").trim());
   const safeTicker = encodeURIComponent(String(ticker || "").trim());
   return requestJson(
     `/api/v1/market-intelligence/composite-rating/${safeMarket}/${safeTicker}`
   );
+}
+
+export function getCompositeRatingRanking({market="", limit=50, minCoveragePct=75} = {}) {
+  const params = new URLSearchParams();
+  if (market) params.set("market", market);
+  params.set("limit", String(limit));
+  params.set("min_coverage_pct", String(minCoveragePct));
+  return requestJson(`/api/v1/market-intelligence/composite-rating/ranking?${params.toString()}`);
 }
 
 

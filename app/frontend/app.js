@@ -1,7 +1,8 @@
 import { renderCompositeRating, renderCompositeRatingError } from "./composite_rating.js";
+import { renderCompositeRatingRanking, renderCompositeRatingRankingError } from "./composite_rating_ranking.js";
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -420,6 +421,21 @@ async function loadCompositeRating() {
   }
 }
 
+
+async function loadCompositeRatingRanking() {
+  const root=document.getElementById("composite-rating-ranking-result"); if(!root)return;
+  const market=document.getElementById("composite-ranking-market")?.value||"";
+  const minCoveragePct=Number(document.getElementById("composite-ranking-coverage")?.value||75);
+  const limit=Number(document.getElementById("composite-ranking-limit")?.value||50);
+  root.textContent="Liczenie rankingu Composite Rating…";
+  try { renderCompositeRatingRanking(root, await getCompositeRatingRanking({market,limit,minCoveragePct})); }
+  catch(error){ renderCompositeRatingRankingError(root,error?.message); }
+}
+function initCompositeRatingRanking(){
+  const button=document.getElementById("composite-ranking-refresh");
+  if(button && button.dataset.bound!=="true"){button.dataset.bound="true";button.addEventListener("click",loadCompositeRatingRanking);}
+}
+
 function initCompositeRating() {
   const load = document.getElementById("composite-rating-load");
   const refresh = document.getElementById("composite-rating-refresh");
@@ -437,4 +453,5 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initCompositeRating);
 } else {
   initCompositeRating();
+  initCompositeRatingRanking();
 }
