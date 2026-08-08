@@ -64,28 +64,118 @@ def _fundamental(connection: sqlite3.Connection, market: str, ticker: str) -> di
     return dict(row)
 
 
-def _models(row: dict[str, Any], price: float) -> tuple[list[dict[str, Any]], list[str]]:
+def _sector_profile(row: dict[str, Any]) -> dict[str, float]:
+    sector=str(row.get('sector') or '').strip().lower()
+    industry=str(row.get('industry') or '').strip().lower()
+    profiles={
+        'utilities': {'pe':8.0,'pb':1.0,'ev':5.5,'fcf_yield':0.065},
+        'financial services': {'pe':10.0,'pb':1.6,'ev':7.0,'fcf_yield':0.070},
+        'basic materials': {'pe':10.0,'pb':1.4,'ev':6.5,'fcf_yield':0.070},
+        'industrials': {'pe':11.0,'pb':1.5,'ev':7.0,'fcf_yield':0.065},
+        'energy': {'pe':9.0,'pb':1.3,'ev':5.5,'fcf_yield':0.075},
+        'real estate': {'pe':10.0,'pb':1.0,'ev':8.0,'fcf_yield':0.065},
+        'consumer cyclical': {'pe':14.0,'pb':2.0,'ev':9.0,'fcf_yield':0.055},
+        'consumer defensive': {'pe':14.0,'pb':2.0,'ev':9.0,'fcf_yield':0.055},
+        'healthcare': {'pe':16.0,'pb':2.5,'ev':10.0,'fcf_yield':0.050},
+        'technology': {'pe':18.0,'pb':3.0,'ev':11.0,'fcf_yield':0.045},
+        'communication services': {'pe':14.0,'pb':2.0,'ev':9.0,'fcf_yield':0.055},
+    }
+    profile=dict(profiles.get(sector,{'pe':12.0,'pb':1.5,'ev':8.0,'fcf_yield':0.055}))
+    if 'regulated' in industry and sector=='utilities':
+        profile.update({'pe':7.5,'pb':0.95,'ev':5.0,'fcf_yield':0.070})
+    return profile
+
+
+
+def _annual_statement_count(
+    connection: sqlite3.Connection,
+    market: str,
+    ticker: str,
+) -> int:
+    """Return number of annual statements available for valuation evidence."""
+    try:
+        exists=connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='financial_statements'"
+        ).fetchone()
+        if not exists:
+            return 0
+        row=connection.execute(
+            """SELECT COUNT(*)
+               FROM financial_statements
+               WHERE UPPER(market)=UPPER(?)
+                 AND UPPER(ticker)=UPPER(?)
+                 AND UPPER(period_type)='ANNUAL'""",
+            (market,ticker),
+        ).fetchone()
+        return max(0,int(row[0] or 0)) if row else 0
+    except (sqlite3.OperationalError,TypeError,ValueError):
+        return 0
+
+
+def _rerating_target(
+    current: float,
+    raw_target: float,
+    annual_count: int,
+) -> tuple[float,float]:
+    """Blend upward sector re-rating with the current multiple.
+
+    Full upward convergence requires evidence from several annual statements.
+    Downward calibration remains untouched because it is already conservative.
+    """
+    if raw_target<=current:
+        return raw_target,1.0
+    if annual_count>=3:
+        convergence=1.0
+    elif annual_count==2:
+        convergence=0.75
+    elif annual_count==1:
+        convergence=0.55
+    else:
+        convergence=0.35
+    target=current+(raw_target-current)*convergence
+    return target,convergence
+
+
+def _models(
+    row: dict[str, Any],
+    price: float,
+    *,
+    annual_statement_count: int = 0,
+) -> tuple[list[dict[str, Any]], list[str]]:
     models=[]; warnings=[]
     pe=_number(row.get('pe')); pb=_number(row.get('pb')); ev=_number(row.get('ev_ebitda'))
     growth=_number(row.get('earnings_growth')); roe=_number(row.get('roe')); fcf=_number(row.get('free_cash_flow')); cap=_number(row.get('market_cap'))
+    sector=str(row.get('sector') or '').strip(); profile=_sector_profile(row)
+    growth_adj=max(-2.0,min(3.0,(growth or 0)/8.0)); roe_adj=max(-0.25,min(0.50,((roe or 0)-10.0)/25.0))
+    rerating_used=False
     if pe and pe>0:
-        target=max(8.0,min(22.0,12.0 + max(-2.0,min(6.0,(growth or 0)/5.0))))
-        models.append({'model':'EARNINGS_MULTIPLE','label':'Mnożnik zysków','fair_value':round(price*target/pe,2),'weight':35,'details':f'P/E {pe:.2f} → docelowe {target:.2f}'})
+        raw_target=max(5.0,min(24.0,profile['pe']+growth_adj))
+        target,convergence=_rerating_target(pe,raw_target,annual_statement_count)
+        rerating_used=rerating_used or convergence<1.0
+        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        models.append({'model':'EARNINGS_MULTIPLE','label':'Mnożnik zysków','fair_value':round(price*target/pe,2),'weight':35,'details':f'P/E {pe:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
     if pb and pb>0:
-        target=max(0.8,min(3.5,1.0 + max(0.0,(roe or 0))/15.0))
-        models.append({'model':'BOOK_VALUE','label':'Wartość księgowa','fair_value':round(price*target/pb,2),'weight':20,'details':f'P/BV {pb:.2f} → docelowe {target:.2f}'})
+        raw_target=max(0.6,min(4.0,profile['pb']+roe_adj))
+        target,convergence=_rerating_target(pb,raw_target,annual_statement_count)
+        rerating_used=rerating_used or convergence<1.0
+        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        models.append({'model':'BOOK_VALUE','label':'Wartość księgowa','fair_value':round(price*target/pb,2),'weight':20,'details':f'P/BV {pb:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
     if ev and ev>0:
-        target=max(5.0,min(14.0,8.0 + max(-1.0,min(4.0,(growth or 0)/8.0))))
-        models.append({'model':'EV_EBITDA','label':'EV/EBITDA','fair_value':round(price*target/ev,2),'weight':25,'details':f'EV/EBITDA {ev:.2f} → docelowe {target:.2f}'})
+        raw_target=max(4.0,min(14.0,profile['ev']+growth_adj*0.40))
+        target,convergence=_rerating_target(ev,raw_target,annual_statement_count)
+        rerating_used=rerating_used or convergence<1.0
+        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        models.append({'model':'EV_EBITDA','label':'EV/EBITDA','fair_value':round(price*target/ev,2),'weight':25,'details':f'EV/EBITDA {ev:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
+    if rerating_used:
+        warnings.append(
+            f'[RERATING] Ograniczono konwergencję do mnożników sektorowych: '
+            f'{annual_statement_count} roczne raporty Financial Statements.'
+        )
     if fcf and cap and cap>0 and fcf>0:
-        yield_now=fcf/cap
-        target_yield=0.055
-        models.append({'model':'FCF_YIELD','label':'Rentowność FCF','fair_value':round(price*yield_now/target_yield,2),'weight':20,'details':f'FCF yield {yield_now*100:.1f}% → docelowe 5,5%'})
-    if not models:
-        warnings.append('Za mało danych do wiarygodnej wyceny.')
+        yield_now=fcf/cap; target_yield=profile['fcf_yield']
+        models.append({'model':'FCF_YIELD','label':'Rentowność FCF','fair_value':round(price*yield_now/target_yield,2),'weight':20,'details':f'FCF yield {yield_now*100:.1f}% → docelowe {target_yield*100:.1f}% · sektor {sector or "DEFAULT"}'})
+    if not models: warnings.append('Za mało danych do wiarygodnej wyceny.')
     return models,warnings
-
-
 
 def _median(values: list[float]) -> float | None:
     ordered=sorted(float(value) for value in values if value is not None and value>0)
@@ -233,13 +323,62 @@ def _apply_model_safety(
 
     return filtered,result_warnings
 
+
+def _apply_data_quality_confidence_guard(
+    confidence: int,
+    *,
+    annual_statement_count: int,
+    warnings: list[str],
+) -> tuple[int,list[str]]:
+    """Cap confidence by evidence quality without changing Fair Value.
+
+    Model agreement is not the same as data quality.  High confidence requires
+    several annual Financial Statements; a market-wide Comparables fallback is
+    treated as weaker evidence even when model dispersion is small.
+    """
+    count=max(0,int(annual_statement_count or 0))
+    if count>=3:
+        history_cap=95
+    elif count==2:
+        history_cap=82
+    elif count==1:
+        history_cap=70
+    else:
+        history_cap=60
+
+    result_warnings=list(warnings)
+    cap=history_cap
+    reasons=[]
+    if count<3:
+        reasons.append(f'{count} roczne raporty Financial Statements')
+
+    market_fallback=any(
+        'median rynku' in str(item).lower()
+        or 'mediany rynku' in str(item).lower()
+        for item in result_warnings
+    )
+    if market_fallback:
+        cap=min(cap,70)
+        reasons.append('Comparables oparte na medianie całego rynku')
+
+    guarded=max(20,min(int(confidence),cap))
+    if guarded<int(confidence):
+        reason='; '.join(reasons) if reasons else 'ograniczona jakość danych'
+        result_warnings.append(
+            f'[CONFIDENCE] {reason}; confidence ograniczono do {guarded}%.'
+        )
+    return guarded,result_warnings
+
 def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str) -> dict[str, Any]:
     _ensure_tables(connection)
     row=_fundamental(connection,market,ticker)
     price=_latest_price(connection,ticker)
     if not price or price<=0:
         raise ValueError(f"Brak aktualnego kursu dla {market}:{ticker}.")
-    models,warnings=_models(row,price)
+    annual_statement_count=_annual_statement_count(connection,market,ticker)
+    models,warnings=_models(
+        row,price,annual_statement_count=annual_statement_count,
+    )
     try:
         dcf=dcf_valuation(connection,market=market,ticker=ticker)
         dcf_value=_number(dcf.get('intrinsic_value_per_share'))
@@ -299,6 +438,9 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
     spread=(max(m['fair_value'] for m in valid)-min(m['fair_value'] for m in valid))/fv if len(valid)>1 else .35
     safety_penalty=sum(8 for item in warnings if str(item).startswith('[SAFETY]'))
     confidence=max(20,min(95,35+len(valid)*15-int(spread*30)-safety_penalty))
+    confidence,warnings=_apply_data_quality_confidence_guard(
+        confidence,annual_statement_count=annual_statement_count,warnings=warnings,
+    )
     now=datetime.now(timezone.utc).isoformat(timespec='seconds')
     cur=connection.execute("""INSERT INTO fair_value_proposals(market,ticker,currency,current_price,proposed_fair_value,confidence_score,status,models_json,warnings_json,fundamentals_updated_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (market.upper(),ticker.upper(),str(row.get('currency') or ''),price,round(fv,2),confidence,'PENDING',json.dumps(valid,ensure_ascii=False),json.dumps(warnings,ensure_ascii=False),str(row.get('updated_at') or ''),now))
@@ -306,8 +448,22 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
     return get_proposal(connection,pid)
 
 
+def _proposal_quality_fields(row: dict[str, Any]) -> dict[str, Any]:
+    values=sorted(float(item.get('fair_value')) for item in (row.get('models') or []) if _number(item.get('fair_value')) is not None and float(item.get('fair_value'))>0)
+    confidence=int(row.get('confidence_score') or 0); label='HIGH' if confidence>=75 else 'MEDIUM' if confidence>=55 else 'LOW'
+    if not values: return {'fair_value_low':None,'fair_value_high':None,'confidence_label':label,'model_dispersion_pct':None}
+    def pct(f):
+        if len(values)==1: return values[0]
+        pos=(len(values)-1)*f; lo=int(math.floor(pos)); hi=int(math.ceil(pos))
+        return values[lo] if lo==hi else values[lo]*(hi-pos)+values[hi]*(pos-lo)
+    low=pct(.25); high=pct(.75); base=_number(row.get('proposed_fair_value'))
+    dispersion=((max(values)-min(values))/base*100.0) if base and base>0 and len(values)>1 else 0.0
+    return {'fair_value_low':round(low,2),'fair_value_high':round(high,2),'confidence_label':label,'model_dispersion_pct':round(dispersion,1)}
+
+
 def _decode(row: dict[str,Any]) -> dict[str,Any]:
     row['models']=json.loads(row.pop('models_json') or '[]'); row['warnings']=json.loads(row.pop('warnings_json') or '[]')
+    row.update(_proposal_quality_fields(row))
     return row
 
 

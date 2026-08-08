@@ -83,22 +83,16 @@ def _latest_price(connection: sqlite3.Connection, ticker: str) -> float | None:
 
 
 def _sector(connection: sqlite3.Connection, market: str, ticker: str) -> str:
-    if not _table_exists(connection, "watchlist"):
-        return ""
-    columns = {row[1] for row in connection.execute("PRAGMA table_info(watchlist)")}
-    if "sector" not in columns:
-        return ""
-    row = connection.execute(
-        """
-        SELECT COALESCE(sector,'')
-        FROM watchlist
-        WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)
-        LIMIT 1
-        """,
-        (market, ticker),
-    ).fetchone()
-    return str(row[0] or "").strip() if row else ""
-
+    if _table_exists(connection,'fundamentals'):
+        columns={row[1] for row in connection.execute('PRAGMA table_info(fundamentals)')}
+        if 'sector' in columns:
+            row=connection.execute("SELECT COALESCE(sector,'') FROM fundamentals WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) ORDER BY updated_at DESC LIMIT 1",(market,ticker)).fetchone()
+            if row and str(row[0] or '').strip(): return str(row[0]).strip()
+    if not _table_exists(connection,'watchlist'): return ''
+    columns={row[1] for row in connection.execute('PRAGMA table_info(watchlist)')}
+    if 'sector' not in columns: return ''
+    row=connection.execute("SELECT COALESCE(sector,'') FROM watchlist WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) LIMIT 1",(market,ticker)).fetchone()
+    return str(row[0] or '').strip() if row else ''
 
 def _all_fundamentals(connection: sqlite3.Connection, market: str) -> list[dict[str, Any]]:
     cursor = connection.execute(
@@ -124,17 +118,20 @@ def _all_fundamentals(connection: sqlite3.Connection, market: str) -> list[dict[
 
 
 def _peer_sector_map(connection: sqlite3.Connection, market: str) -> dict[str, str]:
-    if not _table_exists(connection, "watchlist"):
-        return {}
-    columns = {row[1] for row in connection.execute("PRAGMA table_info(watchlist)")}
-    if "sector" not in columns:
-        return {}
-    rows = connection.execute(
-        "SELECT ticker, COALESCE(sector,'') FROM watchlist WHERE UPPER(market)=UPPER(?)",
-        (market,),
-    ).fetchall()
-    return {str(row[0] or "").upper(): str(row[1] or "").strip() for row in rows}
-
+    result={}
+    if _table_exists(connection,'fundamentals'):
+        columns={row[1] for row in connection.execute('PRAGMA table_info(fundamentals)')}
+        if 'sector' in columns:
+            for row in connection.execute("SELECT ticker,COALESCE(sector,'') FROM fundamentals WHERE UPPER(market)=UPPER(?) ORDER BY updated_at DESC",(market,)).fetchall():
+                ticker=str(row[0] or '').upper(); sector=str(row[1] or '').strip()
+                if ticker and ticker not in result and sector: result[ticker]=sector
+    if _table_exists(connection,'watchlist'):
+        columns={row[1] for row in connection.execute('PRAGMA table_info(watchlist)')}
+        if 'sector' in columns:
+            for row in connection.execute("SELECT ticker,COALESCE(sector,'') FROM watchlist WHERE UPPER(market)=UPPER(?)",(market,)).fetchall():
+                ticker=str(row[0] or '').upper(); sector=str(row[1] or '').strip()
+                if ticker and ticker not in result and sector: result[ticker]=sector
+    return result
 
 def _peer_ps(connection: sqlite3.Connection, peer: dict[str, Any]) -> float | None:
     market_cap = _number(peer.get("market_cap"))

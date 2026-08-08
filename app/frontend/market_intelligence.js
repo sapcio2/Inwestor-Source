@@ -45,12 +45,79 @@ export class MarketIntelligenceView {
   body.querySelectorAll(".mi-fv-one").forEach(b=>b.onclick=()=>this.createOne(b));
   body.querySelectorAll(".mi-approve").forEach(b=>b.onclick=()=>this.review(b.dataset.id,"APPROVE"));
   body.querySelectorAll(".mi-reject").forEach(b=>b.onclick=()=>this.review(b.dataset.id,"REJECT"));
-  body.querySelectorAll(".mi-details").forEach(b=>b.onclick=()=>this.showDetails(b.dataset.market,b.dataset.ticker));
+  body.querySelectorAll(".mi-details").forEach(b=>b.onclick=()=>this.showDetails(b.dataset.market,b.dataset.ticker,b));
  }
  async createOne(button){button.disabled=true;const old=button.textContent;button.textContent="Wyliczanie…";try{await this.api.createFairValue(button.dataset.market,button.dataset.ticker);this.message(`Utworzono propozycję dla ${button.dataset.market}:${button.dataset.ticker}.`,"success");await this.load();}catch(e){this.message(e.message||"Nie udało się wyliczyć Fair Value.","error");}finally{button.disabled=false;button.textContent=old;}}
  async batch(mode){const b=this.d.querySelector(mode==="ALL"?"#mi-fv-all":"#mi-fv-missing");if(b)b.disabled=true;this.message("Wyliczanie propozycji…");try{const r=await this.api.createBatch(mode);this.message(`Utworzono ${r.created_count}, pominięto ${r.skipped_count}, błędy ${r.failed_count}.`,r.failed_count?"warning":"success");this.renderIssues([...(r.failed||[]),...(r.skipped||[])]);await this.load();}catch(e){this.message(e.message||"Operacja nie powiodła się.","error");}finally{if(b)b.disabled=false;}}
  async review(id,action){try{await this.api.review(id,action,"Weryfikacja użytkownika");this.message(action==="APPROVE"?"Fair Value zatwierdzone.":"Propozycja odrzucona.","success");await this.load();}catch(e){this.message(e.message||"Nie udało się zapisać decyzji.","error");}}
- async showDetails(market,ticker){try{const data=await this.api.listFairValue();const p=(data.items||[]).find(x=>x.market===market&&x.ticker===ticker);const box=this.d.querySelector("#mi-details");if(!box)return;if(!p){box.innerHTML="<p>Brak propozycji dla wybranego instrumentu.</p>";box.hidden=false;return;}box.innerHTML=`<div class="details-header"><div><p class="section-label">${esc(p.market)}</p><h3>${esc(p.ticker)} · ${money(p.proposed_fair_value,p.currency)}</h3></div><button id="mi-details-close" class="button button-secondary">Zamknij</button></div><div class="fv-model-grid">${p.models.map(x=>`<article><strong>${esc(x.label)}</strong><span>${money(x.fair_value,p.currency)}</span><small>Waga ${x.weight}% · ${esc(x.details)}</small></article>`).join("")}</div>${(p.warnings||[]).map(x=>`<p class="operation-message operation-message-warning">${esc(x)}</p>`).join("")}`;box.hidden=false;this.d.querySelector("#mi-details-close")?.addEventListener("click",()=>box.hidden=true);}catch(e){this.message(e.message||"Nie udało się pobrać szczegółów.","error");}}
+ async showDetails(market,ticker,button=null){
+  const norm=v=>String(v??"").trim().toUpperCase();
+  const wantedMarket=norm(market),wantedTicker=norm(ticker);
+  const body=this.d.querySelector("#mi-items-body");
+  if(!body)return;
+  const currentInline=body.querySelector(`tr.mi-inline-details-row[data-market="${wantedMarket}"][data-ticker="${wantedTicker}"]`);
+  if(currentInline){
+   currentInline.remove();
+   if(button)button.textContent="Szczegóły";
+   return;
+  }
+  body.querySelectorAll("tr.mi-inline-details-row").forEach(row=>row.remove());
+  body.querySelectorAll(".mi-details").forEach(b=>b.textContent="Szczegóły");
+  try{
+   const current=this.items.find(x=>norm(x.market)===wantedMarket&&norm(x.ticker)===wantedTicker)||null;
+   const data=await this.api.listFairValue();
+   const p=(data.items||[]).find(x=>norm(x.market)===wantedMarket&&norm(x.ticker)===wantedTicker)||null;
+   const sourceButton=button||body.querySelector(`.mi-details[data-market="${CSS.escape(String(market))}"][data-ticker="${CSS.escape(String(ticker))}"]`);
+   const anchorRow=sourceButton?.closest("tr");
+   if(!anchorRow)return;
+   const currency=p?.currency||current?.currency||"PLN";
+   const currentPrice=current?.current_price??p?.current_price??null;
+   const activeFairValue=current?.active_fair_value??null;
+   const proposedFairValue=p?.proposed_fair_value??current?.proposed_fair_value??null;
+   const potential=current?.potential_pct??(
+    currentPrice&&proposedFairValue?((Number(proposedFairValue)/Number(currentPrice)-1)*100):null
+   );
+   const confidence=p?.confidence_score??current?.fair_value_confidence??null;
+   const confidenceLabel=p?.confidence_label??"";
+   const status=p?.status??current?.fair_value_status??"—";
+   const rangeLow=p?.fair_value_low??null;
+   const rangeHigh=p?.fair_value_high??null;
+   const dispersion=p?.model_dispersion_pct??null;
+   const models=Array.isArray(p?.models)?p.models:[];
+   const warnings=Array.isArray(p?.warnings)?p.warnings:[];
+   const detailsRow=this.d.createElement("tr");
+   detailsRow.className="mi-inline-details-row";
+   detailsRow.dataset.market=wantedMarket;
+   detailsRow.dataset.ticker=wantedTicker;
+   const cell=this.d.createElement("td");
+   cell.colSpan=10;
+   cell.innerHTML=`
+    <div class="intelligence-details mi-inline-details-card">
+     <div class="details-header">
+      <div><p class="section-label">${esc(p?.market||current?.market||wantedMarket)}</p><h3>${esc(p?.ticker||current?.ticker||wantedTicker)} · szczegóły Fair Value</h3></div>
+      <button type="button" class="button button-secondary mi-inline-details-close">Zamknij</button>
+     </div>
+     <div class="mi-summary-grid">
+      <div><strong>${money(currentPrice,currency)}</strong><span>Kurs</span></div>
+      <div><strong>${money(activeFairValue,currency)}</strong><span>Fair Value aktywne</span></div>
+      <div><strong>${money(proposedFairValue,currency)}</strong><span>Propozycja AUTO</span></div>
+      <div><strong class="${potential==null?'':potential>=0?'positive':'negative'}">${potential==null?'—':`${fmt(potential,1)}%`}</strong><span>Potencjał</span></div>
+     </div>
+     <p class="muted">Confidence: <strong>${confidence==null?'—':`${fmt(confidence,0)}%`}</strong>${confidenceLabel?` · ${esc(confidenceLabel)}`:""} · status: <strong>${esc(status)}</strong>${rangeLow!=null&&rangeHigh!=null?` · zakres ${money(rangeLow,currency)} – ${money(rangeHigh,currency)}`:""}${dispersion!=null?` · rozrzut ${fmt(dispersion,1)}%`:""}</p>
+     ${models.length?`<div class="fv-model-grid">${models.map(x=>`<article><strong>${esc(x.label||x.model)}</strong><span>${money(x.fair_value,currency)}</span><small>Waga ${x.weight??"—"}% · ${esc(x.details||"")}</small></article>`).join("")}</div>`:'<p class="muted">Brak modeli wyceny dla tej propozycji.</p>'}
+     ${warnings.map(x=>`<p class="operation-message operation-message-warning">${esc(x)}</p>`).join("")}
+    </div>`;
+   detailsRow.appendChild(cell);
+   anchorRow.insertAdjacentElement("afterend",detailsRow);
+   if(sourceButton)sourceButton.textContent="Ukryj szczegóły";
+   cell.querySelector(".mi-inline-details-close")?.addEventListener("click",()=>{
+    detailsRow.remove();
+    if(sourceButton)sourceButton.textContent="Szczegóły";
+   });
+  }catch(e){
+   this.message(e.message||"Nie udało się pobrać szczegółów.","error");
+  }
+ }
  renderIssues(issues){const e=this.d.querySelector("#mi-issues");if(e){e.innerHTML=issues.map(x=>`<li><strong>${esc(x.market)}:${esc(x.ticker)}</strong> — ${esc(x.reason)}</li>`).join("");e.hidden=!issues.length;}}
  message(text,kind="neutral"){const e=this.d.querySelector("#mi-fv-message");if(e){e.textContent=text;e.className=`operation-message operation-message-${kind}`;e.hidden=!text;}}
  async addUniverse(event){event.preventDefault();const market=this.d.querySelector("#mi-universe-market")?.value||"GPW",ticker=this.d.querySelector("#mi-universe-ticker")?.value||"",name=this.d.querySelector("#mi-universe-name")?.value||"",provider_ticker=this.d.querySelector("#mi-universe-provider")?.value||"";try{await this.api.addUniverse({market,ticker,name,provider_ticker,currency:market==="GPW"?"PLN":"USD"});event.target.reset();this.message(`Dodano ${market}:${ticker.toUpperCase()} do universum.`,"success");await this.load();}catch(e){this.message(e.message||"Nie udało się dodać spółki.","error");}}

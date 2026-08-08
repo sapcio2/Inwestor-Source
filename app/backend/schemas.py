@@ -855,6 +855,10 @@ class FairValueProposalResponse(StrictModel):
     current_price: float | None = None
     proposed_fair_value: float
     confidence_score: int
+    confidence_label: Literal["LOW", "MEDIUM", "HIGH"] = "LOW"
+    fair_value_low: float | None = None
+    fair_value_high: float | None = None
+    model_dispersion_pct: float | None = None
     status: Literal["PENDING", "APPROVED", "REJECTED"]
     models: list[FairValueModelResponse]
     warnings: list[str]
