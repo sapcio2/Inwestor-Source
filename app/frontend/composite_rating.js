@@ -126,6 +126,22 @@ export function renderCompositeRating(root, data) {
       <span>${guard.explanation}</span>
     </div>
 
+    ${!guard.allowed ? `
+      <div class="composite-rating__data-actions">
+        <div>
+          <strong>Uzupełnij dane finansowe</strong>
+          <span>
+            Inwestor może pobrać roczne i kwartalne sprawozdania dla analizowanej spółki,
+            a następnie ponownie policzyć Financial Health, Growth i Quality.
+          </span>
+        </div>
+        <button id="composite-rating-import-financials" class="button" type="button">
+          Pobierz dane finansowe
+        </button>
+      </div>
+      <p id="composite-rating-import-message" class="composite-rating__import-message" hidden></p>
+    ` : ""}
+
     <div class="composite-rating__meta">
       <span>Pokrycie <strong>${coverage}%</strong></span>
       <span>Pewność <strong>${confidence}%</strong></span>

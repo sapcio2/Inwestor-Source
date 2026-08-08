@@ -2438,3 +2438,42 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     justify-items: start;
   }
 }
+
+
+/* RC1.8.0f.1 — targeted Financial Statements refresh from Composite Rating */
+.composite-rating__data-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0 .5rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface-muted);
+}
+.composite-rating__data-actions > div {
+  display: grid;
+  gap: .25rem;
+}
+.composite-rating__data-actions span {
+  color: var(--muted);
+  line-height: 1.4;
+}
+.composite-rating__import-message {
+  margin: .5rem 0 1rem;
+  padding: .7rem .85rem;
+  border-radius: .6rem;
+  background: rgba(35, 183, 120, .10);
+  color: #b9f6d7;
+}
+.composite-rating__import-message.is-error {
+  background: rgba(210, 70, 70, .12);
+  color: #ffb4b4;
+}
+@media (max-width: 760px) {
+  .composite-rating__data-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

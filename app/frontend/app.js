@@ -329,6 +329,74 @@ bootstrap();
 export { REFRESHABLE_EVENTS, portfolioFinancialHealthView, scannerView, marketDataView, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
 
 
+
+function setCompositeRatingImportMessage(root, text, error = false) {
+  const node = root?.querySelector("#composite-rating-import-message");
+  if (!node) return;
+  node.textContent = text || "";
+  node.hidden = !text;
+  node.className = error
+    ? "composite-rating__import-message is-error"
+    : "composite-rating__import-message";
+}
+
+function bindCompositeRatingFinancialRefresh(root, market, ticker) {
+  const button = root?.querySelector("#composite-rating-import-financials");
+  if (!button) return;
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    setCompositeRatingImportMessage(
+      root,
+      `Pobieranie sprawozdań finansowych dla ${market}:${ticker}…`
+    );
+
+    try {
+      const imported = await importFinancialStatementsOne(market, ticker);
+
+      if (imported?.status === "ERROR") {
+        setCompositeRatingImportMessage(
+          root,
+          `Import nie powiódł się: ${imported.error || "błąd dostawcy danych"}.`,
+          true
+        );
+        return;
+      }
+
+      const saved = Number(imported?.saved_count || 0);
+      const skipped = Number(imported?.skipped_count || 0);
+
+      setCompositeRatingImportMessage(
+        root,
+        saved > 0
+          ? `Zapisano ${saved} raportów, pominięto ${skipped}. Ponowne liczenie Composite Rating…`
+          : `Dostawca nie zapisał nowych raportów (pominięto ${skipped}). Ponawiam diagnostykę…`
+      );
+
+      const refreshed = await getCompositeRating(market, ticker);
+      renderCompositeRating(root, refreshed);
+      bindCompositeRatingFinancialRefresh(root, market, ticker);
+
+      const currentMessage = root.querySelector("#composite-rating-import-message");
+      if (currentMessage) {
+        currentMessage.hidden = false;
+        currentMessage.textContent = saved > 0
+          ? `Dane finansowe zaktualizowane: zapisano ${saved} raportów.`
+          : "Nie zapisano nowych raportów. Sprawdź sekcję „Dlaczego brakuje danych?” oraz historię importu Financial Statements.";
+      }
+    } catch (error) {
+      setCompositeRatingImportMessage(
+        root,
+        error?.message || `Nie udało się pobrać danych dla ${market}:${ticker}.`,
+        true
+      );
+    } finally {
+      const currentButton = root?.querySelector("#composite-rating-import-financials");
+      if (currentButton) currentButton.disabled = false;
+    }
+  });
+}
+
 async function loadCompositeRating() {
   const marketInput = document.getElementById("composite-rating-market");
   const tickerInput = document.getElementById("composite-rating-ticker");
@@ -346,6 +414,7 @@ async function loadCompositeRating() {
   try {
     const data = await getCompositeRating(market, ticker);
     renderCompositeRating(resultRoot, data);
+    bindCompositeRatingFinancialRefresh(resultRoot, market, ticker);
   } catch (error) {
     renderCompositeRatingError(resultRoot, error?.message);
   }
