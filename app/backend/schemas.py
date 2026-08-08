@@ -1493,6 +1493,13 @@ class CompositeDecisionComponentResponse(StrictModel):
 
 
 class CompositeDecisionDetailsResponse(StrictModel):
+    conviction_limiting_factors: list[str] = []
+    conviction_valuation_support: float = 0.0
+    conviction_agreement_pct: float = 0.0
+    conviction_summary: str = ""
+    conviction_label: str = "BARDZO NISKIE"
+    conviction_level: str = "VERY_LOW"
+    conviction_score: float = 0.0
     valuation_summary: str = ""
     valuation_label: str = "BRAK WYCENY"
     valuation_signal: str = "UNKNOWN"

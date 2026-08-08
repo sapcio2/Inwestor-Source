@@ -4,6 +4,7 @@ from typing import Any
 
 from app.backend.composite_data_quality import composite_data_quality
 from app.backend.decision_pipeline_guard import apply_decision_pipeline_guard
+from app.backend.decision_conviction import calculate_decision_conviction
 
 
 def _num(value: Any) -> float | None:
@@ -111,6 +112,16 @@ def build_composite_decision_details(
     guarded_priority_action = guarded["priority_action"]
     guarded_queue_action = guarded["queue_action"]
 
+    conviction = calculate_decision_conviction(
+        composite,
+        priority_action=guarded_priority_action,
+        queue_action=guarded_queue_action,
+        data_quality_status=data_quality["data_quality_status"],
+        decision_ready=data_quality["decision_ready"],
+        valuation_potential_pct=valuation_potential_pct,
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+    )
+
     action_labels = {
         "TOP_PICK": "TOP PICK",
         "WATCH": "OBSERWUJ",
@@ -201,6 +212,13 @@ def build_composite_decision_details(
         "valuation_signal": valuation_signal,
         "valuation_label": valuation_label,
         "valuation_summary": valuation_summary,
+        "conviction_score": conviction["conviction_score"],
+        "conviction_level": conviction["conviction_level"],
+        "conviction_label": conviction["conviction_label"],
+        "conviction_summary": conviction["conviction_summary"],
+        "conviction_agreement_pct": conviction["conviction_agreement_pct"],
+        "conviction_valuation_support": conviction["conviction_valuation_support"],
+        "conviction_limiting_factors": conviction["conviction_limiting_factors"],
         "components": [
             {
                 "name": key,

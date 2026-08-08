@@ -44,6 +44,25 @@ export function renderCompositeDecisionDetails(root, data) {
     ${data.next_step ? `<p class="decision-details__reason"><strong>Następny krok:</strong> ${data.next_step}</p>` : ""}
     ${data.data_quality_reason ? `<p class="decision-details__reason"><strong>Jakość danych:</strong> ${data.data_quality_reason}</p>` : ""}
 
+    <div class="decision-details__conviction" data-conviction-level="${data.conviction_level || "VERY_LOW"}">
+      <div>
+        <span>Siła okazji</span>
+        <strong>${fmt(data.conviction_score)}/100</strong>
+      </div>
+      <div>
+        <span>Conviction</span>
+        <strong>${data.conviction_label || "—"}</strong>
+      </div>
+      <div>
+        <span>Zgodność filarów</span>
+        <strong>${pct(data.conviction_agreement_pct)}</strong>
+      </div>
+    </div>
+    ${data.conviction_summary ? `<p class="decision-details__reason"><strong>Siła decyzji:</strong> ${data.conviction_summary}</p>` : ""}
+    ${Array.isArray(data.conviction_limiting_factors) && data.conviction_limiting_factors.length
+      ? `<p class="decision-details__reason"><strong>Co ogranicza conviction:</strong> ${data.conviction_limiting_factors.join(", ")}.</p>`
+      : ""}
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>
