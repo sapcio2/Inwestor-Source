@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.backend.composite_data_quality import composite_data_quality
+from app.backend.decision_pipeline_guard import apply_decision_pipeline_guard
 
 
 def _num(value: Any) -> float | None:
@@ -62,22 +63,32 @@ def build_composite_decision_details(
 
     coverage = _num(composite.get("coverage_pct")) or 0.0
     confidence = _num(composite.get("confidence_pct")) or 0.0
-    data_quality = composite_data_quality({
+    health_score = _num((components.get("FINANCIAL_HEALTH") or {}).get("normalized_score"))
+    guard_input = {
         "coverage_pct": coverage,
         "confidence_pct": confidence,
-    })
-
-    guarded_priority_action = str(priority_action or "")
-    guarded_queue_action = str(queue_action or "")
-    if data_quality["data_quality_status"] == "INSUFFICIENT":
-        guarded_priority_action = "WAIT"
-        guarded_queue_action = "MONITOR"
-    elif data_quality["data_quality_status"] == "LOW" and guarded_queue_action == "ANALYZE_NOW":
-        guarded_queue_action = "REVIEW"
+        "financial_health_score": health_score,
+    }
+    guarded = apply_decision_pipeline_guard(
+        guard_input,
+        priority_action=str(priority_action or ""),
+        queue_action=str(queue_action or ""),
+        explicit_data_quality=True,
+    )
+    data_quality = {
+        "data_quality_status": guarded["data_quality_status"],
+        "data_quality_label": guarded["data_quality_label"],
+        "data_quality_reason": guarded["data_quality_reason"],
+        "decision_ready": guarded["decision_ready"],
+    }
+    guarded_priority_action = guarded["priority_action"]
+    guarded_queue_action = guarded["queue_action"]
 
     follow_up: list[str] = []
     if not data_quality["decision_ready"]:
         follow_up.append(data_quality["data_quality_reason"])
+    if guarded.get("hard_financial_risk"):
+        follow_up.append("Krytyczna kondycja finansowa wymaga analizy ryzyka przed jakąkolwiek decyzją.")
     if coverage < 100:
         follow_up.append("Uzupełnij brakujące dane, aby zwiększyć pokrycie Composite Rating.")
     if confidence < 75:
