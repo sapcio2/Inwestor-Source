@@ -1,0 +1,8 @@
+function fmt(v){const n=Number(v);return Number.isFinite(n)?n.toFixed(1):"—";}
+function pct(v){const n=Number(v);return Number.isFinite(n)?`${n.toFixed(0)}%`:"—";}
+const LABELS={TOP_PICK:"TOP PICK",WATCH:"WATCH",WAIT:"WAIT",AVOID:"AVOID"};
+export function renderCompositeRatingPriorities(root,data){
+ if(!root)return; const items=Array.isArray(data?.items)?data.items:[]; const c=data?.counts||{};
+ root.innerHTML=`<div class="composite-priority__summary"><span>TOP PICK <strong>${c.TOP_PICK||0}</strong></span><span>WATCH <strong>${c.WATCH||0}</strong></span><span>WAIT <strong>${c.WAIT||0}</strong></span><span>AVOID <strong>${c.AVOID||0}</strong></span></div>${items.length?`<div class="composite-priority__table-wrap"><table class="composite-priority__table"><thead><tr><th>#</th><th>Spółka</th><th>Priorytet</th><th>Score</th><th>Coverage</th><th>Confidence</th><th>Fin. Health</th><th>Growth</th><th>Quality</th><th>Uzasadnienie</th></tr></thead><tbody>${items.map((x,i)=>`<tr><td>${i+1}</td><td><strong>${x.market}:${x.ticker}</strong><small>${x.name||""}</small></td><td><strong>${LABELS[x.priority_action]||x.priority_action}</strong></td><td>${fmt(x.score)}</td><td>${pct(x.coverage_pct)}</td><td>${pct(x.confidence_pct)}</td><td>${fmt(x.financial_health_score)}</td><td>${fmt(x.growth_score)}</td><td>${fmt(x.quality_score)}</td><td class="composite-priority__reason">${x.priority_reason}</td></tr>`).join("")}</tbody></table></div>`:`<div class="composite-priority__empty">Brak spółek dla aktualnych filtrów.</div>`}`;
+}
+export function renderCompositeRatingPrioritiesError(root,message){if(root)root.innerHTML=`<div class="composite-priority__empty">${message||"Nie udało się policzyć priorytetów."}</div>`;}

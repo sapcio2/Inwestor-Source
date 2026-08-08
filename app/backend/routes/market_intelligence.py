@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse, FinancialHealthSnapshotResponse, CompositeRatingResponse, CompositeRatingRankingResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse, FinancialHealthSnapshotResponse, CompositeRatingResponse, CompositeRatingRankingResponse, CompositeRatingPriorityResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -346,3 +346,20 @@ def composite_rating_endpoint(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@router.get(
+    "/composite-rating/priorities",
+    response_model=CompositeRatingPriorityResponse,
+    summary="Priorytety Composite Rating",
+    description="Klasyfikuje ranking Composite Rating jako TOP PICK, WATCH, WAIT lub AVOID.",
+    operation_id="market_intelligence.composite_rating.priorities",
+)
+def composite_rating_priorities_endpoint(
+    market: str = "",
+    limit: int = 100,
+    min_coverage_pct: float = 0.0,
+    api: Annotated[BackendAPI, Depends(get_backend_api)] = None,
+) -> CompositeRatingPriorityResponse:
+    return CompositeRatingPriorityResponse.model_validate(
+        api.composite_rating_priorities(market=market, limit=limit, min_coverage_pct=min_coverage_pct)
+    )

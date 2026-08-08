@@ -1,5 +1,7 @@
 import { renderCompositeRating, renderCompositeRatingError } from "./composite_rating.js";
 import { renderCompositeRatingRanking, renderCompositeRatingRankingError } from "./composite_rating_ranking.js";
+import { getCompositeRatingPriorities } from "./api.js";
+import { renderCompositeRatingPriorities, renderCompositeRatingPrioritiesError } from "./composite_rating_priorities.js";
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
 import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
@@ -436,6 +438,21 @@ function initCompositeRatingRanking(){
   if(button && button.dataset.bound!=="true"){button.dataset.bound="true";button.addEventListener("click",loadCompositeRatingRanking);}
 }
 
+async function loadCompositeRatingPriorities() {
+  const root=document.getElementById("composite-rating-priority-result"); if(!root)return;
+  const market=document.getElementById("composite-priority-market")?.value||"";
+  const minCoveragePct=Number(document.getElementById("composite-priority-coverage")?.value||75);
+  const limit=Number(document.getElementById("composite-priority-limit")?.value||50);
+  root.textContent="Liczenie priorytetów Composite Rating…";
+  try { renderCompositeRatingPriorities(root,await getCompositeRatingPriorities({market,limit,minCoveragePct})); }
+  catch(error){ renderCompositeRatingPrioritiesError(root,error?.message); }
+}
+function initCompositeRatingPriorities() {
+  const button=document.getElementById("composite-priority-refresh");
+  if(!button||button.dataset.bound==="true")return;
+  button.dataset.bound="true"; button.addEventListener("click",loadCompositeRatingPriorities);
+}
+
 function initCompositeRating() {
   const load = document.getElementById("composite-rating-load");
   const refresh = document.getElementById("composite-rating-refresh");
@@ -455,3 +472,5 @@ if (document.readyState === "loading") {
   initCompositeRating();
   initCompositeRatingRanking();
 }
+
+if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initCompositeRatingPriorities); } else { initCompositeRatingPriorities(); }

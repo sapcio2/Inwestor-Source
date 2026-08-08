@@ -1390,3 +1390,23 @@ class CompositeRatingResponse(StrictModel):
     errors: list[CompositeRatingEngineErrorResponse]
     diagnostics: list[CompositeRatingDiagnosticResponse] = []
     engine_status: CompositeRatingEngineStatusResponse
+
+class CompositeRatingPriorityItemResponse(CompositeRatingRankingItemResponse):
+    priority_action: str
+    priority_reason: str
+
+class CompositeRatingPriorityCountsResponse(StrictModel):
+    TOP_PICK: int
+    WATCH: int
+    WAIT: int
+    AVOID: int
+
+class CompositeRatingPriorityResponse(StrictModel):
+    items: list[CompositeRatingPriorityItemResponse]
+    count: int
+    universe_count: int
+    error_count: int
+    errors: list[CompositeRatingRankingErrorResponse]
+    min_coverage_pct: float
+    limit: int
+    counts: CompositeRatingPriorityCountsResponse

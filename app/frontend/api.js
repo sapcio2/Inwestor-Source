@@ -330,3 +330,11 @@ export const calculateDCF = (market, ticker, assumptions = {}) =>
 
 export const calculateComparableValuation = (market, ticker) =>
   requestJson(`/api/v1/fair-value/comparables/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`);
+
+export async function getCompositeRatingPriorities({ market = "", limit = 100, minCoveragePct = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (market) params.set("market", market);
+  params.set("limit", String(limit));
+  params.set("min_coverage_pct", String(minCoveragePct));
+  return apiGet(`/api/market-intelligence/composite-rating/priorities?${params.toString()}`);
+}
