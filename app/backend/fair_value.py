@@ -86,6 +86,153 @@ def _models(row: dict[str, Any], price: float) -> tuple[list[dict[str, Any]], li
     return models,warnings
 
 
+
+def _median(values: list[float]) -> float | None:
+    ordered=sorted(float(value) for value in values if value is not None and value>0)
+    if not ordered:
+        return None
+    middle=len(ordered)//2
+    if len(ordered)%2:
+        return ordered[middle]
+    return (ordered[middle-1]+ordered[middle])/2.0
+
+
+def _annual_fcf_values(
+    connection: sqlite3.Connection,
+    market: str,
+    ticker: str,
+    *,
+    limit: int = 4,
+) -> list[float]:
+    """Return positive annual FCF history when Financial Statements exists."""
+    try:
+        exists=connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='financial_statements'"
+        ).fetchone()
+        if not exists:
+            return []
+        rows=connection.execute(
+            """SELECT free_cash_flow
+               FROM financial_statements
+               WHERE UPPER(market)=UPPER(?)
+                 AND UPPER(ticker)=UPPER(?)
+                 AND UPPER(period_type)='ANNUAL'
+                 AND free_cash_flow IS NOT NULL
+               ORDER BY period_end DESC
+               LIMIT ?""",
+            (market,ticker,max(1,int(limit))),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    values=[]
+    for row in rows:
+        value=_number(row[0])
+        if value is not None and value>0:
+            values.append(value)
+    return values
+
+
+def _apply_model_safety(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+    row: dict[str, Any],
+    price: float,
+    models: list[dict[str, Any]],
+    warnings: list[str],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Protect Fair Value aggregation from unreliable model outliers.
+
+    Safety changes only model eligibility/weight. It never writes Watchlist,
+    orders or trading state and does not impose a hard cap versus market price.
+    """
+    safe=[dict(model) for model in models]
+    result_warnings=list(warnings)
+
+    anchors={
+        item.get('model'):_number(item.get('fair_value'))
+        for item in safe
+        if item.get('model') in {'EARNINGS_MULTIPLE','BOOK_VALUE','EV_EBITDA'}
+    }
+    anchor_median=_median([value for value in anchors.values() if value is not None])
+
+    fcf=_number(row.get('free_cash_flow'))
+    cap=_number(row.get('market_cap'))
+    fcf_yield=(fcf/cap) if fcf is not None and cap is not None and fcf>0 and cap>0 else None
+    annual_fcf=_annual_fcf_values(connection,market,ticker)
+    debt_to_equity=_number(row.get('debt_to_equity'))
+
+    filtered=[]
+    for item in safe:
+        model=str(item.get('model') or '')
+        value=_number(item.get('fair_value'))
+        weight=max(0,int(round(_number(item.get('weight')) or 0)))
+        details=str(item.get('details') or '')
+
+        if model=='FCF_YIELD' and fcf_yield is not None:
+            if fcf_yield>0.25:
+                history_note=(
+                    f'; historia roczna: {len(annual_fcf)} raporty'
+                    if annual_fcf else '; brak potwierdzenia w rocznych Financial Statements'
+                )
+                result_warnings.append(
+                    f'[SAFETY] {market.upper()}:{ticker.upper()} FCF yield '
+                    f'{fcf_yield*100:.1f}% jest ekstremalny{history_note}; '
+                    'model FCF Yield pominięto w agregacji.'
+                )
+                continue
+            if fcf_yield>0.15:
+                weight=max(1,int(round(weight*0.25)))
+                details += ' · safety: ekstremalny FCF yield, waga 25%'
+                result_warnings.append(
+                    f'[SAFETY] FCF yield {fcf_yield*100:.1f}% — obniżono wagę modelu FCF Yield.'
+                )
+
+        if model=='DCF' and value is not None and anchor_median is not None:
+            stressed_cashflow=fcf_yield is not None and fcf_yield>0.20
+            stressed_debt=debt_to_equity is not None and debt_to_equity>300
+            if value>anchor_median*3.0 and (stressed_cashflow or stressed_debt):
+                reasons=[]
+                if stressed_cashflow:
+                    reasons.append(f'FCF yield {fcf_yield*100:.1f}%')
+                if stressed_debt:
+                    reasons.append(f'D/E {debt_to_equity:.1f}%')
+                result_warnings.append(
+                    f'[SAFETY] DCF {value:.2f} jest >3× mediany metod mnożnikowych '
+                    f'({anchor_median:.2f}) przy {", ".join(reasons)}; model DCF pominięto.'
+                )
+                continue
+
+        if model=='COMPARABLES' and any(
+            'median rynku' in str(warning).lower() or 'mediany rynku' in str(warning).lower()
+            for warning in result_warnings
+        ):
+            weight=max(1,int(round(weight*0.50)))
+            details += ' · safety: fallback do rynku, waga 50%'
+            result_warnings.append(
+                '[SAFETY] Comparables używa fallbacku do całego rynku — obniżono wagę o 50%.'
+            )
+
+        if (
+            model not in {'EARNINGS_MULTIPLE','BOOK_VALUE','EV_EBITDA'}
+            and value is not None
+            and anchor_median is not None
+            and value>anchor_median*4.0
+        ):
+            weight=max(1,int(round(weight*0.25)))
+            details += ' · safety: outlier >4× mediany anchorów, waga 25%'
+            result_warnings.append(
+                f'[SAFETY] {model} {value:.2f} jest >4× mediany metod mnożnikowych '
+                f'({anchor_median:.2f}); dodatkowo obniżono wagę modelu.'
+            )
+
+        item['weight']=weight
+        item['details']=details
+        filtered.append(item)
+
+    return filtered,result_warnings
+
 def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str) -> dict[str, Any]:
     _ensure_tables(connection)
     row=_fundamental(connection,market,ticker)
@@ -140,13 +287,18 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
             warnings.append('Comparables: brak wiarygodnej wartości bazowej.')
     except (ValueError, sqlite3.OperationalError) as exc:
         warnings.append(f'Comparables: pominięto ({exc})')
-    valid=[m for m in models if m['fair_value']>0]
+    models,warnings=_apply_model_safety(
+        connection,market=market,ticker=ticker,row=row,price=price,
+        models=models,warnings=warnings,
+    )
+    valid=[m for m in models if m['fair_value']>0 and m.get('weight',0)>0]
     if not valid:
         raise ValueError('Nie można wyliczyć Fair Value z dostępnych danych.')
     weight=sum(m['weight'] for m in valid)
     fv=sum(m['fair_value']*m['weight'] for m in valid)/weight
     spread=(max(m['fair_value'] for m in valid)-min(m['fair_value'] for m in valid))/fv if len(valid)>1 else .35
-    confidence=max(20,min(95,35+len(valid)*15-int(spread*30)))
+    safety_penalty=sum(8 for item in warnings if str(item).startswith('[SAFETY]'))
+    confidence=max(20,min(95,35+len(valid)*15-int(spread*30)-safety_penalty))
     now=datetime.now(timezone.utc).isoformat(timespec='seconds')
     cur=connection.execute("""INSERT INTO fair_value_proposals(market,ticker,currency,current_price,proposed_fair_value,confidence_score,status,models_json,warnings_json,fundamentals_updated_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (market.upper(),ticker.upper(),str(row.get('currency') or ''),price,round(fv,2),confidence,'PENDING',json.dumps(valid,ensure_ascii=False),json.dumps(warnings,ensure_ascii=False),str(row.get('updated_at') or ''),now))
