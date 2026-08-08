@@ -1445,3 +1445,30 @@ class CompositeActionQueueResponse(StrictModel):
     limit: int
     include_avoid: bool
     automatic_trading: bool
+
+
+class CompositeDecisionComponentResponse(StrictModel):
+    name: str
+    score: float | None = None
+    confidence_pct: float | None = None
+    available: bool
+
+
+class CompositeDecisionDetailsResponse(StrictModel):
+    market: str
+    ticker: str
+    score: float | None = None
+    rating: str
+    coverage_pct: float
+    confidence_pct: float
+    available_components: int
+    total_components: int
+    priority_action: str
+    priority_reason: str
+    queue_action: str
+    components: list[CompositeDecisionComponentResponse]
+    strengths: list[str]
+    weaknesses: list[str]
+    follow_up: list[str]
+    diagnostics: list[dict[str, Any]]
+    automatic_trading: bool

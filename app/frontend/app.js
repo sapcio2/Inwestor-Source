@@ -14,6 +14,8 @@ import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
 import { getCompositeActionQueue } from "./api.js";
 import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
+import { getCompositeDecisionDetails } from "./api.js";
+import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } from "./composite_decision_details.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
@@ -335,6 +337,42 @@ function initCompositeActionQueue() {
   )?.addEventListener("click", loadCompositeActionQueue);
 }
 
+
+async function loadCompositeDecisionDetails(market, ticker) {
+  const root = document.getElementById("composite-decision-details-result");
+  if (!root) return;
+
+  root.textContent = `Ładowanie szczegółów ${market}:${ticker}…`;
+
+  try {
+    const data = await getCompositeDecisionDetails(market, ticker);
+    renderCompositeDecisionDetails(root, data);
+  } catch (error) {
+    renderCompositeDecisionDetailsError(root, error?.message);
+  }
+}
+
+function initCompositeDecisionDetails() {
+  const queueRoot = document.getElementById("composite-action-queue-result");
+  if (!queueRoot || queueRoot.dataset.detailsBound === "true") return;
+  queueRoot.dataset.detailsBound = "true";
+
+  const openRow = (target) => {
+    const row = target.closest?.(".action-queue__row");
+    if (!row) return;
+    const market = row.dataset.market;
+    const ticker = row.dataset.ticker;
+    if (market && ticker) loadCompositeDecisionDetails(market, ticker);
+  };
+
+  queueRoot.addEventListener("click", (event) => openRow(event.target));
+  queueRoot.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      openRow(event.target);
+    }
+  });
+}
+
 async function bootstrap() {
   setStatus("Sprawdzanie sesji…", "pending");
   try {
@@ -521,4 +559,11 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initCompositeActionQueue);
 } else {
   initCompositeActionQueue();
+}
+
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCompositeDecisionDetails);
+} else {
+  initCompositeDecisionDetails();
 }

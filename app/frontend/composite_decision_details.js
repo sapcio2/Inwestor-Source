@@ -1,0 +1,81 @@
+function fmt(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(1) : "—";
+}
+
+function pct(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? `${n.toFixed(0)}%` : "—";
+}
+
+const COMPONENT_LABELS = {
+  VALUATION: "Wycena",
+  FINANCIAL_HEALTH: "Financial Health",
+  GROWTH: "Wzrost",
+  QUALITY: "Jakość",
+};
+
+export function renderCompositeDecisionDetails(root, data) {
+  if (!root) return;
+  const components = Array.isArray(data?.components) ? data.components : [];
+  const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
+  const weaknesses = Array.isArray(data?.weaknesses) ? data.weaknesses : [];
+  const followUp = Array.isArray(data?.follow_up) ? data.follow_up : [];
+
+  root.innerHTML = `
+    <div class="decision-details__headline">
+      <div>
+        <span class="decision-details__instrument">${data.market}:${data.ticker}</span>
+        <strong>${fmt(data.score)}/100</strong>
+      </div>
+      <div>
+        <span>${data.priority_action || "—"}</span>
+        <span>${data.queue_action || "—"}</span>
+        <span>Coverage ${pct(data.coverage_pct)}</span>
+        <span>Confidence ${pct(data.confidence_pct)}</span>
+      </div>
+    </div>
+
+    <p class="decision-details__reason">${data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
+
+    <div class="decision-details__components">
+      ${components.map((item) => `
+        <article>
+          <span>${COMPONENT_LABELS[item.name] || item.name}</span>
+          <strong>${fmt(item.score)}</strong>
+          <small>${item.available ? "dostępny" : "brak danych"}</small>
+        </article>
+      `).join("")}
+    </div>
+
+    <div class="decision-details__columns">
+      <section>
+        <h4>Mocne strony</h4>
+        ${strengths.length
+          ? `<ul>${strengths.map((x) => `<li>${x}</li>`).join("")}</ul>`
+          : `<p class="muted">Brak wyraźnych mocnych filarów.</p>`}
+      </section>
+      <section>
+        <h4>Słabe strony</h4>
+        ${weaknesses.length
+          ? `<ul>${weaknesses.map((x) => `<li>${x}</li>`).join("")}</ul>`
+          : `<p class="muted">Brak istotnych słabych filarów.</p>`}
+      </section>
+      <section>
+        <h4>Co sprawdzić dalej</h4>
+        ${followUp.length
+          ? `<ul>${followUp.map((x) => `<li>${x}</li>`).join("")}</ul>`
+          : `<p class="muted">Brak dodatkowych zaleceń diagnostycznych.</p>`}
+      </section>
+    </div>
+
+    <p class="decision-details__safety">
+      Automatyczny handel: <strong>${data.automatic_trading ? "ON" : "OFF"}</strong>
+    </p>
+  `;
+}
+
+export function renderCompositeDecisionDetailsError(root, message) {
+  if (!root) return;
+  root.innerHTML = `<div class="decision-details__empty">${message || "Nie udało się pobrać szczegółów decyzji."}</div>`;
+}

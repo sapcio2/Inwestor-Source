@@ -280,6 +280,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getWatchlistFilters,
   getDecisionCenter,
   getCompositeActionQueue,
+  getCompositeDecisionDetails,
   getAIAdvisor,
   getWebDashboardSummary,
   readResponseBody,
@@ -353,4 +354,13 @@ function getCompositeActionQueue({
   params.set("min_coverage_pct", String(minCoveragePct));
   params.set("include_avoid", includeAvoid ? "true" : "false");
   return requestJson(`/api/v1/decision-center/composite-actions?${params.toString()}`);
+}
+
+
+function getCompositeDecisionDetails(market, ticker) {
+  const safeMarket = encodeURIComponent(String(market || "").trim());
+  const safeTicker = encodeURIComponent(String(ticker || "").trim());
+  return requestJson(
+    `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}`
+  );
 }

@@ -14,6 +14,7 @@ from app.backend.schemas import (
     DecisionCenterItemResponse,
     DecisionCenterResponse,
     CompositeActionQueueResponse,
+    CompositeDecisionDetailsResponse,
 )
 
 
@@ -107,5 +108,30 @@ def get_composite_action_queue(
             limit=limit,
             min_coverage_pct=min_coverage_pct,
             include_avoid=include_avoid,
+        )
+    )
+
+
+@router.get(
+    "/composite-actions/{market}/{ticker}",
+    response_model=CompositeDecisionDetailsResponse,
+    summary="Pobierz szczegóły decyzji Composite Rating",
+    description=(
+        "Zwraca pełny pakiet decyzyjny instrumentu: score, cztery filary, "
+        "mocne i słabe strony, follow-up oraz uzasadnienie priorytetu. "
+        "Endpoint nie składa ani nie wykonuje zleceń."
+    ),
+    response_description="Szczegóły decyzji Composite Rating.",
+    operation_id="decision_center.composite_action_details",
+)
+def get_composite_action_details(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> CompositeDecisionDetailsResponse:
+    return CompositeDecisionDetailsResponse.model_validate(
+        api.composite_rating_decision_details(
+            market=market,
+            ticker=ticker,
         )
     )

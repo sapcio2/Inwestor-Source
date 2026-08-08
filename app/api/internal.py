@@ -55,6 +55,8 @@ from app.backend.composite_rating_prioritization import prioritize_composite_rat
 
 from app.backend.composite_action_queue import build_composite_action_queue
 
+from app.backend.composite_decision_details import build_composite_decision_details
+
 class InwestorAPI:
     def __init__(
         self,
@@ -998,4 +1000,33 @@ class InwestorAPI:
             priority_payload,
             limit=limit,
             include_avoid=include_avoid,
+        )
+
+    def composite_rating_decision_details(self, *, market: str, ticker: str) -> dict[str, Any]:
+        composite = self.market_intelligence_composite_rating(market=market, ticker=ticker)
+        priority_payload = self.composite_rating_priorities(
+            market=market,
+            limit=500,
+            min_coverage_pct=0.0,
+        )
+        priority = next(
+            (
+                item for item in priority_payload.get("items", [])
+                if str(item.get("market") or "").upper() == str(market).upper()
+                and str(item.get("ticker") or "").upper() == str(ticker).upper()
+            ),
+            {},
+        )
+        queue_map = {
+            "TOP_PICK": "ANALYZE_NOW",
+            "WATCH": "REVIEW",
+            "WAIT": "MONITOR",
+            "AVOID": "SKIP",
+        }
+        priority_action = str(priority.get("priority_action") or "AVOID")
+        return build_composite_decision_details(
+            composite,
+            priority_action=priority_action,
+            priority_reason=str(priority.get("priority_reason") or ""),
+            queue_action=queue_map.get(priority_action, "SKIP"),
         )

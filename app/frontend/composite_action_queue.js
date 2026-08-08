@@ -37,7 +37,7 @@ export function renderCompositeActionQueue(root, data) {
           </tr></thead>
           <tbody>
             ${items.map((item, index) => `
-              <tr data-queue-action="${item.queue_action}">
+              <tr class="action-queue__row" data-queue-action="${item.queue_action}" data-market="${item.market}" data-ticker="${item.ticker}" tabindex="0">
                 <td>${index + 1}</td>
                 <td><strong>${item.market}:${item.ticker}</strong><small>${item.name || ""}</small></td>
                 <td><strong>${LABELS[item.queue_action] || item.queue_action}</strong></td>
