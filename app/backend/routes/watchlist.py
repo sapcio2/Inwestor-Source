@@ -28,6 +28,54 @@ router = APIRouter(
     tags=["Watchlist"],
 )
 
+def _fundamentals_sector_map(api: BackendAPI) -> dict[tuple[str, str], str]:
+    # Latest non-empty fundamentals sector keyed by (market, ticker).
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        return {}
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fundamentals'"
+        ).fetchone()
+        if not exists:
+            return {}
+        rows = connection.execute(
+            "SELECT market,ticker,COALESCE(sector,'') AS sector,updated_at "
+            "FROM fundamentals "
+            "WHERE TRIM(COALESCE(sector,''))<>'' "
+            "ORDER BY UPPER(market),UPPER(ticker),updated_at DESC"
+        ).fetchall()
+    except Exception:
+        return {}
+
+    result = {}
+    for row in rows:
+        try:
+            market = str(row["market"] or "").strip().upper()
+            ticker = str(row["ticker"] or "").strip().upper()
+            sector = str(row["sector"] or "").strip()
+        except (TypeError, KeyError, IndexError):
+            market = str(row[0] or "").strip().upper()
+            ticker = str(row[1] or "").strip().upper()
+            sector = str(row[2] or "").strip()
+        key = (market, ticker)
+        if market and ticker and sector and key not in result:
+            result[key] = sector
+    return result
+
+
+def _sector_fallback(item: dict, sector_map: dict[tuple[str, str], str]) -> str:
+    current = str(item.get("sector") or "").strip()
+    if current:
+        return current
+    key = (
+        str(item.get("market") or "").strip().upper(),
+        str(item.get("ticker") or "").strip().upper(),
+    )
+    return str(sector_map.get(key) or "").strip()
+
+
+
 
 def _matches(
     item: dict,
@@ -77,8 +125,13 @@ def _matches(
     return True
 
 
-def _enrich(item: dict) -> dict:
+def _enrich(
+    item: dict,
+    sector_map: dict[tuple[str, str], str] | None = None,
+) -> dict:
     enriched = dict(item)
+    if sector_map:
+        enriched["sector"] = _sector_fallback(enriched, sector_map)
     enabled = bool(enriched.get("enabled", False))
     price = enriched.get("current_price")
     quote_time = str(enriched.get("quote_time", "")).strip()
@@ -156,7 +209,8 @@ def list_watchlist(
             )
         ]
 
-    enriched = [_enrich(item) for item in items]
+    sector_map = _fundamentals_sector_map(api)
+    enriched = [_enrich(item, sector_map) for item in items]
 
     filtered = [
         item
@@ -193,9 +247,15 @@ def watchlist_filters(
         Depends(get_backend_api),
     ],
 ) -> WatchlistFiltersResponse:
-    return WatchlistFiltersResponse(
-        **api.watchlist_filters()
-    )
+    values = dict(api.watchlist_filters())
+    sectors = {
+        str(value).strip()
+        for value in values.get("sectors", [])
+        if str(value).strip()
+    }
+    sectors.update(_fundamentals_sector_map(api).values())
+    values["sectors"] = sorted(sectors, key=str.casefold)
+    return WatchlistFiltersResponse(**values)
 
 
 @router.get(
@@ -220,9 +280,11 @@ def watchlist_opportunities(
     items = api.watchlist_opportunities(
         limit=limit,
     )
+    sector_map = _fundamentals_sector_map(api)
+    enriched = [_enrich(item, sector_map) for item in items]
     return WatchlistResponse(
-        total=len(items),
-        items=items,
+        total=len(enriched),
+        items=enriched,
     )
 
 
@@ -258,7 +320,9 @@ def update_watchlist_levels(
             status_code=404,
             detail=f"Nie znaleziono pozycji {market.upper()}:{ticker.upper()}.",
         )
-    return WatchlistItemResponse(**_enrich(item))
+    return WatchlistItemResponse(
+        **_enrich(item, _fundamentals_sector_map(api))
+    )
 
 
 @router.get(
@@ -292,5 +356,5 @@ def get_watchlist_item(
         )
 
     return WatchlistItemResponse(
-        **_enrich(item)
+        **_enrich(item, _fundamentals_sector_map(api))
     )
