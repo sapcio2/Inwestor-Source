@@ -45,19 +45,32 @@ class NoopFinancialStatementProvider:
 YahooTransport = Callable[[str, float], dict[str, Any]]
 
 
-def yahoo_symbol(target: FinancialStatementTarget) -> str:
-    override = str(target.provider_ticker or "").strip()
-    if override:
-        return override
 
+def yahoo_symbol(target: FinancialStatementTarget) -> str:
+    """Return a Yahoo-compatible symbol for a Financial Statements target.
+
+    The Market Intelligence universe may store XTB-style provider tickers
+    (for example ``PZU.PL``).  Yahoo Finance uses ``.WA`` for Warsaw Stock
+    Exchange instruments, so GPW overrides ending in ``.PL`` must be
+    normalized before the request is sent.
+    """
+    override = str(target.provider_ticker or "").strip().upper()
     ticker = str(target.ticker or "").strip().upper()
     market = str(target.market or "").strip().upper()
+
     if not ticker:
         raise ValueError("ticker is required")
+
+    if override:
+        if market == "GPW" and override.endswith(".PL"):
+            base = override[:-3].rstrip(".")
+            if base:
+                return f"{base}.WA"
+        return override
+
     if market == "GPW" and "." not in ticker:
         return f"{ticker}.WA"
     return ticker
-
 
 def _default_transport(url: str, timeout: float) -> dict[str, Any]:
     request = Request(
