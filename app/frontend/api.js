@@ -231,7 +231,11 @@ function getFinancialStatements(params = {}) { const query = new URLSearchParams
 function getFinancialStatementImportStatus() { return requestJson("/api/v1/market-intelligence/financial-statements/import/status"); }
 function getFinancialStatementImportHistory(limit = 20) { return requestJson(`/api/v1/market-intelligence/financial-statements/import/history?limit=${encodeURIComponent(limit)}`); }
 function importFinancialStatementsOne(market, ticker) { return requestJson(`/api/v1/market-intelligence/financial-statements/import/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}`, { method: "POST" }); }
-function importFinancialStatementsUniverse() { return requestJson("/api/v1/market-intelligence/financial-statements/import-universe", { method: "POST" }); }
+function importFinancialStatementsUniverse() { return requestJson("/api/v1/market-intelligence/financial-statements/import-universe", { method: "POST" }); }\nfunction importFinancialStatementsCoverageBatch({market="",limit=5,minAnnualReports=2,skipRecentHours=24}={}) {
+  const params=new URLSearchParams({market:String(market||""),limit:String(limit),min_annual_reports:String(minAnnualReports),skip_recent_hours:String(skipRecentHours)});
+  return requestJson(`/api/v1/market-intelligence/financial-statements/import-coverage?${params.toString()}`,{method:"POST"});
+}
+
 function getFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals"); }
 function refreshFundamental(market, ticker) { return requestJson(`/api/v1/market-intelligence/fundamentals/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/refresh`, { method: "POST" }); }
 function refreshAllFundamentals() { return requestJson("/api/v1/market-intelligence/fundamentals/refresh", { method: "POST" }); }
@@ -258,7 +262,7 @@ function updateMarketIntelligenceUniverse(id, changes) { return requestJson(`/ap
 function deleteMarketIntelligenceUniverse(id) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"DELETE"}); }
 function importMarketIntelligenceUniverse(payload) { return requestJson("/api/v1/market-intelligence/universe/import", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}); }
 function getMarketIntelligenceGroups() { return requestJson("/api/v1/market-intelligence/universe/groups"); }
-export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
+export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, importFinancialStatementsCoverageBatch, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
   getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,
