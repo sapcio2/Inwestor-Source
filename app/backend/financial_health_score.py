@@ -18,9 +18,16 @@ def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
 
 
 def _piotroski_score(model_result: dict[str, Any]) -> float | None:
-    if not model_result.get("complete"):
-        return None
+    """Normalize full or partial Piotroski evidence.
+
+    A complete Piotroski result exposes ``score``.  An incomplete result may
+    still expose ``partial_score`` together with ``available_points`` and
+    ``coverage_pct``.  In that case we may use the observed partial score as
+    evidence, while confidence/complete remain conservative elsewhere.
+    """
     raw = model_result.get("score")
+    if raw is None:
+        raw = model_result.get("partial_score")
     if raw is None:
         return None
     return _clamp(float(raw) / 9.0 * 100.0)
@@ -148,7 +155,11 @@ def financial_health_score(
         "confidence_pct": confidence,
         "available_weight": round(available_weight, 2),
         "total_weight": round(sum(WEIGHTS.values()), 2),
-        "complete": available_weight == sum(WEIGHTS.values()),
+        "complete": (
+            bool(report.get("complete"))
+            if "complete" in report
+            else available_weight == sum(WEIGHTS.values())
+        ),
         "components": components,
         "warnings": list(report.get("warnings") or []),
         "source_report": report,

@@ -175,6 +175,20 @@ def _quality_ratio_payload(
 
 
 
+def _usable_financial_health(value: Any) -> bool:
+    """True only when Financial Health exposes a Composite-usable score."""
+    if value is None:
+        return False
+    if isinstance(value, dict):
+        return value.get("score") is not None
+    if hasattr(value, "model_dump"):
+        try:
+            return value.model_dump().get("score") is not None
+        except Exception:
+            return False
+    return getattr(value, "score", None) is not None
+
+
 def _diagnostic_entry(
     component: str,
     *,
@@ -249,19 +263,19 @@ def _build_component_diagnostics(
             action="Sprawdź kompletność sprawozdań finansowych i uruchom ponownie analizę Financial Health.",
             source="FINANCIAL_HEALTH",
         ))
-    elif financial_health is None:
+    elif not _usable_financial_health(financial_health):
         diagnostics.append(_diagnostic_entry(
             "FINANCIAL_HEALTH",
             available=False,
-            message="Financial Health nie zwrócił wyniku dla instrumentu.",
-            action="Zaimportuj roczne dane finansowe i sprawdź Piotroski, Altman oraz Beneish.",
+            message="Financial Health ma raport, ale nie ma jeszcze użytecznego score dla Composite Rating.",
+            action="Zaimportuj lub uzupełnij dane wymagane przez Piotroski, Altman lub Beneish; częściowy Piotroski z wynikiem może już zasilić komponent.",
             source="FINANCIAL_HEALTH",
         ))
     else:
         diagnostics.append(_diagnostic_entry(
             "FINANCIAL_HEALTH",
             available=True,
-            message="Financial Health jest dostępny i zasila Composite Rating.",
+            message="Financial Health ma użyteczny score i zasila Composite Rating.",
             source="FINANCIAL_HEALTH",
         ))
 
@@ -466,7 +480,7 @@ def composite_rating_service(
         "diagnostics": diagnostics,
         "engine_status": {
             "valuation": valuation is not None,
-            "financial_health": health is not None,
+            "financial_health": _usable_financial_health(health),
             "growth": growth is not None,
             "piotroski": piotroski is not None,
             "altman": altman is not None,
