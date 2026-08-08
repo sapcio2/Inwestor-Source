@@ -1042,6 +1042,7 @@ class FinancialStatementCoverageBatchResponse(StrictModel):
     market: str = ""
     eligible_targets: int
     covered_targets: int
+    already_covered: int = 0
     coverage_pct: float
     recently_checked: int
     retry_deferred: int
