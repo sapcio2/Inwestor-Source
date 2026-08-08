@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from app.market.quotes import benchmark_snapshot
+from app.market.quotes import benchmark_snapshot, wig20_breadth_snapshot
 
 
 class MarketContextDataAdapter:
@@ -20,12 +20,14 @@ class MarketContextDataAdapter:
         self,
         *,
         snapshot_loader: Callable[..., Any] = benchmark_snapshot,
+        breadth_loader: Callable[..., Any] = wig20_breadth_snapshot,
         benchmark: str = "WIG20",
         symbol: str = "WIG20.WA",
         stooq_symbol: str = "wig20",
         proxy_symbol: str = "ETFBW20TR.WA",
     ) -> None:
         self.snapshot_loader = snapshot_loader
+        self.breadth_loader = breadth_loader
         self.benchmark = str(benchmark or "WIG20").strip().upper()
         self.symbol = str(symbol or "WIG20.WA").strip()
         self.stooq_symbol = str(
@@ -49,6 +51,13 @@ class MarketContextDataAdapter:
         if not snapshot:
             return self._foundation()
 
+        try:
+            breadth = self.breadth_loader()
+        except Exception:
+            breadth = None
+
+        breadth = breadth or {}
+
         return {
             "benchmark": str(
                 snapshot.get("benchmark") or self.benchmark
@@ -59,12 +68,12 @@ class MarketContextDataAdapter:
             "source": str(
                 snapshot.get("source") or "YAHOO_FINANCE"
             ).strip().upper(),
-            "advances": snapshot.get("advances"),
-            "declines": snapshot.get("declines"),
-            "unchanged": snapshot.get("unchanged"),
-            "above_ma_pct": snapshot.get("above_ma_pct"),
+            "advances": breadth.get("advances"),
+            "declines": breadth.get("declines"),
+            "unchanged": breadth.get("unchanged"),
+            "above_ma_pct": breadth.get("above_ma_pct"),
             "breadth_source": str(
-                snapshot.get("breadth_source") or "FOUNDATION"
+                breadth.get("breadth_source") or "FOUNDATION"
             ).strip().upper(),
         }
 

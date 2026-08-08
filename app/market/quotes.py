@@ -200,6 +200,119 @@ def _snapshot_from_closes(
     }
 
 
+
+def wig20_breadth_snapshot(
+    *,
+    period="3mo",
+    use_cache=True,
+    moving_average_days=20,
+    min_coverage_ratio=0.75,
+):
+    """Build real WIG20 breadth from current WIG20 constituents."""
+    from app.data.watchlist_groups.wig20 import WIG20
+
+    total_constituents = len(WIG20.companies)
+    advances = 0
+    declines = 0
+    unchanged = 0
+    above_ma = 0
+    valid_direction = 0
+    valid_ma = 0
+    failed = []
+    ma_days = max(2, int(moving_average_days or 20))
+
+    for company in WIG20.companies:
+        ticker = str(company.ticker or "").strip().upper()
+        market = str(company.market or "GPW").strip().upper()
+        symbol = provider_ticker(ticker, "", market)
+        try:
+            frame = history(
+                symbol,
+                period=period,
+                interval="1d",
+                auto_adjust=False,
+                use_cache=use_cache,
+            )
+        except Exception:
+            failed.append(ticker)
+            continue
+
+        if frame is None or frame.empty or "Close" not in frame:
+            failed.append(ticker)
+            continue
+
+        closes = []
+        for value in frame["Close"].dropna().tolist():
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                continue
+            if number > 0:
+                closes.append(number)
+
+        if len(closes) < 2:
+            failed.append(ticker)
+            continue
+
+        previous = closes[-2]
+        current = closes[-1]
+        valid_direction += 1
+        if current > previous:
+            advances += 1
+        elif current < previous:
+            declines += 1
+        else:
+            unchanged += 1
+
+        if len(closes) >= ma_days:
+            average = sum(closes[-ma_days:]) / ma_days
+            valid_ma += 1
+            if current > average:
+                above_ma += 1
+
+    required = max(
+        1,
+        int(total_constituents * float(min_coverage_ratio or 0.75) + 0.999999),
+    )
+    coverage_count = valid_direction
+    coverage_pct = (
+        round(coverage_count / total_constituents * 100.0, 1)
+        if total_constituents else 0.0
+    )
+
+    if coverage_count < required:
+        return {
+            "advances": None,
+            "declines": None,
+            "unchanged": None,
+            "above_ma_pct": None,
+            "breadth_source": "WIG20_CONSTITUENTS_INSUFFICIENT",
+            "breadth_coverage_count": coverage_count,
+            "breadth_total_count": total_constituents,
+            "breadth_coverage_pct": coverage_pct,
+            "breadth_required_count": required,
+            "breadth_failed": failed,
+        }
+
+    above_ma_pct = (
+        round(above_ma / valid_ma * 100.0, 2)
+        if valid_ma >= required else None
+    )
+
+    return {
+        "advances": advances,
+        "declines": declines,
+        "unchanged": unchanged,
+        "above_ma_pct": above_ma_pct,
+        "breadth_source": "YAHOO_FINANCE_WIG20_CONSTITUENTS",
+        "breadth_coverage_count": coverage_count,
+        "breadth_total_count": total_constituents,
+        "breadth_coverage_pct": coverage_pct,
+        "breadth_required_count": required,
+        "breadth_failed": failed,
+    }
+
+
 def benchmark_snapshot(
     symbol="WIG20.WA",
     *,

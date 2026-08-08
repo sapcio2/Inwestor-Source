@@ -15,6 +15,19 @@ def resolve_provider_ticker(
     if ticker == "GOOGC" or ticker_full == "GOOGC.US":
         return "GOOG"
 
+    # CCC S.A. was renamed to MODIVO S.A.; GPW ticker changed to MDV.
+    # Accept stale historical CCC identifiers defensively.
+    if ticker == "CCC" or ticker_full in {"CCC.PL", "CCC.WA"}:
+        return "MDV.WA"
+
+    # Historical/stale local WIG20 rows may still use EBS.
+    # Current GPW designation for Erste Bank Polska is EBP.
+    if (
+        ticker == "EBS"
+        and (market in {"GPW", "POLAND", "PL"} or not market)
+    ) or ticker_full in {"EBS.PL", "EBS.WA"}:
+        return "EBP.WA"
+
     # XTB exports usually contain symbols such as DNP.PL, MSFT.US or CEBS.DE.
     if ticker_full:
         if ticker_full.endswith(".PL"):

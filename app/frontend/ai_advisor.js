@@ -171,11 +171,11 @@ export class AIAdvisorView {
         </div>
         <div>
           <span>Spółki rosnące</span>
-          <strong>${number(breadth.advancing_pct, 1)}%</strong>
+          <strong>${breadth.advancing_pct == null ? "—" : `${number(breadth.advancing_pct, 1)}%`}</strong>
         </div>
         <div>
           <span>Powyżej średniej</span>
-          <strong>${number(breadth.above_ma_pct, 1)}%</strong>
+          <strong>${breadth.above_ma_pct == null ? "—" : `${number(breadth.above_ma_pct, 1)}%`}</strong>
         </div>
         <p>${escapeHtml(breadth.summary || "")}</p>
       </div>
