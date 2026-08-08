@@ -1304,3 +1304,47 @@ class CashReserveSettingResponse(StrictModel):
 
 class CashReserveSettingUpdateRequest(StrictModel):
     min_cash_reserve_pct: float
+
+
+class CompositeRatingComponentResponse(StrictModel):
+    name: Literal["VALUATION", "FINANCIAL_HEALTH", "GROWTH", "QUALITY"]
+    available: bool
+    raw_score: float | None = None
+    normalized_score: float | None = None
+    configured_weight: float
+    effective_weight: float
+    weighted_contribution: float | None = None
+    confidence_pct: float | None = None
+    source: str | None = None
+    explanation: str | None = None
+
+
+class CompositeRatingEngineErrorResponse(StrictModel):
+    component: str
+    error: str
+
+
+class CompositeRatingEngineStatusResponse(StrictModel):
+    valuation: bool
+    financial_health: bool
+    growth: bool
+    piotroski: bool
+    altman: bool
+    beneish: bool
+    ratios: bool
+
+
+class CompositeRatingResponse(StrictModel):
+    market: str
+    ticker: str
+    score: float | None = None
+    rating: Literal["STRONG_BUY", "BUY", "HOLD", "REDUCE", "SELL", "INCOMPLETE"]
+    coverage_pct: float
+    confidence_pct: float
+    complete: bool
+    available_components: int
+    total_components: int
+    components: list[CompositeRatingComponentResponse]
+    weights: dict[str, float]
+    errors: list[CompositeRatingEngineErrorResponse]
+    engine_status: CompositeRatingEngineStatusResponse
