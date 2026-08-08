@@ -290,10 +290,101 @@ async importOne(market, ticker, button) {
   }
 }
 
-async importUniverse() {\n  const button=this.el("financial-statements-import-universe");\n  if(!button||button.disabled)return;\n  if(typeof this.api.importCoverage!=="function"){this.setMessage("Brak API importu partiami Financial Statements.","error");return;}\n  const originalLabel=button.textContent; button.disabled=true;\n  const batchSize=5; let batchNumber=0,totalProcessed=0,totalSuccessful=0,totalFailed=0,totalSaved=0,lastResult=null;\n  try{\n    this.setMessage("Import Financial Statements uruchomiony partiami. Operację można bezpiecznie wznowić.");\n    while(true){\n      batchNumber+=1; button.textContent=`Import - partia ${batchNumber}...`;\n      const result=await this.api.importCoverage({market:"",limit:batchSize,minAnnualReports:2,skipRecentHours:24}); lastResult=result;\n      const processed=Number(result?.processed||0),successful=Number(result?.successful||0),failed=Number(result?.failed||0),saved=Number(result?.saved_count||0);\n      const remaining=Number(result?.remaining??result?.pending_targets??0);\n      totalProcessed+=processed; totalSuccessful+=successful; totalFailed+=failed; totalSaved+=saved;\n      this.setMessage(`Financial Statements - partia ${batchNumber}: ${successful} OK / ${failed} błędów - zapisano ${saved} raportów - pozostało ${remaining}.`);\n      try{const status=await this.api.getStatus(); this.renderStatus(status);}catch(_error){}\n      if(remaining<=0||processed<=0)break;\n      await new Promise(resolve=>setTimeout(resolve,150));\n    }\n    const deferred=Number(lastResult?.retry_deferred||0);\n    this.setMessage(`Import zakończony partiami: przetworzono ${totalProcessed}, ${totalSuccessful} OK, ${totalFailed} błędów, zapisano ${totalSaved} raportów${deferred?`, odroczono ${deferred} ponownych prób.`:"."}`,totalFailed||deferred?"warning":"success");\n    await this.load();\n  }catch(error){\n    this.setMessage(`Import zatrzymany po ${totalProcessed} spółkach: ${error?.message||"błąd połączenia z backendem"}. Uruchom import ponownie - zapisany postęp zostanie zachowany.`,"error");\n  }finally{button.disabled=false; button.textContent=originalLabel||"Importuj całe universum";}\n}
+async importUniverse() {
+  const button = this.el("financial-statements-import-universe");
+  if (!button || button.disabled) return;
 
-  
+  if (typeof this.api.importCoverage !== "function") {
+    this.setMessage(
+      "Brak API importu partiami Financial Statements.",
+      "error",
+    );
+    return;
+  }
 
+  const originalLabel = button.textContent;
+  button.disabled = true;
+
+  const batchSize = 5;
+  let batchNumber = 0;
+  let totalProcessed = 0;
+  let totalSuccessful = 0;
+  let totalFailed = 0;
+  let totalSaved = 0;
+  let lastResult = null;
+
+  try {
+    this.setMessage(
+      "Import Financial Statements uruchomiony partiami. Operację można bezpiecznie wznowić.",
+    );
+
+    while (true) {
+      batchNumber += 1;
+      button.textContent = `Import - partia ${batchNumber}...`;
+
+      const result = await this.api.importCoverage({
+        market: "",
+        limit: batchSize,
+        minAnnualReports: 2,
+        skipRecentHours: 24,
+      });
+      lastResult = result;
+
+      const processed = Number(result?.processed || 0);
+      const successful = Number(result?.successful || 0);
+      const failed = Number(result?.failed || 0);
+      const saved = Number(result?.saved_count || 0);
+      const remaining = Number(
+        result?.remaining ?? result?.pending_targets ?? 0,
+      );
+
+      totalProcessed += processed;
+      totalSuccessful += successful;
+      totalFailed += failed;
+      totalSaved += saved;
+
+      this.setMessage(
+        `Financial Statements - partia ${batchNumber}: ` +
+        `${successful} OK / ${failed} błędów - zapisano ${saved} raportów - ` +
+        `pozostało ${remaining}.`,
+      );
+
+      try {
+        const status = await this.api.getStatus();
+        this.renderStatus(status);
+      } catch (_error) {
+        // Import ma być kontynuowany nawet, gdy odświeżenie statusu chwilowo zawiedzie.
+      }
+
+      if (remaining <= 0 || processed <= 0) break;
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+
+    const deferred = Number(lastResult?.retry_deferred || 0);
+    this.setMessage(
+      `Import zakończony partiami: przetworzono ${totalProcessed}, ` +
+      `${totalSuccessful} OK, ${totalFailed} błędów, ` +
+      `zapisano ${totalSaved} raportów` +
+      (deferred
+        ? `, odroczono ${deferred} ponownych prób.`
+        : "."),
+      totalFailed || deferred ? "warning" : "success",
+    );
+
+    await this.load();
+  } catch (error) {
+    this.setMessage(
+      `Import zatrzymany po ${totalProcessed} spółkach: ` +
+      `${error?.message || "błąd połączenia z backendem"}. ` +
+      "Uruchom import ponownie - zapisany postęp zostanie zachowany.",
+      "error",
+    );
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel || "Importuj całe universum";
+  }
+}
 growthMetric(item, metricName) {
   return (item.metrics || []).find((metric) => metric.metric === metricName) || {};
 }

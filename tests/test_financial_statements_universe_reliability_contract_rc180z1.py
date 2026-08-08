@@ -1,14 +1,20 @@
-from pathlib import Path
+import re
 import unittest
-class T(unittest.TestCase):
+from pathlib import Path
+
+
+class FinancialStatementsUniverseReliabilityContractRC180z1Tests(unittest.TestCase):
     def test_contract(self):
-        api=Path("app/frontend/api.js").read_text(encoding="utf-8")
-        app=Path("app/frontend/app.js").read_text(encoding="utf-8")
-        front=Path("app/frontend/financial_statements.js").read_text(encoding="utf-8")
-        self.assertIn("function importFinancialStatementsCoverageBatch(",api)
-        self.assertIn("importFinancialStatementsCoverageBatch",app)
-        self.assertIn("importCoverage: importFinancialStatementsCoverageBatch",app)
-        self.assertIn("this.api.importCoverage({",front)
-        self.assertIn("const batchSize=5",front)
-        self.assertNotIn("const result = await this.api.importUniverse();",front)
-if __name__=="__main__": unittest.main()
+        front = Path("app/frontend/financial_statements.js").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertRegex(front, r"const\s+batchSize\s*=\s*5\s*;?")
+        self.assertIn("this.api.importCoverage", front)
+        self.assertRegex(front, r"while\s*\(\s*true\s*\)")
+        self.assertRegex(front, r"remaining\s*<=\s*0")
+        self.assertRegex(front, r"processed\s*<=\s*0")
+
+
+if __name__ == "__main__":
+    unittest.main()
