@@ -44,6 +44,17 @@ export function renderCompositeDecisionDetails(root, data) {
     ${data.next_step ? `<p class="decision-details__reason"><strong>Następny krok:</strong> ${data.next_step}</p>` : ""}
     ${data.data_quality_reason ? `<p class="decision-details__reason"><strong>Jakość danych:</strong> ${data.data_quality_reason}</p>` : ""}
 
+    ${data.fair_value != null || data.current_price != null ? `
+      <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
+        <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>
+        <div><span>Fair Value</span><strong>${fmt(data.fair_value)}</strong></div>
+        <div><span>Potencjał</span><strong>${data.valuation_potential_pct == null ? "—" : `${Number(data.valuation_potential_pct).toFixed(1)}%`}</strong></div>
+        <div><span>Ocena wyceny</span><strong>${data.valuation_label || "BRAK WYCENY"}</strong></div>
+        <div><span>Confidence FV</span><strong>${pct(data.valuation_confidence_pct)}</strong></div>
+      </div>
+      <p class="decision-details__reason"><strong>Wycena:</strong> ${data.valuation_summary || "Brak podsumowania wyceny."}</p>
+    ` : ""}
+
     <div class="decision-details__components">
       ${components.map((item) => `
         <article>

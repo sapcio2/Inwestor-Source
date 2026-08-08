@@ -1409,6 +1409,7 @@ class CompositeRatingDiagnosticResponse(StrictModel):
 
 
 class CompositeRatingResponse(StrictModel):
+    valuation_context: dict[str, object] | None = None
     market: str
     ticker: str
     score: float | None = None
@@ -1492,6 +1493,12 @@ class CompositeDecisionComponentResponse(StrictModel):
 
 
 class CompositeDecisionDetailsResponse(StrictModel):
+    valuation_summary: str = ""
+    valuation_label: str = "BRAK WYCENY"
+    valuation_signal: str = "UNKNOWN"
+    valuation_source: str = ""
+    valuation_confidence_pct: float | None = None
+    valuation_potential_pct: float | None = None
     market: str
     ticker: str
     score: float | None = None

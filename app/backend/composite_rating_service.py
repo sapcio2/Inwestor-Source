@@ -472,10 +472,20 @@ def composite_rating_service(
         errors=errors,
     )
 
+    valuation_context = None
+    if isinstance(valuation, dict):
+        valuation_context = {
+            "current_price": valuation.get("market_price") or valuation.get("current_price"),
+            "fair_value": valuation.get("fair_value") or valuation.get("proposed_fair_value"),
+            "confidence_pct": valuation.get("confidence_pct") or valuation.get("confidence_score"),
+            "source": valuation.get("source") or "FAIR_VALUE_PROPOSAL",
+        }
+
     return {
         "market": market,
         "ticker": ticker,
         **result,
+        "valuation_context": valuation_context,
         "errors": errors,
         "diagnostics": diagnostics,
         "engine_status": {

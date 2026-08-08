@@ -63,6 +63,33 @@ def build_composite_decision_details(
 
     coverage = _num(composite.get("coverage_pct")) or 0.0
     confidence = _num(composite.get("confidence_pct")) or 0.0
+
+    valuation_context = composite.get("valuation_context") or {}
+    current_price = _num(valuation_context.get("current_price"))
+    fair_value = _num(valuation_context.get("fair_value"))
+    valuation_confidence_pct = _num(valuation_context.get("confidence_pct"))
+    valuation_source = str(valuation_context.get("source") or "")
+
+    valuation_potential_pct = None
+    if current_price is not None and current_price > 0 and fair_value is not None and fair_value > 0:
+        valuation_potential_pct = round((fair_value / current_price - 1.0) * 100.0, 1)
+
+    if valuation_potential_pct is None:
+        valuation_signal = "UNKNOWN"
+        valuation_label = "BRAK WYCENY"
+        valuation_summary = "Brak pełnych danych ceny i Fair Value do oceny potencjału."
+    elif valuation_potential_pct >= 20.0:
+        valuation_signal = "UNDERVALUED"
+        valuation_label = "NIEDOWARTOŚCIOWANA"
+        valuation_summary = f"Fair Value wskazuje potencjał wzrostu około {valuation_potential_pct:.1f}% względem kursu."
+    elif valuation_potential_pct <= -15.0:
+        valuation_signal = "OVERVALUED"
+        valuation_label = "PRZEWARTOŚCIOWANA"
+        valuation_summary = f"Fair Value jest około {abs(valuation_potential_pct):.1f}% poniżej kursu rynkowego."
+    else:
+        valuation_signal = "FAIR"
+        valuation_label = "NEUTRALNA"
+        valuation_summary = f"Wycena jest relatywnie blisko rynku ({valuation_potential_pct:+.1f}%)."
     health_score = _num((components.get("FINANCIAL_HEALTH") or {}).get("normalized_score"))
     guard_input = {
         "coverage_pct": coverage,
@@ -166,6 +193,14 @@ def build_composite_decision_details(
         "decision_reason": final_reason,
         "risk_summary": risk_summary,
         "next_step": next_step,
+        "current_price": current_price,
+        "fair_value": fair_value,
+        "valuation_potential_pct": valuation_potential_pct,
+        "valuation_confidence_pct": valuation_confidence_pct,
+        "valuation_source": valuation_source,
+        "valuation_signal": valuation_signal,
+        "valuation_label": valuation_label,
+        "valuation_summary": valuation_summary,
         "components": [
             {
                 "name": key,
