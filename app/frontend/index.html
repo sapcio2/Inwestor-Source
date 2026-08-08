@@ -1219,13 +1219,44 @@
 </section>
 
       <section id="market-intelligence-view" class="app-view" hidden>
+
+        <section id="composite-rating-card" class="panel composite-rating-card composite-rating-card--primary">
+                  <div class="panel__header">
+                    <div>
+                      <div class="panel__kicker">AI ANALIZA</div>
+                      <h2>Composite Rating</h2>
+                    </div>
+                    <button id="composite-rating-refresh" class="button button--secondary" type="button">
+                      Odśwież
+                    </button>
+                  </div>
+                  <div class="composite-rating__controls">
+                    <label>Rynek
+                      <input id="composite-rating-market" value="GPW" autocomplete="off">
+                    </label>
+                    <label>Ticker
+                      <input id="composite-rating-ticker" placeholder="np. PZU" autocomplete="off">
+                    </label>
+                    <button id="composite-rating-load" class="button" type="button">Analizuj</button>
+                  </div>
+                  <div id="composite-rating-result" class="composite-rating__result">
+                    <div class="composite-rating__empty">
+                      Wpisz ticker spółki, aby zobaczyć łączny wynik Valuation, Financial Health, Growth i Quality.
+                    </div>
+                  </div>
+                </section>
+
+
         <section class="section-heading"><div><p class="section-label">RC1.6.0f</p><h2>Market Intelligence</h2><p class="muted">Fundamenty, automatyczne propozycje Fair Value i ręczna weryfikacja w jednym widoku.</p></div><div class="heading-actions"><button id="mi-fv-missing" class="button" type="button">Wylicz brakujące FV</button><button id="mi-fv-all" class="button button-secondary" type="button">Przelicz wszystkie FV</button><button id="mi-refresh-all" class="button button-secondary" type="button">Aktualizuj wszystkie</button><button id="mi-refresh-view" class="button button-secondary" type="button">Odśwież widok</button></div></section>
         <p id="mi-fv-message" class="operation-message" hidden></p><ul id="mi-issues" class="operation-issues" hidden></ul>
         <section id="mi-status" class="mi-summary-grid"><div><strong>—</strong><span>spółek z danymi</span></div><div><strong>—</strong><span>kompletnych</span></div><div><strong>—</strong><span>do aktualizacji</span></div><div><strong>—</strong><span>źródło</span></div></section>
         <section class="card mi-universe-panel"><div class="mi-universe-heading"><div><p class="section-label">Universum analizy</p><h3>Zarządzaj spółkami</h3></div><span id="mi-universe-count" class="count-badge">0 spółek</span></div><form id="mi-universe-form" class="mi-universe-form"><select id="mi-universe-market"><option value="GPW">GPW</option><option value="USA">USA</option></select><input id="mi-universe-ticker" required placeholder="Ticker"><input id="mi-universe-name" placeholder="Nazwa spółki"><input id="mi-universe-provider" placeholder="Ticker dostawcy"><button class="button" type="submit">Dodaj spółkę</button></form><div class="mi-universe-imports"><button class="button button-secondary" data-mi-import="PORTFOLIO" type="button">Importuj portfel</button><button class="button button-secondary" data-mi-import="WATCHLIST" type="button">Importuj watchlistę</button><button class="button button-secondary" data-mi-import="SCANNER" type="button">Importuj skaner</button><select id="mi-group-select"><option value="">Wybierz grupę…</option></select><button id="mi-import-group" class="button button-secondary" type="button">Importuj grupę</button></div><div id="mi-universe-list" class="mi-universe-list"><p class="muted">Ładowanie universum…</p></div></section>
         <section class="card"><div class="toolbar-row"><input id="mi-search" class="search-input" type="search" placeholder="Szukaj tickeru lub nazwy…"><p class="muted">Propozycja automatyczna nie zmienia aktywnego Fair Value bez zatwierdzenia.</p></div><div class="table-wrap"><table class="portfolio-table market-intelligence-table"><thead><tr><th>Instrument</th><th>Kurs</th><th>Fair Value</th><th>Propozycja AUTO</th><th>Potencjał</th><th>Dane</th><th>P/E</th><th>ROE</th><th>Wzrost</th><th>Akcje</th></tr></thead><tbody id="mi-items-body"><tr><td colspan="10" class="empty-state">Oczekiwanie na dane Market Intelligence…</td></tr></tbody></table></div></section>
         <section id="mi-details" class="card intelligence-details" hidden></section>
-      </section>
+      
+
+        
+</section>
       <!-- RC1.6.0d.1 compatibility: legacy action identifiers remain discoverable for cached clients and regression contracts. -->
       <section id="fair-value-view" class="app-view legacy-compatibility-view" hidden aria-hidden="true">
         <p>Fair Value is unified in Market Intelligence.</p>
@@ -1283,31 +1314,7 @@
         </article>
       </section>
     
-<section id="composite-rating-card" class="panel composite-rating-card">
-  <div class="panel__header">
-    <div>
-      <div class="panel__kicker">AI ANALIZA</div>
-      <h2>Composite Rating</h2>
-    </div>
-    <button id="composite-rating-refresh" class="button button--secondary" type="button">
-      Odśwież
-    </button>
-  </div>
-  <div class="composite-rating__controls">
-    <label>Rynek
-      <input id="composite-rating-market" value="GPW" autocomplete="off">
-    </label>
-    <label>Ticker
-      <input id="composite-rating-ticker" placeholder="np. PZU" autocomplete="off">
-    </label>
-    <button id="composite-rating-load" class="button" type="button">Analizuj</button>
-  </div>
-  <div id="composite-rating-result" class="composite-rating__result">
-    <div class="composite-rating__empty">
-      Wpisz ticker spółki, aby zobaczyć łączny wynik Valuation, Financial Health, Growth i Quality.
-    </div>
-  </div>
-</section>
+
 
 </main>
 

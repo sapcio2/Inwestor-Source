@@ -7,6 +7,15 @@ const COMPOSITE_LABELS = {
   INCOMPLETE: "NIEPEŁNY",
 };
 
+const COMPONENT_LABELS = {
+  VALUATION: "Wycena",
+  FINANCIAL_HEALTH: "Kondycja finansowa",
+  GROWTH: "Wzrost",
+  QUALITY: "Jakość",
+};
+
+const RECOMMENDATION_COVERAGE_THRESHOLD = 75;
+
 function compositeText(value, fallback = "—") {
   return value === null || value === undefined || value === "" ? fallback : String(value);
 }
@@ -16,48 +25,142 @@ function compositeNumber(value, digits = 1) {
   return Number.isFinite(number) ? number.toFixed(digits) : "—";
 }
 
+function percentWeight(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? `${(number * 100).toFixed(0)}%` : "—";
+}
+
+function scoreStatus(score) {
+  const value = Number(score);
+  if (!Number.isFinite(value)) return "Brak danych";
+  if (value >= 85) return "bardzo mocny";
+  if (value >= 70) return "mocny";
+  if (value >= 50) return "neutralny";
+  if (value >= 30) return "słaby";
+  return "bardzo słaby";
+}
+
+function coverageGuard(data) {
+  const coverage = Number(data?.coverage_pct);
+  const rating = compositeText(data?.rating, "INCOMPLETE");
+  const enoughCoverage = Number.isFinite(coverage) && coverage >= RECOMMENDATION_COVERAGE_THRESHOLD;
+
+  if (!enoughCoverage) {
+    return {
+      allowed: false,
+      label: "WYNIK WSTĘPNY",
+      cssRating: "incomplete",
+      explanation:
+        `Pokrycie danych ${compositeNumber(coverage, 0)}% jest niższe niż wymagane ` +
+        `${RECOMMENDATION_COVERAGE_THRESHOLD}%. Pełna rekomendacja zostanie pokazana po zebraniu większej liczby komponentów.`,
+    };
+  }
+
+  return {
+    allowed: true,
+    label: COMPOSITE_LABELS[rating] || rating,
+    cssRating: rating.toLowerCase(),
+    explanation: "Pokrycie danych jest wystarczające do prezentacji pełnej rekomendacji Composite Rating.",
+  };
+}
+
+function componentDetails(item) {
+  if (!item?.available) {
+    return `
+      <div class="composite-rating__component-meta">
+        <span>Waga modelu <strong>${percentWeight(item?.configured_weight)}</strong></span>
+        <span>Waga efektywna <strong>—</strong></span>
+        <span>Źródło <strong>brak</strong></span>
+      </div>
+      <small>Brak wystarczających danych dla tego komponentu.</small>
+    `;
+  }
+
+  return `
+    <div class="composite-rating__component-meta">
+      <span>Waga modelu <strong>${percentWeight(item.configured_weight)}</strong></span>
+      <span>Waga efektywna <strong>${percentWeight(item.effective_weight)}</strong></span>
+      <span>Wkład <strong>${compositeNumber(item.weighted_contribution, 1)}</strong></span>
+      <span>Pewność <strong>${compositeNumber(item.confidence_pct, 0)}%</strong></span>
+    </div>
+    <small>
+      ${compositeText(item.explanation, "Brak dodatkowego komentarza.")}
+      ${item.source ? `<br>Źródło: ${compositeText(item.source)}` : ""}
+    </small>
+  `;
+}
+
 export function renderCompositeRating(root, data) {
   if (!root) return;
+
   const components = Array.isArray(data?.components) ? data.components : [];
-  const rating = compositeText(data?.rating, "INCOMPLETE");
-  const ratingLabel = COMPOSITE_LABELS[rating] || rating;
+  const guard = coverageGuard(data);
+  const score = compositeNumber(data?.score, 1);
+  const coverage = compositeNumber(data?.coverage_pct, 0);
+  const confidence = compositeNumber(data?.confidence_pct, 0);
+  const available = compositeText(data?.available_components, "0");
+  const total = compositeText(data?.total_components, "4");
 
   root.innerHTML = `
     <div class="composite-rating__hero">
       <div>
-        <div class="composite-rating__eyebrow">Composite Investment Score</div>
-        <div class="composite-rating__score">${compositeNumber(data?.score, 1)}<span>/100</span></div>
+        <div class="composite-rating__eyebrow">
+          ${guard.allowed ? "Composite Investment Score" : "Composite Investment Score · wynik niepełny"}
+        </div>
+        <div class="composite-rating__score">${score}<span>/100</span></div>
+        <div class="composite-rating__score-caption">
+          Aktualny wynik jest ${scoreStatus(data?.score)}.
+        </div>
       </div>
-      <div class="composite-rating__decision composite-rating__decision--${rating.toLowerCase()}">
-        ${ratingLabel}
+
+      <div class="composite-rating__decision-wrap">
+        <div class="composite-rating__decision composite-rating__decision--${guard.cssRating}">
+          ${guard.label}
+        </div>
+        <small>${guard.allowed ? "Pełna rekomendacja" : "Rekomendacja wstrzymana"}</small>
       </div>
     </div>
 
+    <div class="composite-rating__coverage ${guard.allowed ? "is-complete" : "is-partial"}">
+      <strong>${guard.allowed ? "Dane wystarczające" : "Za mało danych do pełnej rekomendacji"}</strong>
+      <span>${guard.explanation}</span>
+    </div>
+
     <div class="composite-rating__meta">
-      <span>Pokrycie <strong>${compositeNumber(data?.coverage_pct, 0)}%</strong></span>
-      <span>Pewność <strong>${compositeNumber(data?.confidence_pct, 0)}%</strong></span>
-      <span>Składniki <strong>${compositeText(data?.available_components, "0")}/${compositeText(data?.total_components, "4")}</strong></span>
+      <span>Pokrycie <strong>${coverage}%</strong></span>
+      <span>Pewność <strong>${confidence}%</strong></span>
+      <span>Składniki <strong>${available}/${total}</strong></span>
+      <span>Próg rekomendacji <strong>${RECOMMENDATION_COVERAGE_THRESHOLD}%</strong></span>
     </div>
 
     <div class="composite-rating__components">
       ${components.map((item) => `
-        <div class="composite-rating__component">
+        <article class="composite-rating__component" data-available="${item.available ? "true" : "false"}">
           <div class="composite-rating__component-head">
-            <span>${compositeText(item.name).replaceAll("_", " ")}</span>
+            <div>
+              <span>${COMPONENT_LABELS[item.name] || compositeText(item.name).replaceAll("_", " ")}</span>
+              <small>${compositeText(item.name)}</small>
+            </div>
             <strong>${item.available ? compositeNumber(item.normalized_score, 1) : "brak"}</strong>
           </div>
           <div class="composite-rating__bar" aria-hidden="true">
             <span style="width:${item.available ? Math.max(0, Math.min(100, Number(item.normalized_score) || 0)) : 0}%"></span>
           </div>
-          <small>${item.available ? compositeText(item.explanation, compositeText(item.source)) : "Brak wystarczających danych"}</small>
-        </div>
+          ${componentDetails(item)}
+        </article>
       `).join("")}
     </div>
 
     ${Array.isArray(data?.errors) && data.errors.length ? `
-      <div class="composite-rating__warning">
-        Część źródeł jest niedostępna — wynik został policzony z dostępnych danych.
-      </div>` : ""}
+      <details class="composite-rating__diagnostics">
+        <summary>Diagnostyka brakujących źródeł (${data.errors.length})</summary>
+        <ul>
+          ${data.errors.map((item) => `
+            <li><strong>${compositeText(item.component)}</strong>: ${compositeText(item.error)}</li>
+          `).join("")}
+        </ul>
+      </details>
+    ` : ""}
   `;
 }
 

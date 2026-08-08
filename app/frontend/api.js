@@ -254,7 +254,7 @@ function updateMarketIntelligenceUniverse(id, changes) { return requestJson(`/ap
 function deleteMarketIntelligenceUniverse(id) { return requestJson(`/api/v1/market-intelligence/universe/${id}`, {method:"DELETE"}); }
 function importMarketIntelligenceUniverse(payload) { return requestJson("/api/v1/market-intelligence/universe/import", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}); }
 function getMarketIntelligenceGroups() { return requestJson("/api/v1/market-intelligence/universe/groups"); }
-export { getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
+export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups,
   getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals,
   getScannerProfiles,
   getScannerResults,
@@ -292,15 +292,14 @@ export async function updateWatchlistLevels(market, ticker, values) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(values),
   });
+}
 
-  async getCompositeRating(market, ticker) {
-    const safeMarket = encodeURIComponent(String(market || "").trim());
-    const safeTicker = encodeURIComponent(String(ticker || "").trim());
-    return this.request(
-      `/api/v1/market-intelligence/composite-rating/${safeMarket}/${safeTicker}`
-    );
-  },
-
+function getCompositeRating(market, ticker) {
+  const safeMarket = encodeURIComponent(String(market || "").trim());
+  const safeTicker = encodeURIComponent(String(ticker || "").trim());
+  return requestJson(
+    `/api/v1/market-intelligence/composite-rating/${safeMarket}/${safeTicker}`
+  );
 }
 
 
