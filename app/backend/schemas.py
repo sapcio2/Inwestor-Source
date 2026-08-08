@@ -1376,6 +1376,10 @@ class CompositeRatingRankingItemResponse(StrictModel):
     financial_health_score: float | None = None
     growth_score: float | None = None
     quality_score: float | None = None
+    data_quality_status: str = "INSUFFICIENT"
+    data_quality_label: str = "NIEWYSTARCZAJĄCE"
+    data_quality_reason: str = ""
+    decision_ready: bool = False
 
 class CompositeRatingRankingErrorResponse(StrictModel):
     market: str
