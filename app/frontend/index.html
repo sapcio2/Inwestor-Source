@@ -1282,7 +1282,34 @@
           <a class="text-link" href="/docs">Otwórz /docs</a>
         </article>
       </section>
-    </main>
+    
+<section id="composite-rating-card" class="panel composite-rating-card">
+  <div class="panel__header">
+    <div>
+      <div class="panel__kicker">AI ANALIZA</div>
+      <h2>Composite Rating</h2>
+    </div>
+    <button id="composite-rating-refresh" class="button button--secondary" type="button">
+      Odśwież
+    </button>
+  </div>
+  <div class="composite-rating__controls">
+    <label>Rynek
+      <input id="composite-rating-market" value="GPW" autocomplete="off">
+    </label>
+    <label>Ticker
+      <input id="composite-rating-ticker" placeholder="np. PZU" autocomplete="off">
+    </label>
+    <button id="composite-rating-load" class="button" type="button">Analizuj</button>
+  </div>
+  <div id="composite-rating-result" class="composite-rating__result">
+    <div class="composite-rating__empty">
+      Wpisz ticker spółki, aby zobaczyć łączny wynik Valuation, Financial Health, Growth i Quality.
+    </div>
+  </div>
+</section>
+
+</main>
 
     <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0g</span></footer>
   </div>

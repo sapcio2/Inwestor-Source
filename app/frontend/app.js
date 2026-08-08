@@ -1,3 +1,4 @@
+import { renderCompositeRating, renderCompositeRatingError } from "./composite_rating.js";
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
 import { getCashReserveSetting, saveCashReserveSetting, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
@@ -326,3 +327,45 @@ document.documentElement.dataset.inwestorFrontend = "ready";
 bootstrap();
 
 export { REFRESHABLE_EVENTS, portfolioFinancialHealthView, scannerView, marketDataView, aiAdvisorView, authView, bootstrap, decisionCenterView, ordersView, transactionsView, activateView, handleRealtimeMessage, loadDashboard, portfolioView, realtime, scheduleDashboardRefresh, state, watchlistView };
+
+
+async function loadCompositeRating() {
+  const marketInput = document.getElementById("composite-rating-market");
+  const tickerInput = document.getElementById("composite-rating-ticker");
+  const resultRoot = document.getElementById("composite-rating-result");
+  if (!marketInput || !tickerInput || !resultRoot) return;
+
+  const market = marketInput.value.trim().toUpperCase();
+  const ticker = tickerInput.value.trim().toUpperCase();
+  if (!market || !ticker) {
+    renderCompositeRatingError(resultRoot, "Podaj rynek i ticker.");
+    return;
+  }
+
+  resultRoot.innerHTML = '<div class="composite-rating__empty">Liczenie Composite Rating…</div>';
+  try {
+    const data = await api.getCompositeRating(market, ticker);
+    renderCompositeRating(resultRoot, data);
+  } catch (error) {
+    renderCompositeRatingError(resultRoot, error?.message);
+  }
+}
+
+function initCompositeRating() {
+  const load = document.getElementById("composite-rating-load");
+  const refresh = document.getElementById("composite-rating-refresh");
+  const ticker = document.getElementById("composite-rating-ticker");
+  if (!load) return;
+
+  load.addEventListener("click", loadCompositeRating);
+  refresh?.addEventListener("click", loadCompositeRating);
+  ticker?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") loadCompositeRating();
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCompositeRating);
+} else {
+  initCompositeRating();
+}
