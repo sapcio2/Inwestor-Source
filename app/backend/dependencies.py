@@ -121,6 +121,16 @@ def composite_rating_decision_details(
 ) -> dict[str, Any]:
     ...
 
+
+def financial_statements_import_coverage(
+    self,
+    *,
+    market: str = "",
+    limit: int = 25,
+    min_annual_reports: int = 2,
+) -> dict[str, Any]:
+    ...
+
     def fair_value_proposals(self, *, status: str = "") -> dict[str, Any]: ...
     def fair_value_create(self, *, market: str, ticker: str) -> dict[str, Any]: ...
     def fair_value_review(self, *, proposal_id: int, action: str, note: str = "") -> dict[str, Any]: ...

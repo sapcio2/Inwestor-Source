@@ -338,7 +338,7 @@ export async function getCompositeRatingPriorities({ market = "", limit = 100, m
   if (market) params.set("market", market);
   params.set("limit", String(limit));
   params.set("min_coverage_pct", String(minCoveragePct));
-  return apiGet(`/api/market-intelligence/composite-rating/priorities?${params.toString()}`);
+  return requestJson(`/api/v1/market-intelligence/composite-rating/priorities?${params.toString()}`);
 }
 
 
@@ -362,5 +362,21 @@ function getCompositeDecisionDetails(market, ticker) {
   const safeTicker = encodeURIComponent(String(ticker || "").trim());
   return requestJson(
     `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}`
+  );
+}
+
+
+export function importCompositeFinancialCoverage({
+  market = "",
+  limit = 25,
+  minAnnualReports = 2,
+} = {}) {
+  const params = new URLSearchParams();
+  if (market) params.set("market", market);
+  params.set("limit", String(limit));
+  params.set("min_annual_reports", String(minAnnualReports));
+  return requestJson(
+    `/api/v1/market-intelligence/financial-statements/import-coverage?${params.toString()}`,
+    { method: "POST" }
   );
 }

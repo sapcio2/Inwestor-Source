@@ -446,6 +446,118 @@ def import_financial_statements_for_target(
         return result
 
 
+
+def import_financial_statements_coverage(
+    connection: sqlite3.Connection,
+    *,
+    provider: Any,
+    market: str = "",
+    limit: int = 25,
+    min_annual_reports: int = 2,
+) -> dict[str, Any]:
+    """Fill missing Financial Statements for Composite Rating in safe batches.
+
+    Only enabled Market Intelligence Universe items are considered. Instruments
+    that already have at least ``min_annual_reports`` annual statements are
+    skipped because they normally have enough history to feed Financial Health,
+    Growth and Quality. The function processes at most ``limit`` missing targets
+    per call, allowing the web client to iterate in bounded batches.
+    """
+    if not _table_exists(connection, "market_intelligence_universe"):
+        return {
+            "market": str(market or "").strip().upper(),
+            "eligible_targets": 0,
+            "already_covered": 0,
+            "missing_targets": 0,
+            "processed": 0,
+            "successful": 0,
+            "failed": 0,
+            "saved_count": 0,
+            "remaining": 0,
+            "items": [],
+        }
+
+    market = str(market or "").strip().upper()
+    limit = max(1, min(int(limit or 25), 100))
+    min_annual_reports = max(1, min(int(min_annual_reports or 2), 10))
+
+    clauses = ["COALESCE(u.enabled,1)=1"]
+    params: list[Any] = []
+    if market:
+        clauses.append("UPPER(u.market)=?")
+        params.append(market)
+
+    rows = connection.execute(
+        f"""
+        SELECT
+            UPPER(COALESCE(u.market,'')) AS market,
+            UPPER(COALESCE(u.ticker,'')) AS ticker,
+            COALESCE(u.name,'') AS name,
+            COALESCE(u.provider_ticker,'') AS provider_ticker,
+            COALESCE(u.currency,'') AS currency,
+            COALESCE(fs.annual_count,0) AS annual_count
+        FROM market_intelligence_universe u
+        LEFT JOIN (
+            SELECT market, ticker, COUNT(*) AS annual_count
+            FROM financial_statements
+            WHERE period_type='ANNUAL'
+            GROUP BY market, ticker
+        ) fs
+          ON UPPER(fs.market)=UPPER(u.market)
+         AND UPPER(fs.ticker)=UPPER(u.ticker)
+        WHERE {' AND '.join(clauses)}
+          AND TRIM(COALESCE(u.market,''))<>''
+          AND TRIM(COALESCE(u.ticker,''))<>''
+        ORDER BY
+            CASE WHEN COALESCE(fs.annual_count,0) < ? THEN 0 ELSE 1 END,
+            u.favorite DESC,
+            u.market,
+            u.ticker
+        """,
+        (*params, min_annual_reports),
+    ).fetchall()
+
+    columns = (
+        "market", "ticker", "name", "provider_ticker", "currency", "annual_count"
+    )
+    normalized = [
+        dict(row) if isinstance(row, sqlite3.Row) else dict(zip(columns, row))
+        for row in rows
+    ]
+    missing = [
+        row for row in normalized
+        if int(row.get("annual_count") or 0) < min_annual_reports
+    ]
+    batch = missing[:limit]
+
+    items: list[dict[str, Any]] = []
+    for row in batch:
+        items.append(
+            import_financial_statements_for_target(
+                connection,
+                provider=provider,
+                market=row["market"],
+                ticker=row["ticker"],
+                name=row["name"],
+                provider_ticker=row["provider_ticker"],
+                currency=row["currency"],
+            )
+        )
+
+    processed = len(items)
+    return {
+        "market": market,
+        "eligible_targets": len(normalized),
+        "already_covered": len(normalized) - len(missing),
+        "missing_targets": len(missing),
+        "processed": processed,
+        "successful": sum(1 for item in items if item["status"] == "OK"),
+        "failed": sum(1 for item in items if item["status"] == "ERROR"),
+        "saved_count": sum(int(item.get("saved_count") or 0) for item in items),
+        "remaining": max(0, len(missing) - processed),
+        "items": items,
+    }
+
 def import_financial_statements_universe(
     connection: sqlite3.Connection,
     *,

@@ -2531,3 +2531,25 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .decision-details__components{grid-template-columns:repeat(2,minmax(130px,1fr))}
   .decision-details__columns{grid-template-columns:1fr}
 }
+
+
+/* RC1.8.0k — Bulk Financial Coverage for Composite Rating */
+.composite-ranking__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  justify-content: flex-end;
+}
+.composite-coverage__status {
+  margin: .9rem 0;
+  padding: .8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+@media (max-width: 760px) {
+  .composite-ranking__actions {
+    justify-content: flex-start;
+  }
+}

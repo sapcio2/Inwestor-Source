@@ -191,14 +191,34 @@ def provider_symbol(
     market: str,
     provider_ticker: str = "",
 ) -> str:
-    if provider_ticker:
-        return provider_ticker
-    if market == "GPW":
-        return f"{ticker}.WA"
+    """Return a Yahoo-compatible symbol without changing Inwestor's logical ticker."""
+    ticker = str(ticker or "").strip().upper()
+    market = str(market or "").strip().upper()
+    override = str(provider_ticker or "").strip().upper()
+
+    def _usa_symbol(value: str) -> str:
+        symbol = value[:-3] if value.endswith(".US") else value
+        symbol = symbol.rstrip(".")
+        aliases = {
+            "GOOGC": "GOOG",
+            "BRK.B": "BRK-B",
+            "BF.B": "BF-B",
+        }
+        return aliases.get(symbol, symbol)
+
     if market == "USA":
-        return ticker
+        return _usa_symbol(override or ticker)
+
+    if override:
+        if market == "GPW" and override.endswith(".PL"):
+            base = override[:-3].rstrip(".")
+            return f"{base}.WA" if base else ticker
+        return override
+
+    if market == "GPW":
+        return f"{ticker}.WA" if "." not in ticker else ticker
     if market == "XETRA":
-        return f"{ticker}.DE"
+        return f"{ticker}.DE" if "." not in ticker else ticker
     return ticker
 
 

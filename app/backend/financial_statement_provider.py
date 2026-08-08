@@ -47,12 +47,11 @@ YahooTransport = Callable[[str, float], dict[str, Any]]
 
 
 def yahoo_symbol(target: FinancialStatementTarget) -> str:
-    """Return a Yahoo-compatible symbol for a Financial Statements target.
+    """Return a Yahoo-compatible Financial Statements symbol.
 
-    The Market Intelligence universe may store XTB-style provider tickers
-    (for example ``PZU.PL``).  Yahoo Finance uses ``.WA`` for Warsaw Stock
-    Exchange instruments, so GPW overrides ending in ``.PL`` must be
-    normalized before the request is sent.
+    Provider tickers in the Inwestor universe may come from XTB conventions:
+    GPW ``.PL`` and USA ``.US``. Yahoo expects ``.WA`` for GPW and no ``.US``
+    suffix for US equities. The logical Inwestor ticker is never modified.
     """
     override = str(target.provider_ticker or "").strip().upper()
     ticker = str(target.ticker or "").strip().upper()
@@ -60,6 +59,19 @@ def yahoo_symbol(target: FinancialStatementTarget) -> str:
 
     if not ticker:
         raise ValueError("ticker is required")
+
+    def _usa_symbol(value: str) -> str:
+        symbol = value[:-3] if value.endswith(".US") else value
+        symbol = symbol.rstrip(".")
+        aliases = {
+            "GOOGC": "GOOG",
+            "BRK.B": "BRK-B",
+            "BF.B": "BF-B",
+        }
+        return aliases.get(symbol, symbol)
+
+    if market == "USA":
+        return _usa_symbol(override or ticker)
 
     if override:
         if market == "GPW" and override.endswith(".PL"):
@@ -70,6 +82,8 @@ def yahoo_symbol(target: FinancialStatementTarget) -> str:
 
     if market == "GPW" and "." not in ticker:
         return f"{ticker}.WA"
+    if market == "XETRA" and "." not in ticker:
+        return f"{ticker}.DE"
     return ticker
 
 def _default_transport(url: str, timeout: float) -> dict[str, Any]:

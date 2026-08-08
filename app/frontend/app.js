@@ -13,6 +13,7 @@ import { RealtimeClient } from "./websocket.js";
 import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
 import { getCompositeActionQueue } from "./api.js";
+import { importCompositeFinancialCoverage } from "./api.js";
 import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
 import { getCompositeDecisionDetails } from "./api.js";
 import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } from "./composite_decision_details.js";
@@ -503,6 +504,77 @@ async function loadCompositeRating() {
 }
 
 
+
+async function fillCompositeFinancialCoverage() {
+  const button = document.getElementById("composite-coverage-fill");
+  const statusRoot = document.getElementById("composite-coverage-status");
+  const market = document.getElementById("composite-ranking-market")?.value || "";
+
+  if (!market) {
+    if (statusRoot) {
+      statusRoot.hidden = false;
+      statusRoot.textContent = "Wybierz konkretny rynek (GPW, USA lub XETRA).";
+    }
+    return;
+  }
+
+  if (button) button.disabled = true;
+  if (statusRoot) statusRoot.hidden = false;
+
+  const batchSize = 25;
+  const maxBatches = 4;
+  let processedTotal = 0;
+  let savedTotal = 0;
+  let failedTotal = 0;
+  let remaining = null;
+
+  try {
+    for (let batch = 1; batch <= maxBatches; batch += 1) {
+      if (statusRoot) {
+        statusRoot.textContent =
+          `Uzupełnianie ${market}: batch ${batch}/${maxBatches}, przetworzono ${processedTotal}…`;
+      }
+
+      const result = await importCompositeFinancialCoverage({
+        market,
+        limit: batchSize,
+        minAnnualReports: 2,
+      });
+
+      processedTotal += Number(result.processed || 0);
+      savedTotal += Number(result.saved_count || 0);
+      failedTotal += Number(result.failed || 0);
+      remaining = Number(result.remaining || 0);
+
+      if (!result.processed || remaining <= 0) break;
+    }
+
+    if (statusRoot) {
+      statusRoot.textContent =
+        `Coverage ${market}: przetworzono ${processedTotal}, zapisano ${savedTotal} raportów, ` +
+        `błędy ${failedTotal}, pozostało ${remaining ?? 0}. ` +
+        `${(remaining ?? 0) > 0 ? "Kliknij ponownie, aby pobrać następny pakiet." : "Brak kolejnych braków w tym kryterium."}`;
+    }
+
+    await loadCompositeRatingRanking();
+    await loadCompositeRatingPriorities();
+  } catch (error) {
+    if (statusRoot) {
+      statusRoot.textContent = error?.message || "Nie udało się uzupełnić coverage.";
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function initCompositeFinancialCoverage() {
+  const button = document.getElementById("composite-coverage-fill");
+  if (!button || button.dataset.bound === "true") return;
+  button.dataset.bound = "true";
+  button.addEventListener("click", fillCompositeFinancialCoverage);
+}
+
+
 async function loadCompositeRatingRanking() {
   const root=document.getElementById("composite-rating-ranking-result"); if(!root)return;
   const market=document.getElementById("composite-ranking-market")?.value||"";
@@ -550,6 +622,7 @@ if (document.readyState === "loading") {
 } else {
   initCompositeRating();
   initCompositeRatingRanking();
+  initCompositeFinancialCoverage();
 }
 
 if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initCompositeRatingPriorities); } else { initCompositeRatingPriorities(); }

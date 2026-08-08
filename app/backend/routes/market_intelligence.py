@@ -1,9 +1,9 @@
 from __future__ import annotations
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.backend.authorization import investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse, FinancialHealthSnapshotResponse, CompositeRatingResponse, CompositeRatingRankingResponse, CompositeRatingPriorityResponse
+from app.backend.schemas import FundamentalListResponse, FundamentalRefreshResponse, MarketIntelligenceStatusResponse, MarketIntelligenceUniverseCreateRequest, MarketIntelligenceUniverseUpdateRequest, MarketIntelligenceUniverseItemResponse, MarketIntelligenceUniverseListResponse, MarketIntelligenceUniverseImportRequest, MarketIntelligenceUniverseImportResponse, MarketIntelligenceUniverseGroupsResponse, FinancialStatementListResponse, FinancialStatementsStatusResponse, FinancialStatementImportOneResponse, FinancialStatementImportBatchResponse, FinancialStatementCoverageBatchResponse, FinancialStatementSyncHistoryResponse, FinancialStatementImportStatusResponse, FinancialRatioLatestResponse, FinancialRatioHistoryResponse, FinancialGrowthSummaryResponse, FinancialGrowthUniverseResponse, FinancialGrowthHistoryResponse, FinancialHealthSnapshotResponse, CompositeRatingResponse, CompositeRatingRankingResponse, CompositeRatingPriorityResponse
 router=APIRouter(prefix="/api/v1/market-intelligence", tags=["Market Intelligence"])
 
 @router.get("/status", response_model=MarketIntelligenceStatusResponse, summary="Pobierz stan Market Intelligence", description="Zwraca stan cache danych fundamentalnych i informacje o dostawcy.", operation_id="market_intelligence.status")
@@ -139,6 +139,32 @@ def financial_statements_import_universe_endpoint(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ):
     return api.financial_statements_import_universe()
+
+
+
+@router.post(
+    "/financial-statements/import-coverage",
+    response_model=FinancialStatementCoverageBatchResponse,
+    dependencies=[Depends(investment_writer)],
+    summary="Uzupełnij Financial Statements dla Composite Rating",
+    description=(
+        "Importuje brakujące Financial Statements dla wybranego rynku w ograniczonym "
+        "batchu. Pomija instrumenty z wystarczającą historią roczną i zwraca liczbę "
+        "pozostałych kandydatów do kolejnego batcha."
+    ),
+    operation_id="market_intelligence.financial_statements.import_coverage",
+)
+def financial_statements_import_coverage_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = Query(default=""),
+    limit: int = Query(default=25, ge=1, le=100),
+    min_annual_reports: int = Query(default=2, ge=1, le=10),
+):
+    return api.financial_statements_import_coverage(
+        market=market,
+        limit=limit,
+        min_annual_reports=min_annual_reports,
+    )
 
 
 

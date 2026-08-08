@@ -1036,6 +1036,21 @@ class FinancialStatementImportBatchResponse(StrictModel):
     items: list[FinancialStatementImportOneResponse]
 
 
+
+
+class FinancialStatementCoverageBatchResponse(StrictModel):
+    market: str = ""
+    eligible_targets: int
+    already_covered: int
+    missing_targets: int
+    processed: int
+    successful: int
+    failed: int
+    saved_count: int
+    remaining: int
+    items: list[FinancialStatementImportOneResponse]
+
+
 class FinancialStatementSyncHistoryResponse(StrictModel):
     total: int
     items: list[FinancialStatementSyncItemResponse]

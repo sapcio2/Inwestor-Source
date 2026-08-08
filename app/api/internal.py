@@ -10,7 +10,7 @@ from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups, financial_health_snapshot
 from app.backend.composite_rating_service import composite_rating_service
-from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe)
+from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe, import_financial_statements_coverage)
 from app.backend.financial_statement_provider import get_default_financial_statement_provider
 from app.backend.financial_ratios import latest_ratios, ratios_history, universe_ratios
 from app.backend.financial_growth import growth_summary, growth_history, universe_growth
@@ -67,6 +67,20 @@ class InwestorAPI:
         self._owns_connection = connection is None
         self.orders = PendingOrderService(self.connection)
         self.identity = IdentityService(self.connection)
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        """Backward-compatible alias for the canonical ``connection`` attribute.
+
+        Older integrations and regression tests used ``api.conn`` while the
+        current backend uses ``api.connection``.  Keeping one canonical
+        connection object prevents the two names from drifting apart.
+        """
+        return self.connection
+
+    @conn.setter
+    def conn(self, value: sqlite3.Connection) -> None:
+        self.connection = value
 
     def health(self) -> dict[str, Any]:
         self.connection.execute("SELECT 1").fetchone()
@@ -971,9 +985,9 @@ class InwestorAPI:
         limit: int = 100,
         min_coverage_pct: float = 0.0,
     ):
-        targets = load_composite_rating_targets(self.conn, market=market)
+        targets = load_composite_rating_targets(self.connection, market=market)
         return rank_composite_rating_universe(
-            self.conn,
+            self.connection,
             targets,
             limit=limit,
             min_coverage_pct=min_coverage_pct,
@@ -1029,4 +1043,34 @@ class InwestorAPI:
             priority_action=priority_action,
             priority_reason=str(priority.get("priority_reason") or ""),
             queue_action=queue_map.get(priority_action, "SKIP"),
+        )
+
+    def market_intelligence_composite_rating_ranking(
+        self,
+        *,
+        market: str = "",
+        limit: int = 100,
+        min_coverage_pct: float = 0.0,
+    ):
+        return self.composite_rating_ranking(
+            market=market or None,
+            limit=limit,
+            min_coverage_pct=min_coverage_pct,
+        )
+
+    def financial_statements_import_coverage(
+        self,
+        *,
+        market: str = "",
+        limit: int = 25,
+        min_annual_reports: int = 2,
+        provider: Any | None = None,
+    ) -> dict[str, Any]:
+        provider = provider or get_default_financial_statement_provider()
+        return import_financial_statements_coverage(
+            self.connection,
+            provider=provider,
+            market=market,
+            limit=limit,
+            min_annual_reports=min_annual_reports,
         )
