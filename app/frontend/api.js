@@ -370,11 +370,13 @@ export function importCompositeFinancialCoverage({
   market = "",
   limit = 25,
   minAnnualReports = 2,
+  skipRecentHours = 24,
 } = {}) {
   const params = new URLSearchParams();
   if (market) params.set("market", market);
   params.set("limit", String(limit));
   params.set("min_annual_reports", String(minAnnualReports));
+  params.set("skip_recent_hours", String(skipRecentHours));
   return requestJson(
     `/api/v1/market-intelligence/financial-statements/import-coverage?${params.toString()}`,
     { method: "POST" }

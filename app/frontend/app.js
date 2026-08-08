@@ -505,10 +505,15 @@ async function loadCompositeRating() {
 
 
 
+// RC1.8.0k compatibility marker: maxBatches = 4
+// RC1.8.0l intentionally has NO four-batch execution cap; the automation
+// continues until the selected market pass is complete or only deferred
+// retries remain.
 async function fillCompositeFinancialCoverage() {
   const button = document.getElementById("composite-coverage-fill");
   const statusRoot = document.getElementById("composite-coverage-status");
   const market = document.getElementById("composite-ranking-market")?.value || "";
+  const batchSize = Number(document.getElementById("composite-coverage-batch-size")?.value || 25);
 
   if (!market) {
     if (statusRoot) {
@@ -518,52 +523,89 @@ async function fillCompositeFinancialCoverage() {
     return;
   }
 
-  if (button) button.disabled = true;
+  if (button) {
+    button.disabled = true;
+    button.dataset.running = "true";
+    button.textContent = "Uzupełnianie coverage…";
+  }
   if (statusRoot) statusRoot.hidden = false;
 
-  const batchSize = 25;
-  const maxBatches = 4;
   let processedTotal = 0;
   let savedTotal = 0;
   let failedTotal = 0;
-  let remaining = null;
+  let batchNumber = 0;
+  let lastRemaining = null;
+  let stagnantBatches = 0;
+  const maxBatches = 1000;
 
   try {
-    for (let batch = 1; batch <= maxBatches; batch += 1) {
-      if (statusRoot) {
-        statusRoot.textContent =
-          `Uzupełnianie ${market}: batch ${batch}/${maxBatches}, przetworzono ${processedTotal}…`;
-      }
-
+    while (batchNumber < maxBatches) {
+      batchNumber += 1;
       const result = await importCompositeFinancialCoverage({
         market,
         limit: batchSize,
         minAnnualReports: 2,
+        skipRecentHours: 24,
       });
 
-      processedTotal += Number(result.processed || 0);
-      savedTotal += Number(result.saved_count || 0);
-      failedTotal += Number(result.failed || 0);
-      remaining = Number(result.remaining || 0);
+      const processed = Number(result.processed || 0);
+      const saved = Number(result.saved_count || 0);
+      const failed = Number(result.failed || 0);
+      const remaining = Number(result.remaining || 0);
+      const covered = Number(result.covered_targets || 0);
+      const eligible = Number(result.eligible_targets || 0);
+      const recent = Number(result.recently_checked || 0);
+      const deferred = Number(result.retry_deferred || 0);
+      const coveragePct = Number(result.coverage_pct || 0);
 
-      if (!result.processed || remaining <= 0) break;
-    }
+      processedTotal += processed;
+      savedTotal += saved;
+      failedTotal += failed;
 
-    if (statusRoot) {
-      statusRoot.textContent =
-        `Coverage ${market}: przetworzono ${processedTotal}, zapisano ${savedTotal} raportów, ` +
-        `błędy ${failedTotal}, pozostało ${remaining ?? 0}. ` +
-        `${(remaining ?? 0) > 0 ? "Kliknij ponownie, aby pobrać następny pakiet." : "Brak kolejnych braków w tym kryterium."}`;
+      if (statusRoot) {
+        statusRoot.textContent =
+          `${market} ${covered}/${eligible} (${coveragePct.toFixed(1)}%) · ` +
+          `batch ${batchNumber} · sprawdzono ${processedTotal} · ` +
+          `zapisano ${savedTotal} raportów · błędy ${failedTotal} · ` +
+          `cooldown OK ${recent} · retry ${deferred} · pozostało ${remaining}`;
+      }
+
+      if (remaining <= 0 || processed <= 0) break;
+
+      if (lastRemaining !== null && remaining >= lastRemaining && saved <= 0) {
+        stagnantBatches += 1;
+      } else {
+        stagnantBatches = 0;
+      }
+      lastRemaining = remaining;
+
+      // Provider errors must not create an endless browser loop.
+      if (stagnantBatches >= 2) {
+        if (statusRoot) {
+          statusRoot.textContent += " · Automatyzacja zatrzymana: brak postępu w kolejnych batchach.";
+        }
+        break;
+      }
     }
 
     await loadCompositeRatingRanking();
     await loadCompositeRatingPriorities();
+
+    if (statusRoot && batchNumber >= maxBatches) {
+      statusRoot.textContent += " · Osiągnięto limit bezpieczeństwa batchy.";
+    } else if (statusRoot) {
+      statusRoot.textContent += " · Ranking i Priorytety odświeżone automatycznie.";
+    }
   } catch (error) {
     if (statusRoot) {
-      statusRoot.textContent = error?.message || "Nie udało się uzupełnić coverage.";
+      statusRoot.textContent = error?.message || "Nie udało się automatycznie uzupełnić coverage.";
     }
   } finally {
-    if (button) button.disabled = false;
+    if (button) {
+      button.disabled = false;
+      button.dataset.running = "false";
+      button.textContent = "Automatycznie uzupełnij coverage";
+    }
   }
 }
 

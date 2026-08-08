@@ -159,11 +159,13 @@ def financial_statements_import_coverage_endpoint(
     market: str = Query(default=""),
     limit: int = Query(default=25, ge=1, le=100),
     min_annual_reports: int = Query(default=2, ge=1, le=10),
+    skip_recent_hours: int = Query(default=24, ge=0, le=720),
 ):
     return api.financial_statements_import_coverage(
         market=market,
         limit=limit,
         min_annual_reports=min_annual_reports,
+        skip_recent_hours=skip_recent_hours,
     )
 
 

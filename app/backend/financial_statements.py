@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 _PERIOD_TYPES = {"ANNUAL", "QUARTERLY"}
@@ -454,21 +454,33 @@ def import_financial_statements_coverage(
     market: str = "",
     limit: int = 25,
     min_annual_reports: int = 2,
+    skip_recent_hours: int = 24,
 ) -> dict[str, Any]:
-    """Fill missing Financial Statements for Composite Rating in safe batches.
+    """Fill Financial Statements coverage in bounded, resumable batches.
 
-    Only enabled Market Intelligence Universe items are considered. Instruments
-    that already have at least ``min_annual_reports`` annual statements are
-    skipped because they normally have enough history to feed Financial Health,
-    Growth and Quality. The function processes at most ``limit`` missing targets
-    per call, allowing the web client to iterate in bounded batches.
+    The batch is selected from enabled Market Intelligence Universe items that
+    do not yet have the requested annual history. A successful provider check
+    within ``skip_recent_hours`` is treated as a cooldown and is not repeated,
+    even when the provider returned no new statements. This prevents a full
+    market automation pass from hammering the same instrument repeatedly.
+
+    ``covered_targets`` reflects actual statement coverage. ``completed_targets``
+    additionally includes recent successful checks, so callers can show both the
+    true coverage counter and deterministic automation progress.
     """
+    market = str(market or "").strip().upper()
     if not _table_exists(connection, "market_intelligence_universe"):
         return {
-            "market": str(market or "").strip().upper(),
+            "market": market,
             "eligible_targets": 0,
             "already_covered": 0,
+            "covered_targets": 0,
+            "coverage_pct": 0.0,
+            "recently_checked": 0,
+            "retry_deferred": 0,
+            "completed_targets": 0,
             "missing_targets": 0,
+            "pending_targets": 0,
             "processed": 0,
             "successful": 0,
             "failed": 0,
@@ -477,15 +489,44 @@ def import_financial_statements_coverage(
             "items": [],
         }
 
-    market = str(market or "").strip().upper()
     limit = max(1, min(int(limit or 25), 100))
     min_annual_reports = max(1, min(int(min_annual_reports or 2), 10))
+    skip_recent_hours = max(0, min(int(skip_recent_hours or 0), 24 * 30))
 
     clauses = ["COALESCE(u.enabled,1)=1"]
     params: list[Any] = []
     if market:
         clauses.append("UPPER(u.market)=?")
         params.append(market)
+
+    recent_select = "NULL AS last_ok, NULL AS last_attempt, NULL AS last_status"
+    recent_join = ""
+    if _table_exists(connection, "financial_statement_sync_history"):
+        recent_select = "ok.last_ok AS last_ok, last.last_attempt AS last_attempt, last.last_status AS last_status"
+        recent_join = """
+        LEFT JOIN (
+            SELECT UPPER(market) AS market, UPPER(ticker) AS ticker,
+                   MAX(finished_at) AS last_ok
+            FROM financial_statement_sync_history
+            WHERE status='OK'
+            GROUP BY UPPER(market), UPPER(ticker)
+        ) ok
+          ON ok.market=UPPER(u.market)
+         AND ok.ticker=UPPER(u.ticker)
+        LEFT JOIN (
+            SELECT h1.market, h1.ticker, h1.finished_at AS last_attempt,
+                   h1.status AS last_status
+            FROM financial_statement_sync_history h1
+            JOIN (
+                SELECT UPPER(market) AS market, UPPER(ticker) AS ticker,
+                       MAX(id) AS max_id
+                FROM financial_statement_sync_history
+                GROUP BY UPPER(market), UPPER(ticker)
+            ) newest ON newest.max_id=h1.id
+        ) last
+          ON UPPER(last.market)=UPPER(u.market)
+         AND UPPER(last.ticker)=UPPER(u.ticker)
+        """
 
     rows = connection.execute(
         f"""
@@ -495,40 +536,84 @@ def import_financial_statements_coverage(
             COALESCE(u.name,'') AS name,
             COALESCE(u.provider_ticker,'') AS provider_ticker,
             COALESCE(u.currency,'') AS currency,
-            COALESCE(fs.annual_count,0) AS annual_count
+            COALESCE(fs.annual_count,0) AS annual_count,
+            {recent_select}
         FROM market_intelligence_universe u
         LEFT JOIN (
-            SELECT market, ticker, COUNT(*) AS annual_count
+            SELECT UPPER(market) AS market, UPPER(ticker) AS ticker,
+                   COUNT(*) AS annual_count
             FROM financial_statements
             WHERE period_type='ANNUAL'
-            GROUP BY market, ticker
+            GROUP BY UPPER(market), UPPER(ticker)
         ) fs
-          ON UPPER(fs.market)=UPPER(u.market)
-         AND UPPER(fs.ticker)=UPPER(u.ticker)
+          ON fs.market=UPPER(u.market)
+         AND fs.ticker=UPPER(u.ticker)
+        {recent_join}
         WHERE {' AND '.join(clauses)}
           AND TRIM(COALESCE(u.market,''))<>''
           AND TRIM(COALESCE(u.ticker,''))<>''
-        ORDER BY
-            CASE WHEN COALESCE(fs.annual_count,0) < ? THEN 0 ELSE 1 END,
-            u.favorite DESC,
-            u.market,
-            u.ticker
+        ORDER BY u.favorite DESC, u.market, u.ticker
         """,
-        (*params, min_annual_reports),
+        tuple(params),
     ).fetchall()
 
     columns = (
-        "market", "ticker", "name", "provider_ticker", "currency", "annual_count"
+        "market", "ticker", "name", "provider_ticker", "currency",
+        "annual_count", "last_ok", "last_attempt", "last_status",
     )
     normalized = [
         dict(row) if isinstance(row, sqlite3.Row) else dict(zip(columns, row))
         for row in rows
     ]
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=skip_recent_hours)
+
+    def is_recent(value: Any) -> bool:
+        if skip_recent_hours <= 0 or not value:
+            return False
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc) >= cutoff
+        except (TypeError, ValueError):
+            return False
+
     missing = [
         row for row in normalized
         if int(row.get("annual_count") or 0) < min_annual_reports
     ]
-    batch = missing[:limit]
+    # RC1.8.0k compatibility: this field describes coverage at the
+    # beginning of the batch. New RC1.8.0l counters below describe coverage
+    # after processing, so both contracts can coexist without ambiguity.
+    already_covered = len(normalized) - len(missing)
+    recently_checked_rows = [row for row in missing if is_recent(row.get("last_ok"))]
+
+    error_cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+
+    def is_recent_error(row: dict[str, Any]) -> bool:
+        if str(row.get("last_status") or "").upper() != "ERROR":
+            return False
+        value = row.get("last_attempt")
+        if not value:
+            return False
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc) >= error_cutoff
+        except (TypeError, ValueError):
+            return False
+
+    retry_deferred_rows = [
+        row for row in missing
+        if not is_recent(row.get("last_ok")) and is_recent_error(row)
+    ]
+    pending = [
+        row for row in missing
+        if not is_recent(row.get("last_ok")) and not is_recent_error(row)
+    ]
+    batch = pending[:limit]
 
     items: list[dict[str, Any]] = []
     for row in batch:
@@ -544,17 +629,61 @@ def import_financial_statements_coverage(
             )
         )
 
+    # Recalculate true coverage after the batch so the UI counter moves
+    # immediately (for example USA 312/518).
+    covered_after = 0
+    if normalized:
+        count_clauses = ["COALESCE(u.enabled,1)=1"]
+        count_params: list[Any] = []
+        if market:
+            count_clauses.append("UPPER(u.market)=?")
+            count_params.append(market)
+        count_params.append(min_annual_reports)
+        covered_after = int(connection.execute(
+            f"""
+            SELECT COUNT(*)
+            FROM market_intelligence_universe u
+            LEFT JOIN (
+                SELECT UPPER(market) AS market, UPPER(ticker) AS ticker,
+                       COUNT(*) AS annual_count
+                FROM financial_statements
+                WHERE period_type='ANNUAL'
+                GROUP BY UPPER(market), UPPER(ticker)
+            ) fs
+              ON fs.market=UPPER(u.market)
+             AND fs.ticker=UPPER(u.ticker)
+            WHERE {' AND '.join(count_clauses)}
+              AND TRIM(COALESCE(u.market,''))<>''
+              AND TRIM(COALESCE(u.ticker,''))<>''
+              AND COALESCE(fs.annual_count,0) >= ?
+            """,
+            tuple(count_params),
+        ).fetchone()[0] or 0)
+
     processed = len(items)
+    successful = sum(1 for item in items if item["status"] == "OK")
+    failed = sum(1 for item in items if item["status"] == "ERROR")
+    eligible = len(normalized)
+    remaining = max(0, len(pending) - processed)
+    completed = max(0, eligible - remaining - len(retry_deferred_rows) - failed)
+    coverage_pct = round((covered_after / eligible * 100.0), 1) if eligible else 0.0
+
     return {
         "market": market,
-        "eligible_targets": len(normalized),
-        "already_covered": len(normalized) - len(missing),
-        "missing_targets": len(missing),
+        "eligible_targets": eligible,
+        "already_covered": already_covered,
+        "covered_targets": covered_after,
+        "coverage_pct": coverage_pct,
+        "recently_checked": len(recently_checked_rows),
+        "retry_deferred": len(retry_deferred_rows) + failed,
+        "completed_targets": completed,
+        "missing_targets": max(0, eligible - covered_after),
+        "pending_targets": remaining,
         "processed": processed,
-        "successful": sum(1 for item in items if item["status"] == "OK"),
-        "failed": sum(1 for item in items if item["status"] == "ERROR"),
+        "successful": successful,
+        "failed": failed,
         "saved_count": sum(int(item.get("saved_count") or 0) for item in items),
-        "remaining": max(0, len(missing) - processed),
+        "remaining": remaining,
         "items": items,
     }
 

@@ -1064,6 +1064,7 @@ class InwestorAPI:
         market: str = "",
         limit: int = 25,
         min_annual_reports: int = 2,
+        skip_recent_hours: int = 24,
         provider: Any | None = None,
     ) -> dict[str, Any]:
         provider = provider or get_default_financial_statement_provider()
@@ -1073,4 +1074,5 @@ class InwestorAPI:
             market=market,
             limit=limit,
             min_annual_reports=min_annual_reports,
+            skip_recent_hours=skip_recent_hours,
         )
