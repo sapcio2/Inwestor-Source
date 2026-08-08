@@ -63,6 +63,23 @@ export function renderCompositeDecisionDetails(root, data) {
       ? `<p class="decision-details__reason"><strong>Co ogranicza conviction:</strong> ${data.conviction_limiting_factors.join(", ")}.</p>`
       : ""}
 
+    <div class="decision-details__confidence" data-decision-confidence-level="${data.decision_confidence_level || "VERY_LOW"}">
+      <div>
+        <span>Decision Confidence</span>
+        <strong>${fmt(data.decision_confidence_score)}/100</strong>
+      </div>
+      <div>
+        <span>Wiarygodność decyzji</span>
+        <strong>${data.decision_confidence_label || "—"}</strong>
+      </div>
+    </div>
+    ${data.decision_confidence_summary
+      ? `<p class="decision-details__reason"><strong>Wiarygodność:</strong> ${data.decision_confidence_summary}</p>`
+      : ""}
+    ${Array.isArray(data.decision_confidence_limiting_factors) && data.decision_confidence_limiting_factors.length
+      ? `<p class="decision-details__reason"><strong>Co ogranicza wiarygodność:</strong> ${data.decision_confidence_limiting_factors.join(", ")}.</p>`
+      : ""}
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>

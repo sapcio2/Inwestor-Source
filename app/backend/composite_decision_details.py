@@ -5,6 +5,7 @@ from typing import Any
 from app.backend.composite_data_quality import composite_data_quality
 from app.backend.decision_pipeline_guard import apply_decision_pipeline_guard
 from app.backend.decision_conviction import calculate_decision_conviction
+from app.backend.decision_confidence import calculate_decision_confidence
 
 
 def _num(value: Any) -> float | None:
@@ -122,6 +123,17 @@ def build_composite_decision_details(
         hard_financial_risk=bool(guarded.get("hard_financial_risk")),
     )
 
+    decision_confidence = calculate_decision_confidence(
+        coverage_pct=coverage,
+        confidence_pct=confidence,
+        data_quality_status=data_quality["data_quality_status"],
+        decision_ready=data_quality["decision_ready"],
+        conviction_agreement_pct=conviction["conviction_agreement_pct"],
+        valuation_confidence_pct=valuation_confidence_pct,
+        valuation_available=bool(current_price is not None and fair_value is not None),
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+    )
+
     action_labels = {
         "TOP_PICK": "TOP PICK",
         "WATCH": "OBSERWUJ",
@@ -219,6 +231,11 @@ def build_composite_decision_details(
         "conviction_agreement_pct": conviction["conviction_agreement_pct"],
         "conviction_valuation_support": conviction["conviction_valuation_support"],
         "conviction_limiting_factors": conviction["conviction_limiting_factors"],
+        "decision_confidence_score": decision_confidence["decision_confidence_score"],
+        "decision_confidence_level": decision_confidence["decision_confidence_level"],
+        "decision_confidence_label": decision_confidence["decision_confidence_label"],
+        "decision_confidence_summary": decision_confidence["decision_confidence_summary"],
+        "decision_confidence_limiting_factors": decision_confidence["decision_confidence_limiting_factors"],
         "components": [
             {
                 "name": key,

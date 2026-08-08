@@ -1493,6 +1493,11 @@ class CompositeDecisionComponentResponse(StrictModel):
 
 
 class CompositeDecisionDetailsResponse(StrictModel):
+    decision_confidence_limiting_factors: list[str] = []
+    decision_confidence_summary: str = ""
+    decision_confidence_label: str = "BARDZO NISKIE"
+    decision_confidence_level: str = "VERY_LOW"
+    decision_confidence_score: float = 0.0
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0
