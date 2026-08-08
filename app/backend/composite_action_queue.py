@@ -34,6 +34,26 @@ def build_composite_action_queue(
         priority = str(item.get("priority_action") or "AVOID").upper()
         queue_action, queue_rank = QUEUE_ACTIONS.get(priority, ("SKIP", 4))
 
+        has_data_quality = "data_quality_status" in item
+        data_quality_status = (
+            str(item.get("data_quality_status") or "INSUFFICIENT").upper()
+            if has_data_quality
+            else ""
+        )
+        data_quality_label = str(item.get("data_quality_label") or "")
+        data_quality_reason = str(item.get("data_quality_reason") or "")
+        decision_ready = bool(item.get("decision_ready", False)) if has_data_quality else True
+
+        # RC1.8.0q FIX2:
+        # Guard działa tylko dla nowych payloadów, które jawnie niosą
+        # data_quality_status. Starsze payloady zachowują historyczne
+        # mapowanie TOP_PICK/WATCH/WAIT/AVOID.
+        if has_data_quality and priority != "AVOID":
+            if data_quality_status == "INSUFFICIENT":
+                queue_action, queue_rank = "MONITOR", 3
+            elif data_quality_status == "LOW" and queue_action == "ANALYZE_NOW":
+                queue_action, queue_rank = "REVIEW", 2
+
         if queue_action == "SKIP" and not include_avoid:
             continue
 
@@ -47,6 +67,10 @@ def build_composite_action_queue(
             "score": item.get("score"),
             "coverage_pct": _num(item.get("coverage_pct")),
             "confidence_pct": _num(item.get("confidence_pct")),
+            "data_quality_status": data_quality_status,
+            "data_quality_label": data_quality_label,
+            "data_quality_reason": data_quality_reason,
+            "decision_ready": decision_ready,
             "financial_health_score": item.get("financial_health_score"),
             "growth_score": item.get("growth_score"),
             "quality_score": item.get("quality_score"),

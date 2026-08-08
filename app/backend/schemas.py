@@ -1370,6 +1370,10 @@ class CompositeRatingRankingItemResponse(StrictModel):
     rating: str
     coverage_pct: float
     confidence_pct: float
+    data_quality_status: str = "INSUFFICIENT"
+    data_quality_label: str = "NIEWYSTARCZAJĄCE"
+    data_quality_reason: str = ""
+    decision_ready: bool = False
     available_components: int
     total_components: int
     valuation_score: float | None = None
@@ -1451,6 +1455,10 @@ class CompositeActionQueueItemResponse(StrictModel):
     score: float | None = None
     coverage_pct: float
     confidence_pct: float
+    data_quality_status: str = "INSUFFICIENT"
+    data_quality_label: str = "NIEWYSTARCZAJĄCE"
+    data_quality_reason: str = ""
+    decision_ready: bool = False
     financial_health_score: float | None = None
     growth_score: float | None = None
     quality_score: float | None = None

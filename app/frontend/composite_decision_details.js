@@ -33,10 +33,13 @@ export function renderCompositeDecisionDetails(root, data) {
         <span>${data.queue_action || "—"}</span>
         <span>Coverage ${pct(data.coverage_pct)}</span>
         <span>Confidence ${pct(data.confidence_pct)}</span>
+        <span>Jakość danych <strong>${data.data_quality_label || "—"}</strong></span>
+        <span>${data.decision_ready ? "GOTOWE DO DECYZJI" : "WYNIK WSTĘPNY"}</span>
       </div>
     </div>
 
     <p class="decision-details__reason">${data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
+    ${data.data_quality_reason ? `<p class="decision-details__reason"><strong>Jakość danych:</strong> ${data.data_quality_reason}</p>` : ""}
 
     <div class="decision-details__components">
       ${components.map((item) => `

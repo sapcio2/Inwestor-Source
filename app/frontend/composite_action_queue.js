@@ -33,7 +33,7 @@ export function renderCompositeActionQueue(root, data) {
         <table class="action-queue__table">
           <thead><tr>
             <th>#</th><th>Instrument</th><th>Działanie</th><th>Priorytet</th>
-            <th>Score</th><th>Coverage</th><th>Confidence</th><th>Uzasadnienie</th>
+            <th>Score</th><th>Coverage</th><th>Confidence</th><th>Jakość danych</th><th>Uzasadnienie</th>
           </tr></thead>
           <tbody>
             ${items.map((item, index) => `
@@ -45,7 +45,8 @@ export function renderCompositeActionQueue(root, data) {
                 <td>${fmt(item.score)}</td>
                 <td>${pct(item.coverage_pct)}</td>
                 <td>${pct(item.confidence_pct)}</td>
-                <td class="action-queue__reason">${item.reason}</td>
+                <td><strong>${item.data_quality_label || "—"}</strong><small>${item.decision_ready ? "gotowe do decyzji" : "wynik wstępny"}</small></td>
+                <td class="action-queue__reason">${item.reason}${item.data_quality_reason ? `<small>${item.data_quality_reason}</small>` : ""}</td>
               </tr>
             `).join("")}
           </tbody>

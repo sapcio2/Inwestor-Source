@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.backend.composite_data_quality import composite_data_quality
+
 
 def _num(value: Any) -> float | None:
     try:
@@ -60,8 +62,22 @@ def build_composite_decision_details(
 
     coverage = _num(composite.get("coverage_pct")) or 0.0
     confidence = _num(composite.get("confidence_pct")) or 0.0
+    data_quality = composite_data_quality({
+        "coverage_pct": coverage,
+        "confidence_pct": confidence,
+    })
+
+    guarded_priority_action = str(priority_action or "")
+    guarded_queue_action = str(queue_action or "")
+    if data_quality["data_quality_status"] == "INSUFFICIENT":
+        guarded_priority_action = "WAIT"
+        guarded_queue_action = "MONITOR"
+    elif data_quality["data_quality_status"] == "LOW" and guarded_queue_action == "ANALYZE_NOW":
+        guarded_queue_action = "REVIEW"
 
     follow_up: list[str] = []
+    if not data_quality["decision_ready"]:
+        follow_up.append(data_quality["data_quality_reason"])
     if coverage < 100:
         follow_up.append("Uzupełnij brakujące dane, aby zwiększyć pokrycie Composite Rating.")
     if confidence < 75:
@@ -85,11 +101,15 @@ def build_composite_decision_details(
         "rating": str(composite.get("rating") or "INCOMPLETE"),
         "coverage_pct": coverage,
         "confidence_pct": confidence,
+        "data_quality_status": data_quality["data_quality_status"],
+        "data_quality_label": data_quality["data_quality_label"],
+        "data_quality_reason": data_quality["data_quality_reason"],
+        "decision_ready": data_quality["decision_ready"],
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
-        "priority_action": str(priority_action or ""),
+        "priority_action": guarded_priority_action,
         "priority_reason": str(priority_reason or ""),
-        "queue_action": str(queue_action or ""),
+        "queue_action": guarded_queue_action,
         "components": [
             {
                 "name": key,
