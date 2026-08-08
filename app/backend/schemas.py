@@ -286,6 +286,16 @@ class DecisionCenterPortfolioHealthResponse(StrictModel):
 
 
 class DecisionCenterItemResponse(StrictModel):
+    investment_action: str = "HOLD"
+    portfolio_constraint: str = "UNKNOWN"
+    portfolio_action: str = "UNKNOWN"
+    current_weight_pct: float | None = None
+    max_weight_pct: float | None = None
+    portfolio_constraint_reason: str = ""
+    final_guidance: str = ""
+    event_days: int | None = None
+    event_type: str = ""
+    event_context: str = ""
     ticker: str
     name: str
     market: str

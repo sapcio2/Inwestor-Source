@@ -117,6 +117,134 @@ def _recommendation(item: Any) -> str:
     return "HOLD"
 
 
+def _investment_action(item: Any) -> str:
+    explicit = _text(
+        _read(
+            item,
+            "investment_action",
+            "recommendation",
+            "decision",
+            "signal",
+            "level",
+            default="",
+        )
+    ).upper()
+    aliases = {
+        "KUP": "BUY",
+        "BUY": "BUY",
+        "STRONG_BUY": "BUY",
+        "DOKUP": "BUY",
+        "TRZYMAJ": "HOLD",
+        "HOLD": "HOLD",
+        "WAIT": "HOLD",
+        "CZEKAJ": "HOLD",
+        "WATCH": "HOLD",
+        "REDUCE": "REDUCE",
+        "REDUKUJ": "REDUCE",
+        "ROZWAŻ REDUKCJĘ": "REDUCE",
+        "ROZWAŻ CZĘŚCIOWĄ REDUKCJĘ": "REDUCE",
+        "SPRZEDAJ": "SELL",
+        "SELL": "SELL",
+    }
+    if explicit in aliases:
+        return aliases[explicit]
+    return _recommendation(item)
+
+
+def _portfolio_policy(item: Any) -> dict[str, Any]:
+    current_weight = _optional_float(
+        _read(
+            item,
+            "current_weight_pct",
+            "position_weight_pct",
+            "weight_pct",
+            default=None,
+        )
+    )
+    max_weight = _optional_float(
+        _read(
+            item,
+            "max_weight_pct",
+            "max_position_pct",
+            default=None,
+        )
+    )
+
+    if (
+        current_weight is None
+        or max_weight is None
+        or current_weight < 0
+        or max_weight <= 0
+    ):
+        return {
+            "portfolio_constraint": "UNKNOWN",
+            "portfolio_action": "UNKNOWN",
+            "current_weight_pct": current_weight,
+            "max_weight_pct": max_weight,
+            "portfolio_constraint_reason": "Brak kompletnych danych o wadze pozycji i limicie.",
+        }
+
+    if current_weight > max_weight:
+        return {
+            "portfolio_constraint": "OVERWEIGHT",
+            "portfolio_action": "NO_ADD",
+            "current_weight_pct": current_weight,
+            "max_weight_pct": max_weight,
+            "portfolio_constraint_reason": (
+                f"Udział pozycji {current_weight:.1f}% przekracza limit {max_weight:.1f}%. "
+                "To blokuje dalsze zwiększanie, ale samo w sobie nie jest sygnałem sprzedaży."
+            ),
+        }
+
+    return {
+        "portfolio_constraint": "OK",
+        "portfolio_action": "ALLOW",
+        "current_weight_pct": current_weight,
+        "max_weight_pct": max_weight,
+        "portfolio_constraint_reason": (
+            f"Udział pozycji {current_weight:.1f}% mieści się w limicie {max_weight:.1f}%."
+        ),
+    }
+
+
+def _event_context(item: Any) -> dict[str, Any]:
+    days = _optional_int(_read(item, "event_days", default=None))
+    event_type = _text(_read(item, "event_type", default=""))
+    if days is None:
+        return {"event_days": None, "event_type": event_type, "event_context": ""}
+    if days == 0:
+        when = "dzisiaj"
+    elif days == 1:
+        when = "jutro"
+    elif days > 1:
+        when = f"za {days} dni"
+    else:
+        when = f"{abs(days)} dni temu"
+    label = event_type or "wydarzenie"
+    return {
+        "event_days": days,
+        "event_type": event_type,
+        "event_context": f"{label} {when}",
+    }
+
+
+def _final_guidance(investment_action: str, portfolio_action: str) -> str:
+    action = str(investment_action or "HOLD").upper()
+    sizing = str(portfolio_action or "UNKNOWN").upper()
+
+    if action == "SELL":
+        return "SPRZEDAJ"
+    if action == "REDUCE":
+        return "ROZWAŻ CZĘŚCIOWĄ REDUKCJĘ"
+    if sizing == "NO_ADD":
+        if action == "BUY":
+            return "NIE DOKUPUJ — POZYCJA PONAD LIMITEM"
+        return "TRZYMAJ — NIE DOKUPUJ"
+    if action == "BUY":
+        return "KUP / DOKUPUJ ZGODNIE Z PLANEM"
+    return "TRZYMAJ / OBSERWUJ"
+
+
 def _risk(value: Any) -> str:
     risk = _text(value).upper()
     aliases = {
@@ -497,6 +625,14 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
     if not explanation:
         explanation = positive[0] if positive else ""
 
+    investment_action = _investment_action(item)
+    portfolio_policy = _portfolio_policy(item)
+    event_context = _event_context(item)
+    final_guidance = _final_guidance(
+        investment_action,
+        portfolio_policy["portfolio_action"],
+    )
+
     return {
         "ticker": _text(_read(item, "ticker", default="")).upper(),
         "name": _text(
@@ -504,6 +640,16 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
         ),
         "market": _text(_read(item, "market", default="")).upper(),
         "recommendation": _recommendation(item),
+        "investment_action": investment_action,
+        "portfolio_constraint": portfolio_policy["portfolio_constraint"],
+        "portfolio_action": portfolio_policy["portfolio_action"],
+        "current_weight_pct": portfolio_policy["current_weight_pct"],
+        "max_weight_pct": portfolio_policy["max_weight_pct"],
+        "portfolio_constraint_reason": portfolio_policy["portfolio_constraint_reason"],
+        "final_guidance": final_guidance,
+        "event_days": event_context["event_days"],
+        "event_type": event_context["event_type"],
+        "event_context": event_context["event_context"],
         "score": max(0, min(100, _int(_read(item, "score", default=0)))),
         "confidence": max(
             0,
