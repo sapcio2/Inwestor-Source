@@ -13,6 +13,7 @@ from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import (
     DecisionCenterItemResponse,
     DecisionCenterResponse,
+    CompositeActionQueueResponse,
 )
 
 
@@ -80,3 +81,31 @@ def get_decision_center_item(
         )
 
     return DecisionCenterItemResponse.model_validate(item)
+
+
+@router.get(
+    "/composite-actions",
+    response_model=CompositeActionQueueResponse,
+    summary="Pobierz Composite Rating Action Queue",
+    description=(
+        "Zwraca kolejkę instrumentów do analizy: ANALYZE NOW, REVIEW, MONITOR "
+        "oraz opcjonalnie SKIP. Endpoint nie składa ani nie modyfikuje zleceń."
+    ),
+    response_description="Kolejka analityczna Composite Rating.",
+    operation_id="decision_center.composite_actions",
+)
+def get_composite_action_queue(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = Query(default=""),
+    limit: int = Query(default=15, ge=1, le=100),
+    min_coverage_pct: float = Query(default=75.0, ge=0.0, le=100.0),
+    include_avoid: bool = Query(default=False),
+) -> CompositeActionQueueResponse:
+    return CompositeActionQueueResponse.model_validate(
+        api.composite_rating_action_queue(
+            market=market,
+            limit=limit,
+            min_coverage_pct=min_coverage_pct,
+            include_avoid=include_avoid,
+        )
+    )

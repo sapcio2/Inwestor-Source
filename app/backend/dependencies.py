@@ -101,6 +101,17 @@ class BackendAPI(Protocol):
     def composite_rating_priorities(self, *, market: str = "", limit: int = 100, min_coverage_pct: float = 0.0) -> dict[str, Any]:
         ...
 
+
+def composite_rating_action_queue(
+    self,
+    *,
+    market: str = "",
+    limit: int = 15,
+    min_coverage_pct: float = 75.0,
+    include_avoid: bool = False,
+) -> dict[str, Any]:
+    ...
+
     def fair_value_proposals(self, *, status: str = "") -> dict[str, Any]: ...
     def fair_value_create(self, *, market: str, ticker: str) -> dict[str, Any]: ...
     def fair_value_review(self, *, proposal_id: int, action: str, note: str = "") -> dict[str, Any]: ...

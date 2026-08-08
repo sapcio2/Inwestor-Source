@@ -279,6 +279,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getWatchlist,
   getWatchlistFilters,
   getDecisionCenter,
+  getCompositeActionQueue,
   getAIAdvisor,
   getWebDashboardSummary,
   readResponseBody,
@@ -337,4 +338,19 @@ export async function getCompositeRatingPriorities({ market = "", limit = 100, m
   params.set("limit", String(limit));
   params.set("min_coverage_pct", String(minCoveragePct));
   return apiGet(`/api/market-intelligence/composite-rating/priorities?${params.toString()}`);
+}
+
+
+function getCompositeActionQueue({
+  market = "",
+  limit = 15,
+  minCoveragePct = 75,
+  includeAvoid = false,
+} = {}) {
+  const params = new URLSearchParams();
+  if (market) params.set("market", market);
+  params.set("limit", String(limit));
+  params.set("min_coverage_pct", String(minCoveragePct));
+  params.set("include_avoid", includeAvoid ? "true" : "false");
+  return requestJson(`/api/v1/decision-center/composite-actions?${params.toString()}`);
 }

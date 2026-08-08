@@ -53,6 +53,8 @@ from app.backend.composite_rating_universe import load_composite_rating_targets
 
 from app.backend.composite_rating_prioritization import prioritize_composite_rating_universe
 
+from app.backend.composite_action_queue import build_composite_action_queue
+
 class InwestorAPI:
     def __init__(
         self,
@@ -978,3 +980,22 @@ class InwestorAPI:
     def composite_rating_priorities(self, *, market: str | None = None, limit: int = 100, min_coverage_pct: float = 0.0):
         targets = load_composite_rating_targets(self.connection, market=market)
         return prioritize_composite_rating_universe(self.connection, targets, limit=limit, min_coverage_pct=min_coverage_pct)
+
+    def composite_rating_action_queue(
+        self,
+        *,
+        market: str = "",
+        limit: int = 15,
+        min_coverage_pct: float = 75.0,
+        include_avoid: bool = False,
+    ) -> dict[str, Any]:
+        priority_payload = self.composite_rating_priorities(
+            market=market or None,
+            limit=max(limit * 4, 50),
+            min_coverage_pct=min_coverage_pct,
+        )
+        return build_composite_action_queue(
+            priority_payload,
+            limit=limit,
+            include_avoid=include_avoid,
+        )

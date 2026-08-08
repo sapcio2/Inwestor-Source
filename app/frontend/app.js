@@ -12,6 +12,8 @@ import { PortfolioView } from "./portfolio.js";
 import { RealtimeClient } from "./websocket.js";
 import { WatchlistView } from "./watchlist.js";
 import { DecisionCenterView } from "./decision_center.js";
+import { getCompositeActionQueue } from "./api.js";
+import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
@@ -294,6 +296,45 @@ const realtime = new RealtimeClient({
   },
 });
 
+
+async function loadCompositeActionQueue() {
+  const root = document.getElementById("composite-action-queue-result");
+  if (!root) return;
+
+  const market = document.getElementById("composite-action-queue-market")?.value || "";
+  const minCoveragePct = Number(
+    document.getElementById("composite-action-queue-coverage")?.value || 75
+  );
+  const limit = Number(
+    document.getElementById("composite-action-queue-limit")?.value || 15
+  );
+
+  root.textContent = "Budowanie Composite Action Queue…";
+
+  try {
+    const data = await getCompositeActionQueue({
+      market,
+      limit,
+      minCoveragePct,
+      includeAvoid: false,
+    });
+    renderCompositeActionQueue(root, data);
+  } catch (error) {
+    renderCompositeActionQueueError(root, error?.message);
+  }
+}
+
+function initCompositeActionQueue() {
+  const button = document.getElementById("composite-action-queue-refresh");
+  if (!button || button.dataset.bound === "true") return;
+  button.dataset.bound = "true";
+  button.addEventListener("click", loadCompositeActionQueue);
+
+  document.querySelector(
+    '[data-view-target="decision-center-view"]'
+  )?.addEventListener("click", loadCompositeActionQueue);
+}
+
 async function bootstrap() {
   setStatus("Sprawdzanie sesji…", "pending");
   try {
@@ -474,3 +515,10 @@ if (document.readyState === "loading") {
 }
 
 if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", initCompositeRatingPriorities); } else { initCompositeRatingPriorities(); }
+
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCompositeActionQueue);
+} else {
+  initCompositeActionQueue();
+}

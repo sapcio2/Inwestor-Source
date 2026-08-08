@@ -1410,3 +1410,38 @@ class CompositeRatingPriorityResponse(StrictModel):
     min_coverage_pct: float
     limit: int
     counts: CompositeRatingPriorityCountsResponse
+
+
+class CompositeActionQueueItemResponse(StrictModel):
+    market: str
+    ticker: str
+    name: str = ""
+    priority_action: str
+    queue_action: str
+    queue_rank: int
+    score: float | None = None
+    coverage_pct: float
+    confidence_pct: float
+    financial_health_score: float | None = None
+    growth_score: float | None = None
+    quality_score: float | None = None
+    reason: str
+
+
+class CompositeActionQueueCountsResponse(StrictModel):
+    ANALYZE_NOW: int
+    REVIEW: int
+    MONITOR: int
+    SKIP: int
+
+
+class CompositeActionQueueResponse(StrictModel):
+    items: list[CompositeActionQueueItemResponse]
+    count: int
+    source_count: int
+    source_universe_count: int
+    error_count: int
+    counts: CompositeActionQueueCountsResponse
+    limit: int
+    include_avoid: bool
+    automatic_trading: bool

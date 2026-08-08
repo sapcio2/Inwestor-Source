@@ -408,7 +408,46 @@
           </div>
         </section>
 
-        <section class="decision-center-summary-grid" aria-label="Podsumowanie AI Decision Center">
+        
+<section class="card decision-center-action-queue" aria-label="Composite Rating Action Queue">
+  <div class="action-queue__header">
+    <div>
+      <p class="section-label">RC1.8.0i</p>
+      <h3>Co analizować teraz — Composite Action Queue</h3>
+      <p class="muted">Kolejka analityczna oparta na Composite Rating. Nie tworzy ani nie wykonuje zleceń.</p>
+    </div>
+    <button id="composite-action-queue-refresh" class="button" type="button">Odśwież kolejkę</button>
+  </div>
+  <div class="action-queue__filters">
+    <label>Rynek
+      <select id="composite-action-queue-market">
+        <option value="">Wszystkie</option>
+        <option value="GPW">GPW</option>
+        <option value="USA">USA</option>
+        <option value="XETRA">XETRA</option>
+      </select>
+    </label>
+    <label>Min. coverage
+      <select id="composite-action-queue-coverage">
+        <option value="50">50%</option>
+        <option value="75" selected>75%</option>
+        <option value="100">100%</option>
+      </select>
+    </label>
+    <label>Limit
+      <select id="composite-action-queue-limit">
+        <option value="10">10</option>
+        <option value="15" selected>15</option>
+        <option value="25">25</option>
+      </select>
+    </label>
+  </div>
+  <div id="composite-action-queue-result" class="action-queue__result">
+    Kliknij „Odśwież kolejkę”.
+  </div>
+</section>
+
+<section class="decision-center-summary-grid" aria-label="Podsumowanie AI Decision Center">
           <article class="card summary-card">
             <p class="section-label">Portfolio Score</p>
             <p id="decision-center-portfolio-score" class="summary-value">—</p>
