@@ -137,6 +137,30 @@
       </section>
 
 
+
+<section class="card cash-reserve-panel" aria-label="Ustawienia zapasu gotówki">
+  <div class="section-heading compact-heading">
+    <div>
+      <p class="section-label">Zarządzanie gotówką</p>
+      <h3>Zapas gotówki</h3>
+      <p class="muted">Minimalna część dostępnej gotówki, której Inwestor nie przeznaczy w planie zakupów. Domyślnie 10%.</p>
+    </div>
+    <div class="cash-reserve-summary">
+      <span>Rezerwa <strong id="cash-reserve-current">—</strong></span>
+      <span>Do użycia <strong id="cash-deployable-current">—</strong></span>
+    </div>
+  </div>
+
+  <form id="cash-reserve-form" class="cash-reserve-form">
+    <label>
+      <span>Minimalny zapas gotówki (%)</span>
+      <input id="cash-reserve-pct" type="number" min="0" max="90" step="1" value="10">
+    </label>
+    <button class="button" type="submit">Zapisz zapas</button>
+  </form>
+  <p id="cash-reserve-message" class="operation-message" hidden></p>
+</section>
+
 <section class="card portfolio-health-panel" aria-label="Financial Health portfela">
   <div class="section-heading compact-heading">
     <div>

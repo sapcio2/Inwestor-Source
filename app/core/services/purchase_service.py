@@ -28,6 +28,7 @@ from app.core.services.portfolio_service import (
 )
 from app.database.db import connect
 from app.decision.action_planner import build_cash_plan
+from app.decision.capital_management import settings as capital_settings
 from app.intelligence.portfolio_intelligence import (
     PortfolioInsight,
     PortfolioRanking,
@@ -98,11 +99,12 @@ class PurchaseService:
         connection = connect()
 
         try:
+            capital_config = capital_settings(connection)
             purchase_plan = build_cash_plan(
                 connection=connection,
                 available_cash=planner_cash,
-                reserve_pct=25.0,
-                max_position_pct=12.0,
+                reserve_pct=float(capital_config["min_cash_reserve_pct"]),
+                max_position_pct=float(capital_config["max_position_pct"]),
             )
         finally:
             connection.close()

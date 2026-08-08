@@ -1,6 +1,6 @@
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getCashReserveSetting, saveCashReserveSetting, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
@@ -16,6 +16,7 @@ import { MarketIntelligenceView } from "./market_intelligence.js";
 import { FinancialStatementsView } from "./financial_statements.js";
 import { FinancialHealthView } from "./financial_health.js";
 import { PortfolioFinancialHealthView } from "./portfolio_financial_health.js";
+import { CashReserveSettingsView } from "./cash_reserve_settings.js";
 
 const REFRESHABLE_EVENTS = new Set([
   "task.queued", "task.started", "task.finished",
@@ -82,6 +83,7 @@ const ordersView = new OrdersView(document);
 const transactionsView = new TransactionsView(document);
 const portfolioView = new PortfolioView(document);
 const portfolioFinancialHealthView = new PortfolioFinancialHealthView(document, { getPortfolioFinancialHealth });
+const cashReserveSettingsView = new CashReserveSettingsView(document, { getCashReserveSetting, saveCashReserveSetting });
 const watchlistView = new WatchlistView(document);
 const decisionCenterView = new DecisionCenterView(document);
 const aiAdvisorView = new AIAdvisorView(document);
@@ -244,6 +246,7 @@ async function loadDashboard() {
   state.loading = false;
   render();
   portfolioFinancialHealthView.load();
+  cashReserveSettingsView.load();
 }
 
 function scheduleDashboardRefresh() {

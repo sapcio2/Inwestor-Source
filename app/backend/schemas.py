@@ -1295,3 +1295,12 @@ class PortfolioFinancialHealthResponse(StrictModel):
     top_risk_flags: list[PortfolioFinancialHealthRiskFlagResponse]
     risk_flag_count: int
     unavailable: list[PortfolioFinancialHealthUnavailableResponse]
+
+
+class CashReserveSettingResponse(StrictModel):
+    min_cash_reserve_pct: float
+    deployable_pct: float
+
+
+class CashReserveSettingUpdateRequest(StrictModel):
+    min_cash_reserve_pct: float

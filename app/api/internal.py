@@ -25,6 +25,7 @@ from app.intelligence.dashboard_intelligence import dashboard_intelligence
 from app.plugins.registry import plugin_registry
 from app.portfolio.cash import cash_summary
 from app.portfolio.positions import valued_positions
+from app.decision.capital_management import cash_reserve_pct, save_cash_reserve_pct
 from app.backend.portfolio_financial_health import portfolio_financial_health
 from app.services.alerts import list_alerts
 from app.services.profile_manager import profile_statistics
@@ -71,6 +72,27 @@ class InwestorAPI:
 
     def portfolio_financial_health(self) -> dict[str, Any]:
         return portfolio_financial_health(self.connection)
+
+    def cash_reserve_setting(self) -> dict[str, Any]:
+        value = cash_reserve_pct(self.connection)
+        return {
+            "min_cash_reserve_pct": value,
+            "deployable_pct": round(100.0 - value, 2),
+        }
+
+    def cash_reserve_setting_update(
+        self,
+        *,
+        min_cash_reserve_pct: float,
+    ) -> dict[str, Any]:
+        value = save_cash_reserve_pct(
+            self.connection,
+            min_cash_reserve_pct,
+        )
+        return {
+            "min_cash_reserve_pct": value,
+            "deployable_pct": round(100.0 - value, 2),
+        }
 
     def portfolio_summary(self) -> dict[str, Any]:
         raw_positions = valued_positions(self.connection)

@@ -15,6 +15,16 @@ class BackendAPI(Protocol):
     def portfolio_summary(self) -> dict[str, Any]:
         ...
 
+    def cash_reserve_setting(self) -> dict[str, Any]:
+        ...
+
+    def cash_reserve_setting_update(
+        self,
+        *,
+        min_cash_reserve_pct: float,
+    ) -> dict[str, Any]:
+        ...
+
     def watchlist_items(
         self,
         *,

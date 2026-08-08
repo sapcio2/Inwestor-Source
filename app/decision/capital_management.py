@@ -43,7 +43,7 @@ class PositionSizingResult:
 DEFAULTS = {
     "portfolio_risk_pct": 1.0,
     "max_position_pct": 12.0,
-    "min_cash_reserve_pct": 25.0,
+    "min_cash_reserve_pct": 10.0,
     "safe_kelly_multiplier": 0.25,
     "default_stop_pct": 12.0,
     "max_single_tranche_pct": 35.0,
@@ -84,6 +84,36 @@ def save_settings(connection: sqlite3.Connection, values: dict[str, float]) -> N
             (key, str(value)),
         )
     connection.commit()
+
+
+def cash_reserve_pct(connection: sqlite3.Connection) -> float:
+    """Return the configured minimum cash reserve percentage."""
+    value = _setting(
+        connection,
+        "min_cash_reserve_pct",
+        DEFAULTS["min_cash_reserve_pct"],
+    )
+    return max(0.0, min(float(value), 90.0))
+
+
+def save_cash_reserve_pct(
+    connection: sqlite3.Connection,
+    value: float,
+) -> float:
+    """Persist the cash reserve used by PurchaseService and capital planning."""
+    try:
+        normalized = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Rezerwa gotówki musi być liczbą.") from exc
+
+    if not 0.0 <= normalized <= 90.0:
+        raise ValueError("Rezerwa gotówki musi mieścić się w zakresie 0–90%.")
+
+    save_settings(
+        connection,
+        {"min_cash_reserve_pct": normalized},
+    )
+    return normalized
 
 
 def _latest_decision_stats(connection: sqlite3.Connection, ticker: str) -> dict[str, float]:

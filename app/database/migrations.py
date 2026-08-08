@@ -1244,7 +1244,7 @@ def migrate(connection: sqlite3.Connection) -> int:
     capital_defaults = {
         "portfolio_risk_pct": "1.0",
         "max_position_pct": "12.0",
-        "min_cash_reserve_pct": "25.0",
+        "min_cash_reserve_pct": "10.0",
         "safe_kelly_multiplier": "0.25",
         "default_stop_pct": "12.0",
         "max_single_tranche_pct": "35.0",
@@ -1257,6 +1257,38 @@ def migrate(connection: sqlite3.Connection) -> int:
             VALUES(?,?)
             """,
             (key, value),
+        )
+
+    # RC1.7.0h.4c.6 FIX2:
+    # previous builds bootstrapped min_cash_reserve_pct at 25%.
+    # Migrate that legacy bootstrap value once to the new 10% default.
+    migration_key = "cash_reserve_default_v2_applied"
+    migrated = connection.execute(
+        "SELECT value FROM capital_settings WHERE key=?",
+        (migration_key,),
+    ).fetchone()
+    if migrated is None:
+        reserve_row = connection.execute(
+            "SELECT value FROM capital_settings WHERE key='min_cash_reserve_pct'"
+        ).fetchone()
+        try:
+            reserve_value = float(reserve_row["value"]) if reserve_row else 10.0
+        except (TypeError, ValueError):
+            reserve_value = 10.0
+        if abs(reserve_value - 25.0) < 1e-9:
+            connection.execute(
+                """
+                UPDATE capital_settings
+                SET value='10.0'
+                WHERE key='min_cash_reserve_pct'
+                """
+            )
+        connection.execute(
+            """
+            INSERT OR REPLACE INTO capital_settings(key,value)
+            VALUES(?, '1')
+            """,
+            (migration_key,),
         )
     connection.commit()
     return _current_version(connection)

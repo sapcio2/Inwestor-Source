@@ -128,6 +128,19 @@ function getPortfolio() {
   return requestJson("/api/v1/portfolio");
 }
 
+function getCashReserveSetting() {
+  return requestJson("/api/v1/portfolio/cash-reserve");
+}
+
+function saveCashReserveSetting(minCashReservePct) {
+  return requestJson("/api/v1/portfolio/cash-reserve", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ min_cash_reserve_pct: Number(minCashReservePct) }),
+  });
+}
+
+
 function getPortfolioFinancialHealth() {
   return requestJson("/api/v1/portfolio/financial-health");
 }
@@ -260,6 +273,8 @@ export { getFinancialHealth, getFinancialGrowthSummary, getFinancialGrowthHistor
   getOrders,
   getTransactions,
   getPortfolio,
+  getCashReserveSetting,
+  saveCashReserveSetting,
   getPortfolioFinancialHealth,
   getWatchlist,
   getWatchlistFilters,
