@@ -5,7 +5,7 @@ import { renderCompositeRatingPriorities, renderCompositeRatingPrioritiesError }
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
 import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
-  updateWatchlistLevels, getWebDashboardSummary, importXTBFile, previewXTBImport, login, logout } from "./api.js";
+  updateWatchlistLevels, getWebDashboardSummary, getDashboardEvents, importXTBFile, previewXTBImport, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -50,6 +50,7 @@ const state = {
   aiAdvisor: null,
   error: null,
   realtimeConnected: false,
+  dashboardEvents: [],
   recentEvents: [],
   refreshTimer: null,
 };
@@ -135,11 +136,51 @@ function setStatus(text, kind) {
   status.className = `status-pill status-${kind}`;
 }
 
+function eventDaysLabel(days) {
+  const value = Number(days);
+  if (!Number.isFinite(value)) return "";
+  if (value === 0) return "DZISIAJ";
+  if (value === 1) return "JUTRO";
+  if (value > 1) return `za ${value} dni`;
+  return `${Math.abs(value)} dni temu`;
+}
+
+function eventUrgencyLabel(urgency) {
+  const value = String(urgency || "").trim().toUpperCase();
+  if (!value) return "";
+  const labels = { CRITICAL: "PILNE", HIGH: "WAŻNE", MEDIUM: "ŚREDNIE", LOW: "NISKIE" };
+  return labels[value] || value;
+}
+
 function renderEvents() {
+  const container = el("upcoming-investment-events");
+  if (!container) return;
+  const events = Array.isArray(state.dashboardEvents) ? state.dashboardEvents : [];
+  if (events.length === 0) {
+    container.innerHTML = '<p class="muted">Brak wydarzeń w najbliższym okresie.</p>';
+    return;
+  }
+  container.innerHTML = events.map((event) => {
+    const ticker = String(event.ticker || "—");
+    const company = String(event.company_name || "").trim();
+    const type = String(event.event_type || "Wydarzenie");
+    const date = String(event.event_date || "");
+    const days = eventDaysLabel(event.days);
+    const marker = event.in_portfolio ? "💼" : "○";
+    const urgency = eventUrgencyLabel(event.urgency);
+    const subtitle = company && company !== ticker ? `${company} • ${type}` : type;
+    return `<article class="event-row investment-event-row" data-event-urgency="${String(event.urgency || "").toUpperCase()}">
+      <div class="investment-event-main"><strong>${marker} ${ticker} — ${days}</strong><span>${subtitle}</span></div>
+      <div class="investment-event-meta"><span>${date}</span>${urgency ? `<span class="event-urgency">${urgency}</span>` : ""}</div>
+    </article>`;
+  }).join("");
+}
+
+function renderSessionEvents() {
   const container = el("recent-events");
   if (!container) return;
   if (state.recentEvents.length === 0) {
-    container.innerHTML = '<p class="muted">Brak zdarzeń w tej sesji.</p>';
+    container.innerHTML = '<p class="muted">Brak zdarzeń technicznych w tej sesji.</p>';
     return;
   }
   container.innerHTML = state.recentEvents.map((event) => {
@@ -181,6 +222,7 @@ function render() {
   if (state.decisionCenter) decisionCenterView.setData(state.decisionCenter);
   aiAdvisorView.setData(state.aiAdvisor);
   renderEvents();
+  renderSessionEvents();
 }
 
 async function loadDashboard() {
@@ -191,6 +233,7 @@ async function loadDashboard() {
 
   const requests = [
     ["dashboard", getWebDashboardSummary()],
+    ["dashboardEvents", getDashboardEvents().then((response) => Array.isArray(response?.items) ? response.items : [])],
     ["ordersData", getOrders()],
     ["transactionsData", getTransactions()],
     ["portfolio", getPortfolio()],

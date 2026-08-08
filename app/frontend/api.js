@@ -116,6 +116,10 @@ function getWebDashboardSummary() {
   return requestJson("/api/v1/dashboard/summary");
 }
 
+function getDashboardEvents() {
+  return requestJson("/api/v1/dashboard/events");
+}
+
 function getOrders() {
   return requestJson("/api/v1/orders");
 }
@@ -283,6 +287,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getCompositeDecisionDetails,
   getAIAdvisor,
   getWebDashboardSummary,
+  getDashboardEvents,
   readResponseBody,
   login,
   logout,
