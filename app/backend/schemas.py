@@ -1501,8 +1501,14 @@ class CompositeDecisionDetailsResponse(StrictModel):
     available_components: int
     total_components: int
     priority_action: str
+    priority_label: str = ""
     priority_reason: str
     queue_action: str
+    queue_label: str = ""
+    decision_summary: str = ""
+    decision_reason: str = ""
+    risk_summary: str = ""
+    next_step: str = ""
     components: list[CompositeDecisionComponentResponse]
     strengths: list[str]
     weaknesses: list[str]

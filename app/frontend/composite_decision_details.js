@@ -29,8 +29,8 @@ export function renderCompositeDecisionDetails(root, data) {
         <strong>${fmt(data.score)}/100</strong>
       </div>
       <div>
-        <span>${data.priority_action || "—"}</span>
-        <span>${data.queue_action || "—"}</span>
+        <span>${data.priority_label || data.priority_action || "—"}</span>
+        <span>${data.queue_label || data.queue_action || "—"}</span>
         <span>Coverage ${pct(data.coverage_pct)}</span>
         <span>Confidence ${pct(data.confidence_pct)}</span>
         <span>Jakość danych <strong>${data.data_quality_label || "—"}</strong></span>
@@ -38,7 +38,10 @@ export function renderCompositeDecisionDetails(root, data) {
       </div>
     </div>
 
-    <p class="decision-details__reason">${data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
+    <p class="decision-details__reason"><strong>${data.decision_summary || "Ocena wymaga dalszej analizy."}</strong></p>
+    <p class="decision-details__reason">${data.decision_reason || data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
+    ${data.risk_summary ? `<p class="decision-details__reason"><strong>Ryzyko:</strong> ${data.risk_summary}</p>` : ""}
+    ${data.next_step ? `<p class="decision-details__reason"><strong>Następny krok:</strong> ${data.next_step}</p>` : ""}
     ${data.data_quality_reason ? `<p class="decision-details__reason"><strong>Jakość danych:</strong> ${data.data_quality_reason}</p>` : ""}
 
     <div class="decision-details__components">

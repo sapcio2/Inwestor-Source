@@ -84,6 +84,45 @@ def build_composite_decision_details(
     guarded_priority_action = guarded["priority_action"]
     guarded_queue_action = guarded["queue_action"]
 
+    action_labels = {
+        "TOP_PICK": "TOP PICK",
+        "WATCH": "OBSERWUJ",
+        "WAIT": "POCZEKAJ",
+        "AVOID": "UNIKAJ",
+    }
+    queue_labels = {
+        "ANALYZE_NOW": "ANALIZUJ TERAZ",
+        "REVIEW": "PRZEJRZYJ",
+        "MONITOR": "MONITORUJ",
+        "SKIP": "POMIŃ",
+    }
+    final_reason = str(priority_reason or "")
+    if guarded.get("guard_applied") and guarded.get("guard_reason"):
+        final_reason = str(guarded["guard_reason"])
+
+    decision_summary = {
+        "TOP_PICK": "Mocny kandydat do dalszej analizy inwestycyjnej.",
+        "WATCH": "Kandydat do obserwacji i dalszej analizy.",
+        "WAIT": "Na obecnych danych lepiej poczekać na mocniejszy sygnał.",
+        "AVOID": "Profil ryzyka nie uzasadnia obecnie dalszego priorytetu.",
+    }.get(guarded_priority_action, "Wymagana dalsza analiza.")
+
+    if guarded.get("hard_financial_risk"):
+        risk_summary = "Krytycznie słaba kondycja finansowa jest głównym czynnikiem ryzyka."
+    elif weaknesses:
+        risk_summary = "Najważniejsze ryzyka: " + " ".join(weaknesses[:2])
+    elif not data_quality["decision_ready"]:
+        risk_summary = data_quality["data_quality_reason"]
+    else:
+        risk_summary = "Brak krytycznego sygnału ryzyka w dostępnych filarach Composite Rating."
+
+    next_step = {
+        "ANALYZE_NOW": "Przejdź do pełnej analizy spółki przed decyzją inwestycyjną.",
+        "REVIEW": "Zweryfikuj słabsze filary i źródła danych przed podjęciem decyzji.",
+        "MONITOR": "Monitoruj spółkę i uzupełnij dane przed ponowną oceną.",
+        "SKIP": "Nie zwiększaj priorytetu bez wyraźnej poprawy profilu ryzyka lub danych.",
+    }.get(guarded_queue_action, "Zweryfikuj dane przed podjęciem decyzji.")
+
     follow_up: list[str] = []
     if not data_quality["decision_ready"]:
         follow_up.append(data_quality["data_quality_reason"])
@@ -119,8 +158,14 @@ def build_composite_decision_details(
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
         "priority_action": guarded_priority_action,
-        "priority_reason": str(priority_reason or ""),
+        "priority_label": action_labels.get(guarded_priority_action, guarded_priority_action),
+        "priority_reason": final_reason,
         "queue_action": guarded_queue_action,
+        "queue_label": queue_labels.get(guarded_queue_action, guarded_queue_action),
+        "decision_summary": decision_summary,
+        "decision_reason": final_reason,
+        "risk_summary": risk_summary,
+        "next_step": next_step,
         "components": [
             {
                 "name": key,
