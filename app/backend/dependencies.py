@@ -122,6 +122,16 @@ def composite_rating_decision_details(
     ...
 
 
+def composite_rating_decision_history(
+    self,
+    *,
+    market: str,
+    ticker: str,
+    limit: int = 20,
+) -> dict[str, Any]:
+    ...
+
+
 def financial_statements_import_coverage(
     self,
     *,

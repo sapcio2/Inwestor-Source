@@ -309,6 +309,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getDecisionCenter,
   getCompositeActionQueue,
   getCompositeDecisionDetails,
+  getCompositeDecisionHistory,
   getAIAdvisor,
   getWebDashboardSummary,
   getDashboardEvents,
@@ -393,6 +394,16 @@ function getCompositeDecisionDetails(market, ticker) {
     `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}`
   );
 }
+
+function getCompositeDecisionHistory(market, ticker, limit = 20) {
+  const safeMarket = encodeURIComponent(String(market || "").trim());
+  const safeTicker = encodeURIComponent(String(ticker || "").trim());
+  const params = new URLSearchParams({limit: String(limit)});
+  return requestJson(
+    `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}/history?${params.toString()}`
+  );
+}
+
 
 
 export function importCompositeFinancialCoverage({

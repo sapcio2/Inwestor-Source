@@ -2810,3 +2810,9 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     min-height: 0;
   }
 }
+
+/* RC1.8.1r — Decision History Timeline */
+.decision-history-timeline { margin:.5rem 0 0; padding-left:1.35rem; }
+.decision-history-timeline > li { margin:.65rem 0; padding:0 0 .65rem .2rem; border-bottom:1px solid var(--border); }
+.decision-history-timeline > li:last-child { border-bottom:0; }
+.decision-history-timeline ul { margin:.35rem 0 0; padding-left:1.2rem; }

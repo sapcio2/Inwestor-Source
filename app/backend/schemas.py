@@ -1520,6 +1520,39 @@ class DecisionEvidenceItemResponse(StrictModel):
     reason: str = ""
 
 
+class DecisionHistoryChangeResponse(StrictModel):
+    field: str
+    label: str
+    before: Any = None
+    after: Any = None
+
+
+class DecisionHistoryTimelineItemResponse(StrictModel):
+    id: int
+    created_at: str
+    fingerprint: str
+    priority_action: str = "WAIT"
+    decision_confidence_score: float = 0.0
+    evidence_quality: str = "INSUFFICIENT"
+    valuation_alignment: str = "NEUTRAL"
+    final_quality_status: str = "CAUTION"
+    monitoring_status: str = "MONITOR"
+    monitoring_urgency: str = "NORMAL"
+    decision_ready: bool = False
+    hard_financial_risk: bool = False
+    change_status: str = "NO_BASELINE"
+    change_summary: str = ""
+    changes: list[DecisionHistoryChangeResponse] = []
+
+
+class DecisionHistoryTimelineResponse(StrictModel):
+    market: str
+    ticker: str
+    count: int = 0
+    has_history: bool = False
+    items: list[DecisionHistoryTimelineItemResponse] = []
+
+
 class CompositeDecisionDetailsResponse(StrictModel):
     data_quality_status: str = "UNKNOWN"
     data_quality_label: str = ""

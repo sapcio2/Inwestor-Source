@@ -15,6 +15,7 @@ from app.backend.schemas import (
     DecisionCenterResponse,
     CompositeActionQueueResponse,
     CompositeDecisionDetailsResponse,
+    DecisionHistoryTimelineResponse,
 )
 
 
@@ -104,6 +105,28 @@ def get_composite_action_details(
             ticker=ticker,
         )
     )
+
+@router.get(
+    "/composite-actions/{market}/{ticker}/history",
+    response_model=DecisionHistoryTimelineResponse,
+    summary="Pobierz timeline historii decyzji Composite Rating",
+    description=(
+        "Zwraca zapisane snapshoty decyzji od najnowszego oraz zmiany względem "
+        "poprzedniego stanu. Endpoint jest tylko do odczytu i nie składa zleceń."
+    ),
+    response_description="Timeline historii decyzji Composite Rating.",
+    operation_id="decision_center.composite_action_history",
+)
+def get_composite_action_history(
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> DecisionHistoryTimelineResponse:
+    return DecisionHistoryTimelineResponse.model_validate(
+        api.composite_rating_decision_history(market=market, ticker=ticker, limit=limit)
+    )
+
 
 @router.get(
     "/{ticker}",

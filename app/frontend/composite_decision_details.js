@@ -15,7 +15,7 @@ const COMPONENT_LABELS = {
   QUALITY: "Jakość",
 };
 
-export function renderCompositeDecisionDetails(root, data) {
+export function renderCompositeDecisionDetails(root, data, history = null) {
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
   const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
@@ -180,6 +180,20 @@ export function renderCompositeDecisionDetails(root, data) {
       ${Array.isArray(data.decision_changes) && data.decision_changes.length
         ? `<ul>${data.decision_changes.map((x) => `<li><strong>${x.label || x.field}:</strong> ${x.before ?? "—"} → ${x.after ?? "—"}</li>`).join("")}</ul>`
         : `<p class="muted">${data.decision_change_status === "NO_BASELINE" ? "Pierwszy snapshot zapisany jako baza porównawcza." : "Brak zmian względem poprzedniego zapisanego snapshotu."}</p>`}
+    </section>
+
+    <section class="decision-details__explanation decision-details__timeline">
+      <h4>Decision History / Timeline</h4>
+      ${history && Array.isArray(history.items) && history.items.length
+        ? `<ol class="decision-history-timeline">${history.items.map((item) => `
+            <li>
+              <div><strong>${item.created_at || "—"}</strong> · ${item.priority_action || "WAIT"} · confidence ${Number(item.decision_confidence_score || 0).toFixed(1)}</div>
+              <div class="muted">Evidence: ${item.evidence_quality || "INSUFFICIENT"} · Fair Value: ${item.valuation_alignment || "NEUTRAL"} · Quality: ${item.final_quality_status || "CAUTION"}</div>
+              ${Array.isArray(item.changes) && item.changes.length
+                ? `<ul>${item.changes.map((change) => `<li><strong>${change.label || change.field}:</strong> ${change.before ?? "—"} → ${change.after ?? "—"}</li>`).join("")}</ul>`
+                : `<div class="muted">${item.change_status === "NO_BASELINE" ? "Stan bazowy historii." : "Brak zmian względem poprzedniego snapshotu."}</div>`}
+            </li>`).join("")}</ol>`
+        : `<p class="muted">Brak zapisanej historii decyzji.</p>`}
     </section>
 
     ${data.fair_value != null || data.current_price != null ? `

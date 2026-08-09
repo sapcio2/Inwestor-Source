@@ -15,7 +15,7 @@ import { DecisionCenterView } from "./decision_center.js";
 import { getCompositeActionQueue } from "./api.js";
 import { importCompositeFinancialCoverage } from "./api.js";
 import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
-import { getCompositeDecisionDetails } from "./api.js";
+import { getCompositeDecisionDetails, getCompositeDecisionHistory } from "./api.js";
 import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } from "./composite_decision_details.js";
 import { renderDecisionEvidence } from "./decision_evidence_view.js";
 import { AIAdvisorView } from "./ai_advisor.js";
@@ -429,8 +429,11 @@ async function loadCompositeDecisionDetails(market, ticker) {
   root.textContent = `Ładowanie szczegółów ${market}:${ticker}…`;
 
   try {
-    const data = await getCompositeDecisionDetails(market, ticker);
-    renderCompositeDecisionDetails(root, data);
+    const [data, history] = await Promise.all([
+      getCompositeDecisionDetails(market, ticker),
+      getCompositeDecisionHistory(market, ticker, 20),
+    ]);
+    renderCompositeDecisionDetails(root, data, history);
     renderDecisionEvidence(root, data);
   } catch (error) {
     renderCompositeDecisionDetailsError(root, error?.message);
