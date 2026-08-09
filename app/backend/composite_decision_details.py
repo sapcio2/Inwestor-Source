@@ -14,6 +14,7 @@ from app.backend.decision_actionability import build_decision_actionability
 from app.backend.decision_monitoring import build_decision_monitoring
 from app.backend.decision_snapshot import build_decision_snapshot, compare_decision_snapshots
 from app.backend.decision_freshness import evaluate_decision_freshness
+from app.backend.decision_trust_guard import evaluate_decision_trust_guard
 
 
 def _num(value: Any) -> float | None:
@@ -87,6 +88,11 @@ def build_composite_decision_details(
         quote_time=recency_context.get("quote_time"),
         fundamentals_updated_at=recency_context.get("fundamentals_updated_at"),
         fair_value_created_at=recency_context.get("fair_value_created_at") or valuation_context.get("created_at"),
+    )
+    trust_guard = evaluate_decision_trust_guard(
+        freshness_status=freshness["decision_freshness_status"],
+        freshness_summary=freshness["decision_freshness_summary"],
+        freshness_recheck_required=freshness["decision_freshness_recheck_required"],
     )
 
     valuation_potential_pct = None
@@ -338,6 +344,12 @@ def build_composite_decision_details(
         "decision_freshness_summary": freshness["decision_freshness_summary"],
         "decision_freshness_recheck_required": freshness["decision_freshness_recheck_required"],
         "decision_freshness_sources": freshness["decision_freshness_sources"],
+        "decision_trust_status": trust_guard["decision_trust_status"],
+        "decision_trust_label": trust_guard["decision_trust_label"],
+        "decision_trust_summary": trust_guard["decision_trust_summary"],
+        "decision_trusted_for_action": trust_guard["decision_trusted_for_action"],
+        "decision_trust_action": trust_guard["decision_trust_action"],
+        "decision_trust_reasons": trust_guard["decision_trust_reasons"],
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
         "priority_action": guarded_priority_action,

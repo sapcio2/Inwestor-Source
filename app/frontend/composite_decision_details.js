@@ -80,11 +80,19 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         <span class="decision-ux-signal" data-signal="fair-value" data-level="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
         <span class="decision-ux-signal" data-signal="quality" data-level="${data.final_decision_quality_status || "CAUTION"}">Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
         <span class="decision-ux-signal" data-signal="freshness" data-level="${data.decision_freshness_status || "PARTIAL"}">Freshness <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong></span>
+        <span class="decision-ux-signal" data-signal="trust" data-level="${data.decision_trust_status || "LIMITED"}">Trust <strong>${data.decision_trust_label || "OGRANICZONE ZAUFANIE"}</strong></span>
       </div>
       <div class="decision-freshness" data-decision-freshness="${data.decision_freshness_status || "PARTIAL"}">
         <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong>
         <span>${data.decision_freshness_summary || "Brak pełnej informacji o wieku danych."}</span>
         ${data.decision_freshness_recheck_required ? `<em>Odśwież dane przed podjęciem decyzji.</em>` : ""}
+      </div>
+      <div class="decision-trust-guard" data-decision-trust="${data.decision_trust_status || "LIMITED"}">
+        <div>
+          <strong>${data.decision_trust_label || "OGRANICZONE ZAUFANIE"}</strong>
+          <span>${data.decision_trust_summary || "Zweryfikuj świeżość danych przed działaniem."}</span>
+        </div>
+        <b>${data.decision_trusted_for_action ? "MOŻNA UŻYĆ DO DZIAŁANIA" : "NIE DZIAŁAJ BEZ WERYFIKACJI"}</b>
       </div>
     </section>
 
