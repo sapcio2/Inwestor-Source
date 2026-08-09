@@ -21,7 +21,7 @@ class DecisionHistoryTimelineContractRC181RTests(unittest.TestCase):
         view = (ROOT / "app/frontend/composite_decision_details.js").read_text()
         self.assertIn('getCompositeDecisionHistory', api)
         self.assertIn('getCompositeDecisionHistory(market, ticker, 20)', app)
-        self.assertIn('Decision History / Timeline', view)
+        self.assertIn('Historia decyzji i rechecków', view)
         self.assertIn('decision-history-timeline', view)
 
 

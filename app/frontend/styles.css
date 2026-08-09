@@ -3178,3 +3178,43 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   border: 1px solid currentColor;
   border-radius: 9px;
 }
+
+/* RC1.9.0i — unified decision/recheck timeline */
+.decision-history-timeline--unified {
+  list-style: none;
+  padding-left: 0;
+}
+.decision-history-entry {
+  position: relative;
+  padding: .8rem .9rem .8rem 1rem !important;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+.decision-history-entry__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .7rem;
+  align-items: center;
+  margin-bottom: .35rem;
+}
+.decision-history-entry__badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.4rem;
+  padding: .12rem .45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.decision-history-entry--recheck .decision-history-entry__badge {
+  border-style: dashed;
+}
+.decision-history-entry--recheck[data-recheck-changed="true"] {
+  box-shadow: inset 3px 0 0 currentColor;
+}
+.decision-history-timeline__hint {
+  margin-top: -.2rem;
+}

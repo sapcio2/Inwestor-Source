@@ -12,7 +12,7 @@ class DecisionCenterUXConsolidationRC182ATests(unittest.TestCase):
 
     def test_existing_decision_layers_remain_available(self):
         text=(ROOT/'app/frontend/composite_decision_details.js').read_text()
-        for marker in ('decision_explanation_summary','decision_next_action','decision_monitoring_summary','Decision History / Timeline','final_decision_quality_label'):
+        for marker in ('decision_explanation_summary','decision_next_action','decision_monitoring_summary','Historia decyzji i rechecków','final_decision_quality_label'):
             self.assertIn(marker,text)
 
     def test_diagnostics_are_collapsible(self):

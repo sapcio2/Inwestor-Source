@@ -24,6 +24,53 @@ function decisionTrustReadinessLabel(data) {
   return "WYMAGA WERYFIKACJI";
 }
 
+function decisionTimelineTimestamp(value) {
+  const parsed = Date.parse(String(value || ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function unifiedDecisionTimeline(history) {
+  const snapshots = Array.isArray(history?.items) ? history.items.map((item) => ({
+    kind: "SNAPSHOT",
+    created_at: item.created_at,
+    item,
+  })) : [];
+  const rechecks = Array.isArray(history?.rechecks) ? history.rechecks.map((item) => ({
+    kind: "RECHECK",
+    created_at: item.created_at,
+    item,
+  })) : [];
+  return [...snapshots, ...rechecks].sort((a, b) =>
+    decisionTimelineTimestamp(b.created_at) - decisionTimelineTimestamp(a.created_at)
+  );
+}
+
+function renderUnifiedDecisionTimeline(history) {
+  const entries = unifiedDecisionTimeline(history);
+  if (!entries.length) {
+    return `<p class="muted">Brak zapisanej historii decyzji i rechecków.</p>`;
+  }
+  return `<ol class="decision-history-timeline decision-history-timeline--unified">${entries.map((entry) => {
+    const item = entry.item || {};
+    if (entry.kind === "RECHECK") {
+      return `<li class="decision-history-entry decision-history-entry--recheck" data-history-kind="RECHECK" data-recheck-changed="${item.changed ? "true" : "false"}">
+        <div class="decision-history-entry__header"><span class="decision-history-entry__badge">RECHECK</span><strong>${item.created_at || "—"}</strong><span>${item.action_label || item.action_code || "Odświeżenie"}</span></div>
+        <div class="muted">${item.changed ? "Decyzja zmieniona po odświeżeniu" : "Decyzja bez zmian po odświeżeniu"}</div>
+        ${Array.isArray(item.changes) && item.changes.length
+          ? `<ul>${item.changes.map((change) => `<li>${change}</li>`).join("")}</ul>`
+          : `<div class="muted">Brak istotnych różnic w decyzji, score, confidence lub Fair Value.</div>`}
+      </li>`;
+    }
+    return `<li class="decision-history-entry decision-history-entry--snapshot" data-history-kind="SNAPSHOT">
+      <div class="decision-history-entry__header"><span class="decision-history-entry__badge">SNAPSHOT</span><strong>${item.created_at || "—"}</strong><span>${item.priority_action || "WAIT"}</span><span>confidence ${Number(item.decision_confidence_score || 0).toFixed(1)}</span></div>
+      <div class="muted">Evidence: ${item.evidence_quality || "INSUFFICIENT"} · Fair Value: ${item.valuation_alignment || "NEUTRAL"} · Quality: ${item.final_quality_status || "CAUTION"}</div>
+      ${Array.isArray(item.changes) && item.changes.length
+        ? `<ul>${item.changes.map((change) => `<li><strong>${change.label || change.field}:</strong> ${change.before ?? "—"} → ${change.after ?? "—"}</li>`).join("")}</ul>`
+        : `<div class="muted">${item.change_status === "NO_BASELINE" ? "Stan bazowy historii." : "Brak zmian względem poprzedniego snapshotu."}</div>`}
+    </li>`;
+  }).join("")}</ol>`;
+}
+
 export function renderCompositeDecisionDetails(root, data, history = null) {
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
@@ -283,32 +330,10 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         : `<p class="muted">${data.decision_change_status === "NO_BASELINE" ? "Pierwszy snapshot zapisany jako baza porównawcza." : "Brak zmian względem poprzedniego zapisanego snapshotu."}</p>`}
     </section>
 
-    <section class="decision-details__explanation decision-details__timeline">
-      <h4>Decision History / Timeline</h4>
-      ${history && Array.isArray(history.items) && history.items.length
-        ? `<ol class="decision-history-timeline">${history.items.map((item) => `
-            <li>
-              <div><strong>${item.created_at || "—"}</strong> · ${item.priority_action || "WAIT"} · confidence ${Number(item.decision_confidence_score || 0).toFixed(1)}</div>
-              <div class="muted">Evidence: ${item.evidence_quality || "INSUFFICIENT"} · Fair Value: ${item.valuation_alignment || "NEUTRAL"} · Quality: ${item.final_quality_status || "CAUTION"}</div>
-              ${Array.isArray(item.changes) && item.changes.length
-                ? `<ul>${item.changes.map((change) => `<li><strong>${change.label || change.field}:</strong> ${change.before ?? "—"} → ${change.after ?? "—"}</li>`).join("")}</ul>`
-                : `<div class="muted">${item.change_status === "NO_BASELINE" ? "Stan bazowy historii." : "Brak zmian względem poprzedniego snapshotu."}</div>`}
-            </li>`).join("")}</ol>`
-        : `<p class="muted">Brak zapisanej historii decyzji.</p>`}
-    </section>
-
-    <section class="decision-details__explanation decision-details__timeline" data-recheck-history>
-      <h4>Historia rechecków po odświeżeniu</h4>
-      ${history && Array.isArray(history.rechecks) && history.rechecks.length
-        ? `<ol class="decision-history-timeline decision-recheck-history">${history.rechecks.map((item) => `
-            <li data-recheck-changed="${item.changed ? "true" : "false"}">
-              <div><strong>${item.created_at || "—"}</strong> · ${item.action_label || item.action_code || "Odświeżenie"}</div>
-              <div class="muted">${item.changed ? "Decyzja zmieniona po rechecku" : "Decyzja bez zmian po rechecku"}</div>
-              ${Array.isArray(item.changes) && item.changes.length
-                ? `<ul>${item.changes.map((change) => `<li>${change}</li>`).join("")}</ul>`
-                : `<div class="muted">Brak istotnych różnic w decyzji, score, confidence lub Fair Value.</div>`}
-            </li>`).join("")}</ol>`
-        : `<p class="muted">Brak zapisanych rechecków wykonanych po ręcznym odświeżeniu.</p>`}
+    <section class="decision-details__explanation decision-details__timeline" data-unified-decision-history>
+      <h4>Historia decyzji i rechecków</h4>
+      <p class="muted decision-history-timeline__hint">Chronologiczny zapis zmian decyzji oraz ręcznych odświeżeń danych — najnowsze zdarzenia są na górze.</p>
+      ${renderUnifiedDecisionTimeline(history)}
     </section>
       </div>
     </details>

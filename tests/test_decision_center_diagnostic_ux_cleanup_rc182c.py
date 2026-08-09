@@ -24,7 +24,7 @@ class DecisionCenterDiagnosticUXCleanupRC182CTests(unittest.TestCase):
     def test_existing_executive_summary_and_full_diagnostics_remain(self):
         self.assertIn('data-decision-ux="executive"', self.js)
         self.assertIn('<summary>Pełna analiza i diagnostyka decyzji</summary>', self.js)
-        self.assertIn('Decision History / Timeline', self.js)
+        self.assertIn('Historia decyzji i rechecków', self.js)
         self.assertIn('Automatyczny handel:', self.js)
 
     def test_nested_groups_are_collapsible_not_forced_open(self):

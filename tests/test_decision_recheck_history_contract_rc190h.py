@@ -25,8 +25,9 @@ class DecisionRecheckHistoryContractRC190HTests(unittest.TestCase):
         web = (ROOT / "app/frontend/composite_decision_details.js").read_text()
         self.assertIn('"rechecks": decision_recheck_history', backend)
         self.assertIn("rechecks: list[DecisionRecheckHistoryItemResponse]", schema)
-        self.assertIn("Historia rechecków po odświeżeniu", web)
-        self.assertIn("data-recheck-history", web)
+        self.assertIn("Historia decyzji i rechecków", web)
+        self.assertIn("data-unified-decision-history", web)
+        self.assertIn("history?.rechecks", web)
 
     def test_recheck_record_does_not_execute_refresh_or_trade(self):
         text = (ROOT / "app/backend/decision_recheck_history.py").read_text()
