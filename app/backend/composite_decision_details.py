@@ -13,6 +13,7 @@ from app.backend.decision_explainability import build_decision_explanation
 from app.backend.decision_actionability import build_decision_actionability
 from app.backend.decision_monitoring import build_decision_monitoring
 from app.backend.decision_snapshot import build_decision_snapshot, compare_decision_snapshots
+from app.backend.decision_freshness import evaluate_decision_freshness
 
 
 def _num(value: Any) -> float | None:
@@ -80,6 +81,13 @@ def build_composite_decision_details(
     fair_value = _num(valuation_context.get("fair_value"))
     valuation_confidence_pct = _num(valuation_context.get("confidence_pct"))
     valuation_source = str(valuation_context.get("source") or "")
+
+    recency_context = composite.get("recency_context") or {}
+    freshness = evaluate_decision_freshness(
+        quote_time=recency_context.get("quote_time"),
+        fundamentals_updated_at=recency_context.get("fundamentals_updated_at"),
+        fair_value_created_at=recency_context.get("fair_value_created_at") or valuation_context.get("created_at"),
+    )
 
     valuation_potential_pct = None
     if current_price is not None and current_price > 0 and fair_value is not None and fair_value > 0:
@@ -325,6 +333,11 @@ def build_composite_decision_details(
         "data_quality_reason": data_quality["data_quality_reason"],
         "decision_ready": data_quality["decision_ready"],
         "hard_financial_risk": bool(guarded.get("hard_financial_risk")),
+        "decision_freshness_status": freshness["decision_freshness_status"],
+        "decision_freshness_label": freshness["decision_freshness_label"],
+        "decision_freshness_summary": freshness["decision_freshness_summary"],
+        "decision_freshness_recheck_required": freshness["decision_freshness_recheck_required"],
+        "decision_freshness_sources": freshness["decision_freshness_sources"],
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
         "priority_action": guarded_priority_action,

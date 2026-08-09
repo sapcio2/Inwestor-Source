@@ -3019,3 +3019,28 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .decision-diagnostic-group > summary { padding: .68rem .72rem; }
   .decision-diagnostic-group__body { padding: .72rem; }
 }
+
+/* RC1.9.0a — Decision Freshness / Data Recency */
+.decision-freshness {
+  display: flex;
+  gap: .7rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: .8rem;
+  padding: .7rem .85rem;
+  border: 1px solid var(--border-color, #334155);
+  border-radius: .75rem;
+  background: rgba(15, 23, 42, .45);
+}
+.decision-freshness > strong { letter-spacing: .02em; }
+.decision-freshness > span { color: var(--text-muted, #cbd5e1); }
+.decision-freshness > em { font-style: normal; font-weight: 700; }
+.decision-freshness[data-decision-freshness="STALE"] { border-width: 2px; }
+.decision-details__freshness-detail {
+  padding: .85rem 1rem;
+  margin-bottom: .9rem;
+  border-radius: .75rem;
+  background: rgba(15, 23, 42, .35);
+}
+.decision-details__freshness-detail h4 { margin-top: 0; }
+.decision-details__freshness-detail ul { margin-bottom: 0; }

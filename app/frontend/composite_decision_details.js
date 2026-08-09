@@ -79,6 +79,12 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         <span class="decision-ux-signal" data-signal="evidence" data-level="${data.evidence_quality || "INSUFFICIENT"}">Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
         <span class="decision-ux-signal" data-signal="fair-value" data-level="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
         <span class="decision-ux-signal" data-signal="quality" data-level="${data.final_decision_quality_status || "CAUTION"}">Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
+        <span class="decision-ux-signal" data-signal="freshness" data-level="${data.decision_freshness_status || "PARTIAL"}">Freshness <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong></span>
+      </div>
+      <div class="decision-freshness" data-decision-freshness="${data.decision_freshness_status || "PARTIAL"}">
+        <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong>
+        <span>${data.decision_freshness_summary || "Brak pełnej informacji o wieku danych."}</span>
+        ${data.decision_freshness_recheck_required ? `<em>Odśwież dane przed podjęciem decyzji.</em>` : ""}
       </div>
     </section>
 
@@ -88,6 +94,13 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     <details class="decision-diagnostic-group" data-diagnostic-group="quality">
       <summary>Ocena i wiarygodność</summary>
       <div class="decision-diagnostic-group__body">
+    <section class="decision-details__freshness-detail">
+      <h4>Świeżość danych decyzji</h4>
+      <p><strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}:</strong> ${data.decision_freshness_summary || "Brak pełnej informacji o wieku danych."}</p>
+      ${Array.isArray(data.decision_freshness_sources) && data.decision_freshness_sources.length
+        ? `<ul>${data.decision_freshness_sources.map((x) => `<li><strong>${x.label || x.kind}:</strong> ${x.status || "UNKNOWN"}${Number.isFinite(Number(x.age_hours)) ? ` · ${Number(x.age_hours).toFixed(1)} h` : ""}${x.timestamp ? ` · ${x.timestamp}` : ""}</li>`).join("")}</ul>`
+        : `<p class="muted">Brak znaczników czasu źródeł.</p>`}
+    </section>
     <p class="decision-details__reason"><strong>${data.decision_summary || "Ocena wymaga dalszej analizy."}</strong></p>
     <p class="decision-details__reason">${data.decision_reason || data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
     ${data.risk_summary ? `<p class="decision-details__reason"><strong>Ryzyko:</strong> ${data.risk_summary}</p>` : ""}

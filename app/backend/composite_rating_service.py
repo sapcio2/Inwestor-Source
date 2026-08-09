@@ -290,6 +290,7 @@ def _latest_fair_value_raw_rc181e_fix2(
         "market_price": data.get("current_price"),
         "confidence_pct": data.get("confidence_score"),
         "source": "FAIR_VALUE_PROPOSAL",
+        "created_at": data.get("created_at") or "",
         "explanation": (
             f"Status {data.get('status') or 'UNKNOWN'}"
             + (f" · {data.get('created_at')}" if data.get("created_at") else "")
@@ -741,13 +742,43 @@ def composite_rating_service(
             "fair_value": valuation.get("fair_value") or valuation.get("proposed_fair_value"),
             "confidence_pct": valuation.get("confidence_pct") or valuation.get("confidence_score"),
             "source": valuation.get("source") or "FAIR_VALUE_PROPOSAL",
+            "created_at": valuation.get("created_at") or "",
         }
+
+    def _latest_timestamp(sql: str, params: tuple[str, ...]) -> str:
+        try:
+            row = connection.execute(sql, params).fetchone()
+        except (AttributeError, TypeError, sqlite3.Error):
+            # Freshness metadata is advisory. Legacy callers and unit tests may
+            # provide non-SQL connection stand-ins; missing recency data must
+            # degrade to PARTIAL instead of aborting the composite decision.
+            return ""
+        if row is None:
+            return ""
+        value = row[0] if not isinstance(row, sqlite3.Row) else row[0]
+        return str(value or "")
+
+    recency_context = {
+        "quote_time": _latest_timestamp(
+            "SELECT quote_time FROM quotes WHERE UPPER(ticker)=UPPER(?) ORDER BY quote_time DESC LIMIT 1",
+            (ticker,),
+        ),
+        "fundamentals_updated_at": _latest_timestamp(
+            "SELECT updated_at FROM fundamentals WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) ORDER BY updated_at DESC LIMIT 1",
+            (market, ticker),
+        ),
+        "fair_value_created_at": _latest_timestamp(
+            "SELECT created_at FROM fair_value_proposals WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) ORDER BY created_at DESC, id DESC LIMIT 1",
+            (market, ticker),
+        ),
+    }
 
     return {
         "market": market,
         "ticker": ticker,
         **result,
         "valuation_context": valuation_context,
+        "recency_context": recency_context,
         "errors": errors,
         "diagnostics": diagnostics,
         "engine_status": {

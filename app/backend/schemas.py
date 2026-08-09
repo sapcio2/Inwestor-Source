@@ -1559,6 +1559,11 @@ class CompositeDecisionDetailsResponse(StrictModel):
     data_quality_reason: str = ""
     decision_ready: bool = False
     hard_financial_risk: bool = False
+    decision_freshness_status: str = "PARTIAL"
+    decision_freshness_label: str = "NIEPEŁNA ŚWIEŻOŚĆ"
+    decision_freshness_summary: str = ""
+    decision_freshness_recheck_required: bool = False
+    decision_freshness_sources: list[dict[str, Any]] = []
     current_price: float | None = None
     fair_value: float | None = None
     evidence_quality: str = "INSUFFICIENT"
