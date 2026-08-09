@@ -2989,3 +2989,33 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 420px) {
   .decision-ux-summary__signals { grid-template-columns: 1fr; }
 }
+
+/* RC1.8.2c — Decision Center Diagnostic UX Cleanup */
+.decision-diagnostic-group {
+  margin: .65rem 0;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  overflow: hidden;
+}
+.decision-diagnostic-group > summary {
+  cursor: pointer;
+  list-style-position: inside;
+  padding: .72rem .85rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-muted);
+}
+.decision-diagnostic-group[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+.decision-diagnostic-group__body {
+  padding: .85rem;
+}
+.decision-diagnostic-group__body > :first-child { margin-top: 0; }
+.decision-diagnostic-group__body > :last-child { margin-bottom: 0; }
+.decision-diagnostic-group__body .decision-details__explanation:first-child { margin-top: 0; }
+@media (max-width: 620px) {
+  .decision-diagnostic-group > summary { padding: .68rem .72rem; }
+  .decision-diagnostic-group__body { padding: .72rem; }
+}

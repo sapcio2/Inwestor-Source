@@ -85,6 +85,9 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     <details class="decision-details__diagnostics">
       <summary>Pełna analiza i diagnostyka decyzji</summary>
 
+    <details class="decision-diagnostic-group" data-diagnostic-group="quality">
+      <summary>Ocena i wiarygodność</summary>
+      <div class="decision-diagnostic-group__body">
     <p class="decision-details__reason"><strong>${data.decision_summary || "Ocena wymaga dalszej analizy."}</strong></p>
     <p class="decision-details__reason">${data.decision_reason || data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
     ${data.risk_summary ? `<p class="decision-details__reason"><strong>Ryzyko:</strong> ${data.risk_summary}</p>` : ""}
@@ -161,7 +164,12 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     ${data.final_decision_quality_recommendation
       ? `<p class="decision-details__reason"><strong>Kontrola jakości:</strong> ${data.final_decision_quality_recommendation}</p>`
       : ""}
+      </div>
+    </details>
 
+    <details class="decision-diagnostic-group" data-diagnostic-group="explainability">
+      <summary>Uzasadnienie i działanie</summary>
+      <div class="decision-diagnostic-group__body">
     <section class="decision-details__explanation" data-decision-explanation-status="${data.decision_explanation_quality_status || "CAUTION"}">
       <h4>${data.decision_explanation_headline || "Dlaczego ta decyzja?"}</h4>
       ${data.decision_explanation_summary ? `<p>${data.decision_explanation_summary}</p>` : ""}
@@ -208,7 +216,12 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         </section>
       </div>
     </section>
+      </div>
+    </details>
 
+    <details class="decision-diagnostic-group" data-diagnostic-group="monitoring">
+      <summary>Monitoring i historia</summary>
+      <div class="decision-diagnostic-group__body">
     <section class="decision-details__explanation" data-decision-monitoring-status="${data.decision_monitoring_status || "MONITOR"}">
       <h4>Monitoring decyzji / Change Triggers</h4>
       ${data.decision_monitoring_summary ? `<p>${data.decision_monitoring_summary}</p>` : ""}
@@ -242,6 +255,12 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
             </li>`).join("")}</ol>`
         : `<p class="muted">Brak zapisanej historii decyzji.</p>`}
     </section>
+      </div>
+    </details>
+
+    <details class="decision-diagnostic-group" data-diagnostic-group="fundamentals">
+      <summary>Dane bazowe i filary</summary>
+      <div class="decision-diagnostic-group__body">
 
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
@@ -288,6 +307,8 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     <p class="decision-details__safety">
       Automatyczny handel: <strong>${data.automatic_trading ? "ON" : "OFF"}</strong>
     </p>
+      </div>
+    </details>
     </details>
   `;
 }
