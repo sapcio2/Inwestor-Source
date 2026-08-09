@@ -38,7 +38,7 @@ class FairValueReratingGuardTests(unittest.TestCase):
         self.assertLess(values["EARNINGS_MULTIPLE"], 150.0)
         self.assertLess(values["BOOK_VALUE"], 130.0)
         self.assertLess(values["EV_EBITDA"], 130.0)
-        self.assertTrue(any("[RERATING]" in item for item in warnings))
+        self.assertTrue(any("[CALIBRATION]" in item for item in warnings))
 
     def test_history_increases_convergence_monotonically(self):
         targets = [_rerating_target(3.0, 10.0, count)[0] for count in (0, 1, 2, 3)]

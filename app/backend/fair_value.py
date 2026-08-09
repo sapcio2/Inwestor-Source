@@ -284,6 +284,43 @@ def _rerating_target(
     return target,convergence
 
 
+
+def _adaptive_sector_target_rc181i(
+    current: float,
+    raw_target: float,
+    annual_count: int,
+) -> tuple[float, float]:
+    """Use a broad sector multiple as an anchor, not a forced destination.
+
+    The calibration is symmetric: it limits both aggressive re-rating
+    and aggressive de-rating. More annual reports increase trust in
+    the broad sector anchor, but never to 100%.
+    """
+    try:
+        current = float(current)
+        raw_target = float(raw_target)
+    except (TypeError, ValueError):
+        return raw_target, 0.0
+
+    if current <= 0 or raw_target <= 0:
+        return raw_target, 0.0
+
+    count = max(0, int(annual_count or 0))
+    if count >= 4:
+        convergence = 0.55
+    elif count == 3:
+        convergence = 0.50
+    elif count == 2:
+        convergence = 0.40
+    elif count == 1:
+        convergence = 0.30
+    else:
+        convergence = 0.20
+
+    target = current + (raw_target - current) * convergence
+    return target, convergence
+
+
 def _models(
     row: dict[str, Any],
     price: float,
@@ -298,26 +335,27 @@ def _models(
     rerating_used=False
     if pe and pe>0:
         raw_target=max(5.0,min(24.0,profile['pe']+growth_adj))
-        target,convergence=_rerating_target(pe,raw_target,annual_statement_count)
+        target,convergence=_adaptive_sector_target_rc181i(pe,raw_target,annual_statement_count)
         rerating_used=rerating_used or convergence<1.0
-        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        guard=f' · kalibracja sektora {convergence*100:.0f}% ({annual_statement_count} roczne raporty)'
         models.append({'model':'EARNINGS_MULTIPLE','label':'Mnożnik zysków','fair_value':round(price*target/pe,2),'weight':35,'details':f'P/E {pe:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
     if pb and pb>0:
         raw_target=max(0.6,min(4.0,profile['pb']+roe_adj))
-        target,convergence=_rerating_target(pb,raw_target,annual_statement_count)
+        target,convergence=_adaptive_sector_target_rc181i(pb,raw_target,annual_statement_count)
         rerating_used=rerating_used or convergence<1.0
-        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        guard=f' · kalibracja sektora {convergence*100:.0f}% ({annual_statement_count} roczne raporty)'
         models.append({'model':'BOOK_VALUE','label':'Wartość księgowa','fair_value':round(price*target/pb,2),'weight':20,'details':f'P/BV {pb:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
     if ev and ev>0:
         raw_target=max(4.0,min(14.0,profile['ev']+growth_adj*0.40))
-        target,convergence=_rerating_target(ev,raw_target,annual_statement_count)
+        target,convergence=_adaptive_sector_target_rc181i(ev,raw_target,annual_statement_count)
         rerating_used=rerating_used or convergence<1.0
-        guard=f' · re-rating {convergence*100:.0f}% ({annual_statement_count} roczne raporty)' if convergence<1.0 else ''
+        guard=f' · kalibracja sektora {convergence*100:.0f}% ({annual_statement_count} roczne raporty)'
         models.append({'model':'EV_EBITDA','label':'EV/EBITDA','fair_value':round(price*target/ev,2),'weight':25,'details':f'EV/EBITDA {ev:.2f} → docelowe {target:.2f} · sektor {sector or "DEFAULT"}{guard}'})
     if rerating_used:
         warnings.append(
-            f'[RERATING] Ograniczono konwergencję do mnożników sektorowych: '
-            f'{annual_statement_count} roczne raporty Financial Statements.'
+            f'[CALIBRATION] Szeroki profil sektorowy jest tylko kotwicą; '
+            f'zastosowano częściową, symetryczną konwergencję '
+            f'({annual_statement_count} roczne raporty Financial Statements).'
         )
     if fcf and cap and cap>0 and fcf>0:
         yield_now=fcf/cap; target_yield=profile['fcf_yield']

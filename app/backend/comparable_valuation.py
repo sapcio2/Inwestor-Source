@@ -82,6 +82,25 @@ def _latest_price(connection: sqlite3.Connection, ticker: str) -> float | None:
     return _number(row[0]) if row else None
 
 
+
+def _industry(connection: sqlite3.Connection, market: str, ticker: str) -> str:
+    if _table_exists(connection, "fundamentals"):
+        columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(fundamentals)")
+        }
+        if "industry" in columns:
+            row = connection.execute(
+                "SELECT COALESCE(industry,'') FROM fundamentals "
+                "WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) "
+                "ORDER BY updated_at DESC LIMIT 1",
+                (market, ticker),
+            ).fetchone()
+            if row and str(row[0] or "").strip():
+                return str(row[0]).strip()
+    return ""
+
+
 def _sector(connection: sqlite3.Connection, market: str, ticker: str) -> str:
     if _table_exists(connection,'fundamentals'):
         columns={row[1] for row in connection.execute('PRAGMA table_info(fundamentals)')}
@@ -115,6 +134,31 @@ def _all_fundamentals(connection: sqlite3.Connection, market: str) -> list[dict[
         seen.add(ticker)
         items.append(item)
     return items
+
+
+
+def _peer_industry_map(
+    connection: sqlite3.Connection,
+    market: str,
+) -> dict[str, str]:
+    result = {}
+    if _table_exists(connection, "fundamentals"):
+        columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(fundamentals)")
+        }
+        if "industry" in columns:
+            rows = connection.execute(
+                "SELECT ticker,COALESCE(industry,'') FROM fundamentals "
+                "WHERE UPPER(market)=UPPER(?) ORDER BY updated_at DESC",
+                (market,),
+            ).fetchall()
+            for row in rows:
+                ticker = str(row[0] or "").upper()
+                industry = str(row[1] or "").strip()
+                if ticker and ticker not in result and industry:
+                    result[ticker] = industry
+    return result
 
 
 def _peer_sector_map(connection: sqlite3.Connection, market: str) -> dict[str, str]:
@@ -251,7 +295,7 @@ def _fair_value_for_multiple(
     return None
 
 
-def _confidence(peer_count: int, sector_based: bool) -> int:
+def _confidence(peer_count: int, peer_source: str) -> int:
     if peer_count < 3:
         return 0
     if peer_count >= 20:
@@ -262,7 +306,10 @@ def _confidence(peer_count: int, sector_based: bool) -> int:
         base = 70
     else:
         base = 58
-    return min(95, base + (5 if sector_based else 0))
+
+    source = str(peer_source or "").upper()
+    bonus = 8 if source == "INDUSTRY" else 5 if source == "SECTOR" else 0
+    return min(95, base + bonus)
 
 
 def comparable_valuation(
@@ -283,32 +330,66 @@ def comparable_valuation(
         raise ValueError(f"Brak aktualnego kursu dla {market}:{ticker}.")
 
     sector = _sector(connection, market, ticker)
+    industry = _industry(connection, market, ticker)
     sector_map = _peer_sector_map(connection, market)
+    industry_map = _peer_industry_map(connection, market)
+
     all_peers = [
         item for item in _all_fundamentals(connection, market)
         if str(item.get("ticker") or "").upper() != ticker
     ]
 
+    industry_peers = []
+    if industry:
+        industry_peers = [
+            item for item in all_peers
+            if industry_map.get(
+                str(item.get("ticker") or "").upper(), ""
+            ) == industry
+        ]
+
     sector_peers = []
     if sector:
         sector_peers = [
             item for item in all_peers
-            if sector_map.get(str(item.get("ticker") or "").upper(), "") == sector
+            if sector_map.get(
+                str(item.get("ticker") or "").upper(), ""
+            ) == sector
         ]
 
-    # Require at least 3 peers. Sector data has priority; otherwise the whole
-    # market is used and explicitly reported as a weaker comparison basis.
-    peers = sector_peers if len(sector_peers) >= 3 else all_peers
-    peer_source = "SECTOR" if len(sector_peers) >= 3 else "MARKET"
+    # Require at least 3 peers.
+    # Priority: same industry -> same sector -> whole market.
+    if len(industry_peers) >= 3:
+        peers = industry_peers
+        peer_source = "INDUSTRY"
+    elif len(sector_peers) >= 3:
+        peers = sector_peers
+        peer_source = "SECTOR"
+    else:
+        peers = all_peers
+        peer_source = "MARKET"
+
     warnings: list[str] = []
-    if peer_source == "MARKET":
-        if sector:
+    if peer_source == "SECTOR" and industry:
+        warnings.append(
+            f"Za mało porównywalnych spółek w branży '{industry}'; "
+            f"użyto sektora '{sector or 'UNKNOWN'}'."
+        )
+    elif peer_source == "MARKET":
+        if industry:
             warnings.append(
-                f"Za mało porównywalnych spółek w sektorze '{sector}'; użyto median rynku {market}."
+                f"Za mało porównywalnych spółek w branży '{industry}' "
+                f"i sektorze '{sector or 'UNKNOWN'}'; użyto median rynku {market}."
+            )
+        elif sector:
+            warnings.append(
+                f"Za mało porównywalnych spółek w sektorze '{sector}'; "
+                f"użyto median rynku {market}."
             )
         else:
             warnings.append(
-                f"Brak sektora dla {market}:{ticker}; użyto median rynku {market}."
+                f"Brak branży i sektora dla {market}:{ticker}; "
+                f"użyto median rynku {market}."
             )
 
     inputs = _target_inputs(connection, fundamental, statement, price)
@@ -358,7 +439,7 @@ def comparable_valuation(
             "bear_value": bear,
             "base_value": base,
             "bull_value": bull,
-            "confidence_score": _confidence(len(values), peer_source == "SECTOR"),
+            "confidence_score": _confidence(len(values), peer_source),
         })
 
     if not models:
