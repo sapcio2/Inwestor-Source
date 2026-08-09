@@ -129,6 +129,42 @@ document.addEventListener("inwestor:market-data-updated", async () => {
 
 
 const DECISION_TREND_ACK_STORAGE_KEY = "inwestor.decisionTrendAcknowledgements.v1";
+const DECISION_TREND_ACK_TTL_MS = 1000 * 60 * 60 * 24 * 90;
+const DECISION_TREND_ACK_MAX_ITEMS = 200;
+
+
+function normalizeDecisionTrendAcknowledgement(value) {
+  if (typeof value === "string" && value) {
+    return {
+      fingerprint: value,
+      acknowledged_at: 0,
+      last_seen_at: Date.now(),
+    };
+  }
+  if (!value || typeof value !== "object") return null;
+  const fingerprint = String(value.fingerprint || "");
+  if (!fingerprint) return null;
+  const acknowledgedAt = Number(value.acknowledged_at || 0);
+  const lastSeenAt = Number(value.last_seen_at || acknowledgedAt || Date.now());
+  return {
+    fingerprint,
+    acknowledged_at: Number.isFinite(acknowledgedAt) ? acknowledgedAt : 0,
+    last_seen_at: Number.isFinite(lastSeenAt) ? lastSeenAt : Date.now(),
+  };
+}
+
+function cleanupDecisionTrendAcknowledgements(entries, now = Date.now()) {
+  const normalized = [];
+  for (const [key, rawValue] of entries) {
+    const value = normalizeDecisionTrendAcknowledgement(rawValue);
+    if (!key || !value) continue;
+    const age = Math.max(0, now - Number(value.last_seen_at || 0));
+    if (age > DECISION_TREND_ACK_TTL_MS) continue;
+    normalized.push([key, value]);
+  }
+  normalized.sort((a, b) => Number(b[1].last_seen_at || 0) - Number(a[1].last_seen_at || 0));
+  return new Map(normalized.slice(0, DECISION_TREND_ACK_MAX_ITEMS));
+}
 
 function loadDecisionTrendAcknowledgements() {
   try {
@@ -136,7 +172,7 @@ function loadDecisionTrendAcknowledgements() {
     if (!raw) return new Map();
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
-    return new Map(Object.entries(parsed).filter(([key, value]) => key && typeof value === "string" && value));
+    return cleanupDecisionTrendAcknowledgements(Object.entries(parsed));
   } catch (_error) {
     return new Map();
   }
@@ -144,6 +180,9 @@ function loadDecisionTrendAcknowledgements() {
 
 function persistDecisionTrendAcknowledgements() {
   try {
+    const cleaned = cleanupDecisionTrendAcknowledgements(decisionTrendAcknowledgements.entries());
+    decisionTrendAcknowledgements.clear();
+    for (const [key, value] of cleaned.entries()) decisionTrendAcknowledgements.set(key, value);
     const payload = Object.fromEntries(decisionTrendAcknowledgements.entries());
     window.localStorage?.setItem(DECISION_TREND_ACK_STORAGE_KEY, JSON.stringify(payload));
   } catch (_error) {
@@ -163,8 +202,13 @@ function syncDecisionTrendAttentionState(root) {
   if (!attention) return;
   const fingerprint = String(attention.dataset.attentionFingerprint || "");
   const key = decisionTrendAcknowledgementKey(root);
-  const acknowledgedFingerprint = decisionTrendAcknowledgements.get(key) || "";
+  const stored = normalizeDecisionTrendAcknowledgement(decisionTrendAcknowledgements.get(key));
+  const acknowledgedFingerprint = stored?.fingerprint || "";
   const acknowledged = Boolean(fingerprint) && acknowledgedFingerprint === fingerprint;
+  if (acknowledged && stored) {
+    stored.last_seen_at = Date.now();
+    decisionTrendAcknowledgements.set(key, stored);
+  }
   attention.dataset.attentionState = acknowledged ? "ACKNOWLEDGED" : "NEW";
   const status = attention.querySelector(".decision-timeline-attention__status");
   const button = attention.querySelector("[data-acknowledge-decision-trend]");
@@ -180,7 +224,12 @@ function acknowledgeDecisionTrendAlert(root, button) {
   if (!root || !attention) return;
   const fingerprint = String(attention.dataset.attentionFingerprint || "");
   if (!fingerprint) return;
-  decisionTrendAcknowledgements.set(decisionTrendAcknowledgementKey(root), fingerprint);
+  const now = Date.now();
+  decisionTrendAcknowledgements.set(decisionTrendAcknowledgementKey(root), {
+    fingerprint,
+    acknowledged_at: now,
+    last_seen_at: now,
+  });
   persistDecisionTrendAcknowledgements();
   syncDecisionTrendAttentionState(root);
 }
