@@ -94,6 +94,16 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         </div>
         <b>${data.decision_trusted_for_action ? "MOŻNA UŻYĆ DO DZIAŁANIA" : "NIE DZIAŁAJ BEZ WERYFIKACJI"}</b>
       </div>
+      <div class="decision-refresh-guidance" data-decision-refresh="${data.decision_refresh_status || "VERIFY_REQUIRED"}">
+        <div>
+          <strong>${data.decision_refresh_label || "ZWERYFIKUJ DANE"}</strong>
+          <span>${data.decision_refresh_summary || "Sprawdź, które źródła wymagają odświeżenia."}</span>
+        </div>
+        ${Array.isArray(data.decision_refresh_actions) && data.decision_refresh_actions.length
+          ? `<ul>${data.decision_refresh_actions.map((x) => `<li><strong>${x.label || x.code}</strong><span>${x.reason || ""}</span></li>`).join("")}</ul>`
+          : `<b>DANE GOTOWE</b>`}
+        ${data.decision_refresh_recheck_after_updates ? `<em>Po odświeżeniu uruchom ponowną ocenę decyzji.</em>` : ""}
+      </div>
     </section>
 
     <details class="decision-details__diagnostics">

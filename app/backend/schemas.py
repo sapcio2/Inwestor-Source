@@ -1570,6 +1570,11 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_trusted_for_action: bool = False
     decision_trust_action: str = "VERIFY_MISSING_TIMESTAMPS"
     decision_trust_reasons: list[str] = []
+    decision_refresh_status: str = "VERIFY_REQUIRED"
+    decision_refresh_label: str = "ZWERYFIKUJ DANE"
+    decision_refresh_summary: str = ""
+    decision_refresh_actions: list[dict[str, Any]] = []
+    decision_refresh_recheck_after_updates: bool = False
     current_price: float | None = None
     fair_value: float | None = None
     evidence_quality: str = "INSUFFICIENT"

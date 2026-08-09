@@ -15,6 +15,7 @@ from app.backend.decision_monitoring import build_decision_monitoring
 from app.backend.decision_snapshot import build_decision_snapshot, compare_decision_snapshots
 from app.backend.decision_freshness import evaluate_decision_freshness
 from app.backend.decision_trust_guard import evaluate_decision_trust_guard
+from app.backend.decision_refresh_guidance import build_decision_refresh_guidance
 
 
 def _num(value: Any) -> float | None:
@@ -93,6 +94,10 @@ def build_composite_decision_details(
         freshness_status=freshness["decision_freshness_status"],
         freshness_summary=freshness["decision_freshness_summary"],
         freshness_recheck_required=freshness["decision_freshness_recheck_required"],
+    )
+    refresh_guidance = build_decision_refresh_guidance(
+        freshness_sources=freshness["decision_freshness_sources"],
+        trust_status=trust_guard["decision_trust_status"],
     )
 
     valuation_potential_pct = None
@@ -350,6 +355,11 @@ def build_composite_decision_details(
         "decision_trusted_for_action": trust_guard["decision_trusted_for_action"],
         "decision_trust_action": trust_guard["decision_trust_action"],
         "decision_trust_reasons": trust_guard["decision_trust_reasons"],
+        "decision_refresh_status": refresh_guidance["decision_refresh_status"],
+        "decision_refresh_label": refresh_guidance["decision_refresh_label"],
+        "decision_refresh_summary": refresh_guidance["decision_refresh_summary"],
+        "decision_refresh_actions": refresh_guidance["decision_refresh_actions"],
+        "decision_refresh_recheck_after_updates": refresh_guidance["decision_refresh_recheck_after_updates"],
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
         "priority_action": guarded_priority_action,

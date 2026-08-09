@@ -3069,3 +3069,26 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .decision-trust-guard { align-items: flex-start; flex-direction: column; }
   .decision-trust-guard b { white-space: normal; }
 }
+
+
+/* RC1.9.0c — Refresh Readiness / Recheck Guidance */
+.decision-refresh-guidance {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  border: 1px solid rgba(148, 163, 184, .35);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, .42);
+}
+.decision-refresh-guidance > div { display: grid; gap: 4px; }
+.decision-refresh-guidance > div span,
+.decision-refresh-guidance li span { color: var(--text-muted, #9ca3af); }
+.decision-refresh-guidance ul { display: grid; gap: 7px; margin: 0; padding-left: 20px; }
+.decision-refresh-guidance li { padding-left: 2px; }
+.decision-refresh-guidance li strong { margin-right: 8px; }
+.decision-refresh-guidance em { font-style: normal; font-weight: 700; }
+.decision-refresh-guidance[data-decision-refresh="REFRESH_REQUIRED"] { border-color: rgba(239, 68, 68, .65); }
+.decision-refresh-guidance[data-decision-refresh="VERIFY_REQUIRED"] { border-color: rgba(245, 158, 11, .55); }
+.decision-refresh-guidance[data-decision-refresh="REFRESH_RECOMMENDED"] { border-color: rgba(234, 179, 8, .5); }
+.decision-refresh-guidance[data-decision-refresh="READY"] { border-color: rgba(34, 197, 94, .45); }
