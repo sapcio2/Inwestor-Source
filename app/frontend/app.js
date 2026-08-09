@@ -422,12 +422,45 @@ function initCompositeActionQueueTickerSearch() {
   });
 }
 
+function decisionRecheckOutcome(before, after) {
+  const beforeAction = String(before?.priority_action || "WAIT").toUpperCase();
+  const afterAction = String(after?.priority_action || "WAIT").toUpperCase();
+  const beforeScore = Number(before?.score);
+  const afterScore = Number(after?.score);
+  const beforeConfidence = Number(before?.decision_confidence_score);
+  const afterConfidence = Number(after?.decision_confidence_score);
+  const beforeAlignment = String(before?.decision_confidence_valuation_alignment || "NEUTRAL").toUpperCase();
+  const afterAlignment = String(after?.decision_confidence_valuation_alignment || "NEUTRAL").toUpperCase();
+  const beforeFairValue = Number(before?.fair_value);
+  const afterFairValue = Number(after?.fair_value);
+
+  const changes = [];
+  if (beforeAction !== afterAction) changes.push(`Decyzja: ${beforeAction} → ${afterAction}`);
+  if (Number.isFinite(beforeScore) && Number.isFinite(afterScore) && Math.abs(afterScore - beforeScore) >= 0.1) {
+    changes.push(`Score: ${beforeScore.toFixed(1)} → ${afterScore.toFixed(1)}`);
+  }
+  if (Number.isFinite(beforeConfidence) && Number.isFinite(afterConfidence) && Math.abs(afterConfidence - beforeConfidence) >= 0.1) {
+    changes.push(`Confidence: ${beforeConfidence.toFixed(1)} → ${afterConfidence.toFixed(1)}`);
+  }
+  if (beforeAlignment !== afterAlignment) changes.push(`Fair Value Alignment: ${beforeAlignment} → ${afterAlignment}`);
+  if (Number.isFinite(beforeFairValue) && Number.isFinite(afterFairValue) && Math.abs(afterFairValue - beforeFairValue) >= 0.01) {
+    changes.push(`Fair Value: ${beforeFairValue.toFixed(2)} → ${afterFairValue.toFixed(2)}`);
+  }
+
+  return {
+    changed: changes.length > 0,
+    label: changes.length > 0 ? "DECYZJA ZMIENIONA PO ODŚWIEŻENIU" : "DECYZJA BEZ ZMIAN PO ODŚWIEŻENIU",
+    changes,
+  };
+}
+
 function decisionRefreshResultMessage(actionLabel, before, after) {
   const beforeFreshness = String(before?.decision_freshness_status || "PARTIAL").toUpperCase();
   const afterFreshness = String(after?.decision_freshness_status || "PARTIAL").toUpperCase();
   const beforeTrust = String(before?.decision_trust_status || "LIMITED").toUpperCase();
   const afterTrust = String(after?.decision_trust_status || "LIMITED").toUpperCase();
   const trusted = Boolean(after?.decision_trusted_for_action);
+  const outcome = decisionRecheckOutcome(before, after);
 
   const changes = [];
   if (beforeFreshness !== afterFreshness) {
@@ -441,7 +474,8 @@ function decisionRefreshResultMessage(actionLabel, before, after) {
     changes.push(`Trust: ${afterTrust}`);
   }
   changes.push(trusted ? "decyzja oparta na aktualnych danych" : "decyzja nadal wymaga weryfikacji świeżości");
-  return `${actionLabel}: zakończono. ${changes.join(" · ")}.`;
+  const outcomeDetails = outcome.changes.length ? ` · ${outcome.changes.join(" · ")}` : "";
+  return `${actionLabel}: zakończono. ${changes.join(" · ")}. ${outcome.label}${outcomeDetails}.`;
 }
 
 async function reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, before, actionLabel) {
