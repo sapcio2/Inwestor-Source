@@ -56,3 +56,6 @@ tools/backups/
 
 # Artefakty wydania
 dist/
+
+# Local RC patch backups
+.rc1_*_backup_*/
