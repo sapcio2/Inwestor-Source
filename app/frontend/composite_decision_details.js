@@ -322,6 +322,40 @@ function decisionDailyActionSummary(history) {
 }
 
 
+
+function normalizeDailyActionRankingRecords(records) {
+  const normalized = [];
+  const seen = new Set();
+
+  for (const record of Array.isArray(records) ? records : []) {
+    const symbol = String(record?.symbol || record?.ticker || "").trim().toUpperCase();
+    if (!symbol || seen.has(symbol)) continue;
+
+    const history =
+      Array.isArray(record?.history) ? record.history :
+      Array.isArray(record?.decision_history) ? record.decision_history :
+      Array.isArray(record?.timeline) ? record.timeline :
+      [];
+
+    normalized.push({
+      symbol,
+      name: String(record?.name || record?.instrument_name || ""),
+      history,
+    });
+    seen.add(symbol);
+  }
+
+  return normalized;
+}
+
+function buildDailyActionRankingFromDecisionRecords(records) {
+  return rankDailyActionItems(normalizeDailyActionRankingRecords(records));
+}
+
+function renderDailyActionRankingFromDecisionRecords(records, limit = 5) {
+  return renderDailyActionRanking(normalizeDailyActionRankingRecords(records), limit);
+}
+
 function rankDailyActionItems(items) {
   return (Array.isArray(items) ? items : [])
     .map((item) => {

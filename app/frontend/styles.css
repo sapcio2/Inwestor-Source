@@ -3592,3 +3592,11 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   .daily-action-ranking__list > li { grid-template-columns:24px 1fr; }
   .daily-action-ranking__state { grid-column:2; }
 }
+
+
+/* RC1.10.0c Daily Action Ranking Data Integration */
+.daily-action-ranking__source {
+  margin-top: 7px;
+  font-size: 0.72rem;
+  opacity: 0.58;
+}
