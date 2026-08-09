@@ -88,6 +88,33 @@ export function renderCompositeDecisionDetails(root, data) {
       ? `<p class="decision-details__reason"><strong>Co ogranicza wiarygodność:</strong> ${data.decision_confidence_limiting_factors.join(", ")}.</p>`
       : ""}
 
+    <div class="decision-details__confidence" data-final-decision-quality="${data.final_decision_quality_status || "CAUTION"}">
+      <div>
+        <span>Final Decision Quality</span>
+        <strong>${data.final_decision_quality_label || "OSTROŻNOŚĆ"}</strong>
+      </div>
+      <div>
+        <span>Sprzeczności</span>
+        <strong>${Array.isArray(data.final_decision_contradictions) ? data.final_decision_contradictions.length : 0}</strong>
+      </div>
+      <div>
+        <span>Flagi ryzyka</span>
+        <strong>${Array.isArray(data.final_decision_risk_flags) ? data.final_decision_risk_flags.length : 0}</strong>
+      </div>
+    </div>
+    ${data.final_decision_quality_summary
+      ? `<p class="decision-details__reason"><strong>Spójność decyzji:</strong> ${data.final_decision_quality_summary}</p>`
+      : ""}
+    ${Array.isArray(data.final_decision_contradictions) && data.final_decision_contradictions.length
+      ? `<p class="decision-details__reason"><strong>Sprzeczności:</strong> ${data.final_decision_contradictions.join("; ")}.</p>`
+      : ""}
+    ${Array.isArray(data.final_decision_risk_flags) && data.final_decision_risk_flags.length
+      ? `<p class="decision-details__reason"><strong>Flagi ryzyka:</strong> ${data.final_decision_risk_flags.join("; ")}.</p>`
+      : ""}
+    ${data.final_decision_quality_recommendation
+      ? `<p class="decision-details__reason"><strong>Kontrola jakości:</strong> ${data.final_decision_quality_recommendation}</p>`
+      : ""}
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>

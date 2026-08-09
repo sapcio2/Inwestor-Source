@@ -8,6 +8,7 @@ from app.backend.decision_conviction import calculate_decision_conviction
 from app.backend.decision_confidence import calculate_decision_confidence
 from app.backend.decision_evidence import build_decision_evidence_context
 from app.backend.decision_fair_value_alignment import apply_fair_value_alignment
+from app.backend.decision_final_quality import evaluate_final_decision_quality
 
 
 def _num(value: Any) -> float | None:
@@ -225,6 +226,20 @@ def build_composite_decision_details(
         valuation_confidence_pct=valuation_confidence_pct,
         priority_action=guarded_priority_action,
     )
+    final_quality = evaluate_final_decision_quality(
+        priority_action=guarded_priority_action,
+        decision_confidence_score=decision_confidence["decision_confidence_score"],
+        evidence_quality=evidence_payload["evidence_quality"],
+        valuation_alignment=decision_confidence["decision_confidence_valuation_alignment"],
+        valuation_confidence_pct=valuation_confidence_pct,
+        decision_ready=data_quality["decision_ready"],
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+        weaknesses=weaknesses,
+    )
+    if final_quality["final_decision_quality_status"] in {"BLOCKED", "CONFLICTED", "CAUTION"}:
+        recommendation = final_quality["final_decision_quality_recommendation"]
+        if recommendation not in follow_up:
+            follow_up.append(recommendation)
 
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
@@ -276,6 +291,12 @@ def build_composite_decision_details(
         "decision_confidence_summary": decision_confidence["decision_confidence_summary"],
         "decision_confidence_limiting_factors": decision_confidence["decision_confidence_limiting_factors"],
         "decision_confidence_valuation_alignment": decision_confidence["decision_confidence_valuation_alignment"],
+        "final_decision_quality_status": final_quality["final_decision_quality_status"],
+        "final_decision_quality_label": final_quality["final_decision_quality_label"],
+        "final_decision_quality_summary": final_quality["final_decision_quality_summary"],
+        "final_decision_contradictions": final_quality["final_decision_contradictions"],
+        "final_decision_risk_flags": final_quality["final_decision_risk_flags"],
+        "final_decision_quality_recommendation": final_quality["final_decision_quality_recommendation"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),

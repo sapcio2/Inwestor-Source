@@ -1541,6 +1541,12 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_confidence_level: str = "VERY_LOW"
     decision_confidence_score: float = 0.0
     decision_confidence_valuation_alignment: str = "NEUTRAL"
+    final_decision_quality_status: str = "CAUTION"
+    final_decision_quality_label: str = "OSTROŻNOŚĆ"
+    final_decision_quality_summary: str = ""
+    final_decision_contradictions: list[str] = []
+    final_decision_risk_flags: list[str] = []
+    final_decision_quality_recommendation: str = ""
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0
