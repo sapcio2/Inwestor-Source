@@ -1211,6 +1211,58 @@ function resolveDailyActionReadinessFocusTarget() {
   );
 }
 
+function readinessFocusGuidanceForTarget(target) {
+  const gapLevel = String(target?.dataset?.gapLevel || "").toUpperCase();
+  const trustLevel = String(target?.dataset?.coverageTrust || "").toUpperCase();
+
+  if (gapLevel === "NONE") {
+    return {
+      level: "NONE",
+      label: "BRAK HISTORII",
+      message: "Otwórz instrument i sprawdź szczegóły decyzji oraz historię przed interpretacją rankingu.",
+    };
+  }
+
+  if (gapLevel === "PARTIAL") {
+    return {
+      level: "PARTIAL",
+      label: "CZĘŚCIOWA HISTORIA",
+      message: "Zweryfikuj starsze wpisy i świeżość danych, zanim uznasz ranking za kompletny.",
+    };
+  }
+
+  if (trustLevel === "LOW") {
+    return {
+      level: "LOW_TRUST",
+      label: "NISKI TRUST",
+      message: "Potraktuj ranking ostrożnie i sprawdź pokrycie danych oraz braki historii.",
+    };
+  }
+
+  return {
+    level: "GENERAL",
+    label: "GOTOWOŚĆ DANYCH",
+    message: "Sprawdź podsumowanie gotowości i wyjaśnienie jakości danych.",
+  };
+}
+
+function attachReadinessFocusGuidance(target) {
+  if (!target) return null;
+
+  const guidance = readinessFocusGuidanceForTarget(target);
+  const existing = target.querySelector?.("[data-readiness-focus-guidance]");
+  if (existing) existing.remove();
+
+  const node = document.createElement("div");
+  node.className = "daily-action-readiness-focus-guidance";
+  node.dataset.readinessFocusGuidance = guidance.level;
+  node.innerHTML = `<strong>${guidance.label}</strong><span>${guidance.message}</span>`;
+  target.append?.(node);
+
+  window.setTimeout(() => node.remove?.(), 3200);
+  return guidance;
+}
+
 function focusDailyActionReadiness(sourceElement = null) {
   const target = resolveDailyActionReadinessFocusTarget();
   if (!target) return false;
@@ -1220,6 +1272,7 @@ function focusDailyActionReadiness(sourceElement = null) {
   window.setTimeout(() => target.classList?.remove("daily-action-readiness-focus"), 1600);
   target.setAttribute?.("tabindex", "-1");
   target.focus?.({ preventScroll: true });
+  attachReadinessFocusGuidance(target);
   return true;
 }
 

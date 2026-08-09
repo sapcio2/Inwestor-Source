@@ -3895,3 +3895,35 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   outline: 2px solid rgba(239, 68, 68, 0.50);
   outline-offset: 4px;
 }
+
+/* RC1.10.0t Daily Action Readiness Context Guidance */
+.daily-action-readiness-focus-guidance {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 7px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+
+.daily-action-readiness-focus-guidance > strong {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+}
+
+.daily-action-readiness-focus-guidance > span {
+  opacity: 0.68;
+}
+
+.daily-action-readiness-focus-guidance[data-readiness-focus-guidance="NONE"] {
+  border-color: rgba(239, 68, 68, 0.46);
+}
+
+.daily-action-readiness-focus-guidance[data-readiness-focus-guidance="PARTIAL"] {
+  border-color: rgba(245, 158, 11, 0.40);
+}
+
+.daily-action-readiness-focus-guidance[data-readiness-focus-guidance="LOW_TRUST"] {
+  border-color: rgba(239, 68, 68, 0.40);
+}
