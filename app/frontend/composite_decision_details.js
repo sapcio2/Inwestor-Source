@@ -203,7 +203,23 @@ function decisionTimelineAttentionState(summary, acknowledgedFingerprint = "") {
 
 function renderDecisionTimelineAttentionState(summary) {
   const fingerprint = decisionTimelineAttentionFingerprint(summary);
-  return `<div class="decision-timeline-attention" data-decision-timeline-attention data-attention-fingerprint="${fingerprint}" data-attention-state="NEW">
+  const severity = decisionTimelineTrendSeverity(summary);
+
+  if (severity.level === "INFO") {
+    return `<div class="decision-timeline-attention decision-timeline-attention--stable"
+         data-decision-timeline-attention
+         data-attention-fingerprint="${fingerprint}"
+         data-attention-state="STABLE">
+      <span class="decision-timeline-attention__status">TREND STABILNY</span>
+      <small>Brak aktywnego alertu wymagającego potwierdzenia.</small>
+    </div>`;
+  }
+
+  return `<div class="decision-timeline-attention"
+       data-decision-timeline-attention
+       data-attention-fingerprint="${fingerprint}"
+       data-attention-state="NEW"
+       data-attention-severity="${severity.level}">
     <span class="decision-timeline-attention__status">WYMAGA UWAGI</span>
     <button type="button" class="decision-timeline-attention__ack" data-acknowledge-decision-trend>Oznacz jako przejrzany</button>
   </div>`;

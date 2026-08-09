@@ -3337,3 +3337,13 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* RC1.9.0p Attention State Persistence */
 .decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] .decision-timeline-attention__status::after { content:" · zapisano"; font-weight:400; opacity:.62; }
+
+
+/* RC1.9.0r Attention State UX Polish / Visibility Rules */
+.decision-timeline-attention--stable { border:1px solid rgba(96,165,250,.22); background:rgba(15,23,42,.10); opacity:.78; }
+.decision-timeline-attention--stable small { font-size:.76rem; opacity:.68; }
+.decision-timeline-attention[data-attention-state="NEW"][data-attention-severity="WATCH"] { border-color:rgba(245,158,11,.44); }
+.decision-timeline-attention[data-attention-state="NEW"][data-attention-severity="WARNING"] { border-color:rgba(239,68,68,.60); }
+.decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] { background:rgba(15,23,42,.10); opacity:.68; }
+.decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] .decision-timeline-attention__status { font-weight:600; }
+.decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] .decision-timeline-attention__ack { border-color:rgba(148,163,184,.22); }
