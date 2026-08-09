@@ -76,6 +76,43 @@ function decisionTimelineTrendSummary(history) {
 }
 
 
+
+function decisionTimelineTrendSeverity(summary) {
+  let score = 0;
+  const reasons = [];
+
+  if (summary?.confidenceTrend === "SPADA") { score += 2; reasons.push("CONFIDENCE_DOWN"); }
+  if (summary?.fairValueTrend === "SPADA") { score += 2; reasons.push("FAIR_VALUE_DOWN"); }
+  if (summary?.stability === "ZMIENNA") { score += 2; reasons.push("DECISION_UNSTABLE"); }
+  if (summary?.stability === "UMIARKOWANA") { score += 1; reasons.push("DECISION_MIXED"); }
+
+  const significantChanges = Number(summary?.significantChanges || 0);
+  if (significantChanges >= 4) {
+    score += 2;
+    reasons.push("MANY_SIGNIFICANT_CHANGES");
+  } else if (significantChanges >= 2) {
+    score += 1;
+    reasons.push("SOME_SIGNIFICANT_CHANGES");
+  }
+
+  if (score >= 5) {
+    return { level: "WARNING", priority: 3, score, label: "WYSOKI PRIORYTET", reasons };
+  }
+  if (score >= 2) {
+    return { level: "WATCH", priority: 2, score, label: "OBSERWUJ", reasons };
+  }
+  return { level: "INFO", priority: 1, score, label: "INFORMACYJNY", reasons };
+}
+
+function renderDecisionTimelineTrendSeverity(summary) {
+  const severity = decisionTimelineTrendSeverity(summary);
+  return `<div class="decision-timeline-severity" data-decision-timeline-severity data-severity="${severity.level}" data-priority="${severity.priority}">
+    <span>Severity</span>
+    <strong>${severity.level}</strong>
+    <em>${severity.label}</em>
+  </div>`;
+}
+
 function decisionTimelineTrendAlert(summary) {
   const issues = [];
   if (summary?.confidenceTrend === "SPADA") issues.push("Decision Confidence pogarsza się.");
@@ -146,6 +183,7 @@ function renderDecisionTimelineTrendAlert(summary) {
   const alert = decisionTimelineTrendAlert(summary);
   return `<div class="decision-timeline-alert" data-decision-timeline-alert data-alert-level="${alert.level}">
     <div><span>Trend Alert</span><strong>${alert.label}</strong></div>
+    ${renderDecisionTimelineTrendSeverity(summary)}
     <p>${alert.summary}</p>
     ${renderDecisionTimelineTrendAlertExplainability(summary)}
   </div>`;

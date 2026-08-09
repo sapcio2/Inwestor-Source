@@ -3312,3 +3312,14 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-timeline-alert__explainability--stable > span { margin:0; }
 .decision-timeline-alert__explainability--stable > strong { font-size:.84rem; font-weight:600; }
 @media (max-width:700px) { .decision-timeline-alert__explainability--stable { align-items:flex-start; flex-direction:column; gap:4px; } }
+
+
+/* RC1.9.0n Decision Trend Alert Severity / Priority */
+.decision-timeline-severity { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.decision-timeline-severity span { font-size:.74rem; opacity:.68; text-transform:uppercase; letter-spacing:.04em; }
+.decision-timeline-severity strong { font-size:.82rem; padding:3px 7px; border-radius:999px; border:1px solid rgba(148,163,184,.28); }
+.decision-timeline-severity em { font-size:.78rem; font-style:normal; opacity:.76; }
+.decision-timeline-severity[data-severity="INFO"] strong { border-color:rgba(96,165,250,.45); }
+.decision-timeline-severity[data-severity="WATCH"] strong { border-color:rgba(245,158,11,.50); }
+.decision-timeline-severity[data-severity="WARNING"] strong { border-color:rgba(239,68,68,.60); }
+@media (max-width:700px) { .decision-timeline-severity { flex-wrap:wrap; } }
