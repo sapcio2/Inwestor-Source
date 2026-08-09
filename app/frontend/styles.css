@@ -3563,3 +3563,32 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     gap: 3px;
   }
 }
+
+/* RC1.10.0b Daily Action Ranking */
+.daily-action-ranking {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid rgba(148,163,184,.22);
+  border-radius: 12px;
+}
+.daily-action-ranking__header {
+  display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:10px;
+}
+.daily-action-ranking__header > span {
+  font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; opacity:.66;
+}
+.daily-action-ranking__list { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
+.daily-action-ranking__list > li {
+  display:grid; grid-template-columns:28px minmax(90px,.7fr) minmax(180px,1.5fr);
+  gap:10px; align-items:center; padding:9px 10px;
+  border:1px solid rgba(148,163,184,.14); border-radius:9px;
+}
+.daily-action-ranking__position { font-weight:700; opacity:.58; }
+.daily-action-ranking__instrument,.daily-action-ranking__state { display:grid; gap:2px; }
+.daily-action-ranking__instrument small,.daily-action-ranking__state small { opacity:.66; }
+.daily-action-ranking__list > li[data-daily-action-level="WATCH"] { border-color:rgba(245,158,11,.40); }
+.daily-action-ranking__list > li[data-daily-action-level="WARNING"] { border-color:rgba(239,68,68,.52); }
+@media (max-width:700px) {
+  .daily-action-ranking__list > li { grid-template-columns:24px 1fr; }
+  .daily-action-ranking__state { grid-column:2; }
+}

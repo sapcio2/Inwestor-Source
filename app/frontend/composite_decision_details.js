@@ -321,6 +321,40 @@ function decisionDailyActionSummary(history) {
   };
 }
 
+
+function rankDailyActionItems(items) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const history = Array.isArray(item?.history) ? item.history : [];
+      const daily = decisionDailyActionSummary(history);
+      return {
+        symbol: String(item?.symbol || item?.ticker || "—"),
+        name: String(item?.name || ""),
+        ...daily,
+      };
+    })
+    .sort((a, b) => (b.priority - a.priority) || a.symbol.localeCompare(b.symbol));
+}
+
+function renderDailyActionRanking(items, limit = 5) {
+  const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
+  if (!ranked.length) {
+    return `<section class="daily-action-ranking" data-daily-action-ranking>
+      <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Brak pozycji do oceny</strong></div>
+    </section>`;
+  }
+  return `<section class="daily-action-ranking" data-daily-action-ranking>
+    <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
+    <ol class="daily-action-ranking__list">
+      ${ranked.map((item,index)=>`<li data-daily-action-rank="${index + 1}" data-daily-action-level="${item.level}">
+        <span class="daily-action-ranking__position">${index + 1}</span>
+        <div class="daily-action-ranking__instrument"><strong>${item.symbol}</strong>${item.name ? `<small>${item.name}</small>` : ""}</div>
+        <div class="daily-action-ranking__state"><strong>${item.label}</strong><small>${item.headline}</small></div>
+      </li>`).join("")}
+    </ol>
+  </section>`;
+}
+
 function renderDecisionDailyActionSummary(history) {
   const daily = decisionDailyActionSummary(history);
   return `
