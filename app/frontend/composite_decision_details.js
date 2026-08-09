@@ -45,6 +45,49 @@ function unifiedDecisionTimeline(history) {
   );
 }
 
+
+function decisionTimelineTrendSummary(history) {
+  const entries = unifiedDecisionTimeline(history);
+  const snapshots = entries.filter((entry) => entry.kind === "SNAPSHOT");
+  const significant = entries.filter((entry) => {
+    const item = entry.item || {};
+    if (entry.kind === "RECHECK") return Boolean(item.changed) || (Array.isArray(item.changes) && item.changes.length > 0);
+    return item.change_status === "CHANGED" || (Array.isArray(item.changes) && item.changes.length > 0);
+  });
+  const decisions = snapshots.map((entry) => String(entry.item?.priority_action || "").toUpperCase()).filter(Boolean);
+  const uniqueDecisions = [...new Set(decisions)];
+  const stability = uniqueDecisions.length <= 1 ? "STABILNA" : uniqueDecisions.length === 2 ? "UMIARKOWANA" : "ZMIENNA";
+  const series = (getter) => snapshots.map((entry) => Number(getter(entry.item || {}))).filter((v) => Number.isFinite(v));
+  const trend = (values) => {
+    if (values.length < 2) return "BRAK DANYCH";
+    const newest = values[0];
+    const oldest = values[values.length - 1];
+    const delta = newest - oldest;
+    if (delta > 0.0001) return "ROŚNIE";
+    if (delta < -0.0001) return "SPADA";
+    return "STABILNE";
+  };
+  return {
+    stability,
+    confidenceTrend: trend(series((item) => item.decision_confidence_score)),
+    fairValueTrend: trend(series((item) => item.fair_value)),
+    significantChanges: significant.length,
+  };
+}
+
+function renderDecisionTimelineTrendSummary(history) {
+  const summary = decisionTimelineTrendSummary(history);
+  return `<div class="decision-timeline-summary" data-decision-timeline-summary>
+    <div class="decision-timeline-summary__title">Trend historii decyzji</div>
+    <div class="decision-timeline-summary__grid">
+      <div><span>Stabilność decyzji</span><strong>${summary.stability}</strong></div>
+      <div><span>Decision Confidence</span><strong>${summary.confidenceTrend}</strong></div>
+      <div><span>Fair Value</span><strong>${summary.fairValueTrend}</strong></div>
+      <div><span>Istotne zmiany</span><strong>${summary.significantChanges}</strong></div>
+    </div>
+  </div>`;
+}
+
 function renderUnifiedDecisionTimeline(history) {
   const entries = unifiedDecisionTimeline(history);
   if (!entries.length) {
@@ -345,6 +388,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <button type="button" class="decision-history-filter" data-history-filter="SIGNIFICANT">Istotne zmiany</button>
         </div>
       </div>
+      ${renderDecisionTimelineTrendSummary(history)}
       ${renderUnifiedDecisionTimeline(history)}
       <p class="muted decision-history-filter-empty" data-history-filter-empty hidden>Brak wpisów dla wybranego filtra.</p>
     </section>
