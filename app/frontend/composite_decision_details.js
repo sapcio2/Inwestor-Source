@@ -72,6 +72,14 @@ export function renderCompositeDecisionDetails(root, data) {
         <span>Wiarygodność decyzji</span>
         <strong>${data.decision_confidence_label || "—"}</strong>
       </div>
+      <div>
+        <span>Evidence</span>
+        <strong>${data.evidence_quality || "INSUFFICIENT"}</strong>
+      </div>
+      <div>
+        <span>Fair Value vs decyzja</span>
+        <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong>
+      </div>
     </div>
     ${data.decision_confidence_summary
       ? `<p class="decision-details__reason"><strong>Wiarygodność:</strong> ${data.decision_confidence_summary}</p>`

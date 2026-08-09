@@ -26,6 +26,7 @@ def calculate_decision_confidence(
     valuation_confidence_pct: float | None,
     valuation_available: bool,
     hard_financial_risk: bool = False,
+    evidence_quality: str = "",
 ) -> dict[str, Any]:
     """Calibrate trust in the final decision without changing the decision itself."""
 
@@ -49,6 +50,7 @@ def calculate_decision_confidence(
     )
 
     quality = str(data_quality_status or "").upper()
+    evidence = str(evidence_quality or "").upper()
     caps = [100.0]
 
     if quality == "INSUFFICIENT":
@@ -60,6 +62,15 @@ def calculate_decision_confidence(
 
     if not decision_ready:
         caps.append(50.0)
+
+    # RC1.8.1k — Evidence quality is an independent trust gate.  Composite
+    # coverage can be high while the actual pillar evidence remains weak.
+    if evidence == "INSUFFICIENT":
+        caps.append(40.0)
+    elif evidence == "LOW":
+        caps.append(55.0)
+    elif evidence == "MEDIUM":
+        caps.append(80.0)
 
     # Hard financial risk does not make the AVOID decision unreliable by itself.
     # It is reported as context, while confidence still describes evidence quality.
@@ -96,6 +107,8 @@ def calculate_decision_confidence(
         limiting_factors.append("niskie confidence Fair Value")
     if not decision_ready:
         limiting_factors.append("wynik nie jest jeszcze decision-ready")
+    if evidence in {"INSUFFICIENT", "LOW", "MEDIUM"}:
+        limiting_factors.append(f"jakość evidence: {evidence.lower()}")
 
     if decision_confidence_score >= 85:
         summary = "Końcowa decyzja jest bardzo dobrze potwierdzona przez dostępne dane."
@@ -125,5 +138,6 @@ def calculate_decision_confidence(
             "data_quality_status": quality,
             "decision_ready": bool(decision_ready),
             "hard_financial_risk": bool(hard_financial_risk),
+            "evidence_quality": evidence,
         },
     }

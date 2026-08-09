@@ -7,6 +7,7 @@ from app.backend.decision_pipeline_guard import apply_decision_pipeline_guard
 from app.backend.decision_conviction import calculate_decision_conviction
 from app.backend.decision_confidence import calculate_decision_confidence
 from app.backend.decision_evidence import build_decision_evidence_context
+from app.backend.decision_fair_value_alignment import apply_fair_value_alignment
 
 
 def _num(value: Any) -> float | None:
@@ -126,17 +127,6 @@ def build_composite_decision_details(
         hard_financial_risk=bool(guarded.get("hard_financial_risk")),
     )
 
-    decision_confidence = calculate_decision_confidence(
-        coverage_pct=coverage,
-        confidence_pct=confidence,
-        data_quality_status=data_quality["data_quality_status"],
-        decision_ready=data_quality["decision_ready"],
-        conviction_agreement_pct=conviction["conviction_agreement_pct"],
-        valuation_confidence_pct=valuation_confidence_pct,
-        valuation_available=bool(current_price is not None and fair_value is not None),
-        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
-    )
-
     action_labels = {
         "TOP_PICK": "TOP PICK",
         "WATCH": "OBSERWUJ",
@@ -190,6 +180,8 @@ def build_composite_decision_details(
     if weaknesses:
         follow_up.append("Przeanalizuj słabe filary przed podjęciem decyzji inwestycyjnej.")
 
+
+
     evidence = build_decision_evidence_context(
         market=str(composite.get("market") or ""),
         ticker=str(composite.get("ticker") or ""),
@@ -215,6 +207,24 @@ def build_composite_decision_details(
         portfolio_context=portfolio_context,
     )
     evidence_payload = evidence.to_dict()
+
+    decision_confidence = calculate_decision_confidence(
+        coverage_pct=coverage,
+        confidence_pct=confidence,
+        data_quality_status=data_quality["data_quality_status"],
+        decision_ready=data_quality["decision_ready"],
+        conviction_agreement_pct=conviction["conviction_agreement_pct"],
+        valuation_confidence_pct=valuation_confidence_pct,
+        valuation_available=bool(current_price is not None and fair_value is not None),
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+        evidence_quality=evidence_payload["evidence_quality"],
+    )
+    decision_confidence = apply_fair_value_alignment(
+        decision_confidence,
+        valuation_signal=valuation_signal,
+        valuation_confidence_pct=valuation_confidence_pct,
+        priority_action=guarded_priority_action,
+    )
 
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
@@ -265,6 +275,7 @@ def build_composite_decision_details(
         "decision_confidence_label": decision_confidence["decision_confidence_label"],
         "decision_confidence_summary": decision_confidence["decision_confidence_summary"],
         "decision_confidence_limiting_factors": decision_confidence["decision_confidence_limiting_factors"],
+        "decision_confidence_valuation_alignment": decision_confidence["decision_confidence_valuation_alignment"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),
