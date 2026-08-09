@@ -271,221 +271,221 @@ def _rc181e_trade_position_quantity(connection, ticker):
         return None
 
 
+
 def _rc181e_portfolio_context(api, snapshot, market, ticker):
-    """Portfolio-aware evidence with a trades fallback across all accounts."""
     market_key = str(market or "").strip().upper()
     ticker_key = str(ticker or "").strip().upper()
 
-    position = None
-    try:
-        positions = list(api.portfolio_service.get_positions())
-    except Exception:
-        positions = []
-
-    for item in positions:
-        item_ticker = str(
-            _rc181d_read(item, "ticker", "") or ""
-        ).strip().upper()
-        item_market = str(
-            _rc181d_read(item, "market", "") or ""
-        ).strip().upper()
-
-        if item_ticker != ticker_key:
-            continue
-        if market_key and item_market and item_market != market_key:
-            continue
-        position = item
-        break
+    aggregated = _rc181f_aggregate_portfolio_position(api, market_key, ticker_key)
 
     try:
-        summary = api.portfolio_service.get_summary()
+        service_summary = api.portfolio_service.get_summary()
     except Exception:
-        summary = None
+        service_summary = None
 
-    portfolio_health = _rc181d_read(
-        snapshot,
-        "portfolio_health",
-        None,
-    )
-
-    current_weight = _rc181e_number(
-        _rc181d_read(position, "position_weight", None),
-        None,
-    )
     available_cash = _rc181e_number(
-        _rc181d_read(summary, "available_cash", None),
-        None,
+        _rc181d_read(service_summary, "available_cash", None), None
     )
     portfolio_value = _rc181e_number(
-        _rc181d_read(summary, "portfolio_value", None),
-        None,
+        _rc181d_read(service_summary, "portfolio_value", None), None
     )
+
+    if portfolio_value is None:
+        try:
+            api_summary = api.portfolio_summary()
+        except Exception:
+            api_summary = None
+
+        summary_node = _rc181d_read(api_summary, "summary", None)
+        portfolio_value = _rc181e_number(
+            _rc181d_read(summary_node, "value_pln", None), None
+        )
+        if available_cash is None:
+            available_cash = _rc181e_number(
+                _rc181d_read(summary_node, "available_cash_pln", None), None
+            )
+
+    portfolio_health = _rc181d_read(snapshot, "portfolio_health", None)
+
+    current_weight = None
+    if aggregated is not None:
+        current_weight = _rc181e_number(
+            aggregated.get("position_weight_pct"), None
+        )
+
+    if (
+        current_weight is None
+        and aggregated is not None
+        and portfolio_value is not None
+        and portfolio_value > 0
+    ):
+        current_weight = float(aggregated["value_pln"]) / float(portfolio_value) * 100.0
 
     try:
         from app.intelligence.portfolio_health_engine import PortfolioHealthEngine
-        max_weight = float(
-            PortfolioHealthEngine.CONCENTRATED_POSITION_PCT
-        )
-        very_high_weight = float(
-            PortfolioHealthEngine.VERY_CONCENTRATED_POSITION_PCT
-        )
+        max_weight = float(PortfolioHealthEngine.CONCENTRATED_POSITION_PCT)
+        very_high_weight = float(PortfolioHealthEngine.VERY_CONCENTRATED_POSITION_PCT)
     except Exception:
         max_weight = 15.0
         very_high_weight = 25.0
 
-    fallback_quantity = None
-    if position is None:
-        connection = getattr(api, "connection", None)
-        if connection is None:
-            connection = getattr(api, "conn", None)
-        if connection is None:
-            connection = getattr(api, "_connection", None)
-        fallback_quantity = _rc181e_trade_position_quantity(
-            connection,
-            ticker_key,
-        )
-
-    constraint = "UNKNOWN"
-    action = "UNKNOWN"
-    reason = "Brak kompletnych danych o wadze pozycji i limicie."
-
-    if position is None and fallback_quantity is not None and fallback_quantity > 0:
+    if aggregated is None:
+        constraint = "OK"
+        action = "ALLOW"
+        reason = "Spółka nie jest obecnie w otwartych pozycjach portfela."
+    elif current_weight is None:
         constraint = "UNKNOWN"
         action = "REVIEW"
         reason = (
-            f"Pozycja została wykryta w historii transakcji na wszystkich "
-            f"rachunkach (łączna ilość netto ok. {fallback_quantity:.2f}), "
-            "ale PortfolioService nie zwrócił bieżącej wagi pozycji. "
-            "Wymagana weryfikacja agregacji portfela."
+            "Pozycja została wykryta i zagregowana, ale brak danych "
+            "potrzebnych do wyliczenia łącznej wagi."
         )
-    elif position is None:
-        constraint = "OK"
-        action = "ALLOW"
-        reason = (
-            "Nie wykryto dodatniej pozycji ani w PortfolioService, ani "
-            "w zagregowanej historii transakcji wszystkich rachunków."
-        )
-    elif current_weight is not None and current_weight >= very_high_weight:
+    elif current_weight >= very_high_weight:
         constraint = "OVERWEIGHT"
         action = "NO_ADD"
         reason = (
-            f"Udział pozycji {current_weight:.1f}% przekracza poziom "
+            f"Łączny udział pozycji {current_weight:.1f}% przekracza poziom "
             f"bardzo wysokiej koncentracji {very_high_weight:.1f}%."
         )
-    elif current_weight is not None and current_weight > max_weight:
+    elif current_weight > max_weight:
         constraint = "OVERWEIGHT"
         action = "NO_ADD"
         reason = (
-            f"Udział pozycji {current_weight:.1f}% przekracza limit "
+            f"Łączny udział pozycji {current_weight:.1f}% przekracza limit "
             f"koncentracji {max_weight:.1f}%."
         )
-    elif current_weight is not None:
+    else:
         constraint = "OK"
         action = "ALLOW"
         reason = (
-            f"Udział pozycji {current_weight:.1f}% mieści się w limicie "
+            f"Łączny udział pozycji {current_weight:.1f}% mieści się w limicie "
             f"koncentracji {max_weight:.1f}%."
         )
 
-    has_position = (
-        position is not None
-        or (
-            fallback_quantity is not None
-            and fallback_quantity > 0
-        )
-    )
-
-    result = {
+    return {
         "portfolio_constraint": constraint,
         "portfolio_action": action,
         "portfolio_constraint_reason": reason,
         "current_weight_pct": current_weight,
         "max_weight_pct": max_weight,
-        "has_position": has_position,
-        "detected_quantity": (
-            _rc181e_number(
-                _rc181d_read(position, "quantity", None),
-                None,
-            )
-            if position is not None
-            else fallback_quantity
-        ),
+        "has_position": aggregated is not None,
+        "detected_quantity": float(aggregated["shares"]) if aggregated else 0.0,
+        "position_value_pln": float(aggregated["value_pln"]) if aggregated else 0.0,
+        "average_price": float(aggregated["average_price"]) if aggregated else 0.0,
         "position_detection_source": (
-            "PORTFOLIO_SERVICE"
-            if position is not None
-            else "TRADES_AGGREGATE"
-            if has_position
-            else "NONE"
+            "VALUED_POSITIONS_AGGREGATE"
+            if aggregated and aggregated.get("source") == "VALUED_POSITIONS"
+            else "PORTFOLIO_SERVICE_AGGREGATE"
+            if aggregated else "NONE"
         ),
-        "position_detection_status": (
-            "VALUED_POSITION"
-            if position is not None
-            else "OWNED_WEIGHT_UNKNOWN"
-            if has_position
-            else "NOT_OWNED"
-        ),
-        "position_weight_available": (
-            current_weight is not None
-        ),
+        "position_detection_status": "VALUED_POSITION" if aggregated else "NOT_OWNED",
+        "position_weight_available": current_weight is not None,
+        "account_count": int(aggregated["account_count"]) if aggregated else 0,
+        "account_types": list(aggregated["account_types"]) if aggregated else [],
+        "accounts": list(aggregated["accounts"]) if aggregated else [],
         "available_cash": available_cash,
         "portfolio_value": portfolio_value,
+        "portfolio_risk_level": str(_rc181d_read(portfolio_health, "risk_level", "") or "") if portfolio_health is not None else "",
+        "portfolio_risk_score": _rc181e_number(_rc181d_read(portfolio_health, "risk_score", None), None) if portfolio_health is not None else None,
+        "cash_pct": _rc181e_number(_rc181d_read(portfolio_health, "cash_pct", None), None) if portfolio_health is not None else None,
+        "largest_position_ticker": str(_rc181d_read(portfolio_health, "largest_position_ticker", "") or "") if portfolio_health is not None else "",
+        "largest_position_pct": _rc181e_number(_rc181d_read(portfolio_health, "largest_position_pct", None), None) if portfolio_health is not None else None,
+        "concentration_score": _rc181e_number(_rc181d_read(portfolio_health, "concentration_score", None), None) if portfolio_health is not None else None,
     }
 
-    if portfolio_health is not None:
-        result.update(
-            {
-                "portfolio_risk_level": str(
-                    _rc181d_read(
-                        portfolio_health,
-                        "risk_level",
-                        "",
-                    )
-                    or ""
-                ),
-                "portfolio_risk_score": _rc181e_number(
-                    _rc181d_read(
-                        portfolio_health,
-                        "risk_score",
-                        None,
-                    ),
-                    None,
-                ),
-                "cash_pct": _rc181e_number(
-                    _rc181d_read(
-                        portfolio_health,
-                        "cash_pct",
-                        None,
-                    ),
-                    None,
-                ),
-                "largest_position_ticker": str(
-                    _rc181d_read(
-                        portfolio_health,
-                        "largest_position_ticker",
-                        "",
-                    )
-                    or ""
-                ),
-                "largest_position_pct": _rc181e_number(
-                    _rc181d_read(
-                        portfolio_health,
-                        "largest_position_pct",
-                        None,
-                    ),
-                    None,
-                ),
-                "concentration_score": _rc181e_number(
-                    _rc181d_read(
-                        portfolio_health,
-                        "concentration_score",
-                        None,
-                    ),
-                    None,
-                ),
-            }
-        )
+def _rc181f_aggregate_portfolio_position(api, market, ticker):
+    market_key = str(market or "").strip().upper()
+    ticker_key = str(ticker or "").strip().upper()
 
-    return result
+    raw_positions = None
+    source = ""
+
+    connection = getattr(api, "connection", None)
+    if connection is not None:
+        try:
+            raw_positions = valued_positions(api.connection)
+            source = "VALUED_POSITIONS"
+        except Exception:
+            raw_positions = None
+
+    if raw_positions is None:
+        try:
+            raw_positions = list(api.portfolio_service.get_positions())
+            source = "PORTFOLIO_SERVICE"
+        except Exception:
+            raw_positions = []
+
+    matches = []
+    for row in raw_positions:
+        row_ticker = str(_rc181d_read(row, "ticker", "") or "").strip().upper()
+        row_market = str(_rc181d_read(row, "market", "") or "").strip().upper()
+        if row_ticker != ticker_key:
+            continue
+        if market_key and row_market and row_market != market_key:
+            continue
+        matches.append(row)
+
+    if not matches:
+        return None
+
+    shares = value_pln = cost_pln = unrealized_pln = weighted_current = 0.0
+    position_weight = 0.0
+    has_position_weight = False
+    accounts = []
+
+    for row in matches:
+        row_shares = _rc181e_number(
+            _rc181d_read(row, "shares", _rc181d_read(row, "quantity", 0.0)),
+            0.0,
+        ) or 0.0
+        row_value = _rc181e_number(_rc181d_read(row, "value_pln", 0.0), 0.0) or 0.0
+        row_avg = _rc181e_number(
+            _rc181d_read(row, "avg_price", _rc181d_read(row, "average_price", 0.0)),
+            0.0,
+        ) or 0.0
+        row_price = _rc181e_number(_rc181d_read(row, "current_price", 0.0), 0.0) or 0.0
+        row_unrealized = _rc181e_number(_rc181d_read(row, "unrealized_pln", 0.0), 0.0) or 0.0
+        row_weight = _rc181e_number(
+            _rc181d_read(row, "position_weight",
+                _rc181d_read(row, "position_weight_pct", None)),
+            None,
+        )
+        if row_weight is not None:
+            position_weight += row_weight
+            has_position_weight = True
+
+        shares += row_shares
+        value_pln += row_value
+        cost_pln += row_shares * row_avg
+        weighted_current += row_shares * row_price
+        unrealized_pln += row_unrealized
+
+        accounts.append({
+            "account_number": str(_rc181d_read(row, "account_number", "") or ""),
+            "account_type": str(_rc181d_read(row, "account_type", "") or ""),
+            "shares": row_shares,
+            "value_pln": row_value,
+        })
+
+    return {
+        "market": market_key,
+        "ticker": ticker_key,
+        "shares": shares,
+        "value_pln": value_pln,
+        "cost_pln": cost_pln,
+        "unrealized_pln": unrealized_pln,
+        "average_price": cost_pln / shares if shares > 0 else 0.0,
+        "current_price": weighted_current / shares if shares > 0 else 0.0,
+        "position_weight_pct": position_weight if has_position_weight else None,
+        "accounts": accounts,
+        "account_count": len(accounts),
+        "account_types": sorted({
+            str(item.get("account_type") or "").strip()
+            for item in accounts
+            if str(item.get("account_type") or "").strip()
+        }),
+        "source": source,
+    }
 
 class InwestorAPI:
     def __init__(

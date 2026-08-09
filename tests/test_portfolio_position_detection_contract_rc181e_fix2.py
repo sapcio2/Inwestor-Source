@@ -7,16 +7,21 @@ class PortfolioPositionContractFix2Tests(unittest.TestCase):
         text = Path("app/api/internal.py").read_text(
             encoding="utf-8"
         )
+
         self.assertIn(
-            "def _rc181e_trade_position_quantity(",
+            "def _rc181f_aggregate_portfolio_position(",
             text,
         )
         self.assertIn(
-            "TRADES_AGGREGATE",
+            "VALUED_POSITIONS_AGGREGATE",
             text,
         )
         self.assertIn(
-            "fallback_quantity",
+            "raw_positions = valued_positions(api.connection)",
+            text,
+        )
+        self.assertIn(
+            "api.portfolio_service.get_positions()",
             text,
         )
 
