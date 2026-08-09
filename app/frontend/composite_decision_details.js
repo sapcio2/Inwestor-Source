@@ -179,11 +179,42 @@ function renderDecisionTimelineTrendAlertExplainability(summary) {
   </div>`;
 }
 
+
+function decisionTimelineAttentionFingerprint(summary) {
+  const severity = decisionTimelineTrendSeverity(summary);
+  const reasons = decisionTimelineTrendAlertExplainability(summary);
+  return [
+    severity.level,
+    severity.priority,
+    ...reasons.map((reason) => reason.code).sort(),
+  ].join("|");
+}
+
+function decisionTimelineAttentionState(summary, acknowledgedFingerprint = "") {
+  const fingerprint = decisionTimelineAttentionFingerprint(summary);
+  const acknowledged = Boolean(acknowledgedFingerprint) && acknowledgedFingerprint === fingerprint;
+  return {
+    fingerprint,
+    status: acknowledged ? "ACKNOWLEDGED" : "NEW",
+    label: acknowledged ? "ALERT PRZEJRZANY" : "WYMAGA UWAGI",
+    acknowledged,
+  };
+}
+
+function renderDecisionTimelineAttentionState(summary) {
+  const fingerprint = decisionTimelineAttentionFingerprint(summary);
+  return `<div class="decision-timeline-attention" data-decision-timeline-attention data-attention-fingerprint="${fingerprint}" data-attention-state="NEW">
+    <span class="decision-timeline-attention__status">WYMAGA UWAGI</span>
+    <button type="button" class="decision-timeline-attention__ack" data-acknowledge-decision-trend>Oznacz jako przejrzany</button>
+  </div>`;
+}
+
 function renderDecisionTimelineTrendAlert(summary) {
   const alert = decisionTimelineTrendAlert(summary);
   return `<div class="decision-timeline-alert" data-decision-timeline-alert data-alert-level="${alert.level}">
     <div><span>Trend Alert</span><strong>${alert.label}</strong></div>
     ${renderDecisionTimelineTrendSeverity(summary)}
+    ${renderDecisionTimelineAttentionState(summary)}
     <p>${alert.summary}</p>
     ${renderDecisionTimelineTrendAlertExplainability(summary)}
   </div>`;

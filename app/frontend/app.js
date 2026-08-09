@@ -127,6 +127,40 @@ document.addEventListener("inwestor:market-data-updated", async () => {
 });
 
 
+
+const decisionTrendAcknowledgements = new Map();
+
+function decisionTrendAcknowledgementKey(root) {
+  return String(root?.dataset?.decisionInstrument || root?.id || "decision-center");
+}
+
+function syncDecisionTrendAttentionState(root) {
+  if (!root) return;
+  const attention = root.querySelector("[data-decision-timeline-attention]");
+  if (!attention) return;
+  const fingerprint = String(attention.dataset.attentionFingerprint || "");
+  const key = decisionTrendAcknowledgementKey(root);
+  const acknowledgedFingerprint = decisionTrendAcknowledgements.get(key) || "";
+  const acknowledged = Boolean(fingerprint) && acknowledgedFingerprint === fingerprint;
+  attention.dataset.attentionState = acknowledged ? "ACKNOWLEDGED" : "NEW";
+  const status = attention.querySelector(".decision-timeline-attention__status");
+  const button = attention.querySelector("[data-acknowledge-decision-trend]");
+  if (status) status.textContent = acknowledged ? "ALERT PRZEJRZANY" : "WYMAGA UWAGI";
+  if (button) {
+    button.disabled = acknowledged;
+    button.textContent = acknowledged ? "Przejrzany" : "Oznacz jako przejrzany";
+  }
+}
+
+function acknowledgeDecisionTrendAlert(root, button) {
+  const attention = button?.closest?.("[data-decision-timeline-attention]");
+  if (!root || !attention) return;
+  const fingerprint = String(attention.dataset.attentionFingerprint || "");
+  if (!fingerprint) return;
+  decisionTrendAcknowledgements.set(decisionTrendAcknowledgementKey(root), fingerprint);
+  syncDecisionTrendAttentionState(root);
+}
+
 function money(value) {
   return new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 2 }).format(Number(value || 0));
 }
@@ -915,3 +949,26 @@ if (document.readyState === "loading") {
 } else {
   initCompositeDecisionDetails();
 }
+
+
+document.addEventListener("click", (event) => {
+  const button = event.target?.closest?.("[data-acknowledge-decision-trend]");
+  if (!button) return;
+  const root = button.closest("[data-decision-details]") || button.closest(".decision-details") || button.parentElement?.parentElement;
+  acknowledgeDecisionTrendAlert(root, button);
+});
+
+
+
+const decisionTrendAttentionObserver = new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    const target = mutation.target?.nodeType === 1 ? mutation.target : mutation.target?.parentElement;
+    const root = target?.closest?.("[data-decision-details]") || target?.closest?.(".decision-details");
+    if (root) syncDecisionTrendAttentionState(root);
+  }
+});
+
+if (document?.body) {
+  decisionTrendAttentionObserver.observe(document.body, { childList: true, subtree: true });
+}
+
