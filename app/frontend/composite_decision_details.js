@@ -674,6 +674,47 @@ function renderDailyActionRankingTrustGuard(items) {
   return `<div class="daily-action-ranking-guard" data-daily-action-ranking-guard data-ranking-trust="${guard.level}"><strong>${guard.label}</strong><span>${guard.message}</span></div>`;
 }
 
+
+function dailyActionDataReadiness(items) {
+  const summary = dailyActionCoverageSummary(items);
+  const trust = dailyActionCoverageTrustLevel(summary);
+
+  if (trust.level === "HIGH" && summary.none === 0) {
+    return {
+      status: "READY",
+      label: "GOTOWE",
+      message: "Zakres danych jest wystarczający do standardowej interpretacji Priorytetów dnia.",
+    };
+  }
+
+  if (trust.level === "LOW") {
+    return {
+      status: "LIMITED",
+      label: "OGRANICZONE DANE",
+      message: "Pokrycie historią jest zbyt słabe, aby traktować ranking jako mocny sygnał.",
+    };
+  }
+
+  return {
+    status: "VERIFY",
+    label: "WYMAGA WERYFIKACJI",
+    message: "Część instrumentów ma niepełną lub brakującą historię decyzji.",
+  };
+}
+
+function renderDailyActionDataReadiness(items) {
+  const readiness = dailyActionDataReadiness(items);
+  return `
+    <div class="daily-action-readiness"
+         data-daily-action-readiness
+         data-readiness-status="${readiness.status}">
+      <span>Gotowość danych</span>
+      <strong>${readiness.label}</strong>
+      <small>${readiness.message}</small>
+    </div>
+  `;
+}
+
 function renderDailyActionRanking(items, limit = 5) {
   const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
   if (!ranked.length) {
@@ -684,6 +725,7 @@ function renderDailyActionRanking(items, limit = 5) {
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionCoverageSummary(items)}
+    ${renderDailyActionDataReadiness(items)}
     ${renderDailyActionRankingTrustGuard(items)}
     ${renderDailyActionMissingCoverageDiagnostics(items)}
     <ol class="daily-action-ranking__list">
