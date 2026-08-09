@@ -7,6 +7,154 @@ import sqlite3
 from typing import Any
 
 from app.backend.dcf_valuation import dcf_valuation
+
+# RC1.8.1h — Fair Value Reliability Guard
+_RC181H_MODEL_BOUNDS = {
+    "EARNINGS_MULTIPLE": (0.80, 1.60),
+    "BOOK_VALUE": (0.80, 1.60),
+    "EV_EBITDA": (0.80, 1.60),
+    "FCF_YIELD": (0.70, 1.75),
+    "DCF": (0.70, 1.75),
+    "COMPARABLES": (0.70, 1.80),
+}
+
+def _rc181h_clamp(value, low, high):
+    return max(low, min(high, value))
+
+def _apply_fair_value_reliability_guard_rc181h(models, warnings, current_price):
+    try:
+        price = float(current_price or 0.0)
+    except (TypeError, ValueError):
+        price = 0.0
+
+    copied = [dict(item) for item in (models or [])]
+    warning_list = list(warnings or [])
+    metadata = {
+        "adjusted_models": 0,
+        "weak_dcf": False,
+        "comparables_limited": False,
+        "raw_dispersion_pct": None,
+        "confidence_penalty": 0,
+    }
+
+    if price <= 0:
+        return copied, warning_list, metadata
+
+    raw_values = []
+    for item in copied:
+        try:
+            value = float(item.get("fair_value") or 0.0)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value > 0:
+            raw_values.append(value)
+
+    if len(raw_values) >= 2:
+        ordered = sorted(raw_values)
+        mid = len(ordered) // 2
+        median = ordered[mid] if len(ordered) % 2 else (
+            ordered[mid - 1] + ordered[mid]
+        ) / 2.0
+        if median > 0:
+            metadata["raw_dispersion_pct"] = round(
+                (max(ordered) - min(ordered)) / median * 100.0,
+                1,
+            )
+
+    weak_fcf_history = any(
+        "brak wystarczającej historii fcf" in str(msg).lower()
+        for msg in warning_list
+    )
+
+    adjusted = []
+    for item in copied:
+        model = str(item.get("model") or "").upper()
+        bounds = _RC181H_MODEL_BOUNDS.get(model)
+        if not bounds:
+            adjusted.append(item)
+            continue
+
+        try:
+            value = float(item.get("fair_value") or 0.0)
+        except (TypeError, ValueError):
+            value = 0.0
+
+        if value <= 0:
+            adjusted.append(item)
+            continue
+
+        low_mult, high_mult = bounds
+
+        if model == "DCF" and weak_fcf_history:
+            high_mult = min(high_mult, 1.50)
+            item["weight"] = max(
+                1,
+                int(round(float(item.get("weight") or 0) * 0.50)),
+            )
+            metadata["weak_dcf"] = True
+
+        original = value
+        bounded = _rc181h_clamp(
+            original,
+            price * low_mult,
+            price * high_mult,
+        )
+
+        if abs(bounded - original) > 0.005:
+            item["fair_value"] = round(bounded, 2)
+            metadata["adjusted_models"] += 1
+            details = str(item.get("details") or "")
+            suffix = f"Reliability Guard: {original:.2f} → {bounded:.2f}"
+            item["details"] = f"{details} · {suffix}" if details else suffix
+
+            if model == "COMPARABLES":
+                item["weight"] = max(
+                    1,
+                    int(round(float(item.get("weight") or 0) * 0.50)),
+                )
+                metadata["comparables_limited"] = True
+
+        adjusted.append(item)
+
+    penalty = min(18, metadata["adjusted_models"] * 4)
+    if metadata["weak_dcf"]:
+        penalty += 12
+    if metadata["comparables_limited"]:
+        penalty += 8
+
+    raw_dispersion = metadata.get("raw_dispersion_pct")
+    if raw_dispersion is not None:
+        if raw_dispersion >= 100:
+            penalty += 15
+        elif raw_dispersion >= 65:
+            penalty += 10
+        elif raw_dispersion >= 40:
+            penalty += 5
+
+    metadata["confidence_penalty"] = min(45, penalty)
+
+    if metadata["adjusted_models"]:
+        warning_list.append(
+            "[RELIABILITY] Ograniczono skrajny rerating/de-rating "
+            f"w {metadata['adjusted_models']} modelach."
+        )
+    if metadata["weak_dcf"]:
+        warning_list.append(
+            "[RELIABILITY] DCF ma ograniczoną wagę i upside: "
+            "brak wystarczającej historii FCF."
+        )
+    if metadata["comparables_limited"]:
+        warning_list.append(
+            "[RELIABILITY] Comparables przekraczał bezpieczny zakres "
+            "względem ceny rynkowej; obniżono jego wagę."
+        )
+    if metadata["confidence_penalty"]:
+        warning_list.append(
+            "[RELIABILITY] Kara Confidence FV: "
+            f"-{metadata['confidence_penalty']} pkt."
+        )
+
+    return adjusted, warning_list, metadata
 from app.backend.comparable_valuation import comparable_valuation
 
 
@@ -430,6 +578,9 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
         connection,market=market,ticker=ticker,row=row,price=price,
         models=models,warnings=warnings,
     )
+    models, warnings, reliability_meta = _apply_fair_value_reliability_guard_rc181h(
+        models, warnings, price
+    )
     valid=[m for m in models if m['fair_value']>0 and m.get('weight',0)>0]
     if not valid:
         raise ValueError('Nie można wyliczyć Fair Value z dostępnych danych.')
@@ -442,6 +593,13 @@ def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str)
         confidence,annual_statement_count=annual_statement_count,warnings=warnings,
     )
     now=datetime.now(timezone.utc).isoformat(timespec='seconds')
+    confidence = max(
+        0,
+        min(
+            95,
+            int(round(confidence - reliability_meta.get("confidence_penalty", 0))),
+        ),
+    )
     cur=connection.execute("""INSERT INTO fair_value_proposals(market,ticker,currency,current_price,proposed_fair_value,confidence_score,status,models_json,warnings_json,fundamentals_updated_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
         (market.upper(),ticker.upper(),str(row.get('currency') or ''),price,round(fv,2),confidence,'PENDING',json.dumps(valid,ensure_ascii=False),json.dumps(warnings,ensure_ascii=False),str(row.get('updated_at') or ''),now))
     pid=int(cur.lastrowid); connection.execute("INSERT INTO fair_value_history(proposal_id,market,ticker,action,fair_value,created_at,note) VALUES(?,?,?,?,?,?,?)",(pid,market.upper(),ticker.upper(),'PROPOSED',round(fv,2),now,'')); connection.commit()
