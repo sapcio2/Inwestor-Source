@@ -476,18 +476,58 @@ function renderDailyActionRankingFromDecisionRecords(records, limit = 5) {
   return renderDailyActionRanking(normalizeDailyActionRankingRecords(records), limit);
 }
 
+
+function dailyActionHistoryCoverage(history) {
+  const rows = Array.isArray(history) ? history : [];
+  const count = rows.length;
+
+  if (count >= 3) {
+    return { level: "FULL", count, label: "PEŁNA HISTORIA" };
+  }
+
+  if (count > 0) {
+    return { level: "PARTIAL", count, label: "CZĘŚCIOWA HISTORIA" };
+  }
+
+  return { level: "NONE", count: 0, label: "BRAK HISTORII" };
+}
+
+function dailyActionSourceQuality(item) {
+  const coverage = dailyActionHistoryCoverage(item?.history);
+  return {
+    sourceQuality: coverage.level === "NONE" ? "SOURCE_ONLY" : "DECISION",
+    coverage,
+  };
+}
+
 function rankDailyActionItems(items) {
   return (Array.isArray(items) ? items : [])
     .map((item) => {
       const history = Array.isArray(item?.history) ? item.history : [];
       const daily = decisionDailyActionSummary(history);
+      const quality = dailyActionSourceQuality({ ...item, history });
+
       return {
         symbol: String(item?.symbol || item?.ticker || "—"),
         name: String(item?.name || ""),
+        source: String(item?.source || ""),
         ...daily,
+        ...quality,
+        label: quality.sourceQuality === "SOURCE_ONLY" ? "BRAK HISTORII" : daily.label,
+        headline:
+          quality.sourceQuality === "SOURCE_ONLY"
+            ? "Instrument jest w zakresie rankingu, ale brak historii decyzji."
+            : daily.headline,
       };
     })
-    .sort((a, b) => (b.priority - a.priority) || a.symbol.localeCompare(b.symbol));
+    .sort((a, b) => {
+      const qualityOrder = { DECISION: 1, SOURCE_ONLY: 0 };
+      return (
+        (qualityOrder[b.sourceQuality] - qualityOrder[a.sourceQuality]) ||
+        (b.priority - a.priority) ||
+        a.symbol.localeCompare(b.symbol)
+      );
+    });
 }
 
 function renderDailyActionRanking(items, limit = 5) {
@@ -503,7 +543,13 @@ function renderDailyActionRanking(items, limit = 5) {
       ${ranked.map((item,index)=>`<li data-daily-action-rank="${index + 1}" data-daily-action-level="${item.level}">
         <span class="daily-action-ranking__position">${index + 1}</span>
         <div class="daily-action-ranking__instrument"><strong>${item.symbol}</strong>${item.name ? `<small>${item.name}</small>` : ""}</div>
-        <div class="daily-action-ranking__state"><strong>${item.label}</strong><small>${item.headline}</small></div>
+        <div class="daily-action-ranking__state">
+          <strong>${item.label}</strong>
+          <small>${item.headline}</small>
+          <span class="daily-action-ranking__coverage" data-history-coverage="${item.coverage.level}">
+            ${item.coverage.label}${item.coverage.count ? ` · ${item.coverage.count}` : ""}
+          </span>
+        </div>
         <button type="button"
                 class="daily-action-ranking__open"
                 data-open-daily-action-instrument

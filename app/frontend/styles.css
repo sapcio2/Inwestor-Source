@@ -3655,3 +3655,27 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-ranking[data-daily-action-ranking] {
   contain: layout;
 }
+
+
+/* RC1.10.0h Daily Action Source Quality / History Coverage */
+.daily-action-ranking__coverage {
+  font-size: 0.70rem;
+  opacity: 0.58;
+}
+
+.daily-action-ranking__coverage[data-history-coverage="FULL"] {
+  opacity: 0.72;
+}
+
+.daily-action-ranking__coverage[data-history-coverage="PARTIAL"] {
+  opacity: 0.64;
+}
+
+.daily-action-ranking__coverage[data-history-coverage="NONE"] {
+  font-style: italic;
+  opacity: 0.52;
+}
+
+.daily-action-ranking__list > li:has([data-history-coverage="NONE"]) {
+  opacity: 0.72;
+}
