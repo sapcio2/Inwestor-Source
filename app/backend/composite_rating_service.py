@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import sqlite3
 from typing import Any, Callable
 
@@ -25,7 +27,207 @@ def _safe_call(
         }
 
 
-def _latest_fair_value(
+
+def _fair_value_model_map_rc181e_fix2(models_json):
+    try:
+        raw = json.loads(models_json or "[]")
+    except Exception:
+        return {}
+
+    result = {}
+    if not isinstance(raw, list):
+        return result
+
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name = str(
+            item.get("model") or ""
+        ).strip().upper()
+        try:
+            value = float(item.get("fair_value"))
+        except (TypeError, ValueError):
+            continue
+        if name and value > 0:
+            result[name] = value
+    return result
+
+
+def _fair_value_stability_guard_rc181e_fix2(
+    latest,
+    previous=None,
+):
+    raw_conf = int(
+        latest.get("confidence_score")
+        or latest.get("confidence")
+        or 0
+    )
+    latest_fv = float(
+        latest.get("proposed_fair_value")
+        or latest.get("fair_value")
+        or 0.0
+    )
+    models = _fair_value_model_map_rc181e_fix2(
+        latest.get("models_json")
+    )
+
+    flags = []
+    change_pct = None
+    model_set_changed = False
+    dispersion_pct = None
+    outlier_model = ""
+
+    values = list(models.values())
+    if len(values) >= 2 and latest_fv > 0:
+        dispersion_pct = (
+            (max(values) - min(values))
+            / latest_fv
+            * 100.0
+        )
+        ordered = sorted(values)
+        mid = len(ordered) // 2
+        median = (
+            ordered[mid]
+            if len(ordered) % 2
+            else (
+                ordered[mid - 1] + ordered[mid]
+            ) / 2.0
+        )
+
+        if median > 0:
+            outlier_model, outlier_value = max(
+                models.items(),
+                key=lambda pair: abs(
+                    pair[1] / median - 1.0
+                ),
+            )
+            if abs(
+                outlier_value / median - 1.0
+            ) >= 0.35:
+                flags.append(
+                    f"OUTLIER_MODEL:{outlier_model}"
+                )
+            else:
+                outlier_model = ""
+
+    if (
+        dispersion_pct is not None
+        and dispersion_pct >= 60.0
+    ):
+        flags.append("HIGH_MODEL_DISPERSION")
+
+    if previous:
+        prev_fv = float(
+            previous.get("proposed_fair_value")
+            or previous.get("fair_value")
+            or 0.0
+        )
+        prev_models = _fair_value_model_map_rc181e_fix2(
+            previous.get("models_json")
+        )
+
+        if prev_fv > 0 and latest_fv > 0:
+            change_pct = (
+                latest_fv / prev_fv - 1.0
+            ) * 100.0
+            if abs(change_pct) >= 15.0:
+                flags.append(
+                    "LARGE_FAIR_VALUE_CHANGE"
+                )
+
+        model_set_changed = (
+            set(models) != set(prev_models)
+        )
+        if model_set_changed:
+            flags.append("MODEL_SET_CHANGED")
+
+    effective = raw_conf
+    status = "STABLE"
+
+    if flags:
+        status = "UNSTABLE"
+        effective = min(effective, 70)
+
+    if "HIGH_MODEL_DISPERSION" in flags:
+        effective = min(effective, 60)
+
+    if (
+        "MODEL_SET_CHANGED" in flags
+        and "LARGE_FAIR_VALUE_CHANGE" in flags
+    ):
+        effective = min(effective, 55)
+
+    return {
+        "stability_status": status,
+        "stability_flags": flags,
+        "raw_confidence_score": raw_conf,
+        "effective_confidence_score": effective,
+        "fair_value_change_pct": (
+            round(change_pct, 1)
+            if change_pct is not None
+            else None
+        ),
+        "model_set_changed": model_set_changed,
+        "model_dispersion_pct": (
+            round(dispersion_pct, 1)
+            if dispersion_pct is not None
+            else None
+        ),
+        "outlier_model": outlier_model,
+    }
+
+
+def _fair_value_stability_from_db_rc181e_fix2(
+    connection,
+    market,
+    ticker,
+):
+    try:
+        rows = connection.execute(
+            """
+            SELECT
+                proposed_fair_value,
+                confidence_score,
+                models_json,
+                created_at
+            FROM fair_value_proposals
+            WHERE UPPER(market)=UPPER(?)
+              AND UPPER(ticker)=UPPER(?)
+            ORDER BY id DESC
+            LIMIT 2
+            """,
+            (market, ticker),
+        ).fetchall()
+    except Exception:
+        return None
+
+    if not rows:
+        return None
+
+    latest = {
+        "proposed_fair_value": rows[0][0],
+        "confidence_score": rows[0][1],
+        "models_json": rows[0][2],
+        "created_at": rows[0][3],
+    }
+    previous = None
+
+    if len(rows) > 1:
+        previous = {
+            "proposed_fair_value": rows[1][0],
+            "confidence_score": rows[1][1],
+            "models_json": rows[1][2],
+            "created_at": rows[1][3],
+        }
+
+    result = _fair_value_stability_guard_rc181e_fix2(
+        latest,
+        previous,
+    )
+    result["created_at"] = latest.get("created_at")
+    return result
+
+def _latest_fair_value_raw_rc181e_fix2(
     connection: sqlite3.Connection,
     *,
     market: str,
@@ -72,6 +274,41 @@ def _latest_fair_value(
         ),
     }
 
+
+
+def _latest_fair_value(connection, *, market: str, ticker: str):
+    result = _latest_fair_value_raw_rc181e_fix2(
+        connection,
+        market=market,
+        ticker=ticker,
+    )
+    if not isinstance(result, dict):
+        return result
+
+    stability = _fair_value_stability_from_db_rc181e_fix2(
+        connection,
+        market,
+        ticker,
+    )
+    if not stability:
+        return result
+
+    enriched = dict(result)
+    enriched.update(stability)
+
+    effective = stability.get(
+        "effective_confidence_score"
+    )
+    raw = stability.get("raw_confidence_score")
+
+    if effective is not None:
+        if "confidence" in enriched:
+            enriched["confidence"] = effective
+        if "confidence_score" in enriched:
+            enriched["confidence_score"] = effective
+
+    enriched["raw_confidence_score"] = raw
+    return enriched
 
 def _growth_payload(
     connection: sqlite3.Connection,

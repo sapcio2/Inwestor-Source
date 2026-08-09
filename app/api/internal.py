@@ -193,8 +193,86 @@ def _rc181e_number(value, default=None):
         return default
 
 
+
+def _rc181e_trade_position_quantity(connection, ticker):
+    """Aggregate BUY minus SELL across every account in the trades table."""
+    ticker_key = str(ticker or "").strip().upper()
+    if not ticker_key or connection is None:
+        return None
+
+    try:
+        columns = {
+            str(row[1]).strip().lower(): str(row[1]).strip()
+            for row in connection.execute(
+                "PRAGMA table_info(trades)"
+            ).fetchall()
+        }
+    except Exception:
+        return None
+
+    ticker_col = next(
+        (
+            columns[name]
+            for name in ("ticker", "symbol", "instrument")
+            if name in columns
+        ),
+        None,
+    )
+    qty_col = next(
+        (
+            columns[name]
+            for name in ("quantity", "qty", "volume", "shares")
+            if name in columns
+        ),
+        None,
+    )
+    side_col = next(
+        (
+            columns[name]
+            for name in (
+                "side",
+                "action",
+                "type",
+                "transaction_type",
+            )
+            if name in columns
+        ),
+        None,
+    )
+
+    if not ticker_col or not qty_col or not side_col:
+        return None
+
+    sql = f"""
+        SELECT SUM(
+            CASE
+                WHEN UPPER(COALESCE("{side_col}", '')) IN
+                     ('BUY', 'KUP', 'OPEN BUY')
+                    THEN COALESCE("{qty_col}", 0)
+                WHEN UPPER(COALESCE("{side_col}", '')) IN
+                     ('SELL', 'SPRZEDAJ', 'CLOSE SELL')
+                    THEN -COALESCE("{qty_col}", 0)
+                ELSE 0
+            END
+        )
+        FROM trades
+        WHERE UPPER(TRIM(COALESCE("{ticker_col}", ''))) = ?
+    """
+
+    try:
+        row = connection.execute(
+            sql,
+            (ticker_key,),
+        ).fetchone()
+        if not row or row[0] is None:
+            return None
+        return float(row[0])
+    except Exception:
+        return None
+
+
 def _rc181e_portfolio_context(api, snapshot, market, ticker):
-    """Build portfolio-aware evidence from existing PortfolioService/Health data."""
+    """Portfolio-aware evidence with a trades fallback across all accounts."""
     market_key = str(market or "").strip().upper()
     ticker_key = str(ticker or "").strip().upper()
 
@@ -205,8 +283,13 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
         positions = []
 
     for item in positions:
-        item_ticker = str(_rc181d_read(item, "ticker", "") or "").strip().upper()
-        item_market = str(_rc181d_read(item, "market", "") or "").strip().upper()
+        item_ticker = str(
+            _rc181d_read(item, "ticker", "") or ""
+        ).strip().upper()
+        item_market = str(
+            _rc181d_read(item, "market", "") or ""
+        ).strip().upper()
+
         if item_ticker != ticker_key:
             continue
         if market_key and item_market and item_market != market_key:
@@ -219,7 +302,11 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
     except Exception:
         summary = None
 
-    portfolio_health = _rc181d_read(snapshot, "portfolio_health", None)
+    portfolio_health = _rc181d_read(
+        snapshot,
+        "portfolio_health",
+        None,
+    )
 
     current_weight = _rc181e_number(
         _rc181d_read(position, "position_weight", None),
@@ -236,7 +323,9 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
 
     try:
         from app.intelligence.portfolio_health_engine import PortfolioHealthEngine
-        max_weight = float(PortfolioHealthEngine.CONCENTRATED_POSITION_PCT)
+        max_weight = float(
+            PortfolioHealthEngine.CONCENTRATED_POSITION_PCT
+        )
         very_high_weight = float(
             PortfolioHealthEngine.VERY_CONCENTRATED_POSITION_PCT
         )
@@ -244,16 +333,37 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
         max_weight = 15.0
         very_high_weight = 25.0
 
+    fallback_quantity = None
+    if position is None:
+        connection = getattr(api, "connection", None)
+        if connection is None:
+            connection = getattr(api, "conn", None)
+        if connection is None:
+            connection = getattr(api, "_connection", None)
+        fallback_quantity = _rc181e_trade_position_quantity(
+            connection,
+            ticker_key,
+        )
+
     constraint = "UNKNOWN"
     action = "UNKNOWN"
     reason = "Brak kompletnych danych o wadze pozycji i limicie."
 
-    if position is None:
+    if position is None and fallback_quantity is not None and fallback_quantity > 0:
+        constraint = "UNKNOWN"
+        action = "REVIEW"
+        reason = (
+            f"Pozycja została wykryta w historii transakcji na wszystkich "
+            f"rachunkach (łączna ilość netto ok. {fallback_quantity:.2f}), "
+            "ale PortfolioService nie zwrócił bieżącej wagi pozycji. "
+            "Wymagana weryfikacja agregacji portfela."
+        )
+    elif position is None:
         constraint = "OK"
         action = "ALLOW"
         reason = (
-            "Spółka nie jest obecnie w portfelu; brak ograniczenia "
-            "wynikającego z istniejącej wagi pozycji."
+            "Nie wykryto dodatniej pozycji ani w PortfolioService, ani "
+            "w zagregowanej historii transakcji wszystkich rachunków."
         )
     elif current_weight is not None and current_weight >= very_high_weight:
         constraint = "OVERWEIGHT"
@@ -277,13 +387,36 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
             f"koncentracji {max_weight:.1f}%."
         )
 
+    has_position = (
+        position is not None
+        or (
+            fallback_quantity is not None
+            and fallback_quantity > 0
+        )
+    )
+
     result = {
         "portfolio_constraint": constraint,
         "portfolio_action": action,
         "portfolio_constraint_reason": reason,
         "current_weight_pct": current_weight,
         "max_weight_pct": max_weight,
-        "has_position": position is not None,
+        "has_position": has_position,
+        "detected_quantity": (
+            _rc181e_number(
+                _rc181d_read(position, "quantity", None),
+                None,
+            )
+            if position is not None
+            else fallback_quantity
+        ),
+        "position_detection_source": (
+            "PORTFOLIO_SERVICE"
+            if position is not None
+            else "TRADES_AGGREGATE"
+            if has_position
+            else "NONE"
+        ),
         "available_cash": available_cash,
         "portfolio_value": portfolio_value,
     }
@@ -292,14 +425,27 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
         result.update(
             {
                 "portfolio_risk_level": str(
-                    _rc181d_read(portfolio_health, "risk_level", "") or ""
+                    _rc181d_read(
+                        portfolio_health,
+                        "risk_level",
+                        "",
+                    )
+                    or ""
                 ),
                 "portfolio_risk_score": _rc181e_number(
-                    _rc181d_read(portfolio_health, "risk_score", None),
+                    _rc181d_read(
+                        portfolio_health,
+                        "risk_score",
+                        None,
+                    ),
                     None,
                 ),
                 "cash_pct": _rc181e_number(
-                    _rc181d_read(portfolio_health, "cash_pct", None),
+                    _rc181d_read(
+                        portfolio_health,
+                        "cash_pct",
+                        None,
+                    ),
                     None,
                 ),
                 "largest_position_ticker": str(
@@ -307,7 +453,8 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
                         portfolio_health,
                         "largest_position_ticker",
                         "",
-                    ) or ""
+                    )
+                    or ""
                 ),
                 "largest_position_pct": _rc181e_number(
                     _rc181d_read(
