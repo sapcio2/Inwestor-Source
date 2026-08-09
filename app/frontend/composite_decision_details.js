@@ -172,6 +172,15 @@ export function renderCompositeDecisionDetails(root, data) {
       ${data.decision_recheck_required ? `<p><strong>Wymagana ponowna ocena przed działaniem.</strong></p>` : ""}
     </section>
 
+    <section class="decision-details__explanation" data-decision-change-status="${data.decision_change_status || "NO_BASELINE"}">
+      <h4>Decision Snapshot / zmiany</h4>
+      ${data.decision_change_summary ? `<p>${data.decision_change_summary}</p>` : ""}
+      ${data.decision_snapshot_fingerprint ? `<p><strong>Snapshot:</strong> ${data.decision_snapshot_fingerprint}</p>` : ""}
+      ${Array.isArray(data.decision_changes) && data.decision_changes.length
+        ? `<ul>${data.decision_changes.map((x) => `<li><strong>${x.label || x.field}:</strong> ${x.before ?? "—"} → ${x.after ?? "—"}</li>`).join("")}</ul>`
+        : `<p class="muted">Historia porównawcza nie jest jeszcze zapisywana; bieżący snapshot jest gotowy jako baza dla kolejnego etapu.</p>`}
+    </section>
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>

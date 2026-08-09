@@ -1567,6 +1567,12 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_monitoring_summary: str = ""
     decision_change_triggers: list[dict[str, str]] = []
     decision_recheck_required: bool = False
+    decision_snapshot_version: int = 1
+    decision_snapshot_fingerprint: str = ""
+    decision_change_status: str = "NO_BASELINE"
+    decision_change_summary: str = ""
+    decision_changed: bool = False
+    decision_changes: list[dict[str, Any]] = []
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0

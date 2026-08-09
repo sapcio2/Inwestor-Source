@@ -12,6 +12,7 @@ from app.backend.decision_final_quality import evaluate_final_decision_quality
 from app.backend.decision_explainability import build_decision_explanation
 from app.backend.decision_actionability import build_decision_actionability
 from app.backend.decision_monitoring import build_decision_monitoring
+from app.backend.decision_snapshot import build_decision_snapshot, compare_decision_snapshots
 
 
 def _num(value: Any) -> float | None:
@@ -292,6 +293,19 @@ def build_composite_decision_details(
         hard_financial_risk=bool(guarded.get("hard_financial_risk")),
     )
 
+    decision_snapshot = build_decision_snapshot(
+        priority_action=guarded_priority_action,
+        decision_confidence_score=decision_confidence["decision_confidence_score"],
+        evidence_quality=evidence_payload["evidence_quality"],
+        valuation_alignment=decision_confidence["decision_confidence_valuation_alignment"],
+        final_quality_status=final_quality["final_decision_quality_status"],
+        monitoring_status=monitoring["decision_monitoring_status"],
+        monitoring_urgency=monitoring["decision_monitoring_urgency"],
+        decision_ready=data_quality["decision_ready"],
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+    )
+    decision_change = compare_decision_snapshots(None, decision_snapshot)
+
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
         if not item.get("available", True):
@@ -368,6 +382,12 @@ def build_composite_decision_details(
         "decision_monitoring_summary": monitoring["decision_monitoring_summary"],
         "decision_change_triggers": monitoring["decision_change_triggers"],
         "decision_recheck_required": monitoring["decision_recheck_required"],
+        "decision_snapshot_version": decision_snapshot["decision_snapshot_version"],
+        "decision_snapshot_fingerprint": decision_snapshot["decision_snapshot_fingerprint"],
+        "decision_change_status": decision_change["decision_change_status"],
+        "decision_change_summary": decision_change["decision_change_summary"],
+        "decision_changed": decision_change["decision_changed"],
+        "decision_changes": decision_change["decision_changes"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),
