@@ -17,6 +17,7 @@ import { importCompositeFinancialCoverage } from "./api.js";
 import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
 import { getCompositeDecisionDetails } from "./api.js";
 import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } from "./composite_decision_details.js";
+import { renderDecisionEvidence } from "./decision_evidence_view.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
 import { MarketDataView } from "./market_data.js";
@@ -391,6 +392,7 @@ async function loadCompositeDecisionDetails(market, ticker) {
   try {
     const data = await getCompositeDecisionDetails(market, ticker);
     renderCompositeDecisionDetails(root, data);
+    renderDecisionEvidence(root, data);
   } catch (error) {
     renderCompositeDecisionDetailsError(root, error?.message);
   }
