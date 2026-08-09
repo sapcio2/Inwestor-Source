@@ -500,6 +500,56 @@ function dailyActionSourceQuality(item) {
   };
 }
 
+
+function dailyActionCoverageSummary(items) {
+  const ranked = rankDailyActionItems(items);
+  const total = ranked.length;
+
+  const counts = ranked.reduce(
+    (acc, item) => {
+      const level = item?.coverage?.level || "NONE";
+      if (level === "FULL") acc.full += 1;
+      else if (level === "PARTIAL") acc.partial += 1;
+      else acc.none += 1;
+      return acc;
+    },
+    { full: 0, partial: 0, none: 0 }
+  );
+
+  const covered = counts.full + counts.partial;
+  const coverageRatio = total ? covered / total : 0;
+
+  return {
+    total,
+    full: counts.full,
+    partial: counts.partial,
+    none: counts.none,
+    covered,
+    coverageRatio,
+    coveragePct: Math.round(coverageRatio * 100),
+  };
+}
+
+function renderDailyActionCoverageSummary(items) {
+  const summary = dailyActionCoverageSummary(items);
+
+  return `
+    <div class="daily-action-coverage-summary"
+         data-daily-action-coverage-summary
+         data-coverage-pct="${summary.coveragePct}">
+      <div class="daily-action-coverage-summary__headline">
+        <span>Pokrycie danych</span>
+        <strong>${summary.coveragePct}%</strong>
+      </div>
+      <div class="daily-action-coverage-summary__stats">
+        <span data-coverage-level="FULL">Pełna historia: <b>${summary.full}</b></span>
+        <span data-coverage-level="PARTIAL">Częściowa: <b>${summary.partial}</b></span>
+        <span data-coverage-level="NONE">Brak historii: <b>${summary.none}</b></span>
+      </div>
+    </div>
+  `;
+}
+
 function rankDailyActionItems(items) {
   return (Array.isArray(items) ? items : [])
     .map((item) => {
@@ -539,6 +589,7 @@ function renderDailyActionRanking(items, limit = 5) {
   }
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
+    ${renderDailyActionCoverageSummary(items)}
     <ol class="daily-action-ranking__list">
       ${ranked.map((item,index)=>`<li data-daily-action-rank="${index + 1}" data-daily-action-level="${item.level}">
         <span class="daily-action-ranking__position">${index + 1}</span>

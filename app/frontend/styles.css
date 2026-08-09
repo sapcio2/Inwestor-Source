@@ -3679,3 +3679,45 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-ranking__list > li:has([data-history-coverage="NONE"]) {
   opacity: 0.72;
 }
+
+
+/* RC1.10.0i Daily Action Coverage Summary / Source Diagnostics */
+.daily-action-coverage-summary {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.daily-action-coverage-summary__headline {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.daily-action-coverage-summary__headline > span {
+  font-size: 0.72rem;
+  opacity: 0.62;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.daily-action-coverage-summary__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.74rem;
+}
+
+.daily-action-coverage-summary__stats > span {
+  opacity: 0.68;
+}
+
+.daily-action-coverage-summary__stats [data-coverage-level="NONE"] {
+  font-style: italic;
+  opacity: 0.56;
+}
