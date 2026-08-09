@@ -3400,3 +3400,32 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-column: 1 / -1;
   }
 }
+
+
+/* RC1.9.0t Compact Signal Context / Action Guidance */
+.decision-attention-compact__guidance {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.decision-attention-compact__guidance > span {
+  font-size: 0.72rem;
+  opacity: 0.62;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.decision-attention-compact__guidance > b {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+@media (max-width: 700px) {
+  .decision-attention-compact__guidance {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

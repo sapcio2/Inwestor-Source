@@ -264,8 +264,29 @@ function decisionAttentionCompactSignal(history) {
   };
 }
 
+
+function decisionAttentionCompactGuidance(signal) {
+  if (signal?.level === "WARNING") {
+    return {
+      label: "CO TERAZ?",
+      action: "Przejrzyj przyczyny alertu i świeżość danych przed kolejną oceną.",
+    };
+  }
+  if (signal?.level === "WATCH") {
+    return {
+      label: "CO TERAZ?",
+      action: "Obserwuj trend i sprawdź go ponownie przy kolejnym odświeżeniu lub rechecku.",
+    };
+  }
+  return {
+    label: "CO TERAZ?",
+    action: "Brak pilnej akcji. Kontynuuj standardowy monitoring decyzji.",
+  };
+}
+
 function renderDecisionAttentionCompactSignal(history) {
   const signal = decisionAttentionCompactSignal(history);
+  const guidance = decisionAttentionCompactGuidance(signal);
   return `
     <div class="decision-attention-compact"
          data-decision-attention-compact
@@ -273,6 +294,10 @@ function renderDecisionAttentionCompactSignal(history) {
       <span>Attention</span>
       <strong>${signal.label}</strong>
       <small>${signal.detail}</small>
+      <div class="decision-attention-compact__guidance">
+        <span>${guidance.label}</span>
+        <b>${guidance.action}</b>
+      </div>
     </div>
   `;
 }
