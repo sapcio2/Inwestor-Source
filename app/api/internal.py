@@ -417,6 +417,16 @@ def _rc181e_portfolio_context(api, snapshot, market, ticker):
             if has_position
             else "NONE"
         ),
+        "position_detection_status": (
+            "VALUED_POSITION"
+            if position is not None
+            else "OWNED_WEIGHT_UNKNOWN"
+            if has_position
+            else "NOT_OWNED"
+        ),
+        "position_weight_available": (
+            current_weight is not None
+        ),
         "available_cash": available_cash,
         "portfolio_value": portfolio_value,
     }

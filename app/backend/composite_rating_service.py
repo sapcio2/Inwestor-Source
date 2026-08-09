@@ -182,6 +182,7 @@ def _fair_value_stability_from_db_rc181e_fix2(
     market,
     ticker,
 ):
+    """Compare latest FV against the previous DISTINCT valuation state."""
     try:
         rows = connection.execute(
             """
@@ -189,12 +190,13 @@ def _fair_value_stability_from_db_rc181e_fix2(
                 proposed_fair_value,
                 confidence_score,
                 models_json,
+                fundamentals_updated_at,
                 created_at
             FROM fair_value_proposals
             WHERE UPPER(market)=UPPER(?)
               AND UPPER(ticker)=UPPER(?)
             ORDER BY id DESC
-            LIMIT 2
+            LIMIT 20
             """,
             (market, ticker),
         ).fetchall()
@@ -204,27 +206,47 @@ def _fair_value_stability_from_db_rc181e_fix2(
     if not rows:
         return None
 
-    latest = {
-        "proposed_fair_value": rows[0][0],
-        "confidence_score": rows[0][1],
-        "models_json": rows[0][2],
-        "created_at": rows[0][3],
-    }
-    previous = None
-
-    if len(rows) > 1:
-        previous = {
-            "proposed_fair_value": rows[1][0],
-            "confidence_score": rows[1][1],
-            "models_json": rows[1][2],
-            "created_at": rows[1][3],
+    def payload(row):
+        return {
+            "proposed_fair_value": row[0],
+            "confidence_score": row[1],
+            "models_json": row[2],
+            "fundamentals_updated_at": row[3],
+            "created_at": row[4],
         }
+
+    latest = payload(rows[0])
+    previous = None
+    latest_signature = (
+        round(float(latest.get("proposed_fair_value") or 0.0), 6),
+        str(latest.get("models_json") or ""),
+        str(latest.get("fundamentals_updated_at") or ""),
+    )
+
+    for row in rows[1:]:
+        candidate = payload(row)
+        candidate_signature = (
+            round(float(candidate.get("proposed_fair_value") or 0.0), 6),
+            str(candidate.get("models_json") or ""),
+            str(candidate.get("fundamentals_updated_at") or ""),
+        )
+        if candidate_signature != latest_signature:
+            previous = candidate
+            break
 
     result = _fair_value_stability_guard_rc181e_fix2(
         latest,
         previous,
     )
     result["created_at"] = latest.get("created_at")
+    result["fundamentals_updated_at"] = latest.get("fundamentals_updated_at")
+    result["previous_distinct_found"] = previous is not None
+    result["previous_fair_value"] = (
+        previous.get("proposed_fair_value") if previous is not None else None
+    )
+    result["previous_created_at"] = (
+        previous.get("created_at") if previous is not None else None
+    )
     return result
 
 def _latest_fair_value_raw_rc181e_fix2(
@@ -306,8 +328,11 @@ def _latest_fair_value(connection, *, market: str, ticker: str):
             enriched["confidence"] = effective
         if "confidence_score" in enriched:
             enriched["confidence_score"] = effective
+        # RC1.8.1e FIX3 — confidence_pct propagation
+        enriched["confidence_pct"] = effective
 
     enriched["raw_confidence_score"] = raw
+    enriched["effective_confidence_score"] = effective
     return enriched
 
 def _growth_payload(
