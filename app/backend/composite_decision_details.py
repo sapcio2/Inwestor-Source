@@ -324,6 +324,7 @@ def build_composite_decision_details(
         "data_quality_label": data_quality["data_quality_label"],
         "data_quality_reason": data_quality["data_quality_reason"],
         "decision_ready": data_quality["decision_ready"],
+        "hard_financial_risk": bool(guarded.get("hard_financial_risk")),
         "available_components": int(composite.get("available_components") or 0),
         "total_components": int(composite.get("total_components") or 4),
         "priority_action": guarded_priority_action,

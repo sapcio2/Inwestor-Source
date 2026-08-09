@@ -1390,6 +1390,7 @@ class CompositeRatingRankingItemResponse(StrictModel):
     data_quality_label: str = "NIEWYSTARCZAJĄCE"
     data_quality_reason: str = ""
     decision_ready: bool = False
+    hard_financial_risk: bool = False
     available_components: int
     total_components: int
     valuation_score: float | None = None
@@ -1573,6 +1574,9 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_change_summary: str = ""
     decision_changed: bool = False
     decision_changes: list[dict[str, Any]] = []
+    decision_snapshot_persisted: bool = False
+    decision_snapshot_history_count: int = 0
+    decision_snapshot_baseline_at: str | None = None
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0

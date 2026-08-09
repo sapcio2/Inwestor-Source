@@ -56,6 +56,7 @@ from app.backend.composite_rating_prioritization import prioritize_composite_rat
 from app.backend.composite_action_queue import build_composite_action_queue
 
 from app.backend.composite_decision_details import build_composite_decision_details
+from app.backend.decision_snapshot_history import persist_and_compare_decision_snapshot
 
 
 # RC1.8.1d — Decision Evidence Context Enrichment
@@ -1469,7 +1470,7 @@ class InwestorAPI:
         }
         priority_action = str(priority.get("priority_action") or "AVOID")
         market_context, portfolio_context = _rc181d_evidence_context(self, market, ticker)
-        return build_composite_decision_details(
+        details = build_composite_decision_details(
             composite,
             priority_action=priority_action,
             priority_reason=str(priority.get("priority_reason") or ""),
@@ -1477,6 +1478,26 @@ class InwestorAPI:
             market_context=market_context,
             portfolio_context=portfolio_context,
         )
+        snapshot = {
+            key: details.get(key)
+            for key in (
+                "decision_snapshot_version", "decision_snapshot_fingerprint",
+                "priority_action", "decision_confidence_score", "evidence_quality",
+                "decision_confidence_valuation_alignment", "final_decision_quality_status",
+                "decision_monitoring_status", "decision_monitoring_urgency",
+                "decision_ready", "hard_financial_risk",
+            )
+        }
+        # Snapshot builder uses shorter persistence keys for selected fields.
+        snapshot["valuation_alignment"] = snapshot.pop("decision_confidence_valuation_alignment", "NEUTRAL")
+        snapshot["final_quality_status"] = snapshot.pop("final_decision_quality_status", "CAUTION")
+        snapshot["monitoring_status"] = snapshot.pop("decision_monitoring_status", "MONITOR")
+        snapshot["monitoring_urgency"] = snapshot.pop("decision_monitoring_urgency", "NORMAL")
+        history = persist_and_compare_decision_snapshot(
+            self.connection, market=market, ticker=ticker, snapshot=snapshot
+        )
+        details.update(history)
+        return details
 
     def market_intelligence_composite_rating_ranking(
         self,

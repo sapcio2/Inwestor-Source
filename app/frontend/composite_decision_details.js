@@ -176,9 +176,10 @@ export function renderCompositeDecisionDetails(root, data) {
       <h4>Decision Snapshot / zmiany</h4>
       ${data.decision_change_summary ? `<p>${data.decision_change_summary}</p>` : ""}
       ${data.decision_snapshot_fingerprint ? `<p><strong>Snapshot:</strong> ${data.decision_snapshot_fingerprint}</p>` : ""}
+      <p><strong>Historia:</strong> ${Number(data.decision_snapshot_history_count || 0)} zapisanych stanów${data.decision_snapshot_baseline_at ? ` · poprzednia baza: ${data.decision_snapshot_baseline_at}` : ""}</p>
       ${Array.isArray(data.decision_changes) && data.decision_changes.length
         ? `<ul>${data.decision_changes.map((x) => `<li><strong>${x.label || x.field}:</strong> ${x.before ?? "—"} → ${x.after ?? "—"}</li>`).join("")}</ul>`
-        : `<p class="muted">Historia porównawcza nie jest jeszcze zapisywana; bieżący snapshot jest gotowy jako baza dla kolejnego etapu.</p>`}
+        : `<p class="muted">${data.decision_change_status === "NO_BASELINE" ? "Pierwszy snapshot zapisany jako baza porównawcza." : "Brak zmian względem poprzedniego zapisanego snapshotu."}</p>`}
     </section>
 
     ${data.fair_value != null || data.current_price != null ? `
