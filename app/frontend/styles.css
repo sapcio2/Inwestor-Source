@@ -3600,3 +3600,12 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   font-size: 0.72rem;
   opacity: 0.58;
 }
+
+
+/* RC1.10.0d Daily Action Ranking Live View Integration */
+.daily-action-ranking[data-daily-action-ranking] {
+  background: rgba(15, 23, 42, 0.10);
+}
+.daily-action-ranking[data-daily-action-ranking] + .decision-daily-action {
+  margin-top: 10px;
+}

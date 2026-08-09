@@ -323,6 +323,56 @@ function decisionDailyActionSummary(history) {
 
 
 
+
+const dailyActionLiveRegistry = new Map();
+
+function dailyActionRecordFromDecisionDetails(details) {
+  const symbol = String(
+    details?.symbol ||
+    details?.ticker ||
+    details?.instrument?.symbol ||
+    details?.instrument?.ticker ||
+    ""
+  ).trim().toUpperCase();
+
+  const history =
+    Array.isArray(details?.history) ? details.history :
+    Array.isArray(details?.decision_history) ? details.decision_history :
+    Array.isArray(details?.decisionHistory) ? details.decisionHistory :
+    Array.isArray(details?.timeline) ? details.timeline :
+    Array.isArray(details?.decision_history_timeline) ? details.decision_history_timeline :
+    [];
+
+  return {
+    symbol,
+    name: String(
+      details?.name ||
+      details?.instrument_name ||
+      details?.instrument?.name ||
+      ""
+    ),
+    history,
+  };
+}
+
+function registerDailyActionLiveDecision(details) {
+  const record = dailyActionRecordFromDecisionDetails(details);
+  if (!record.symbol) return false;
+  dailyActionLiveRegistry.set(record.symbol, record);
+  return true;
+}
+
+function dailyActionLiveDecisionRecords() {
+  return Array.from(dailyActionLiveRegistry.values());
+}
+
+function renderDailyActionLiveRanking(limit = 5) {
+  return renderDailyActionRankingFromDecisionRecords(
+    dailyActionLiveDecisionRecords(),
+    limit
+  );
+}
+
 function normalizeDailyActionRankingRecords(records) {
   const normalized = [];
   const seen = new Set();
@@ -476,6 +526,7 @@ function renderUnifiedDecisionTimeline(history) {
 }
 
 export function renderCompositeDecisionDetails(root, data, history = null) {
+  registerDailyActionLiveDecision(root);
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
   const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
@@ -534,6 +585,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
         </article>
       </div>
+      ${renderDailyActionLiveRanking(5)}
       ${renderDecisionDailyActionSummary(history)}
       ${renderDecisionAttentionCompactSignal(history)}
       <div class="decision-ux-summary__signals" aria-label="Najważniejsze sygnały decyzji">
