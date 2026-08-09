@@ -11,6 +11,7 @@ from app.backend.decision_fair_value_alignment import apply_fair_value_alignment
 from app.backend.decision_final_quality import evaluate_final_decision_quality
 from app.backend.decision_explainability import build_decision_explanation
 from app.backend.decision_actionability import build_decision_actionability
+from app.backend.decision_monitoring import build_decision_monitoring
 
 
 def _num(value: Any) -> float | None:
@@ -278,6 +279,19 @@ def build_composite_decision_details(
         follow_up=follow_up,
     )
 
+    monitoring = build_decision_monitoring(
+        decision_ready=data_quality["decision_ready"],
+        decision_confidence_score=decision_confidence["decision_confidence_score"],
+        evidence_quality=evidence_payload["evidence_quality"],
+        valuation_alignment=decision_confidence["decision_confidence_valuation_alignment"],
+        final_quality_status=final_quality["final_decision_quality_status"],
+        actionability_status=actionability["decision_actionability_status"],
+        upgrade_triggers=actionability["decision_upgrade_triggers"],
+        downgrade_triggers=actionability["decision_downgrade_triggers"],
+        watch_for=actionability["decision_watch_for"],
+        hard_financial_risk=bool(guarded.get("hard_financial_risk")),
+    )
+
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
         if not item.get("available", True):
@@ -349,6 +363,11 @@ def build_composite_decision_details(
         "decision_upgrade_triggers": actionability["decision_upgrade_triggers"],
         "decision_downgrade_triggers": actionability["decision_downgrade_triggers"],
         "decision_actionability_action": actionability["decision_actionability_action"],
+        "decision_monitoring_status": monitoring["decision_monitoring_status"],
+        "decision_monitoring_urgency": monitoring["decision_monitoring_urgency"],
+        "decision_monitoring_summary": monitoring["decision_monitoring_summary"],
+        "decision_change_triggers": monitoring["decision_change_triggers"],
+        "decision_recheck_required": monitoring["decision_recheck_required"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),

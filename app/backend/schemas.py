@@ -1562,6 +1562,11 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_upgrade_triggers: list[str] = []
     decision_downgrade_triggers: list[str] = []
     decision_actionability_action: str = ""
+    decision_monitoring_status: str = "MONITOR"
+    decision_monitoring_urgency: str = "NORMAL"
+    decision_monitoring_summary: str = ""
+    decision_change_triggers: list[dict[str, str]] = []
+    decision_recheck_required: bool = False
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0

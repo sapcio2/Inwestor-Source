@@ -162,6 +162,16 @@ export function renderCompositeDecisionDetails(root, data) {
       </div>
     </section>
 
+    <section class="decision-details__explanation" data-decision-monitoring-status="${data.decision_monitoring_status || "MONITOR"}">
+      <h4>Monitoring decyzji / Change Triggers</h4>
+      ${data.decision_monitoring_summary ? `<p>${data.decision_monitoring_summary}</p>` : ""}
+      <p><strong>Priorytet ponownej oceny:</strong> ${data.decision_monitoring_urgency || "NORMAL"}</p>
+      ${Array.isArray(data.decision_change_triggers) && data.decision_change_triggers.length
+        ? `<ul>${data.decision_change_triggers.map((x) => `<li><strong>${x.severity || "MEDIUM"} · ${x.kind || "CHANGE"}:</strong> ${x.label || ""}</li>`).join("")}</ul>`
+        : `<p class="muted">Brak dodatkowych triggerów zmiany.</p>`}
+      ${data.decision_recheck_required ? `<p><strong>Wymagana ponowna ocena przed działaniem.</strong></p>` : ""}
+    </section>
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>
