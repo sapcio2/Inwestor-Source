@@ -422,6 +422,46 @@ function initCompositeActionQueueTickerSearch() {
   });
 }
 
+function decisionRefreshResultMessage(actionLabel, before, after) {
+  const beforeFreshness = String(before?.decision_freshness_status || "PARTIAL").toUpperCase();
+  const afterFreshness = String(after?.decision_freshness_status || "PARTIAL").toUpperCase();
+  const beforeTrust = String(before?.decision_trust_status || "LIMITED").toUpperCase();
+  const afterTrust = String(after?.decision_trust_status || "LIMITED").toUpperCase();
+  const trusted = Boolean(after?.decision_trusted_for_action);
+
+  const changes = [];
+  if (beforeFreshness !== afterFreshness) {
+    changes.push(`Freshness: ${beforeFreshness} → ${afterFreshness}`);
+  } else {
+    changes.push(`Freshness: ${afterFreshness}`);
+  }
+  if (beforeTrust !== afterTrust) {
+    changes.push(`Trust: ${beforeTrust} → ${afterTrust}`);
+  } else {
+    changes.push(`Trust: ${afterTrust}`);
+  }
+  changes.push(trusted ? "decyzja gotowa do działania" : "nadal wymaga weryfikacji");
+  return `${actionLabel}: zakończono. ${changes.join(" · ")}.`;
+}
+
+async function reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, before, actionLabel) {
+  const [data, history] = await Promise.all([
+    getCompositeDecisionDetails(market, ticker),
+    getCompositeDecisionHistory(market, ticker, 20),
+  ]);
+  renderCompositeDecisionDetails(root, data, history);
+  renderDecisionEvidence(root, data);
+  const nextStatus = root.querySelector("[data-refresh-action-status]");
+  if (nextStatus) {
+    nextStatus.textContent = decisionRefreshResultMessage(actionLabel, before, data);
+    nextStatus.dataset.state = "success";
+  }
+  root.dataset.refreshState = "success";
+  root.setAttribute("aria-busy", "false");
+  bindDecisionRefreshActions(root, data);
+  return data;
+}
+
 function bindDecisionRefreshActions(root, data) {
   if (!root) return;
   const market = String(data?.market || "").trim().toUpperCase();
@@ -434,9 +474,13 @@ function bindDecisionRefreshActions(root, data) {
     button.dataset.bound = "true";
     button.addEventListener("click", async () => {
       const action = String(button.dataset.refreshAction || "").trim().toUpperCase();
+      const actionLabel = String(button.textContent || "Odśwież dane").trim();
+      if (root.dataset.refreshState === "running") return;
+      root.dataset.refreshState = "running";
+      root.setAttribute("aria-busy", "true");
       buttons.forEach((item) => { item.disabled = true; });
       if (status) {
-        status.textContent = `${button.textContent || "Odświeżanie"}…`;
+        status.textContent = `${actionLabel}…`;
         status.dataset.state = "running";
       }
       try {
@@ -452,10 +496,12 @@ function bindDecisionRefreshActions(root, data) {
         }
         if (status) {
           status.textContent = "Dane odświeżone. Ponowna ocena decyzji…";
-          status.dataset.state = "success";
+          status.dataset.state = "running";
         }
-        await loadCompositeDecisionDetails(market, ticker);
+        await reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, data, actionLabel);
       } catch (error) {
+        root.dataset.refreshState = "error";
+        root.setAttribute("aria-busy", "false");
         if (status) {
           status.textContent = error?.message || "Nie udało się odświeżyć danych.";
           status.dataset.state = "error";

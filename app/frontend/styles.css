@@ -3148,3 +3148,33 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     width: 100%;
   }
 }
+
+/* RC1.9.0e — Refresh result feedback / action state */
+#composite-decision-details-result[aria-busy="true"] .decision-refresh-guidance {
+  position: relative;
+}
+
+#composite-decision-details-result[aria-busy="true"] .decision-refresh-guidance::after {
+  content: "Odświeżanie danych i ponowna ocena decyzji…";
+  display: block;
+  margin-top: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  opacity: 0.82;
+}
+
+.decision-refresh-action-status[data-state="running"] {
+  font-weight: 700;
+}
+
+.decision-refresh-action-status[data-state="success"] {
+  padding: 9px 11px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+}
+
+.decision-refresh-action-status[data-state="error"] {
+  padding: 9px 11px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+}
