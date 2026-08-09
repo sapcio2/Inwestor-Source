@@ -1,6 +1,137 @@
 const fmt=(v,d=2)=>v===null||v===undefined||v===""?"—":Number(v).toLocaleString("pl-PL",{maximumFractionDigits:d});
 const money=(v,c="PLN")=>v===null||v===undefined?"—":`${fmt(v)} ${c||""}`.trim();
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function fairValueAuditCardsRC181j(proposal, models = []) {
+  const warnings = Array.isArray(proposal?.warnings) ? proposal.warnings : [];
+  const rows = warnings.map((item) => String(item || ""));
+  const findOne = (needle) =>
+    rows.find((item) => item.toUpperCase().includes(needle)) || "";
+
+  const calibration = findOne("[CALIBRATION]");
+  const reliability = rows.filter((item) =>
+    item.toUpperCase().includes("[RELIABILITY]")
+  );
+  const dcfWarning =
+    rows.find((item) => item.toLowerCase().includes("fcf")) || "";
+  const peerWarning =
+    rows.find((item) =>
+      item.toLowerCase().includes("porównywal") ||
+      item.toLowerCase().includes("comparables") ||
+      item.toLowerCase().includes("branży")
+    ) || "";
+  const confidenceWarning =
+    rows.find((item) => item.toLowerCase().includes("confidence")) || "";
+
+  const dcf = models.find(
+    (item) => String(item?.model || "").toUpperCase() === "DCF"
+  );
+  const comparables = models.find(
+    (item) => String(item?.model || "").toUpperCase() === "COMPARABLES"
+  );
+
+  const cards = [];
+
+  if (calibration) {
+    const reportMatch = calibration.match(/(\d+)\s+roczne/i);
+    cards.push({
+      kind: "calibration",
+      title: "Kalibracja",
+      value: "AKTYWNA",
+      meta: reportMatch ? `${reportMatch[1]} raportów rocznych` : "profil sektorowy",
+      detail: calibration.replace("[CALIBRATION]", "").trim(),
+    });
+  }
+
+  if (reliability.length) {
+    const modelMatch = reliability.join(" ").match(/w\s+(\d+)\s+modelach/i);
+    cards.push({
+      kind: "reliability",
+      title: "Reliability Guard",
+      value: "AKTYWNY",
+      meta: modelMatch ? `Skorygowano ${modelMatch[1]} modeli` : `${reliability.length} reguł`,
+      detail: reliability[0].replace("[RELIABILITY]", "").trim(),
+    });
+  }
+
+  if (dcf || dcfWarning) {
+    cards.push({
+      kind: "dcf",
+      title: "DCF",
+      value: dcf?.weight != null ? `Waga ${dcf.weight}%` : "SPRAWDŹ",
+      meta: dcfWarning ? "Ograniczona wiarygodność" : "Brak ostrzeżeń",
+      detail: dcfWarning || String(dcf?.details || ""),
+    });
+  }
+
+  if (comparables || peerWarning) {
+    const lower = peerWarning.toLowerCase();
+    let source = "PEERS";
+    if (lower.includes("użyto median rynku")) source = "MARKET";
+    else if (lower.includes("użyto sektora")) source = "SECTOR";
+    else if (lower.includes("branży")) source = "INDUSTRY";
+
+    cards.push({
+      kind: "comparables",
+      title: "Comparables",
+      value: source,
+      meta: comparables?.weight != null ? `Waga ${comparables.weight}%` : "źródło peerów",
+      detail: peerWarning || String(comparables?.details || ""),
+    });
+  }
+
+  if (proposal?.confidence_score != null || confidenceWarning) {
+    const penalty = confidenceWarning.match(/-(\d+)\s*pkt/i);
+    cards.push({
+      kind: "confidence",
+      title: "Confidence FV",
+      value: `${proposal?.confidence_score ?? "—"}%`,
+      meta: penalty ? `Kara -${penalty[1]} pkt` : "po korektach",
+      detail: confidenceWarning || "Confidence po kalibracji i guardach.",
+    });
+  }
+
+  if (!cards.length) {
+    cards.push({
+      kind: "neutral",
+      title: "Audyt Fair Value",
+      value: "BRAK ALERTÓW",
+      meta: "bez dodatkowych korekt",
+      detail: "Brak ostrzeżeń audytowych dla tej propozycji.",
+    });
+  }
+
+  return `
+    <section class="fv-audit-section" aria-label="Audyt Fair Value">
+      <div class="fv-audit-heading">
+        <div>
+          <p class="section-label">RC1.8.1J</p>
+          <h4>Dlaczego takie Fair Value?</h4>
+        </div>
+        <span class="muted">Kalibracja · guardy · źródła · confidence</span>
+      </div>
+      <div class="fv-audit-grid">
+        ${cards.map((card) => `
+          <article class="fv-audit-card fv-audit-card--${esc(card.kind)}">
+            <span class="fv-audit-card__title">${esc(card.title)}</span>
+            <strong class="fv-audit-card__value">${esc(card.value)}</strong>
+            <span class="fv-audit-card__meta">${esc(card.meta)}</span>
+            <small>${esc(card.detail)}</small>
+          </article>
+        `).join("")}
+      </div>
+      ${warnings.length ? `
+        <details class="fv-audit-technical">
+          <summary>Szczegóły techniczne (${warnings.length})</summary>
+          <div class="fv-audit-technical__body">
+            ${warnings.map((warning) => `<p>${esc(warning)}</p>`).join("")}
+          </div>
+        </details>
+      ` : ""}
+    </section>
+  `;
+}
+
 export class MarketIntelligenceView {
  constructor(documentRef,api){this.d=documentRef;this.api=api;this.items=[];this.universe=[];this.bind();}
  bind(){
@@ -105,7 +236,8 @@ export class MarketIntelligenceView {
      </div>
      <p class="muted">Confidence: <strong>${confidence==null?'—':`${fmt(confidence,0)}%`}</strong>${confidenceLabel?` · ${esc(confidenceLabel)}`:""} · status: <strong>${esc(status)}</strong>${rangeLow!=null&&rangeHigh!=null?` · zakres ${money(rangeLow,currency)} – ${money(rangeHigh,currency)}`:""}${dispersion!=null?` · rozrzut ${fmt(dispersion,1)}%`:""}</p>
      ${models.length?`<div class="fv-model-grid">${models.map(x=>`<article><strong>${esc(x.label||x.model)}</strong><span>${money(x.fair_value,currency)}</span><small>Waga ${x.weight??"—"}% · ${esc(x.details||"")}</small></article>`).join("")}</div>`:'<p class="muted">Brak modeli wyceny dla tej propozycji.</p>'}
-     ${warnings.map(x=>`<p class="operation-message operation-message-warning">${esc(x)}</p>`).join("")}
+     ${fairValueAuditCardsRC181j(p, models)}
+     
     </div>`;
    detailsRow.appendChild(cell);
    anchorRow.insertAdjacentElement("afterend",detailsRow);

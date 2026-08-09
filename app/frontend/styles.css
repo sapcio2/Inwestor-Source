@@ -2697,3 +2697,116 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .action-queue__search input,.action-queue__search select {width:100%;min-height:38px;}
 .action-queue__search [role="status"] {align-self:center;min-height:1.25rem;}
 @media (max-width:760px){.action-queue__search{grid-template-columns:1fr;align-items:stretch}.action-queue__search .button{width:100%}}
+
+/* RC1.8.1j — Fair Value Audit & Explainability */
+.fv-audit-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color, #2b3b63);
+}
+.fv-audit-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.fv-audit-heading h4 { margin: 2px 0 0; font-size: 1rem; }
+.fv-audit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.fv-audit-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-color, #31436f);
+  border-left-width: 3px;
+  border-radius: 12px;
+  background: rgba(10, 20, 45, .36);
+  display: grid;
+  gap: 5px;
+}
+.fv-audit-card__title {
+  font-size: .78rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  opacity: .78;
+}
+.fv-audit-card__value { font-size: 1.12rem; line-height: 1.2; }
+.fv-audit-card__meta { font-size: .84rem; opacity: .82; }
+.fv-audit-card small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.fv-audit-technical {
+  margin-top: 12px;
+  border: 1px dashed var(--border-color, #31436f);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.fv-audit-technical summary { cursor: pointer; font-weight: 600; }
+.fv-audit-technical__body { margin-top: 10px; display: grid; gap: 8px; }
+.fv-audit-technical__body p { margin: 0; line-height: 1.4; }
+.fv-model-grid article small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .fv-audit-heading { align-items: flex-start; flex-direction: column; }
+  .fv-audit-grid { grid-template-columns: 1fr; }
+}
+
+/* RC1.8.1j FIX1 layout cleanup */
+.fv-audit-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.fv-audit-card {
+  min-width: 0;
+  min-height: 154px;
+  height: auto;
+  align-content: start;
+  overflow: hidden;
+}
+
+.fv-audit-card__title,
+.fv-audit-card__value,
+.fv-audit-card__meta,
+.fv-audit-card small {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.fv-audit-card small {
+  position: static;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.fv-audit-technical {
+  clear: both;
+}
+
+@media (max-width: 1180px) {
+  .fv-audit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .fv-audit-grid {
+    grid-template-columns: 1fr;
+  }
+  .fv-audit-card {
+    min-height: 0;
+  }
+}

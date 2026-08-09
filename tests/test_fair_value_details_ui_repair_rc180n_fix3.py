@@ -20,7 +20,8 @@ class FairValueDetailsUIRepairTests(unittest.TestCase):
     def test_details_show_models_and_warnings(self):
         self.assertIn('fv-model-grid', self.text)
         self.assertIn('p?.warnings', self.text)
-        self.assertIn('operation-message-warning', self.text)
+        self.assertIn('fv-audit-technical', self.text)
+        self.assertIn('Szczegóły techniczne', self.text)
 
     def test_details_are_inline_instead_of_bottom_panel(self):
         self.assertIn('mi-inline-details-row', self.text)
