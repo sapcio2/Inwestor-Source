@@ -38,11 +38,19 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
       </div>
     </div>
 
-    <section class="decision-ux-summary" data-decision-ux="executive">
-      <div class="decision-ux-summary__lead">
-        <span class="decision-ux-summary__eyebrow">DECYZJA</span>
-        <h3>${data.priority_label || data.priority_action || "—"}</h3>
-        <p>${data.decision_summary || data.decision_reason || "Ocena wymaga dalszej analizy."}</p>
+    <section class="decision-ux-summary" data-decision-ux="executive" data-priority-action="${data.priority_action || "WAIT"}" data-final-quality="${data.final_decision_quality_status || "CAUTION"}" data-fair-value-alignment="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">
+      <div class="decision-ux-summary__hero">
+        <div class="decision-ux-summary__lead">
+          <span class="decision-ux-summary__eyebrow">DECYZJA</span>
+          <h3>${data.priority_label || data.priority_action || "—"}</h3>
+          <p>${data.decision_summary || data.decision_reason || "Ocena wymaga dalszej analizy."}</p>
+        </div>
+        <div class="decision-ux-summary__decision-meta">
+          <div class="decision-ux-summary__score" aria-label="Composite score">
+            <strong>${fmt(data.score)}</strong><span>/100</span>
+          </div>
+          <span class="decision-ux-summary__readiness" data-ready="${data.decision_ready ? "true" : "false"}">${data.decision_ready ? "GOTOWE DO DECYZJI" : "WYNIK WSTĘPNY"}</span>
+        </div>
       </div>
       <div class="decision-ux-summary__grid">
         <article data-ux-section="why">
@@ -66,11 +74,11 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
         </article>
       </div>
-      <div class="decision-ux-summary__signals">
-        <span>Confidence <strong>${fmt(data.decision_confidence_score)}/100</strong></span>
-        <span>Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
-        <span>Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
-        <span>Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
+      <div class="decision-ux-summary__signals" aria-label="Najważniejsze sygnały decyzji">
+        <span class="decision-ux-signal" data-signal="confidence" data-level="${data.decision_confidence_level || "VERY_LOW"}">Confidence <strong>${fmt(data.decision_confidence_score)}/100</strong></span>
+        <span class="decision-ux-signal" data-signal="evidence" data-level="${data.evidence_quality || "INSUFFICIENT"}">Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
+        <span class="decision-ux-signal" data-signal="fair-value" data-level="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
+        <span class="decision-ux-signal" data-signal="quality" data-level="${data.final_decision_quality_status || "CAUTION"}">Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
       </div>
     </section>
 
