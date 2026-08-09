@@ -3641,3 +3641,11 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     justify-self: start;
   }
 }
+
+
+/* RC1.10.0f Daily Action Ranking Scope / Source Expansion */
+.daily-action-ranking__scope {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  opacity: 0.58;
+}

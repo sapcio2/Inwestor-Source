@@ -324,6 +324,61 @@ function decisionDailyActionSummary(history) {
 
 
 
+
+const dailyActionSourceRegistry = new Map();
+
+function normalizeDailyActionSourceName(source) {
+  return String(source || "unknown").trim().toLowerCase() || "unknown";
+}
+
+function registerDailyActionSourceRecords(source, records) {
+  const sourceName = normalizeDailyActionSourceName(source);
+  const normalized = normalizeDailyActionRankingRecords(records);
+
+  dailyActionSourceRegistry.set(sourceName, normalized);
+  return normalized.length;
+}
+
+function clearDailyActionSourceRecords(source) {
+  return dailyActionSourceRegistry.delete(normalizeDailyActionSourceName(source));
+}
+
+function dailyActionSourceSnapshot() {
+  return Array.from(dailyActionSourceRegistry.entries()).map(([source, records]) => ({
+    source,
+    count: records.length,
+  }));
+}
+
+function dailyActionCombinedDecisionRecords() {
+  const combined = [];
+  const seen = new Set();
+
+  const pushRecord = (record, source) => {
+    const symbol = String(record?.symbol || record?.ticker || "").trim().toUpperCase();
+    if (!symbol || seen.has(symbol)) return;
+
+    combined.push({
+      ...record,
+      symbol,
+      source,
+    });
+    seen.add(symbol);
+  };
+
+  for (const record of dailyActionLiveRegistry.values()) {
+    pushRecord(record, "decision-center");
+  }
+
+  for (const [source, records] of dailyActionSourceRegistry.entries()) {
+    for (const record of records) {
+      pushRecord(record, source);
+    }
+  }
+
+  return combined;
+}
+
 const dailyActionLiveRegistry = new Map();
 
 function dailyActionRecordFromDecisionDetails(details) {
@@ -368,7 +423,7 @@ function dailyActionLiveDecisionRecords() {
 
 function renderDailyActionLiveRanking(limit = 5) {
   return renderDailyActionRankingFromDecisionRecords(
-    dailyActionLiveDecisionRecords(),
+    dailyActionCombinedDecisionRecords(),
     limit
   );
 }
