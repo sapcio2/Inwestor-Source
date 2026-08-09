@@ -3779,3 +3779,19 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 }
 .daily-action-missing-coverage__instrument:hover { opacity: .82; }
 .daily-action-missing-coverage__instrument:focus-visible { outline: 2px solid rgba(96,165,250,.55); outline-offset: 2px; border-radius: 4px; }
+
+
+/* RC1.10.0n Missing Coverage Action Guidance */
+.daily-action-missing-coverage__guidance {
+  display:block;
+  margin-top:4px;
+  font-size:.70rem;
+  line-height:1.35;
+  opacity:.64;
+}
+.daily-action-missing-coverage__guidance > strong {
+  font-size:.68rem;
+  letter-spacing:.03em;
+}
+.daily-action-missing-coverage__guidance[data-guidance-level="NONE"] { opacity:.72; }
+.daily-action-missing-coverage__guidance[data-guidance-level="PARTIAL"] { opacity:.66; }

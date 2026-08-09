@@ -619,6 +619,35 @@ function dailyActionMissingCoverageDiagnostics(items) {
   };
 }
 
+
+function dailyActionCoverageGuidance(item) {
+  const level = String(item?.coverage?.level || "NONE").toUpperCase();
+  if (level === "PARTIAL") {
+    return {
+      level: "PARTIAL",
+      label: "ZWERYFIKUJ HISTORIĘ",
+      message: "Historia jest częściowa. Zweryfikuj starsze wpisy i świeżość danych.",
+    };
+  }
+  if (level === "NONE") {
+    return {
+      level: "NONE",
+      label: "SPRAWDŹ INSTRUMENT",
+      message: "Otwórz instrument i sprawdź szczegóły decyzji przed interpretacją rankingu.",
+    };
+  }
+  return {
+    level: "FULL",
+    label: "DANE KOMPLETNE",
+    message: "Historia decyzji jest wystarczająca do standardowej interpretacji rankingu.",
+  };
+}
+
+function renderDailyActionCoverageGuidance(item) {
+  const guidance = dailyActionCoverageGuidance(item);
+  return `<small class="daily-action-missing-coverage__guidance" data-guidance-level="${guidance.level}"><strong>${guidance.label}</strong> · ${guidance.message}</small>`;
+}
+
 function renderDailyActionMissingCoverageDiagnostics(items) {
   const gaps = dailyActionMissingCoverageDiagnostics(items);
   if (!gaps.hasGaps) return "";
@@ -634,8 +663,8 @@ function renderDailyActionMissingCoverageDiagnostics(items) {
         <span>Braki danych</span>
         <strong>${gaps.affected}</strong>
       </div>
-      ${gaps.none.length ? `<div data-gap-level="NONE"><b>Brak historii:</b> ${symbols(gaps.none)}</div>` : ""}
-      ${gaps.partial.length ? `<div data-gap-level="PARTIAL"><b>Częściowa historia:</b> ${symbols(gaps.partial)}</div>` : ""}
+      ${gaps.none.length ? `<div data-gap-level="NONE"><b>Brak historii:</b> ${symbols(gaps.none)}${renderDailyActionCoverageGuidance(gaps.none[0])}</div>` : ""}
+      ${gaps.partial.length ? `<div data-gap-level="PARTIAL"><b>Częściowa historia:</b> ${symbols(gaps.partial)}${renderDailyActionCoverageGuidance(gaps.partial[0])}</div>` : ""}
     </div>
   `;
 }
