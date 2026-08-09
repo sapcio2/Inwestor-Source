@@ -1558,6 +1558,7 @@ class CompositeDecisionDetailsResponse(StrictModel):
     data_quality_label: str = ""
     data_quality_reason: str = ""
     decision_ready: bool = False
+    hard_financial_risk: bool = False
     current_price: float | None = None
     fair_value: float | None = None
     evidence_quality: str = "INSUFFICIENT"
