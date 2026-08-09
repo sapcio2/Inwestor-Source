@@ -227,8 +227,8 @@ function renderDecisionTimelineAttentionState(summary) {
 
 function renderDecisionTimelineTrendAlert(summary) {
   const alert = decisionTimelineTrendAlert(summary);
-  return `<div class="decision-timeline-alert" data-decision-timeline-alert data-alert-level="${alert.level}">
-    <div><span>Trend Alert</span><strong>${alert.label}</strong></div>
+  return `<div class="decision-timeline-alert" data-decision-timeline-alert data-attention-role="detail" data-alert-level="${alert.level}">
+    <div><span>Szczegóły trendu</span><strong>${alert.label}</strong></div>
     ${renderDecisionTimelineTrendSeverity(summary)}
     ${renderDecisionTimelineAttentionState(summary)}
     <p>${alert.summary}</p>
@@ -291,8 +291,9 @@ function renderDecisionAttentionCompactSignal(history) {
   return `
     <div class="decision-attention-compact"
          data-decision-attention-compact
+         data-attention-role="primary"
          data-attention-level="${signal.level}">
-      <span>Attention</span>
+      <span>Stan decyzji</span>
       <strong>${signal.label}</strong>
       <small>${signal.detail}</small>
       <div class="decision-attention-compact__guidance">
@@ -413,8 +414,8 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         <span class="decision-ux-signal" data-signal="evidence" data-level="${data.evidence_quality || "INSUFFICIENT"}">Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
         <span class="decision-ux-signal" data-signal="fair-value" data-level="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
         <span class="decision-ux-signal" data-signal="quality" data-level="${data.final_decision_quality_status || "CAUTION"}">Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
-        <span class="decision-ux-signal" data-signal="freshness" data-level="${data.decision_freshness_status || "PARTIAL"}">Freshness <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong></span>
-        <span class="decision-ux-signal" data-signal="trust" data-level="${data.decision_trust_status || "LIMITED"}">Trust <strong>${data.decision_trust_label || "WYMAGA WERYFIKACJI"}</strong></span>
+        <span class="decision-ux-signal decision-ux-signal--secondary" data-signal="freshness" data-level="${data.decision_freshness_status || "PARTIAL"}">Freshness <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong></span>
+        <span class="decision-ux-signal decision-ux-signal--secondary" data-signal="trust" data-level="${data.decision_trust_status || "LIMITED"}">Trust <strong>${data.decision_trust_label || "WYMAGA WERYFIKACJI"}</strong></span>
       </div>
       <div class="decision-freshness" data-decision-freshness="${data.decision_freshness_status || "PARTIAL"}">
         <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong>

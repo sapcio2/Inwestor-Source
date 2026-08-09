@@ -3455,3 +3455,25 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 @media (max-width: 700px) {
   .decision-attention-compact__details { width: 100%; }
 }
+
+/* RC1.9.0v Attention Summary Consistency / Duplicate Signal Cleanup */
+.decision-attention-compact[data-attention-role="primary"] {
+  position: relative;
+}
+.decision-ux-signal--secondary {
+  opacity: 0.76;
+}
+.decision-ux-signal--secondary strong {
+  font-weight: 600;
+}
+.decision-timeline-alert[data-attention-role="detail"] {
+  margin-top: 10px;
+}
+.decision-timeline-alert[data-attention-role="detail"] > div:first-child > span {
+  opacity: 0.62;
+}
+@media (max-width: 700px) {
+  .decision-ux-signal--secondary {
+    opacity: 0.82;
+  }
+}
