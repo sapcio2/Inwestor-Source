@@ -3477,3 +3477,89 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     opacity: 0.82;
   }
 }
+
+
+/* RC1.10.0a Daily Action Center Foundation */
+.decision-daily-action {
+  margin: 12px 0 10px;
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.16);
+}
+
+.decision-daily-action__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.decision-daily-action__header > span {
+  font-size: 0.74rem;
+  opacity: 0.66;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.decision-daily-action__header > strong {
+  font-size: 0.84rem;
+}
+
+.decision-daily-action h4 {
+  margin: 10px 0 4px;
+  font-size: 0.96rem;
+}
+
+.decision-daily-action p {
+  margin: 0;
+  line-height: 1.45;
+  opacity: 0.78;
+}
+
+.decision-daily-action__next {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.decision-daily-action__next > span {
+  font-size: 0.72rem;
+  opacity: 0.62;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.decision-daily-action__next > b {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.decision-daily-action[data-daily-action-level="INFO"] {
+  border-color: rgba(96, 165, 250, 0.24);
+}
+
+.decision-daily-action[data-daily-action-level="WATCH"] {
+  border-color: rgba(245, 158, 11, 0.48);
+}
+
+.decision-daily-action[data-daily-action-level="WARNING"] {
+  border-color: rgba(239, 68, 68, 0.62);
+}
+
+@media (max-width: 700px) {
+  .decision-daily-action__header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .decision-daily-action__next {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+}

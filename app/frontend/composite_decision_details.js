@@ -284,6 +284,64 @@ function decisionAttentionCompactGuidance(signal) {
   };
 }
 
+
+function decisionDailyActionSummary(history) {
+  const signal = decisionAttentionCompactSignal(history);
+  const guidance = decisionAttentionCompactGuidance(signal);
+
+  if (signal.level === "WARNING") {
+    return {
+      level: "WARNING",
+      priority: 3,
+      label: "WYMAGA UWAGI",
+      headline: "Sprawdź tę decyzję dzisiaj.",
+      reason: signal.detail,
+      nextAction: guidance.action,
+    };
+  }
+
+  if (signal.level === "WATCH") {
+    return {
+      level: "WATCH",
+      priority: 2,
+      label: "OBSERWUJ",
+      headline: "Zachowaj tę decyzję na radarze.",
+      reason: signal.detail,
+      nextAction: guidance.action,
+    };
+  }
+
+  return {
+    level: "INFO",
+    priority: 1,
+    label: "BRAK PILNEJ AKCJI",
+    headline: "Ta decyzja nie wymaga dziś pilnej interwencji.",
+    reason: signal.detail,
+    nextAction: guidance.action,
+  };
+}
+
+function renderDecisionDailyActionSummary(history) {
+  const daily = decisionDailyActionSummary(history);
+  return `
+    <section class="decision-daily-action"
+             data-decision-daily-action
+             data-daily-action-level="${daily.level}"
+             data-daily-action-priority="${daily.priority}">
+      <div class="decision-daily-action__header">
+        <span>Dzisiaj</span>
+        <strong>${daily.label}</strong>
+      </div>
+      <h4>${daily.headline}</h4>
+      <p>${daily.reason}</p>
+      <div class="decision-daily-action__next">
+        <span>Następny krok</span>
+        <b>${daily.nextAction}</b>
+      </div>
+    </section>
+  `;
+}
+
 function renderDecisionAttentionCompactSignal(history) {
   const signal = decisionAttentionCompactSignal(history);
   const guidance = decisionAttentionCompactGuidance(signal);
@@ -408,6 +466,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
         </article>
       </div>
+      ${renderDecisionDailyActionSummary(history)}
       ${renderDecisionAttentionCompactSignal(history)}
       <div class="decision-ux-summary__signals" aria-label="Najważniejsze sygnały decyzji">
         <span class="decision-ux-signal" data-signal="confidence" data-level="${data.decision_confidence_level || "VERY_LOW"}">Confidence <strong>${fmt(data.decision_confidence_score)}/100</strong></span>
