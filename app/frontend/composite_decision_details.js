@@ -754,6 +754,35 @@ function renderDailyActionDataReadiness(items) {
   `;
 }
 
+
+function dailyActionReadinessAttentionSignal(items) {
+  const readiness = dailyActionDataReadiness(items);
+  if (readiness.status === "LIMITED") {
+    return {
+      status: "LIMITED",
+      label: "OGRANICZONE",
+      message: "Dane wymagają ostrożnej interpretacji.",
+    };
+  }
+  if (readiness.status === "VERIFY") {
+    return {
+      status: "VERIFY",
+      label: "SPRAWDŹ",
+      message: "Część danych wymaga weryfikacji.",
+    };
+  }
+  return {
+    status: "READY",
+    label: "OK",
+    message: "Dane są gotowe do standardowej interpretacji.",
+  };
+}
+
+function renderDailyActionReadinessAttentionSignal(items) {
+  const signal = dailyActionReadinessAttentionSignal(items);
+  return `<span class="daily-action-readiness-signal" data-readiness-signal="${signal.status}" title="${signal.message}">${signal.label}</span>`;
+}
+
 function renderDailyActionRanking(items, limit = 5) {
   const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
   if (!ranked.length) {
@@ -762,7 +791,7 @@ function renderDailyActionRanking(items, limit = 5) {
     </section>`;
   }
   return `<section class="daily-action-ranking" data-daily-action-ranking>
-    <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
+    <div class="daily-action-ranking__header"><span>Priorytety dnia ${renderDailyActionReadinessAttentionSignal(items)}</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
     ${renderDailyActionReadinessExplanation(items)}
