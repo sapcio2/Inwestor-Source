@@ -94,11 +94,60 @@ function decisionTimelineTrendAlert(summary) {
   };
 }
 
+
+function decisionTimelineTrendAlertExplainability(summary) {
+  const reasons = [];
+  if (summary?.confidenceTrend === "SPADA") {
+    reasons.push({
+      code: "CONFIDENCE_DOWN",
+      label: "Decision Confidence spada",
+      detail: "Wiarygodność kolejnych ocen pogarsza się względem starszych zapisów.",
+    });
+  }
+  if (summary?.fairValueTrend === "SPADA") {
+    reasons.push({
+      code: "FAIR_VALUE_DOWN",
+      label: "Fair Value spada",
+      detail: "Nowsze wyceny są mniej korzystne niż wcześniejsze zapisane wartości.",
+    });
+  }
+  if (summary?.stability === "ZMIENNA") {
+    reasons.push({
+      code: "DECISION_UNSTABLE",
+      label: "Decyzja jest niestabilna",
+      detail: "Historia zawiera kilka różnych stanów decyzji zamiast jednego stabilnego kierunku.",
+    });
+  }
+  if (Number(summary?.significantChanges || 0) >= 3) {
+    reasons.push({
+      code: "MANY_SIGNIFICANT_CHANGES",
+      label: "Wiele istotnych zmian",
+      detail: `W historii wykryto ${Number(summary.significantChanges)} istotne zmiany wymagające uwagi.`,
+    });
+  }
+  return reasons;
+}
+
+function renderDecisionTimelineTrendAlertExplainability(summary) {
+  const reasons = decisionTimelineTrendAlertExplainability(summary);
+  if (!reasons.length) {
+    return `<div class="decision-timeline-alert__explainability decision-timeline-alert__explainability--stable">
+      <span>Dlaczego?</span>
+      <strong>Brak aktywnych czynników ostrzegawczych.</strong>
+    </div>`;
+  }
+  return `<div class="decision-timeline-alert__explainability">
+    <span>Dlaczego pojawił się alert?</span>
+    <ul>${reasons.map((reason) => `<li data-alert-reason="${reason.code}"><strong>${reason.label}</strong><small>${reason.detail}</small></li>`).join("")}</ul>
+  </div>`;
+}
+
 function renderDecisionTimelineTrendAlert(summary) {
   const alert = decisionTimelineTrendAlert(summary);
   return `<div class="decision-timeline-alert" data-decision-timeline-alert data-alert-level="${alert.level}">
     <div><span>Trend Alert</span><strong>${alert.label}</strong></div>
     <p>${alert.summary}</p>
+    ${renderDecisionTimelineTrendAlertExplainability(summary)}
   </div>`;
 }
 
