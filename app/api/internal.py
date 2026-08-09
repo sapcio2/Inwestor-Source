@@ -172,10 +172,163 @@ def _rc181d_evidence_context(api, market, ticker):
     except Exception:
         market_context = None
     try:
-        portfolio_context = _rc181d_portfolio_context(snapshot, market, ticker)
+        portfolio_context = _rc181e_portfolio_context(
+            api,
+            snapshot,
+            market,
+            ticker,
+        )
     except Exception:
         portfolio_context = None
     return market_context, portfolio_context
+
+
+# RC1.8.1e — Portfolio-Aware Decision Evidence
+def _rc181e_number(value, default=None):
+    try:
+        if value is None:
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _rc181e_portfolio_context(api, snapshot, market, ticker):
+    """Build portfolio-aware evidence from existing PortfolioService/Health data."""
+    market_key = str(market or "").strip().upper()
+    ticker_key = str(ticker or "").strip().upper()
+
+    position = None
+    try:
+        positions = list(api.portfolio_service.get_positions())
+    except Exception:
+        positions = []
+
+    for item in positions:
+        item_ticker = str(_rc181d_read(item, "ticker", "") or "").strip().upper()
+        item_market = str(_rc181d_read(item, "market", "") or "").strip().upper()
+        if item_ticker != ticker_key:
+            continue
+        if market_key and item_market and item_market != market_key:
+            continue
+        position = item
+        break
+
+    try:
+        summary = api.portfolio_service.get_summary()
+    except Exception:
+        summary = None
+
+    portfolio_health = _rc181d_read(snapshot, "portfolio_health", None)
+
+    current_weight = _rc181e_number(
+        _rc181d_read(position, "position_weight", None),
+        None,
+    )
+    available_cash = _rc181e_number(
+        _rc181d_read(summary, "available_cash", None),
+        None,
+    )
+    portfolio_value = _rc181e_number(
+        _rc181d_read(summary, "portfolio_value", None),
+        None,
+    )
+
+    try:
+        from app.intelligence.portfolio_health_engine import PortfolioHealthEngine
+        max_weight = float(PortfolioHealthEngine.CONCENTRATED_POSITION_PCT)
+        very_high_weight = float(
+            PortfolioHealthEngine.VERY_CONCENTRATED_POSITION_PCT
+        )
+    except Exception:
+        max_weight = 15.0
+        very_high_weight = 25.0
+
+    constraint = "UNKNOWN"
+    action = "UNKNOWN"
+    reason = "Brak kompletnych danych o wadze pozycji i limicie."
+
+    if position is None:
+        constraint = "OK"
+        action = "ALLOW"
+        reason = (
+            "Spółka nie jest obecnie w portfelu; brak ograniczenia "
+            "wynikającego z istniejącej wagi pozycji."
+        )
+    elif current_weight is not None and current_weight >= very_high_weight:
+        constraint = "OVERWEIGHT"
+        action = "NO_ADD"
+        reason = (
+            f"Udział pozycji {current_weight:.1f}% przekracza poziom "
+            f"bardzo wysokiej koncentracji {very_high_weight:.1f}%."
+        )
+    elif current_weight is not None and current_weight > max_weight:
+        constraint = "OVERWEIGHT"
+        action = "NO_ADD"
+        reason = (
+            f"Udział pozycji {current_weight:.1f}% przekracza limit "
+            f"koncentracji {max_weight:.1f}%."
+        )
+    elif current_weight is not None:
+        constraint = "OK"
+        action = "ALLOW"
+        reason = (
+            f"Udział pozycji {current_weight:.1f}% mieści się w limicie "
+            f"koncentracji {max_weight:.1f}%."
+        )
+
+    result = {
+        "portfolio_constraint": constraint,
+        "portfolio_action": action,
+        "portfolio_constraint_reason": reason,
+        "current_weight_pct": current_weight,
+        "max_weight_pct": max_weight,
+        "has_position": position is not None,
+        "available_cash": available_cash,
+        "portfolio_value": portfolio_value,
+    }
+
+    if portfolio_health is not None:
+        result.update(
+            {
+                "portfolio_risk_level": str(
+                    _rc181d_read(portfolio_health, "risk_level", "") or ""
+                ),
+                "portfolio_risk_score": _rc181e_number(
+                    _rc181d_read(portfolio_health, "risk_score", None),
+                    None,
+                ),
+                "cash_pct": _rc181e_number(
+                    _rc181d_read(portfolio_health, "cash_pct", None),
+                    None,
+                ),
+                "largest_position_ticker": str(
+                    _rc181d_read(
+                        portfolio_health,
+                        "largest_position_ticker",
+                        "",
+                    ) or ""
+                ),
+                "largest_position_pct": _rc181e_number(
+                    _rc181d_read(
+                        portfolio_health,
+                        "largest_position_pct",
+                        None,
+                    ),
+                    None,
+                ),
+                "concentration_score": _rc181e_number(
+                    _rc181d_read(
+                        portfolio_health,
+                        "concentration_score",
+                        None,
+                    ),
+                    None,
+                ),
+            }
+        )
+
+    return result
 
 class InwestorAPI:
     def __init__(
