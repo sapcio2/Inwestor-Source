@@ -1050,7 +1050,52 @@ function focusDecisionAttentionDetails(button) {
   window.setTimeout(() => target.classList.remove("decision-attention-focus"), 1800);
 }
 
+
+function openDailyActionInstrument(symbol, sourceElement = null) {
+  const normalizedSymbol = String(symbol || "").trim().toUpperCase();
+  if (!normalizedSymbol) return false;
+
+  const event = new CustomEvent("inwestor:open-instrument", {
+    bubbles: true,
+    detail: {
+      symbol: normalizedSymbol,
+      source: "daily-action-ranking",
+    },
+  });
+
+  (sourceElement || document).dispatchEvent(event);
+
+  const escaped = typeof CSS !== "undefined" && CSS.escape
+    ? CSS.escape(normalizedSymbol)
+    : normalizedSymbol.replace(/["\\]/g, "\\$&");
+
+  const selectors = [
+    `[data-symbol="${escaped}"]`,
+    `[data-ticker="${escaped}"]`,
+    `[data-instrument="${escaped}"]`,
+  ];
+
+  for (const selector of selectors) {
+    const target = document.querySelector(selector);
+    if (!target || target === sourceElement) continue;
+
+    target.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    target.classList?.add("daily-action-open-focus");
+    window.setTimeout(() => target.classList?.remove("daily-action-open-focus"), 1600);
+    target.click?.();
+    return true;
+  }
+
+  return true;
+}
+
 document.addEventListener("click", (event) => {
+  const instrumentButton = event.target?.closest?.("[data-open-daily-action-instrument]");
+  if (instrumentButton) {
+    openDailyActionInstrument(instrumentButton.dataset.symbol, instrumentButton);
+    return;
+  }
+
   const detailsButton = event.target?.closest?.("[data-show-decision-attention-details]");
   if (detailsButton) {
     focusDecisionAttentionDetails(detailsButton);

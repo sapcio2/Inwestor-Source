@@ -3609,3 +3609,35 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-ranking[data-daily-action-ranking] + .decision-daily-action {
   margin-top: 10px;
 }
+
+/* RC1.10.0e Daily Action Ranking Navigation / Open Instrument */
+.daily-action-ranking__list > li {
+  grid-template-columns: 28px minmax(90px, 0.7fr) minmax(180px, 1.5fr) auto;
+}
+.daily-action-ranking__open {
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.daily-action-ranking__list > li[data-daily-action-level="WATCH"] .daily-action-ranking__open {
+  border-color: rgba(245, 158, 11, 0.46);
+}
+.daily-action-ranking__list > li[data-daily-action-level="WARNING"] .daily-action-ranking__open {
+  border-color: rgba(239, 68, 68, 0.60);
+}
+.daily-action-open-focus {
+  outline: 2px solid rgba(96, 165, 250, 0.55);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+@media (max-width: 700px) {
+  .daily-action-ranking__list > li {
+    grid-template-columns: 24px 1fr;
+  }
+  .daily-action-ranking__open {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

@@ -434,6 +434,10 @@ function renderDailyActionRanking(items, limit = 5) {
         <span class="daily-action-ranking__position">${index + 1}</span>
         <div class="daily-action-ranking__instrument"><strong>${item.symbol}</strong>${item.name ? `<small>${item.name}</small>` : ""}</div>
         <div class="daily-action-ranking__state"><strong>${item.label}</strong><small>${item.headline}</small></div>
+        <button type="button"
+                class="daily-action-ranking__open"
+                data-open-daily-action-instrument
+                data-symbol="${item.symbol}">Otwórz</button>
       </li>`).join("")}
     </ol>
   </section>`;
