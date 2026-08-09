@@ -75,9 +75,37 @@ function decisionTimelineTrendSummary(history) {
   };
 }
 
+
+function decisionTimelineTrendAlert(summary) {
+  const issues = [];
+  if (summary?.confidenceTrend === "SPADA") issues.push("Decision Confidence pogarsza się.");
+  if (summary?.fairValueTrend === "SPADA") issues.push("Fair Value pogarsza się.");
+  if (summary?.stability === "ZMIENNA") issues.push("Decyzja jest niestabilna w historii.");
+  if (Number(summary?.significantChanges || 0) >= 3) issues.push("W historii występuje wiele istotnych zmian.");
+  if (!issues.length) {
+    return { level: "STABLE", label: "BRAK ISTOTNEGO ALERTU", summary: "Historia nie pokazuje obecnie wyraźnego pogorszenia trendu decyzji.", issues: [] };
+  }
+  const highRisk = summary?.confidenceTrend === "SPADA" && (summary?.fairValueTrend === "SPADA" || summary?.stability === "ZMIENNA");
+  return {
+    level: highRisk ? "WARNING" : "WATCH",
+    label: highRisk ? "TREND WYMAGA UWAGI" : "OBSERWUJ TREND",
+    summary: issues.join(" "),
+    issues,
+  };
+}
+
+function renderDecisionTimelineTrendAlert(summary) {
+  const alert = decisionTimelineTrendAlert(summary);
+  return `<div class="decision-timeline-alert" data-decision-timeline-alert data-alert-level="${alert.level}">
+    <div><span>Trend Alert</span><strong>${alert.label}</strong></div>
+    <p>${alert.summary}</p>
+  </div>`;
+}
+
 function renderDecisionTimelineTrendSummary(history) {
   const summary = decisionTimelineTrendSummary(history);
-  return `<div class="decision-timeline-summary" data-decision-timeline-summary>
+  return `${renderDecisionTimelineTrendAlert(summary)}
+  <div class="decision-timeline-summary" data-decision-timeline-summary>
     <div class="decision-timeline-summary__title">Trend historii decyzji</div>
     <div class="decision-timeline-summary__grid">
       <div><span>Stabilność decyzji</span><strong>${summary.stability}</strong></div>
