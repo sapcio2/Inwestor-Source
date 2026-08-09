@@ -530,16 +530,34 @@ function dailyActionCoverageSummary(items) {
   };
 }
 
+
+function dailyActionCoverageTrustLevel(summary) {
+  const pct = Number(summary?.coveragePct || 0);
+  if (pct >= 80) {
+    return { level: "HIGH", label: "WYSOKIE", message: "Ranking opiera się głównie na instrumentach z historią decyzji." };
+  }
+  if (pct >= 50) {
+    return { level: "MEDIUM", label: "ŚREDNIE", message: "Ranking ma częściowe pokrycie historią. Sprawdź pozycje bez pełnych danych." };
+  }
+  return { level: "LOW", label: "NISKIE", message: "Duża część instrumentów nie ma historii decyzji. Traktuj ranking ostrożnie." };
+}
+
 function renderDailyActionCoverageSummary(items) {
   const summary = dailyActionCoverageSummary(items);
-
+  const trust = dailyActionCoverageTrustLevel(summary);
   return `
     <div class="daily-action-coverage-summary"
          data-daily-action-coverage-summary
-         data-coverage-pct="${summary.coveragePct}">
+         data-coverage-pct="${summary.coveragePct}"
+         data-coverage-trust="${trust.level}">
       <div class="daily-action-coverage-summary__headline">
         <span>Pokrycie danych</span>
         <strong>${summary.coveragePct}%</strong>
+      </div>
+      <div class="daily-action-coverage-summary__trust">
+        <span>Wiarygodność rankingu</span>
+        <strong>${trust.label}</strong>
+        <small>${trust.message}</small>
       </div>
       <div class="daily-action-coverage-summary__stats">
         <span data-coverage-level="FULL">Pełna historia: <b>${summary.full}</b></span>

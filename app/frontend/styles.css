@@ -3721,3 +3721,28 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   font-style: italic;
   opacity: 0.56;
 }
+
+
+/* RC1.10.0j Daily Action Coverage Thresholds / Trust Level */
+.daily-action-coverage-summary__trust {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+.daily-action-coverage-summary__trust > span {
+  font-size: 0.72rem;
+  opacity: 0.62;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.daily-action-coverage-summary__trust > strong { font-size: 0.78rem; }
+.daily-action-coverage-summary__trust > small { font-size: 0.74rem; opacity: 0.66; }
+.daily-action-coverage-summary[data-coverage-trust="HIGH"] { border-color: rgba(34, 197, 94, 0.34); }
+.daily-action-coverage-summary[data-coverage-trust="MEDIUM"] { border-color: rgba(245, 158, 11, 0.40); }
+.daily-action-coverage-summary[data-coverage-trust="LOW"] { border-color: rgba(239, 68, 68, 0.48); }
+@media (max-width: 700px) {
+  .daily-action-coverage-summary__trust { grid-template-columns: 1fr; gap: 3px; }
+}
