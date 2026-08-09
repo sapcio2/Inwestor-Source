@@ -339,6 +339,21 @@ function registerDailyActionSourceRecords(source, records) {
   return normalized.length;
 }
 
+
+function handleDailyActionSourceRecordsEvent(event) {
+  const source = String(event?.detail?.source || "").trim();
+  const records = Array.isArray(event?.detail?.records) ? event.detail.records : [];
+  if (!source) return 0;
+  return registerDailyActionSourceRecords(source, records);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "inwestor:daily-action-source-records",
+    handleDailyActionSourceRecordsEvent
+  );
+}
+
 function clearDailyActionSourceRecords(source) {
   return dailyActionSourceRegistry.delete(normalizeDailyActionSourceName(source));
 }

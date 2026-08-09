@@ -1089,6 +1089,118 @@ function openDailyActionInstrument(symbol, sourceElement = null) {
   return true;
 }
 
+
+const DAILY_ACTION_SOURCE_SELECTORS = {
+  watchlist: [
+    "#watchlist",
+    "[data-view='watchlist']",
+    "[data-section='watchlist']",
+    ".watchlist",
+  ],
+  portfolio: [
+    "#portfolio",
+    "[data-view='portfolio']",
+    "[data-section='portfolio']",
+    ".portfolio",
+  ],
+  scanner: [
+    "#scanner",
+    "[data-view='scanner']",
+    "[data-section='scanner']",
+    ".scanner",
+  ],
+};
+
+function collectDailyActionSourceRecordsFromDom(root) {
+  if (!root?.querySelectorAll) return [];
+
+  const records = [];
+  const seen = new Set();
+
+  for (const node of root.querySelectorAll(
+    "[data-symbol], [data-ticker], [data-instrument]"
+  )) {
+    const symbol = String(
+      node.dataset?.symbol ||
+      node.dataset?.ticker ||
+      node.dataset?.instrument ||
+      ""
+    ).trim().toUpperCase();
+
+    if (!symbol || seen.has(symbol)) continue;
+
+    const name = String(
+      node.dataset?.name ||
+      node.dataset?.instrumentName ||
+      node.getAttribute?.("aria-label") ||
+      ""
+    ).trim();
+
+    records.push({ symbol, name, history: [] });
+    seen.add(symbol);
+  }
+
+  return records;
+}
+
+function emitDailyActionSourceRecords(source, records) {
+  document.dispatchEvent(new CustomEvent(
+    "inwestor:daily-action-source-records",
+    {
+      detail: {
+        source,
+        records: Array.isArray(records) ? records : [],
+      },
+    }
+  ));
+}
+
+function refreshDailyActionSourceFeeds() {
+  for (const [source, selectors] of Object.entries(DAILY_ACTION_SOURCE_SELECTORS)) {
+    let root = null;
+
+    for (const selector of selectors) {
+      root = document.querySelector(selector);
+      if (root) break;
+    }
+
+    if (!root) {
+      emitDailyActionSourceRecords(source, []);
+      continue;
+    }
+
+    emitDailyActionSourceRecords(
+      source,
+      collectDailyActionSourceRecordsFromDom(root)
+    );
+  }
+}
+
+let dailyActionSourceFeedScheduled = false;
+
+function scheduleDailyActionSourceFeedRefresh() {
+  if (dailyActionSourceFeedScheduled) return;
+  dailyActionSourceFeedScheduled = true;
+
+  window.requestAnimationFrame?.(() => {
+    dailyActionSourceFeedScheduled = false;
+    refreshDailyActionSourceFeeds();
+  });
+}
+
+const dailyActionSourceFeedObserver = new MutationObserver(() => {
+  scheduleDailyActionSourceFeedRefresh();
+});
+
+if (document?.body) {
+  dailyActionSourceFeedObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+
+  scheduleDailyActionSourceFeedRefresh();
+}
+
 document.addEventListener("click", (event) => {
   const instrumentButton = event.target?.closest?.("[data-open-daily-action-instrument]");
   if (instrumentButton) {
