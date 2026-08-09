@@ -447,11 +447,28 @@
     <label>Limit
       <select id="composite-action-queue-limit">
         <option value="10">10</option>
-        <option value="15" selected>15</option>
-        <option value="25">25</option>
+        <option value="15">15</option>
+        <option value="25" selected>25</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
       </select>
     </label>
   </div>
+  <div class="action-queue__search" aria-label="Wyszukaj konkretny instrument">
+    <label>Rynek
+      <select id="composite-action-queue-search-market">
+        <option value="GPW" selected>GPW</option>
+        <option value="USA">USA</option>
+        <option value="XETRA">XETRA</option>
+      </select>
+    </label>
+    <label>Ticker
+      <input id="composite-action-queue-search-ticker" type="text" autocomplete="off" spellcheck="false" maxlength="32" placeholder="np. OPM, ATG, PZU, NVDA">
+    </label>
+    <button id="composite-action-queue-search-submit" class="button" type="button">Analizuj</button>
+    <span id="composite-action-queue-search-status" class="muted" role="status" aria-live="polite"></span>
+  </div>
+
   <div id="composite-action-queue-result" class="action-queue__result">
     Kliknij „Odśwież kolejkę”.
   </div>

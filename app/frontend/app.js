@@ -353,7 +353,7 @@ async function loadCompositeActionQueue() {
     document.getElementById("composite-action-queue-coverage")?.value || 75
   );
   const limit = Number(
-    document.getElementById("composite-action-queue-limit")?.value || 15
+    document.getElementById("composite-action-queue-limit")?.value || 25
   );
 
   root.textContent = "Budowanie Composite Action Queue…";
@@ -382,6 +382,45 @@ function initCompositeActionQueue() {
   )?.addEventListener("click", loadCompositeActionQueue);
 }
 
+
+function normalizeCompositeTicker(value) {
+  return String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+async function loadCompositeDecisionDetailsFromSearch() {
+  const marketInput = document.getElementById("composite-action-queue-search-market");
+  const tickerInput = document.getElementById("composite-action-queue-search-ticker");
+  const status = document.getElementById("composite-action-queue-search-status");
+  const market = String(marketInput?.value || "GPW").trim().toUpperCase();
+  const ticker = normalizeCompositeTicker(tickerInput?.value);
+  if (!ticker) {
+    if (status) status.textContent = "Wpisz ticker.";
+    tickerInput?.focus();
+    return;
+  }
+  if (tickerInput) tickerInput.value = ticker;
+  if (status) status.textContent = `Ładowanie ${market}:${ticker}…`;
+  await loadCompositeDecisionDetails(market, ticker);
+  if (status) status.textContent = `Otwarto ${market}:${ticker}.`;
+  document.getElementById("composite-decision-details-result")?.scrollIntoView?.({behavior:"smooth", block:"start"});
+}
+
+function initCompositeActionQueueTickerSearch() {
+  const button = document.getElementById("composite-action-queue-search-submit");
+  const tickerInput = document.getElementById("composite-action-queue-search-ticker");
+  if (!button || !tickerInput || button.dataset.bound === "true") return;
+  button.dataset.bound = "true";
+  button.addEventListener("click", loadCompositeDecisionDetailsFromSearch);
+  tickerInput.addEventListener("input", () => {
+    const normalized = normalizeCompositeTicker(tickerInput.value);
+    if (tickerInput.value !== normalized) tickerInput.value = normalized;
+  });
+  tickerInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    loadCompositeDecisionDetailsFromSearch();
+  });
+}
 
 async function loadCompositeDecisionDetails(market, ticker) {
   const root = document.getElementById("composite-decision-details-result");
@@ -717,8 +756,10 @@ if (document.readyState === "loading") { document.addEventListener("DOMContentLo
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initCompositeActionQueue);
+  document.addEventListener("DOMContentLoaded", initCompositeActionQueueTickerSearch);
 } else {
   initCompositeActionQueue();
+  initCompositeActionQueueTickerSearch();
 }
 
 
