@@ -57,6 +57,126 @@ from app.backend.composite_action_queue import build_composite_action_queue
 
 from app.backend.composite_decision_details import build_composite_decision_details
 
+
+# RC1.8.1d — Decision Evidence Context Enrichment
+def _rc181d_read(obj, key, default=None):
+    if obj is None:
+        return default
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)
+
+
+def _rc181d_walk(root, max_depth=7):
+    seen = set()
+    def visit(obj, depth):
+        if obj is None or depth > max_depth:
+            return
+        marker = id(obj)
+        if marker in seen:
+            return
+        seen.add(marker)
+        if isinstance(obj, (str, bytes, int, float, bool)):
+            return
+        yield obj
+        if isinstance(obj, dict):
+            values = obj.values()
+        elif isinstance(obj, (list, tuple, set)):
+            values = obj
+        else:
+            data = getattr(obj, "__dict__", None)
+            if not isinstance(data, dict):
+                return
+            values = data.values()
+        for value in values:
+            yield from visit(value, depth + 1)
+    yield from visit(root, 0)
+
+
+def _rc181d_breadth_payload(breadth):
+    if breadth is None:
+        return None
+    state = _rc181d_read(breadth, "state", None)
+    if state is None:
+        return None
+    return {
+        "state": str(state or "UNKNOWN"),
+        "confidence": _rc181d_read(breadth, "confidence", None),
+        "summary": str(_rc181d_read(breadth, "summary", "") or ""),
+        "advancing_pct": _rc181d_read(breadth, "advancing_pct", None),
+        "above_ma_pct": _rc181d_read(breadth, "above_ma_pct", None),
+    }
+
+
+def _rc181d_market_context(snapshot):
+    if snapshot is None:
+        return None
+    node = _rc181d_read(snapshot, "market_context", None)
+    if node is None:
+        for candidate in _rc181d_walk(snapshot):
+            if (_rc181d_read(candidate, "market_phase", None) is not None
+                    or _rc181d_read(candidate, "buying_environment", None) is not None):
+                node = candidate
+                break
+    if node is None:
+        return None
+    result = {
+        "state": str(_rc181d_read(
+            node, "state",
+            _rc181d_read(node, "market_phase",
+                         _rc181d_read(node, "buying_environment", "UNKNOWN"))
+        ) or "UNKNOWN"),
+        "market_phase": str(_rc181d_read(node, "market_phase", "") or ""),
+        "buying_environment": str(_rc181d_read(node, "buying_environment", "") or ""),
+        "confidence": _rc181d_read(node, "confidence", None),
+        "summary": str(_rc181d_read(node, "summary", "") or ""),
+        "benchmark": str(_rc181d_read(node, "benchmark", "") or ""),
+    }
+    breadth = _rc181d_breadth_payload(_rc181d_read(node, "breadth", None))
+    if breadth is not None:
+        result["breadth"] = breadth
+    return result
+
+
+def _rc181d_portfolio_context(snapshot, market, ticker):
+    if snapshot is None:
+        return None
+    market_key = str(market or "").strip().upper()
+    ticker_key = str(ticker or "").strip().upper()
+    for node in _rc181d_walk(snapshot):
+        node_ticker = str(_rc181d_read(node, "ticker", "") or "").strip().upper()
+        if node_ticker != ticker_key:
+            continue
+        node_market = str(_rc181d_read(node, "market", "") or "").strip().upper()
+        if node_market and market_key and node_market != market_key:
+            continue
+        constraint = _rc181d_read(node, "portfolio_constraint", None)
+        if constraint is None:
+            continue
+        return {
+            "portfolio_constraint": str(constraint or "UNKNOWN").strip().upper(),
+            "portfolio_constraint_reason": str(
+                _rc181d_read(node, "portfolio_constraint_reason", "") or ""
+            ),
+        }
+    return None
+
+
+def _rc181d_evidence_context(api, market, ticker):
+    try:
+        snapshot = api.dashboard_snapshot(force_refresh=False)
+    except Exception:
+        return None, None
+    try:
+        market_context = _rc181d_market_context(snapshot)
+    except Exception:
+        market_context = None
+    try:
+        portfolio_context = _rc181d_portfolio_context(snapshot, market, ticker)
+    except Exception:
+        portfolio_context = None
+    return market_context, portfolio_context
+
 class InwestorAPI:
     def __init__(
         self,
@@ -1038,11 +1158,14 @@ class InwestorAPI:
             "AVOID": "SKIP",
         }
         priority_action = str(priority.get("priority_action") or "AVOID")
+        market_context, portfolio_context = _rc181d_evidence_context(self, market, ticker)
         return build_composite_decision_details(
             composite,
             priority_action=priority_action,
             priority_reason=str(priority.get("priority_reason") or ""),
             queue_action=queue_map.get(priority_action, "SKIP"),
+            market_context=market_context,
+            portfolio_context=portfolio_context,
         )
 
     def market_intelligence_composite_rating_ranking(
