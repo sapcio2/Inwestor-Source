@@ -3333,3 +3333,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] { border:1px solid rgba(34,197,94,.28); opacity:.82; }
 .decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] .decision-timeline-attention__ack { cursor:default; opacity:.68; }
 @media (max-width:700px) { .decision-timeline-attention { align-items:flex-start; flex-direction:column; } }
+
+
+/* RC1.9.0p Attention State Persistence */
+.decision-timeline-attention[data-attention-state="ACKNOWLEDGED"] .decision-timeline-attention__status::after { content:" · zapisano"; font-weight:400; opacity:.62; }

@@ -128,7 +128,30 @@ document.addEventListener("inwestor:market-data-updated", async () => {
 
 
 
-const decisionTrendAcknowledgements = new Map();
+const DECISION_TREND_ACK_STORAGE_KEY = "inwestor.decisionTrendAcknowledgements.v1";
+
+function loadDecisionTrendAcknowledgements() {
+  try {
+    const raw = window.localStorage?.getItem(DECISION_TREND_ACK_STORAGE_KEY);
+    if (!raw) return new Map();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return new Map();
+    return new Map(Object.entries(parsed).filter(([key, value]) => key && typeof value === "string" && value));
+  } catch (_error) {
+    return new Map();
+  }
+}
+
+function persistDecisionTrendAcknowledgements() {
+  try {
+    const payload = Object.fromEntries(decisionTrendAcknowledgements.entries());
+    window.localStorage?.setItem(DECISION_TREND_ACK_STORAGE_KEY, JSON.stringify(payload));
+  } catch (_error) {
+    // Persistence jest pomocnicza; brak localStorage nie może blokować Decision Center.
+  }
+}
+
+const decisionTrendAcknowledgements = loadDecisionTrendAcknowledgements();
 
 function decisionTrendAcknowledgementKey(root) {
   return String(root?.dataset?.decisionInstrument || root?.id || "decision-center");
@@ -158,6 +181,7 @@ function acknowledgeDecisionTrendAlert(root, button) {
   const fingerprint = String(attention.dataset.attentionFingerprint || "");
   if (!fingerprint) return;
   decisionTrendAcknowledgements.set(decisionTrendAcknowledgementKey(root), fingerprint);
+  persistDecisionTrendAcknowledgements();
   syncDecisionTrendAttentionState(root);
 }
 
