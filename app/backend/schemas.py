@@ -1547,6 +1547,14 @@ class CompositeDecisionDetailsResponse(StrictModel):
     final_decision_contradictions: list[str] = []
     final_decision_risk_flags: list[str] = []
     final_decision_quality_recommendation: str = ""
+    decision_explanation_headline: str = ""
+    decision_explanation_summary: str = ""
+    decision_explanation_pros: list[str] = []
+    decision_explanation_risks: list[str] = []
+    decision_explanation_fair_value: str = ""
+    decision_explanation_confidence: str = ""
+    decision_explanation_quality_status: str = "CAUTION"
+    decision_explanation_action: str = ""
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0

@@ -115,6 +115,27 @@ export function renderCompositeDecisionDetails(root, data) {
       ? `<p class="decision-details__reason"><strong>Kontrola jakości:</strong> ${data.final_decision_quality_recommendation}</p>`
       : ""}
 
+    <section class="decision-details__explanation" data-decision-explanation-status="${data.decision_explanation_quality_status || "CAUTION"}">
+      <h4>${data.decision_explanation_headline || "Dlaczego ta decyzja?"}</h4>
+      ${data.decision_explanation_summary ? `<p>${data.decision_explanation_summary}</p>` : ""}
+      <div class="decision-details__columns">
+        <section>
+          <h4>Argumenty ZA</h4>
+          ${Array.isArray(data.decision_explanation_pros) && data.decision_explanation_pros.length
+            ? `<ul>${data.decision_explanation_pros.map((x) => `<li>${x}</li>`).join("")}</ul>`
+            : `<p class="muted">Brak jednoznacznych argumentów wspierających.</p>`}
+        </section>
+        <section>
+          <h4>Ryzyka / przeciw</h4>
+          ${Array.isArray(data.decision_explanation_risks) && data.decision_explanation_risks.length
+            ? `<ul>${data.decision_explanation_risks.map((x) => `<li>${x}</li>`).join("")}</ul>`
+            : `<p class="muted">Brak dodatkowych ryzyk.</p>`}
+        </section>
+      </div>
+      ${data.decision_explanation_fair_value ? `<p><strong>Fair Value:</strong> ${data.decision_explanation_fair_value}</p>` : ""}
+      ${data.decision_explanation_confidence ? `<p><strong>Confidence:</strong> ${data.decision_explanation_confidence}</p>` : ""}
+    </section>
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>

@@ -9,6 +9,7 @@ from app.backend.decision_confidence import calculate_decision_confidence
 from app.backend.decision_evidence import build_decision_evidence_context
 from app.backend.decision_fair_value_alignment import apply_fair_value_alignment
 from app.backend.decision_final_quality import evaluate_final_decision_quality
+from app.backend.decision_explainability import build_decision_explanation
 
 
 def _num(value: Any) -> float | None:
@@ -241,6 +242,25 @@ def build_composite_decision_details(
         if recommendation not in follow_up:
             follow_up.append(recommendation)
 
+    explanation = build_decision_explanation(
+        priority_action=guarded_priority_action,
+        priority_label=action_labels.get(guarded_priority_action, guarded_priority_action),
+        decision_summary=decision_summary,
+        decision_confidence_score=decision_confidence["decision_confidence_score"],
+        decision_confidence_label=decision_confidence["decision_confidence_label"],
+        evidence_quality=evidence_payload["evidence_quality"],
+        valuation_alignment=decision_confidence["decision_confidence_valuation_alignment"],
+        valuation_summary=valuation_summary,
+        final_quality_status=final_quality["final_decision_quality_status"],
+        final_quality_summary=final_quality["final_decision_quality_summary"],
+        positive_evidence=evidence_payload["positive_evidence"],
+        negative_evidence=evidence_payload["negative_evidence"],
+        contradictions=final_quality["final_decision_contradictions"],
+        risk_flags=final_quality["final_decision_risk_flags"],
+        strengths=strengths,
+        weaknesses=weaknesses,
+    )
+
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
         if not item.get("available", True):
@@ -297,6 +317,14 @@ def build_composite_decision_details(
         "final_decision_contradictions": final_quality["final_decision_contradictions"],
         "final_decision_risk_flags": final_quality["final_decision_risk_flags"],
         "final_decision_quality_recommendation": final_quality["final_decision_quality_recommendation"],
+        "decision_explanation_headline": explanation["decision_explanation_headline"],
+        "decision_explanation_summary": explanation["decision_explanation_summary"],
+        "decision_explanation_pros": explanation["decision_explanation_pros"],
+        "decision_explanation_risks": explanation["decision_explanation_risks"],
+        "decision_explanation_fair_value": explanation["decision_explanation_fair_value"],
+        "decision_explanation_confidence": explanation["decision_explanation_confidence"],
+        "decision_explanation_quality_status": explanation["decision_explanation_quality_status"],
+        "decision_explanation_action": explanation["decision_explanation_action"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),
