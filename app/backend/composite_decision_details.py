@@ -10,6 +10,7 @@ from app.backend.decision_evidence import build_decision_evidence_context
 from app.backend.decision_fair_value_alignment import apply_fair_value_alignment
 from app.backend.decision_final_quality import evaluate_final_decision_quality
 from app.backend.decision_explainability import build_decision_explanation
+from app.backend.decision_actionability import build_decision_actionability
 
 
 def _num(value: Any) -> float | None:
@@ -261,6 +262,22 @@ def build_composite_decision_details(
         weaknesses=weaknesses,
     )
 
+    actionability = build_decision_actionability(
+        priority_action=guarded_priority_action,
+        decision_ready=data_quality["decision_ready"],
+        decision_confidence_score=decision_confidence["decision_confidence_score"],
+        evidence_quality=evidence_payload["evidence_quality"],
+        valuation_alignment=decision_confidence["decision_confidence_valuation_alignment"],
+        valuation_potential_pct=valuation_potential_pct,
+        final_quality_status=final_quality["final_decision_quality_status"],
+        final_quality_recommendation=final_quality["final_decision_quality_recommendation"],
+        limiting_factors=decision_confidence["decision_confidence_limiting_factors"],
+        missing_evidence=evidence_payload["missing_evidence"],
+        contradictions=final_quality["final_decision_contradictions"],
+        risk_flags=final_quality["final_decision_risk_flags"],
+        follow_up=follow_up,
+    )
+
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
         if not item.get("available", True):
@@ -325,6 +342,13 @@ def build_composite_decision_details(
         "decision_explanation_confidence": explanation["decision_explanation_confidence"],
         "decision_explanation_quality_status": explanation["decision_explanation_quality_status"],
         "decision_explanation_action": explanation["decision_explanation_action"],
+        "decision_actionability_status": actionability["decision_actionability_status"],
+        "decision_actionability_summary": actionability["decision_actionability_summary"],
+        "decision_next_action": actionability["decision_next_action"],
+        "decision_watch_for": actionability["decision_watch_for"],
+        "decision_upgrade_triggers": actionability["decision_upgrade_triggers"],
+        "decision_downgrade_triggers": actionability["decision_downgrade_triggers"],
+        "decision_actionability_action": actionability["decision_actionability_action"],
         "evidence_quality": evidence_payload["evidence_quality"],
         "positive_evidence": list(evidence_payload["positive_evidence"]),
         "negative_evidence": list(evidence_payload["negative_evidence"]),

@@ -1555,6 +1555,13 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_explanation_confidence: str = ""
     decision_explanation_quality_status: str = "CAUTION"
     decision_explanation_action: str = ""
+    decision_actionability_status: str = "WAIT_FOR_TRIGGER"
+    decision_actionability_summary: str = ""
+    decision_next_action: str = ""
+    decision_watch_for: list[str] = []
+    decision_upgrade_triggers: list[str] = []
+    decision_downgrade_triggers: list[str] = []
+    decision_actionability_action: str = ""
     conviction_limiting_factors: list[str] = []
     conviction_valuation_support: float = 0.0
     conviction_agreement_pct: float = 0.0

@@ -136,6 +136,32 @@ export function renderCompositeDecisionDetails(root, data) {
       ${data.decision_explanation_confidence ? `<p><strong>Confidence:</strong> ${data.decision_explanation_confidence}</p>` : ""}
     </section>
 
+    <section class="decision-details__explanation" data-decision-actionability-status="${data.decision_actionability_status || "WAIT_FOR_TRIGGER"}">
+      <h4>Co teraz zrobić?</h4>
+      ${data.decision_actionability_summary ? `<p>${data.decision_actionability_summary}</p>` : ""}
+      ${data.decision_next_action ? `<p><strong>Next Action:</strong> ${data.decision_next_action}</p>` : ""}
+      <div class="decision-details__columns">
+        <section>
+          <h4>Na co czekać / co obserwować</h4>
+          ${Array.isArray(data.decision_watch_for) && data.decision_watch_for.length
+            ? `<ul>${data.decision_watch_for.map((x) => `<li>${x}</li>`).join("")}</ul>`
+            : `<p class="muted">Brak dodatkowych warunków obserwacji.</p>`}
+        </section>
+        <section>
+          <h4>Co poprawi decyzję</h4>
+          ${Array.isArray(data.decision_upgrade_triggers) && data.decision_upgrade_triggers.length
+            ? `<ul>${data.decision_upgrade_triggers.map((x) => `<li>${x}</li>`).join("")}</ul>`
+            : `<p class="muted">Brak dodatkowych triggerów poprawy.</p>`}
+        </section>
+        <section>
+          <h4>Co pogorszy decyzję</h4>
+          ${Array.isArray(data.decision_downgrade_triggers) && data.decision_downgrade_triggers.length
+            ? `<ul>${data.decision_downgrade_triggers.map((x) => `<li>${x}</li>`).join("")}</ul>`
+            : `<p class="muted">Brak dodatkowych triggerów pogorszenia.</p>`}
+        </section>
+      </div>
+    </section>
+
     ${data.fair_value != null || data.current_price != null ? `
       <div class="decision-details__valuation" data-valuation-signal="${data.valuation_signal || "UNKNOWN"}">
         <div><span>Kurs</span><strong>${fmt(data.current_price)}</strong></div>
