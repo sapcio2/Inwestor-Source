@@ -702,6 +702,45 @@ function dailyActionDataReadiness(items) {
   };
 }
 
+
+function dailyActionReadinessExplanation(items) {
+  const summary = dailyActionCoverageSummary(items);
+  const readiness = dailyActionDataReadiness(items);
+
+  let limitingFactor = "Brak istotnych ograniczeń gotowości danych.";
+  if (summary.none > 0) {
+    limitingFactor = `${summary.none} instrumentów nie ma historii decyzji.`;
+  } else if (summary.partial > 0) {
+    limitingFactor = `${summary.partial} instrumentów ma tylko częściową historię.`;
+  }
+
+  return {
+    status: readiness.status,
+    full: summary.full,
+    partial: summary.partial,
+    none: summary.none,
+    total: summary.total,
+    limitingFactor,
+  };
+}
+
+function renderDailyActionReadinessExplanation(items) {
+  const explanation = dailyActionReadinessExplanation(items);
+  return `
+    <div class="daily-action-readiness-explanation"
+         data-daily-action-readiness-explanation
+         data-readiness-status="${explanation.status}">
+      <span>Dlaczego?</span>
+      <div class="daily-action-readiness-explanation__stats">
+        <b>Pełna: ${explanation.full}</b>
+        <b>Częściowa: ${explanation.partial}</b>
+        <b>Brak: ${explanation.none}</b>
+      </div>
+      <small>${explanation.limitingFactor}</small>
+    </div>
+  `;
+}
+
 function renderDailyActionDataReadiness(items) {
   const readiness = dailyActionDataReadiness(items);
   return `
@@ -726,6 +765,7 @@ function renderDailyActionRanking(items, limit = 5) {
     <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
+    ${renderDailyActionReadinessExplanation(items)}
     ${renderDailyActionRankingTrustGuard(items)}
     ${renderDailyActionMissingCoverageDiagnostics(items)}
     <ol class="daily-action-ranking__list">
