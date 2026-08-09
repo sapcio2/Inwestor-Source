@@ -1002,6 +1002,12 @@ class FinancialStatementItemResponse(StrictModel):
     updated_at: str
 
 
+    accounts_receivable: float | None = None
+    gross_profit: float | None = None
+    property_plant_equipment: float | None = None
+    depreciation: float | None = None
+    sga_expense: float | None = None
+    income_from_continuing_operations: float | None = None
 class FinancialStatementListResponse(StrictModel):
     total: int
     items: list[FinancialStatementItemResponse]
