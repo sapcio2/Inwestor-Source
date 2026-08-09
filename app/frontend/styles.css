@@ -3092,3 +3092,59 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-refresh-guidance[data-decision-refresh="VERIFY_REQUIRED"] { border-color: rgba(245, 158, 11, .55); }
 .decision-refresh-guidance[data-decision-refresh="REFRESH_RECOMMENDED"] { border-color: rgba(234, 179, 8, .5); }
 .decision-refresh-guidance[data-decision-refresh="READY"] { border-color: rgba(34, 197, 94, .45); }
+
+
+/* RC1.9.0d — Decision refresh actions */
+.decision-refresh-guidance li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.decision-refresh-guidance li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.decision-refresh-action {
+  flex: 0 0 auto;
+  border: 1px solid rgba(129, 180, 255, 0.45);
+  border-radius: 8px;
+  padding: 7px 11px;
+  background: rgba(38, 85, 145, 0.35);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.decision-refresh-action:hover:not(:disabled) {
+  background: rgba(52, 108, 181, 0.48);
+}
+
+.decision-refresh-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.decision-refresh-action-status {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+.decision-refresh-action-status[data-state="success"] { font-weight: 700; }
+.decision-refresh-action-status[data-state="error"] { font-weight: 700; }
+
+@media (max-width: 720px) {
+  .decision-refresh-guidance li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .decision-refresh-action {
+    width: 100%;
+  }
+}

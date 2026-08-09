@@ -422,6 +422,50 @@ function initCompositeActionQueueTickerSearch() {
   });
 }
 
+function bindDecisionRefreshActions(root, data) {
+  if (!root) return;
+  const market = String(data?.market || "").trim().toUpperCase();
+  const ticker = String(data?.ticker || "").trim().toUpperCase();
+  const buttons = root.querySelectorAll("[data-refresh-action]");
+  const status = root.querySelector("[data-refresh-action-status]");
+
+  buttons.forEach((button) => {
+    if (button.dataset.bound === "true") return;
+    button.dataset.bound = "true";
+    button.addEventListener("click", async () => {
+      const action = String(button.dataset.refreshAction || "").trim().toUpperCase();
+      buttons.forEach((item) => { item.disabled = true; });
+      if (status) {
+        status.textContent = `${button.textContent || "Odświeżanie"}…`;
+        status.dataset.state = "running";
+      }
+      try {
+        if (action === "REFRESH_MARKET_DATA") {
+          const scope = market === "GPW" || market === "USA" ? market : "ALL";
+          await refreshMarketData(scope);
+        } else if (action === "REFRESH_FUNDAMENTALS") {
+          await refreshFundamental(market, ticker);
+        } else if (action === "RECALCULATE_FAIR_VALUE") {
+          await createFairValueProposal(market, ticker);
+        } else {
+          throw new Error("Nieobsługiwana akcja odświeżania decyzji.");
+        }
+        if (status) {
+          status.textContent = "Dane odświeżone. Ponowna ocena decyzji…";
+          status.dataset.state = "success";
+        }
+        await loadCompositeDecisionDetails(market, ticker);
+      } catch (error) {
+        if (status) {
+          status.textContent = error?.message || "Nie udało się odświeżyć danych.";
+          status.dataset.state = "error";
+        }
+        buttons.forEach((item) => { item.disabled = false; });
+      }
+    });
+  });
+}
+
 async function loadCompositeDecisionDetails(market, ticker) {
   const root = document.getElementById("composite-decision-details-result");
   if (!root) return;
@@ -435,6 +479,7 @@ async function loadCompositeDecisionDetails(market, ticker) {
     ]);
     renderCompositeDecisionDetails(root, data, history);
     renderDecisionEvidence(root, data);
+    bindDecisionRefreshActions(root, data);
   } catch (error) {
     renderCompositeDecisionDetailsError(root, error?.message);
   }

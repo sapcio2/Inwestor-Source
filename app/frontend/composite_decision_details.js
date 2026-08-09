@@ -100,9 +100,10 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <span>${data.decision_refresh_summary || "Sprawdź, które źródła wymagają odświeżenia."}</span>
         </div>
         ${Array.isArray(data.decision_refresh_actions) && data.decision_refresh_actions.length
-          ? `<ul>${data.decision_refresh_actions.map((x) => `<li><strong>${x.label || x.code}</strong><span>${x.reason || ""}</span></li>`).join("")}</ul>`
+          ? `<ul>${data.decision_refresh_actions.map((x) => `<li><div><strong>${x.label || x.code}</strong><span>${x.reason || ""}</span></div><button type="button" class="decision-refresh-action" data-refresh-action="${x.code || ""}" data-refresh-source="${x.source || ""}">${x.label || "Odśwież"}</button></li>`).join("")}</ul>`
           : `<b>DANE GOTOWE</b>`}
         ${data.decision_refresh_recheck_after_updates ? `<em>Po odświeżeniu uruchom ponowną ocenę decyzji.</em>` : ""}
+        <p class="decision-refresh-action-status" data-refresh-action-status aria-live="polite"></p>
       </div>
     </section>
 
