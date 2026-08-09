@@ -58,6 +58,7 @@ from app.backend.composite_action_queue import build_composite_action_queue
 from app.backend.composite_decision_details import build_composite_decision_details
 from app.backend.decision_snapshot_history import persist_and_compare_decision_snapshot
 from app.backend.decision_history_timeline import build_decision_history_timeline
+from app.backend.decision_recheck_history import record_decision_recheck
 
 
 # RC1.8.1d — Decision Evidence Context Enrichment
@@ -1503,6 +1504,15 @@ class InwestorAPI:
     def composite_rating_decision_history(self, *, market: str, ticker: str, limit: int = 20) -> dict[str, Any]:
         return build_decision_history_timeline(
             self.connection, market=market, ticker=ticker, limit=limit
+        )
+
+    def composite_rating_decision_recheck_record(self, *, market: str, ticker: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return record_decision_recheck(
+            self.connection, market=market, ticker=ticker,
+            action_code=str(payload.get("action_code") or "REFRESH"),
+            action_label=str(payload.get("action_label") or "Odśwież dane"),
+            before=payload.get("before") or {}, after=payload.get("after") or {},
+            changed=bool(payload.get("changed", False)), changes=list(payload.get("changes") or []),
         )
 
     def market_intelligence_composite_rating_ranking(

@@ -132,6 +132,16 @@ def composite_rating_decision_history(
     ...
 
 
+def composite_rating_decision_recheck_record(
+    self,
+    *,
+    market: str,
+    ticker: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    ...
+
+
 def financial_statements_import_coverage(
     self,
     *,

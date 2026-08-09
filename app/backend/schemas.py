@@ -1545,12 +1545,33 @@ class DecisionHistoryTimelineItemResponse(StrictModel):
     changes: list[DecisionHistoryChangeResponse] = []
 
 
+class DecisionRecheckRecordRequest(StrictModel):
+    action_code: str = "REFRESH"
+    action_label: str = "Odśwież dane"
+    changed: bool = False
+    before: dict[str, Any] = {}
+    after: dict[str, Any] = {}
+    changes: list[str] = []
+
+
+class DecisionRecheckHistoryItemResponse(StrictModel):
+    id: int
+    action_code: str
+    action_label: str
+    changed: bool = False
+    before: dict[str, Any] = {}
+    after: dict[str, Any] = {}
+    changes: list[str] = []
+    created_at: str
+
+
 class DecisionHistoryTimelineResponse(StrictModel):
     market: str
     ticker: str
     count: int = 0
     has_history: bool = False
     items: list[DecisionHistoryTimelineItemResponse] = []
+    rechecks: list[DecisionRecheckHistoryItemResponse] = []
 
 
 class CompositeDecisionDetailsResponse(StrictModel):

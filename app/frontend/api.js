@@ -310,6 +310,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getCompositeActionQueue,
   getCompositeDecisionDetails,
   getCompositeDecisionHistory,
+  recordCompositeDecisionRecheck,
   getAIAdvisor,
   getWebDashboardSummary,
   getDashboardEvents,
@@ -401,6 +402,19 @@ function getCompositeDecisionHistory(market, ticker, limit = 20) {
   const params = new URLSearchParams({limit: String(limit)});
   return requestJson(
     `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}/history?${params.toString()}`
+  );
+}
+
+function recordCompositeDecisionRecheck(market, ticker, payload) {
+  const safeMarket = encodeURIComponent(String(market || "").trim());
+  const safeTicker = encodeURIComponent(String(ticker || "").trim());
+  return requestJson(
+    `/api/v1/decision-center/composite-actions/${safeMarket}/${safeTicker}/rechecks`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {}),
+    },
   );
 }
 

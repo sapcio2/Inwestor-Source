@@ -296,6 +296,20 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
             </li>`).join("")}</ol>`
         : `<p class="muted">Brak zapisanej historii decyzji.</p>`}
     </section>
+
+    <section class="decision-details__explanation decision-details__timeline" data-recheck-history>
+      <h4>Historia rechecków po odświeżeniu</h4>
+      ${history && Array.isArray(history.rechecks) && history.rechecks.length
+        ? `<ol class="decision-history-timeline decision-recheck-history">${history.rechecks.map((item) => `
+            <li data-recheck-changed="${item.changed ? "true" : "false"}">
+              <div><strong>${item.created_at || "—"}</strong> · ${item.action_label || item.action_code || "Odświeżenie"}</div>
+              <div class="muted">${item.changed ? "Decyzja zmieniona po rechecku" : "Decyzja bez zmian po rechecku"}</div>
+              ${Array.isArray(item.changes) && item.changes.length
+                ? `<ul>${item.changes.map((change) => `<li>${change}</li>`).join("")}</ul>`
+                : `<div class="muted">Brak istotnych różnic w decyzji, score, confidence lub Fair Value.</div>`}
+            </li>`).join("")}</ol>`
+        : `<p class="muted">Brak zapisanych rechecków wykonanych po ręcznym odświeżeniu.</p>`}
+    </section>
       </div>
     </details>
 

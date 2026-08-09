@@ -15,7 +15,7 @@ import { DecisionCenterView } from "./decision_center.js";
 import { getCompositeActionQueue } from "./api.js";
 import { importCompositeFinancialCoverage } from "./api.js";
 import { renderCompositeActionQueue, renderCompositeActionQueueError } from "./composite_action_queue.js";
-import { getCompositeDecisionDetails, getCompositeDecisionHistory } from "./api.js";
+import { getCompositeDecisionDetails, getCompositeDecisionHistory, recordCompositeDecisionRecheck } from "./api.js";
 import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } from "./composite_decision_details.js";
 import { renderDecisionEvidence } from "./decision_evidence_view.js";
 import { AIAdvisorView } from "./ai_advisor.js";
@@ -478,11 +478,30 @@ function decisionRefreshResultMessage(actionLabel, before, after) {
   return `${actionLabel}: zakończono. ${changes.join(" · ")}. ${outcome.label}${outcomeDetails}.`;
 }
 
-async function reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, before, actionLabel) {
-  const [data, history] = await Promise.all([
-    getCompositeDecisionDetails(market, ticker),
-    getCompositeDecisionHistory(market, ticker, 20),
-  ]);
+function decisionRecheckPersistenceSnapshot(data) {
+  return {
+    priority_action: String(data?.priority_action || "WAIT"),
+    score: Number.isFinite(Number(data?.score)) ? Number(data.score) : null,
+    decision_confidence_score: Number.isFinite(Number(data?.decision_confidence_score)) ? Number(data.decision_confidence_score) : null,
+    valuation_alignment: String(data?.decision_confidence_valuation_alignment || "NEUTRAL"),
+    fair_value: Number.isFinite(Number(data?.fair_value)) ? Number(data.fair_value) : null,
+    freshness_status: String(data?.decision_freshness_status || "PARTIAL"),
+    trust_status: String(data?.decision_trust_status || "LIMITED"),
+  };
+}
+
+async function reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, before, actionLabel, actionCode) {
+  const data = await getCompositeDecisionDetails(market, ticker);
+  const outcome = decisionRecheckOutcome(before, data);
+  await recordCompositeDecisionRecheck(market, ticker, {
+    action_code: actionCode || "REFRESH",
+    action_label: actionLabel,
+    changed: outcome.changed,
+    before: decisionRecheckPersistenceSnapshot(before),
+    after: decisionRecheckPersistenceSnapshot(data),
+    changes: outcome.changes,
+  });
+  const history = await getCompositeDecisionHistory(market, ticker, 20);
   renderCompositeDecisionDetails(root, data, history);
   renderDecisionEvidence(root, data);
   const nextStatus = root.querySelector("[data-refresh-action-status]");
@@ -532,7 +551,7 @@ function bindDecisionRefreshActions(root, data) {
           status.textContent = "Dane odświeżone. Ponowna ocena decyzji…";
           status.dataset.state = "running";
         }
-        await reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, data, actionLabel);
+        await reloadCompositeDecisionDetailsAfterRefresh(root, market, ticker, data, actionLabel, action);
       } catch (error) {
         root.dataset.refreshState = "error";
         root.setAttribute("aria-busy", "false");

@@ -4,6 +4,7 @@ from typing import Any
 
 from app.backend.decision_snapshot import compare_decision_snapshots
 from app.backend.decision_snapshot_history import decision_snapshot_history
+from app.backend.decision_recheck_history import decision_recheck_history
 
 
 def build_decision_history_timeline(connection, *, market: str, ticker: str, limit: int = 20) -> dict[str, Any]:
@@ -43,6 +44,7 @@ def build_decision_history_timeline(connection, *, market: str, ticker: str, lim
         "count": len(items),
         "has_history": bool(items),
         "items": items,
+        "rechecks": decision_recheck_history(connection, market=market_norm, ticker=ticker_norm, limit=safe_limit),
     }
 
 

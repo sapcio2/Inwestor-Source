@@ -16,6 +16,8 @@ from app.backend.schemas import (
     CompositeActionQueueResponse,
     CompositeDecisionDetailsResponse,
     DecisionHistoryTimelineResponse,
+    DecisionRecheckRecordRequest,
+    DecisionRecheckHistoryItemResponse,
 )
 
 
@@ -125,6 +127,30 @@ def get_composite_action_history(
 ) -> DecisionHistoryTimelineResponse:
     return DecisionHistoryTimelineResponse.model_validate(
         api.composite_rating_decision_history(market=market, ticker=ticker, limit=limit)
+    )
+
+
+@router.post(
+    "/composite-actions/{market}/{ticker}/rechecks",
+    response_model=DecisionRecheckHistoryItemResponse,
+    summary="Zapisz wynik ręcznej ponownej oceny decyzji",
+    description=(
+        "Zapisuje wynik rechecku wykonanego po jawnej akcji odświeżenia użytkownika. "
+        "Nie wykonuje odświeżenia, nie zmienia decyzji i nie składa zleceń."
+    ),
+    response_description="Zapisany wynik rechecku decyzji.",
+    operation_id="decision_center.composite_action_recheck_record",
+)
+def record_composite_action_recheck(
+    market: str,
+    ticker: str,
+    body: DecisionRecheckRecordRequest,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> DecisionRecheckHistoryItemResponse:
+    return DecisionRecheckHistoryItemResponse.model_validate(
+        api.composite_rating_decision_recheck_record(
+            market=market, ticker=ticker, payload=body.model_dump()
+        )
     )
 
 
