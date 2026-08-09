@@ -623,7 +623,11 @@ function renderDailyActionMissingCoverageDiagnostics(items) {
   const gaps = dailyActionMissingCoverageDiagnostics(items);
   if (!gaps.hasGaps) return "";
 
-  const symbols = (rows) => rows.map((item) => item.symbol).join(", ");
+  const symbols = (rows) => rows.map((item) => `
+    <button type="button"
+            class="daily-action-missing-coverage__instrument"
+            data-open-missing-coverage-instrument
+            data-symbol="${item.symbol}">${item.symbol}</button>`).join(", ");
   return `
     <div class="daily-action-missing-coverage" data-daily-action-missing-coverage>
       <div class="daily-action-missing-coverage__header">

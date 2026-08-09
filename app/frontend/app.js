@@ -1202,6 +1202,12 @@ if (document?.body) {
 }
 
 document.addEventListener("click", (event) => {
+  const missingCoverageButton = event.target?.closest?.("[data-open-missing-coverage-instrument]");
+  if (missingCoverageButton) {
+    openDailyActionInstrument(missingCoverageButton.dataset.symbol, missingCoverageButton);
+    return;
+  }
+
   const instrumentButton = event.target?.closest?.("[data-open-daily-action-instrument]");
   if (instrumentButton) {
     openDailyActionInstrument(instrumentButton.dataset.symbol, instrumentButton);
