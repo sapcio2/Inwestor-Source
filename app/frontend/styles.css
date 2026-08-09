@@ -3218,3 +3218,63 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-history-timeline__hint {
   margin-top: -.2rem;
 }
+
+/* RC1.9.0j — unified decision timeline filters and significance */
+.decision-history-timeline__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.decision-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.decision-history-filter {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  color: inherit;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.decision-history-filter:hover,
+.decision-history-filter:focus-visible {
+  border-color: rgba(148, 163, 184, 0.72);
+}
+
+.decision-history-filter.is-active {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.72);
+  font-weight: 700;
+}
+
+.decision-history-entry[data-history-significant="true"] {
+  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.72);
+}
+
+.decision-history-entry[hidden] {
+  display: none !important;
+}
+
+.decision-history-filter-empty {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 860px) {
+  .decision-history-timeline__heading {
+    flex-direction: column;
+  }
+
+  .decision-history-filters {
+    justify-content: flex-start;
+  }
+}

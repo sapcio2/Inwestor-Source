@@ -53,7 +53,8 @@ function renderUnifiedDecisionTimeline(history) {
   return `<ol class="decision-history-timeline decision-history-timeline--unified">${entries.map((entry) => {
     const item = entry.item || {};
     if (entry.kind === "RECHECK") {
-      return `<li class="decision-history-entry decision-history-entry--recheck" data-history-kind="RECHECK" data-recheck-changed="${item.changed ? "true" : "false"}">
+      const significant = Boolean(item.changed || (Array.isArray(item.changes) && item.changes.length));
+      return `<li class="decision-history-entry decision-history-entry--recheck" data-history-kind="RECHECK" data-history-significant="${significant ? "true" : "false"}" data-recheck-changed="${item.changed ? "true" : "false"}">
         <div class="decision-history-entry__header"><span class="decision-history-entry__badge">RECHECK</span><strong>${item.created_at || "—"}</strong><span>${item.action_label || item.action_code || "Odświeżenie"}</span></div>
         <div class="muted">${item.changed ? "Decyzja zmieniona po odświeżeniu" : "Decyzja bez zmian po odświeżeniu"}</div>
         ${Array.isArray(item.changes) && item.changes.length
@@ -61,7 +62,8 @@ function renderUnifiedDecisionTimeline(history) {
           : `<div class="muted">Brak istotnych różnic w decyzji, score, confidence lub Fair Value.</div>`}
       </li>`;
     }
-    return `<li class="decision-history-entry decision-history-entry--snapshot" data-history-kind="SNAPSHOT">
+    const significant = Array.isArray(item.changes) && item.changes.length > 0;
+    return `<li class="decision-history-entry decision-history-entry--snapshot" data-history-kind="SNAPSHOT" data-history-significant="${significant ? "true" : "false"}">
       <div class="decision-history-entry__header"><span class="decision-history-entry__badge">SNAPSHOT</span><strong>${item.created_at || "—"}</strong><span>${item.priority_action || "WAIT"}</span><span>confidence ${Number(item.decision_confidence_score || 0).toFixed(1)}</span></div>
       <div class="muted">Evidence: ${item.evidence_quality || "INSUFFICIENT"} · Fair Value: ${item.valuation_alignment || "NEUTRAL"} · Quality: ${item.final_quality_status || "CAUTION"}</div>
       ${Array.isArray(item.changes) && item.changes.length
@@ -331,9 +333,20 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     </section>
 
     <section class="decision-details__explanation decision-details__timeline" data-unified-decision-history>
-      <h4>Historia decyzji i rechecków</h4>
-      <p class="muted decision-history-timeline__hint">Chronologiczny zapis zmian decyzji oraz ręcznych odświeżeń danych — najnowsze zdarzenia są na górze.</p>
+      <div class="decision-history-timeline__heading">
+        <div>
+          <h4>Historia decyzji i rechecków</h4>
+          <p class="muted decision-history-timeline__hint">Chronologiczny zapis zmian decyzji oraz ręcznych odświeżeń danych — najnowsze zdarzenia są na górze.</p>
+        </div>
+        <div class="decision-history-filters" role="group" aria-label="Filtry historii decyzji">
+          <button type="button" class="decision-history-filter is-active" data-history-filter="ALL">Wszystko</button>
+          <button type="button" class="decision-history-filter" data-history-filter="SNAPSHOT">Snapshoty</button>
+          <button type="button" class="decision-history-filter" data-history-filter="RECHECK">Rechecki</button>
+          <button type="button" class="decision-history-filter" data-history-filter="SIGNIFICANT">Istotne zmiany</button>
+        </div>
+      </div>
       ${renderUnifiedDecisionTimeline(history)}
+      <p class="muted decision-history-filter-empty" data-history-filter-empty hidden>Brak wpisów dla wybranego filtra.</p>
     </section>
       </div>
     </details>
@@ -391,6 +404,25 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     </details>
     </details>
   `;
+
+  const historyFilters = root.querySelectorAll("[data-history-filter]");
+  const historyEntries = root.querySelectorAll("[data-history-kind]");
+  const historyEmpty = root.querySelector("[data-history-filter-empty]");
+  historyFilters.forEach((button) => {
+    button.addEventListener("click", () => {
+      const filter = String(button.dataset.historyFilter || "ALL").toUpperCase();
+      let visible = 0;
+      historyFilters.forEach((candidate) => candidate.classList.toggle("is-active", candidate === button));
+      historyEntries.forEach((entry) => {
+        const kind = String(entry.dataset.historyKind || "").toUpperCase();
+        const significant = entry.dataset.historySignificant === "true";
+        const show = filter === "ALL" || kind === filter || (filter === "SIGNIFICANT" && significant);
+        entry.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (historyEmpty) historyEmpty.hidden = visible !== 0;
+    });
+  });
 }
 
 export function renderCompositeDecisionDetailsError(root, message) {
