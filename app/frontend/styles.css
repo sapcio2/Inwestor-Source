@@ -3429,3 +3429,29 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     gap: 3px;
   }
 }
+
+
+/* RC1.9.0u Decision Attention Navigation / Focus Details */
+.decision-attention-compact__details {
+  justify-self: start;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.decision-attention-compact[data-attention-level="WATCH"] .decision-attention-compact__details {
+  border-color: rgba(245, 158, 11, 0.46);
+}
+.decision-attention-compact[data-attention-level="WARNING"] .decision-attention-compact__details {
+  border-color: rgba(239, 68, 68, 0.60);
+}
+.decision-attention-focus {
+  outline: 2px solid rgba(96, 165, 250, 0.55);
+  outline-offset: 4px;
+  border-radius: 10px;
+  transition: outline-color 0.25s ease;
+}
+@media (max-width: 700px) {
+  .decision-attention-compact__details { width: 100%; }
+}

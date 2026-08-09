@@ -287,6 +287,7 @@ function decisionAttentionCompactGuidance(signal) {
 function renderDecisionAttentionCompactSignal(history) {
   const signal = decisionAttentionCompactSignal(history);
   const guidance = decisionAttentionCompactGuidance(signal);
+  const showDetails = signal.level === "WATCH" || signal.level === "WARNING";
   return `
     <div class="decision-attention-compact"
          data-decision-attention-compact
@@ -297,6 +298,9 @@ function renderDecisionAttentionCompactSignal(history) {
       <div class="decision-attention-compact__guidance">
         <span>${guidance.label}</span>
         <b>${guidance.action}</b>
+        ${showDetails
+          ? `<button type="button" class="decision-attention-compact__details" data-show-decision-attention-details>Pokaż szczegóły</button>`
+          : ""}
       </div>
     </div>
   `;

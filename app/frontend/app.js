@@ -1024,7 +1024,39 @@ if (document.readyState === "loading") {
 }
 
 
+
+function focusDecisionAttentionDetails(button) {
+  const root =
+    button?.closest?.("[data-decision-details]") ||
+    button?.closest?.(".decision-details") ||
+    button?.closest?.("#decision-details") ||
+    document;
+
+  const diagnostics = root.querySelector?.(".decision-details__diagnostics");
+  if (diagnostics && "open" in diagnostics) diagnostics.open = true;
+
+  const monitoringGroup =
+    root.querySelector?.('[data-diagnostic-group="monitoring"]') ||
+    root.querySelector?.(".decision-details__timeline")?.closest?.("details");
+  if (monitoringGroup && "open" in monitoringGroup) monitoringGroup.open = true;
+
+  const target =
+    root.querySelector?.("[data-decision-timeline-alert]") ||
+    root.querySelector?.("[data-unified-decision-history]");
+  if (!target) return;
+
+  target.classList.add("decision-attention-focus");
+  target.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  window.setTimeout(() => target.classList.remove("decision-attention-focus"), 1800);
+}
+
 document.addEventListener("click", (event) => {
+  const detailsButton = event.target?.closest?.("[data-show-decision-attention-details]");
+  if (detailsButton) {
+    focusDecisionAttentionDetails(detailsButton);
+    return;
+  }
+
   const button = event.target?.closest?.("[data-acknowledge-decision-trend]");
   if (!button) return;
   const root = button.closest("[data-decision-details]") || button.closest(".decision-details") || button.parentElement?.parentElement;
