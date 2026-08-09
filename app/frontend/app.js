@@ -1202,9 +1202,19 @@ if (document?.body) {
 }
 
 
+function resolveDailyActionReadinessFocusTarget() {
+  return (
+    document.querySelector('[data-gap-level="NONE"]') ||
+    document.querySelector('[data-gap-level="PARTIAL"]') ||
+    document.querySelector('[data-coverage-trust="LOW"]') ||
+    document.querySelector("[data-daily-action-readiness]")
+  );
+}
+
 function focusDailyActionReadiness(sourceElement = null) {
-  const target = document.querySelector("[data-daily-action-readiness]");
+  const target = resolveDailyActionReadinessFocusTarget();
   if (!target) return false;
+
   target.scrollIntoView?.({ behavior: "smooth", block: "center" });
   target.classList?.add("daily-action-readiness-focus");
   window.setTimeout(() => target.classList?.remove("daily-action-readiness-focus"), 1600);

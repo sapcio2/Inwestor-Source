@@ -3881,3 +3881,17 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-readiness-signal--action:hover { opacity:.86; }
 .daily-action-readiness-signal--action:focus-visible { outline:2px solid rgba(96,165,250,.55); outline-offset:2px; }
 .daily-action-readiness-focus { outline:2px solid rgba(96,165,250,.55); outline-offset:4px; }
+
+/* RC1.10.0s Daily Action Readiness Focus Context */
+.daily-action-readiness-focus[data-gap-level="NONE"] {
+  outline: 2px solid rgba(239, 68, 68, 0.58);
+  outline-offset: 4px;
+}
+.daily-action-readiness-focus[data-gap-level="PARTIAL"] {
+  outline: 2px solid rgba(245, 158, 11, 0.52);
+  outline-offset: 4px;
+}
+.daily-action-readiness-focus[data-coverage-trust="LOW"] {
+  outline: 2px solid rgba(239, 68, 68, 0.50);
+  outline-offset: 4px;
+}
