@@ -236,6 +236,47 @@ function renderDecisionTimelineTrendAlert(summary) {
   </div>`;
 }
 
+
+function decisionAttentionCompactSignal(history) {
+  const summary = decisionTimelineTrendSummary(history);
+  const severity = decisionTimelineTrendSeverity(summary);
+
+  if (severity.level === "WARNING") {
+    return {
+      level: "WARNING",
+      label: "WYMAGA UWAGI",
+      detail: "Historia decyzji zawiera istotne sygnały ostrzegawcze.",
+    };
+  }
+
+  if (severity.level === "WATCH") {
+    return {
+      level: "WATCH",
+      label: "OBSERWUJ",
+      detail: "Trend wymaga obserwacji, ale nie wskazuje krytycznego pogorszenia.",
+    };
+  }
+
+  return {
+    level: "INFO",
+    label: "STABILNIE",
+    detail: "Historia decyzji nie pokazuje obecnie istotnego pogorszenia.",
+  };
+}
+
+function renderDecisionAttentionCompactSignal(history) {
+  const signal = decisionAttentionCompactSignal(history);
+  return `
+    <div class="decision-attention-compact"
+         data-decision-attention-compact
+         data-attention-level="${signal.level}">
+      <span>Attention</span>
+      <strong>${signal.label}</strong>
+      <small>${signal.detail}</small>
+    </div>
+  `;
+}
+
 function renderDecisionTimelineTrendSummary(history) {
   const summary = decisionTimelineTrendSummary(history);
   return `${renderDecisionTimelineTrendAlert(summary)}
@@ -337,6 +378,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
         </article>
       </div>
+      ${renderDecisionAttentionCompactSignal(history)}
       <div class="decision-ux-summary__signals" aria-label="Najważniejsze sygnały decyzji">
         <span class="decision-ux-signal" data-signal="confidence" data-level="${data.decision_confidence_level || "VERY_LOW"}">Confidence <strong>${fmt(data.decision_confidence_score)}/100</strong></span>
         <span class="decision-ux-signal" data-signal="evidence" data-level="${data.evidence_quality || "INSUFFICIENT"}">Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
