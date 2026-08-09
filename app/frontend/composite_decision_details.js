@@ -598,6 +598,19 @@ function rankDailyActionItems(items) {
     });
 }
 
+
+function dailyActionRankingTrustGuard(items) {
+  const summary = dailyActionCoverageSummary(items);
+  const trust = dailyActionCoverageTrustLevel(summary);
+  if (trust.level === "LOW") return { level:"LOW", label:"OSTROŻNIE", message:"Niskie pokrycie historią. Kolejność rankingu traktuj orientacyjnie." };
+  if (trust.level === "MEDIUM") return { level:"MEDIUM", label:"UMIARKOWANE ZAUFANIE", message:"Ranking jest użyteczny, ale część instrumentów ma niepełne dane." };
+  return { level:"HIGH", label:"DOBRE POKRYCIE", message:"Ranking opiera się głównie na instrumentach z historią decyzji." };
+}
+function renderDailyActionRankingTrustGuard(items) {
+  const guard = dailyActionRankingTrustGuard(items);
+  return `<div class="daily-action-ranking-guard" data-daily-action-ranking-guard data-ranking-trust="${guard.level}"><strong>${guard.label}</strong><span>${guard.message}</span></div>`;
+}
+
 function renderDailyActionRanking(items, limit = 5) {
   const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
   if (!ranked.length) {
@@ -608,6 +621,7 @@ function renderDailyActionRanking(items, limit = 5) {
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionCoverageSummary(items)}
+    ${renderDailyActionRankingTrustGuard(items)}
     <ol class="daily-action-ranking__list">
       ${ranked.map((item,index)=>`<li data-daily-action-rank="${index + 1}" data-daily-action-level="${item.level}">
         <span class="daily-action-ranking__position">${index + 1}</span>
