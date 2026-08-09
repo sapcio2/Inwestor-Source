@@ -54,37 +54,6 @@ def get_decision_center(
 
 
 @router.get(
-    "/{ticker}",
-    response_model=DecisionCenterItemResponse,
-    summary="Pobierz decyzję dla instrumentu",
-    description=(
-        "Zwraca szczegóły znormalizowanej decyzji AI dla "
-        "wskazanego tickera."
-    ),
-    response_description="Szczegóły decyzji AI.",
-    operation_id="decision_center.item",
-)
-def get_decision_center_item(
-    ticker: str,
-    api: Annotated[BackendAPI, Depends(get_backend_api)],
-    force_refresh: bool = Query(default=False),
-) -> DecisionCenterItemResponse:
-    snapshot = api.dashboard_snapshot(
-        force_refresh=force_refresh,
-    )
-    response = build_decision_center_response(snapshot)
-    item = find_decision(response, ticker)
-
-    if item is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Nie znaleziono decyzji dla wskazanego tickera.",
-        )
-
-    return DecisionCenterItemResponse.model_validate(item)
-
-
-@router.get(
     "/composite-actions",
     response_model=CompositeActionQueueResponse,
     summary="Pobierz Composite Rating Action Queue",
@@ -135,3 +104,35 @@ def get_composite_action_details(
             ticker=ticker,
         )
     )
+
+@router.get(
+    "/{ticker}",
+    response_model=DecisionCenterItemResponse,
+    summary="Pobierz decyzję dla instrumentu",
+    description=(
+        "Zwraca szczegóły znormalizowanej decyzji AI dla "
+        "wskazanego tickera."
+    ),
+    response_description="Szczegóły decyzji AI.",
+    operation_id="decision_center.item",
+)
+def get_decision_center_item(
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    force_refresh: bool = Query(default=False),
+) -> DecisionCenterItemResponse:
+    snapshot = api.dashboard_snapshot(
+        force_refresh=force_refresh,
+    )
+    response = build_decision_center_response(snapshot)
+    item = find_decision(response, ticker)
+
+    if item is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Nie znaleziono decyzji dla wskazanego tickera.",
+        )
+
+    return DecisionCenterItemResponse.model_validate(item)
+
+
