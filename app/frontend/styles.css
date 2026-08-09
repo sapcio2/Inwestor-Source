@@ -3870,3 +3870,14 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-readiness-signal[data-readiness-signal="READY"] { border-color:rgba(34,197,94,.36); }
 .daily-action-readiness-signal[data-readiness-signal="VERIFY"] { border-color:rgba(245,158,11,.44); }
 .daily-action-readiness-signal[data-readiness-signal="LIMITED"] { border-color:rgba(239,68,68,.52); }
+
+
+/* RC1.10.0r Daily Action Readiness Navigation */
+.daily-action-readiness-signal--action {
+  background:transparent;
+  cursor:pointer;
+  font:inherit;
+}
+.daily-action-readiness-signal--action:hover { opacity:.86; }
+.daily-action-readiness-signal--action:focus-visible { outline:2px solid rgba(96,165,250,.55); outline-offset:2px; }
+.daily-action-readiness-focus { outline:2px solid rgba(96,165,250,.55); outline-offset:4px; }

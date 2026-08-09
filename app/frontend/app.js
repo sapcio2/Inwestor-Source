@@ -1201,7 +1201,25 @@ if (document?.body) {
   scheduleDailyActionSourceFeedRefresh();
 }
 
+
+function focusDailyActionReadiness(sourceElement = null) {
+  const target = document.querySelector("[data-daily-action-readiness]");
+  if (!target) return false;
+  target.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  target.classList?.add("daily-action-readiness-focus");
+  window.setTimeout(() => target.classList?.remove("daily-action-readiness-focus"), 1600);
+  target.setAttribute?.("tabindex", "-1");
+  target.focus?.({ preventScroll: true });
+  return true;
+}
+
 document.addEventListener("click", (event) => {
+  const readinessButton = event.target?.closest?.("[data-open-daily-action-readiness]");
+  if (readinessButton) {
+    focusDailyActionReadiness(readinessButton);
+    return;
+  }
+
   const missingCoverageButton = event.target?.closest?.("[data-open-missing-coverage-instrument]");
   if (missingCoverageButton) {
     openDailyActionInstrument(missingCoverageButton.dataset.symbol, missingCoverageButton);

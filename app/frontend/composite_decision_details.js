@@ -780,7 +780,10 @@ function dailyActionReadinessAttentionSignal(items) {
 
 function renderDailyActionReadinessAttentionSignal(items) {
   const signal = dailyActionReadinessAttentionSignal(items);
-  return `<span class="daily-action-readiness-signal" data-readiness-signal="${signal.status}" title="${signal.message}">${signal.label}</span>`;
+  if (signal.status === "READY") {
+    return `<span class="daily-action-readiness-signal" data-readiness-signal="${signal.status}" title="${signal.message}">${signal.label}</span>`;
+  }
+  return `<button type="button" class="daily-action-readiness-signal daily-action-readiness-signal--action" data-readiness-signal="${signal.status}" data-open-daily-action-readiness title="${signal.message}">${signal.label}</button>`;
 }
 
 function renderDailyActionRanking(items, limit = 5) {
