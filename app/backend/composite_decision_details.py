@@ -6,6 +6,7 @@ from app.backend.composite_data_quality import composite_data_quality
 from app.backend.decision_pipeline_guard import apply_decision_pipeline_guard
 from app.backend.decision_conviction import calculate_decision_conviction
 from app.backend.decision_confidence import calculate_decision_confidence
+from app.backend.decision_evidence import build_decision_evidence_context
 
 
 def _num(value: Any) -> float | None:
@@ -59,6 +60,8 @@ def build_composite_decision_details(
     priority_action: str,
     priority_reason: str,
     queue_action: str,
+    market_context: dict[str, Any] | None = None,
+    portfolio_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     components = _component_map(composite)
     strengths, weaknesses = _strengths_and_weaknesses(components)
@@ -187,6 +190,32 @@ def build_composite_decision_details(
     if weaknesses:
         follow_up.append("Przeanalizuj słabe filary przed podjęciem decyzji inwestycyjnej.")
 
+    evidence = build_decision_evidence_context(
+        market=str(composite.get("market") or ""),
+        ticker=str(composite.get("ticker") or ""),
+        composite=composite,
+        valuation={
+            "score": _num((components.get("VALUATION") or {}).get("normalized_score")),
+            "confidence_pct": _num((components.get("VALUATION") or {}).get("confidence_pct")),
+            "reason": valuation_summary,
+        },
+        financial_health={
+            "score": _num((components.get("FINANCIAL_HEALTH") or {}).get("normalized_score")),
+            "confidence_pct": _num((components.get("FINANCIAL_HEALTH") or {}).get("confidence_pct")),
+        },
+        growth={
+            "score": _num((components.get("GROWTH") or {}).get("normalized_score")),
+            "confidence_pct": _num((components.get("GROWTH") or {}).get("confidence_pct")),
+        },
+        quality={
+            "score": _num((components.get("QUALITY") or {}).get("normalized_score")),
+            "confidence_pct": _num((components.get("QUALITY") or {}).get("confidence_pct")),
+        },
+        market_context=market_context,
+        portfolio_context=portfolio_context,
+    )
+    evidence_payload = evidence.to_dict()
+
     diagnostics = composite.get("diagnostics") or []
     for item in diagnostics:
         if not item.get("available", True):
@@ -236,6 +265,15 @@ def build_composite_decision_details(
         "decision_confidence_label": decision_confidence["decision_confidence_label"],
         "decision_confidence_summary": decision_confidence["decision_confidence_summary"],
         "decision_confidence_limiting_factors": decision_confidence["decision_confidence_limiting_factors"],
+        "evidence_quality": evidence_payload["evidence_quality"],
+        "positive_evidence": list(evidence_payload["positive_evidence"]),
+        "negative_evidence": list(evidence_payload["negative_evidence"]),
+        "neutral_evidence": list(evidence_payload["neutral_evidence"]),
+        "missing_evidence": list(evidence_payload["missing_evidence"]),
+        "portfolio_constraint": evidence_payload["portfolio_constraint"],
+        "portfolio_constraint_reason": evidence_payload["portfolio_constraint_reason"],
+        "market_state": evidence_payload["market_state"],
+        "market_breadth_state": evidence_payload["market_breadth_state"],
         "components": [
             {
                 "name": key,

@@ -1508,7 +1508,27 @@ class CompositeDecisionComponentResponse(StrictModel):
     available: bool
 
 
+class DecisionEvidenceItemResponse(StrictModel):
+    code: str
+    category: str
+    label: str
+    value: float | str | None = None
+    confidence_pct: float | None = None
+    available: bool
+    direction: str
+    reason: str = ""
+
+
 class CompositeDecisionDetailsResponse(StrictModel):
+    evidence_quality: str = "INSUFFICIENT"
+    positive_evidence: list[DecisionEvidenceItemResponse] = []
+    negative_evidence: list[DecisionEvidenceItemResponse] = []
+    neutral_evidence: list[DecisionEvidenceItemResponse] = []
+    missing_evidence: list[DecisionEvidenceItemResponse] = []
+    portfolio_constraint: str = "UNKNOWN"
+    portfolio_constraint_reason: str = ""
+    market_state: str = "UNKNOWN"
+    market_breadth_state: str = "UNKNOWN"
     decision_confidence_limiting_factors: list[str] = []
     decision_confidence_summary: str = ""
     decision_confidence_label: str = "BARDZO NISKIE"
