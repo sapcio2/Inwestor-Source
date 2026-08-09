@@ -38,6 +38,45 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
       </div>
     </div>
 
+    <section class="decision-ux-summary" data-decision-ux="executive">
+      <div class="decision-ux-summary__lead">
+        <span class="decision-ux-summary__eyebrow">DECYZJA</span>
+        <h3>${data.priority_label || data.priority_action || "—"}</h3>
+        <p>${data.decision_summary || data.decision_reason || "Ocena wymaga dalszej analizy."}</p>
+      </div>
+      <div class="decision-ux-summary__grid">
+        <article data-ux-section="why">
+          <span>DLACZEGO</span>
+          <strong>${data.decision_explanation_headline || "Dlaczego ta decyzja?"}</strong>
+          <p>${data.decision_explanation_summary || data.decision_reason || data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
+        </article>
+        <article data-ux-section="now">
+          <span>CO TERAZ</span>
+          <strong>${data.decision_next_action || data.next_step || "Obserwuj sytuację"}</strong>
+          <p>${data.decision_actionability_summary || "Działanie powinno wynikać z aktualnej jakości decyzji i triggerów."}</p>
+        </article>
+        <article data-ux-section="watch">
+          <span>CO OBSERWOWAĆ</span>
+          <strong>${data.decision_monitoring_urgency || "NORMAL"}</strong>
+          <p>${Array.isArray(data.decision_watch_for) && data.decision_watch_for.length ? data.decision_watch_for.slice(0, 2).join(" · ") : (data.decision_monitoring_summary || "Brak dodatkowych warunków obserwacji.")}</p>
+        </article>
+        <article data-ux-section="changed">
+          <span>CO SIĘ ZMIENIŁO</span>
+          <strong>${data.decision_change_status || "NO_BASELINE"}</strong>
+          <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
+        </article>
+      </div>
+      <div class="decision-ux-summary__signals">
+        <span>Confidence <strong>${fmt(data.decision_confidence_score)}/100</strong></span>
+        <span>Evidence <strong>${data.evidence_quality || "INSUFFICIENT"}</strong></span>
+        <span>Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
+        <span>Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
+      </div>
+    </section>
+
+    <details class="decision-details__diagnostics">
+      <summary>Pełna analiza i diagnostyka decyzji</summary>
+
     <p class="decision-details__reason"><strong>${data.decision_summary || "Ocena wymaga dalszej analizy."}</strong></p>
     <p class="decision-details__reason">${data.decision_reason || data.priority_reason || "Brak dodatkowego uzasadnienia."}</p>
     ${data.risk_summary ? `<p class="decision-details__reason"><strong>Ryzyko:</strong> ${data.risk_summary}</p>` : ""}
@@ -241,6 +280,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
     <p class="decision-details__safety">
       Automatyczny handel: <strong>${data.automatic_trading ? "ON" : "OFF"}</strong>
     </p>
+    </details>
   `;
 }
 

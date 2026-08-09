@@ -2816,3 +2816,45 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-history-timeline > li { margin:.65rem 0; padding:0 0 .65rem .2rem; border-bottom:1px solid var(--border); }
 .decision-history-timeline > li:last-child { border-bottom:0; }
 .decision-history-timeline ul { margin:.35rem 0 0; padding-left:1.2rem; }
+
+/* RC1.8.2a — Decision Center Integration / UX Consolidation */
+.decision-ux-summary {
+  margin: 1rem 0 1.1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+  background: var(--surface-muted);
+}
+.decision-ux-summary__eyebrow,
+.decision-ux-summary__grid article > span {
+  display: block;
+  margin-bottom: .25rem;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.decision-ux-summary__lead h3 { margin: .1rem 0 .35rem; font-size: 1.45rem; }
+.decision-ux-summary__lead p { margin: 0; }
+.decision-ux-summary__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.decision-ux-summary__grid article {
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+}
+.decision-ux-summary__grid article strong { display: block; margin-bottom: .3rem; }
+.decision-ux-summary__grid article p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.decision-ux-summary__signals { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
+.decision-ux-summary__signals span { padding: .35rem .55rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+.decision-ux-summary__signals strong { color: var(--text); }
+.decision-details__diagnostics { margin-top: .8rem; border-top: 1px solid var(--border); padding-top: .8rem; }
+.decision-details__diagnostics > summary { cursor: pointer; font-weight: 700; margin-bottom: 1rem; }
+@media (max-width: 760px) {
+  .decision-ux-summary__grid { grid-template-columns: 1fr; }
+}
