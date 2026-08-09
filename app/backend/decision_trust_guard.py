@@ -19,38 +19,38 @@ def evaluate_decision_trust_guard(
 
     if freshness_recheck_required or status == "STALE":
         trust_status = "RECHECK_REQUIRED"
-        label = "ODŚWIEŻ PRZED DZIAŁANIEM"
+        label = "ODŚWIEŻ DANE PRZED OCENĄ"
         trusted_for_action = False
         action = "REFRESH_BEFORE_ACTION"
         reasons = ["Co najmniej jedno kluczowe źródło danych jest nieaktualne."]
         if summary:
             reasons.append(summary)
-        guard_summary = "Decyzja pozostaje widoczna, ale nie powinna być podstawą działania przed odświeżeniem danych."
+        guard_summary = "Decyzja pozostaje widoczna, ale jej aktualność wymaga ponownego potwierdzenia po odświeżeniu danych."
     elif status == "PARTIAL":
         trust_status = "LIMITED"
-        label = "OGRANICZONE ZAUFANIE"
+        label = "WYMAGA WERYFIKACJI"
         trusted_for_action = False
         action = "VERIFY_MISSING_TIMESTAMPS"
         reasons = ["Nie można potwierdzić wieku wszystkich kluczowych źródeł danych."]
         if summary:
             reasons.append(summary)
-        guard_summary = "Najpierw potwierdź świeżość brakujących źródeł; decyzję traktuj jako informacyjną."
+        guard_summary = "Nie można jeszcze w pełni potwierdzić aktualności decyzji; zweryfikuj brakujące znaczniki czasu."
     elif status == "AGING":
         trust_status = "CAUTION"
-        label = "ZAUFANIE Z OSTROŻNOŚCIĄ"
+        label = "AKTUALNA Z OSTROŻNOŚCIĄ"
         trusted_for_action = True
         action = "REFRESH_WHEN_PRACTICAL"
         reasons = ["Dane są jeszcze użyteczne, ale zbliżają się do granicy świeżości."]
         if summary:
             reasons.append(summary)
-        guard_summary = "Decyzja może być użyta, ale przed większym działaniem warto odświeżyć starzejące się źródła."
+        guard_summary = "Decyzja pozostaje aktualna, ale część źródeł zbliża się do granicy świeżości i warto je odświeżyć."
     else:
         trust_status = "TRUSTED"
-        label = "DANE AKTUALNE"
+        label = "DECYZJA AKTUALNA"
         trusted_for_action = True
         action = "NO_FRESHNESS_BLOCK"
         reasons = []
-        guard_summary = "Świeżość danych nie ogranicza wykorzystania bieżącej decyzji."
+        guard_summary = "Świeżość danych pozwala ufać bieżącej decyzji bez dodatkowej weryfikacji recency."
 
     return {
         "decision_trust_status": trust_status,

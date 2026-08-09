@@ -1565,7 +1565,7 @@ class CompositeDecisionDetailsResponse(StrictModel):
     decision_freshness_recheck_required: bool = False
     decision_freshness_sources: list[dict[str, Any]] = []
     decision_trust_status: str = "LIMITED"
-    decision_trust_label: str = "OGRANICZONE ZAUFANIE"
+    decision_trust_label: str = "WYMAGA WERYFIKACJI"
     decision_trust_summary: str = ""
     decision_trusted_for_action: bool = False
     decision_trust_action: str = "VERIFY_MISSING_TIMESTAMPS"

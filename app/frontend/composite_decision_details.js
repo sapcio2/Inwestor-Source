@@ -15,6 +15,15 @@ const COMPONENT_LABELS = {
   QUALITY: "Jakość",
 };
 
+
+function decisionTrustReadinessLabel(data) {
+  const status = String(data?.decision_trust_status || "LIMITED").toUpperCase();
+  if (status === "TRUSTED") return "DECYZJA AKTUALNA";
+  if (status === "CAUTION") return "AKTUALNA Z OSTROŻNOŚCIĄ";
+  if (status === "RECHECK_REQUIRED") return "ODŚWIEŻ DANE PRZED OCENĄ";
+  return "WYMAGA WERYFIKACJI";
+}
+
 export function renderCompositeDecisionDetails(root, data, history = null) {
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
@@ -80,7 +89,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
         <span class="decision-ux-signal" data-signal="fair-value" data-level="${data.decision_confidence_valuation_alignment || "NEUTRAL"}">Fair Value <strong>${data.decision_confidence_valuation_alignment || "NEUTRAL"}</strong></span>
         <span class="decision-ux-signal" data-signal="quality" data-level="${data.final_decision_quality_status || "CAUTION"}">Quality <strong>${data.final_decision_quality_label || data.final_decision_quality_status || "CAUTION"}</strong></span>
         <span class="decision-ux-signal" data-signal="freshness" data-level="${data.decision_freshness_status || "PARTIAL"}">Freshness <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong></span>
-        <span class="decision-ux-signal" data-signal="trust" data-level="${data.decision_trust_status || "LIMITED"}">Trust <strong>${data.decision_trust_label || "OGRANICZONE ZAUFANIE"}</strong></span>
+        <span class="decision-ux-signal" data-signal="trust" data-level="${data.decision_trust_status || "LIMITED"}">Trust <strong>${data.decision_trust_label || "WYMAGA WERYFIKACJI"}</strong></span>
       </div>
       <div class="decision-freshness" data-decision-freshness="${data.decision_freshness_status || "PARTIAL"}">
         <strong>${data.decision_freshness_label || "NIEPEŁNA ŚWIEŻOŚĆ"}</strong>
@@ -89,10 +98,10 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
       </div>
       <div class="decision-trust-guard" data-decision-trust="${data.decision_trust_status || "LIMITED"}">
         <div>
-          <strong>${data.decision_trust_label || "OGRANICZONE ZAUFANIE"}</strong>
-          <span>${data.decision_trust_summary || "Zweryfikuj świeżość danych przed działaniem."}</span>
+          <strong>${data.decision_trust_label || "WYMAGA WERYFIKACJI"}</strong>
+          <span>${data.decision_trust_summary || "Zweryfikuj świeżość danych przed oceną decyzji."}</span>
         </div>
-        <b>${data.decision_trusted_for_action ? "MOŻNA UŻYĆ DO DZIAŁANIA" : "NIE DZIAŁAJ BEZ WERYFIKACJI"}</b>
+        <b>${decisionTrustReadinessLabel(data)}</b>
       </div>
       <div class="decision-refresh-guidance" data-decision-refresh="${data.decision_refresh_status || "VERIFY_REQUIRED"}">
         <div>

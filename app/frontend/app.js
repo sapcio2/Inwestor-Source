@@ -440,7 +440,7 @@ function decisionRefreshResultMessage(actionLabel, before, after) {
   } else {
     changes.push(`Trust: ${afterTrust}`);
   }
-  changes.push(trusted ? "decyzja gotowa do działania" : "nadal wymaga weryfikacji");
+  changes.push(trusted ? "decyzja oparta na aktualnych danych" : "decyzja nadal wymaga weryfikacji świeżości");
   return `${actionLabel}: zakończono. ${changes.join(" · ")}.`;
 }
 

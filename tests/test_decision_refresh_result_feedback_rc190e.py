@@ -10,8 +10,8 @@ class DecisionRefreshResultFeedbackRC190ETests(unittest.TestCase):
         self.assertIn("function decisionRefreshResultMessage", text)
         self.assertIn("Freshness: ${beforeFreshness} → ${afterFreshness}", text)
         self.assertIn("Trust: ${beforeTrust} → ${afterTrust}", text)
-        self.assertIn('"decyzja gotowa do działania"', text)
-        self.assertIn('"nadal wymaga weryfikacji"', text)
+        self.assertIn('"decyzja oparta na aktualnych danych"', text)
+        self.assertIn('"decyzja nadal wymaga weryfikacji świeżości"', text)
 
     def test_success_feedback_survives_rerender(self):
         text = (ROOT / "app/frontend/app.js").read_text()

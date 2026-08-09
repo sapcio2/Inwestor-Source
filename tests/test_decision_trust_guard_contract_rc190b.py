@@ -34,4 +34,6 @@ class DecisionTrustGuardContractRC190BTests(unittest.TestCase):
         text = Path("app/frontend/composite_decision_details.js").read_text()
         self.assertIn('data-signal="trust"', text)
         self.assertIn('decision-trust-guard', text)
-        self.assertIn('decision_trusted_for_action', text)
+        self.assertIn('function decisionTrustReadinessLabel', text)
+        self.assertIn('decision_trust_status', text)
+        self.assertNotIn('MOŻNA UŻYĆ DO DZIAŁANIA', text)
