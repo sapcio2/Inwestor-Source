@@ -3756,3 +3756,12 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-ranking-guard[data-ranking-trust="MEDIUM"] { border-color:rgba(245,158,11,.40); }
 .daily-action-ranking-guard[data-ranking-trust="LOW"] { border-color:rgba(239,68,68,.50); }
 @media (max-width:700px) { .daily-action-ranking-guard { align-items:flex-start; flex-direction:column; gap:3px; } }
+
+
+/* RC1.10.0l Daily Action Missing Coverage Diagnostics */
+.daily-action-missing-coverage { margin:8px 0 10px; padding:9px 10px; border:1px solid rgba(148,163,184,.14); border-radius:9px; font-size:.74rem; }
+.daily-action-missing-coverage__header { display:flex; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.daily-action-missing-coverage__header > span { text-transform:uppercase; letter-spacing:.04em; opacity:.62; }
+.daily-action-missing-coverage [data-gap-level="NONE"] { opacity:.72; }
+.daily-action-missing-coverage [data-gap-level="PARTIAL"] { opacity:.66; }
+.daily-action-missing-coverage > div + div { margin-top:4px; }

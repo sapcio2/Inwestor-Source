@@ -606,6 +606,36 @@ function dailyActionRankingTrustGuard(items) {
   if (trust.level === "MEDIUM") return { level:"MEDIUM", label:"UMIARKOWANE ZAUFANIE", message:"Ranking jest użyteczny, ale część instrumentów ma niepełne dane." };
   return { level:"HIGH", label:"DOBRE POKRYCIE", message:"Ranking opiera się głównie na instrumentach z historią decyzji." };
 }
+
+function dailyActionMissingCoverageDiagnostics(items) {
+  const ranked = rankDailyActionItems(items);
+  const none = ranked.filter((item) => item?.coverage?.level === "NONE");
+  const partial = ranked.filter((item) => item?.coverage?.level === "PARTIAL");
+  return {
+    none,
+    partial,
+    affected: none.length + partial.length,
+    hasGaps: none.length > 0 || partial.length > 0,
+  };
+}
+
+function renderDailyActionMissingCoverageDiagnostics(items) {
+  const gaps = dailyActionMissingCoverageDiagnostics(items);
+  if (!gaps.hasGaps) return "";
+
+  const symbols = (rows) => rows.map((item) => item.symbol).join(", ");
+  return `
+    <div class="daily-action-missing-coverage" data-daily-action-missing-coverage>
+      <div class="daily-action-missing-coverage__header">
+        <span>Braki danych</span>
+        <strong>${gaps.affected}</strong>
+      </div>
+      ${gaps.none.length ? `<div data-gap-level="NONE"><b>Brak historii:</b> ${symbols(gaps.none)}</div>` : ""}
+      ${gaps.partial.length ? `<div data-gap-level="PARTIAL"><b>Częściowa historia:</b> ${symbols(gaps.partial)}</div>` : ""}
+    </div>
+  `;
+}
+
 function renderDailyActionRankingTrustGuard(items) {
   const guard = dailyActionRankingTrustGuard(items);
   return `<div class="daily-action-ranking-guard" data-daily-action-ranking-guard data-ranking-trust="${guard.level}"><strong>${guard.label}</strong><span>${guard.message}</span></div>`;
@@ -622,6 +652,7 @@ function renderDailyActionRanking(items, limit = 5) {
     <div class="daily-action-ranking__header"><span>Priorytety dnia</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionRankingTrustGuard(items)}
+    ${renderDailyActionMissingCoverageDiagnostics(items)}
     <ol class="daily-action-ranking__list">
       ${ranked.map((item,index)=>`<li data-daily-action-rank="${index + 1}" data-daily-action-level="${item.level}">
         <span class="daily-action-ranking__position">${index + 1}</span>
