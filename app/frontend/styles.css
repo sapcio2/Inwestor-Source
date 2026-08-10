@@ -4032,3 +4032,13 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-template-columns: 1fr;
   }
 }
+
+
+/* RC1.11.0g Workflow Target Proximity Attention */
+.daily-action-workflow-proximity { display:grid; grid-template-columns:auto auto 1fr; gap:8px; align-items:baseline; padding:7px 9px; border:1px solid rgba(148,163,184,.14); border-radius:8px; }
+.daily-action-workflow-proximity > span { font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; opacity:.62; }
+.daily-action-workflow-proximity > strong { font-size:.72rem; }
+.daily-action-workflow-proximity > small { opacity:.68; }
+.daily-action-workflow-proximity[data-proximity-level="VERY_CLOSE"] > strong, .daily-action-workflow-proximity[data-proximity-level="AT_TARGET"] > strong { font-weight:800; }
+.daily-action-workflow-proximity[data-proximity-level="CLOSE"] > strong, .daily-action-workflow-proximity[data-proximity-level="NEAR"] > strong { font-weight:700; }
+@media (max-width:760px) { .daily-action-workflow-proximity { grid-template-columns:1fr; } }

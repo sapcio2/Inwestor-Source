@@ -883,6 +883,40 @@ function dailyActionWorkflowTargetDistance(item, context) {
   };
 }
 
+function dailyActionWorkflowTargetProximity(signal) {
+  if (!signal || signal.status === "NO_TARGET") {
+    return { level: "NONE", label: "BRAK POZIOMU", message: "Ustaw poziom ceny, aby ocenić bliskość planu." };
+  }
+  if (signal.status === "NO_MARKET_PRICE") {
+    return { level: "UNKNOWN", label: "BRAK KURSU", message: "Brak bieżącego kursu do oceny bliskości planu." };
+  }
+  const pct = Math.abs(Number(signal.distancePct || 0));
+  if (signal.status === "AT_TARGET" || pct <= 0.000001) {
+    return { level: "AT_TARGET", label: "NA POZIOMIE", message: "Bieżący kurs znajduje się na zapisanym poziomie planu." };
+  }
+  if (pct <= 1) {
+    return { level: "VERY_CLOSE", label: "BARDZO BLISKO", message: "Kurs jest w odległości do 1% od poziomu planu." };
+  }
+  if (pct <= 2) {
+    return { level: "CLOSE", label: "BLISKO", message: "Kurs jest w odległości do 2% od poziomu planu." };
+  }
+  if (pct <= 5) {
+    return { level: "NEAR", label: "ZBLIŻA SIĘ", message: "Kurs jest w odległości do 5% od poziomu planu." };
+  }
+  return { level: "FAR", label: "DALEKO OD PLANU", message: "Kurs jest dalej niż 5% od zapisanego poziomu planu." };
+}
+
+function renderDailyActionWorkflowTargetProximity(signal) {
+  const proximity = dailyActionWorkflowTargetProximity(signal);
+  return `<div class="daily-action-workflow-proximity"
+       data-workflow-target-proximity
+       data-proximity-level="${proximity.level}">
+    <span>Bliskość planu</span>
+    <strong>${proximity.label}</strong>
+    <small>${proximity.message}</small>
+  </div>`;
+}
+
 function dailyActionWorkflowTargetDistanceText(signal) {
   if (!signal || signal.status === "NO_TARGET") {
     return "Ustaw poziom ceny, aby zobaczyć odległość od planu.";
@@ -1010,6 +1044,7 @@ function renderDailyActionWorkflowFoundation(items = []) {
         <strong>${targetDistance.label}</strong>
         <small>${dailyActionWorkflowTargetDistanceText(targetDistance)}</small>
       </div>
+      ${renderDailyActionWorkflowTargetProximity(targetDistance)}
       <div class="daily-action-workflow-context" data-daily-action-workflow-context>
         <label>
           <span>Poziom ceny</span>
