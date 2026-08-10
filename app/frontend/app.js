@@ -1325,6 +1325,126 @@ function persistDailyActionWorkflowContext(symbol, reason, targetPrice) {
   }
 }
 
+function refreshDailyActionWorkflowPlanIndicators(panel) {
+  if (!panel) return false;
+
+  const targetInput = panel.querySelector("[data-workflow-target-price]");
+  const targetPrice = Number(String(targetInput?.value || "").trim());
+  const marketPrice = Number(panel.dataset.workflowCurrentPrice);
+
+  let status = "NO_TARGET";
+  let label = "BRAK POZIOMU PLANU";
+  let distance = null;
+  let distancePct = null;
+
+  if (Number.isFinite(targetPrice) && targetPrice > 0) {
+    if (Number.isFinite(marketPrice) && marketPrice > 0) {
+      distance = marketPrice - targetPrice;
+      distancePct = (distance / targetPrice) * 100;
+      if (Math.abs(distance) <= 0.000001) {
+        status = "AT_TARGET";
+        label = "NA POZIOMIE PLANU";
+        distance = 0;
+        distancePct = 0;
+      } else {
+        status = distance > 0 ? "ABOVE" : "BELOW";
+        label = distance > 0 ? "POWYŻEJ PLANU" : "PONIŻEJ PLANU";
+      }
+    } else {
+      status = "NO_MARKET_PRICE";
+      label = "BRAK BIEŻĄCEGO KURSU";
+    }
+  }
+
+  const distanceBox = panel.querySelector("[data-workflow-target-distance]");
+  if (distanceBox) {
+    distanceBox.dataset.targetDistanceStatus = status;
+    const strong = distanceBox.querySelector("strong");
+    const small = distanceBox.querySelector("small");
+    if (strong) strong.textContent = label;
+    if (small) {
+      if (status === "NO_TARGET") {
+        small.textContent = "Ustaw poziom ceny, aby zobaczyć odległość od planu.";
+      } else if (status === "NO_MARKET_PRICE") {
+        small.textContent = "Brak bieżącego kursu w danych tego instrumentu.";
+      } else {
+        const absDistance = Math.abs(Number(distance || 0));
+        const absPct = Math.abs(Number(distancePct || 0));
+        small.textContent = `Kurs ${marketPrice.toFixed(2)} · plan ${targetPrice.toFixed(2)} · różnica ${absDistance.toFixed(2)} (${absPct.toFixed(1)}%)`;
+      }
+    }
+  }
+
+  const proximityBox = panel.querySelector("[data-workflow-target-proximity]");
+  let level = "NONE";
+  let proximityLabel = "BRAK POZIOMU";
+  let message = "Ustaw poziom ceny, aby ocenić bliskość planu.";
+
+  if (status === "NO_MARKET_PRICE") {
+    level = "UNKNOWN";
+    proximityLabel = "BRAK KURSU";
+    message = "Brak bieżącego kursu do oceny bliskości planu.";
+  } else if (status !== "NO_TARGET") {
+    const pct = Math.abs(Number(distancePct || 0));
+    if (status === "AT_TARGET" || pct <= 0.000001) {
+      level = "AT_TARGET"; proximityLabel = "NA POZIOMIE";
+      message = "Bieżący kurs znajduje się na zapisanym poziomie planu.";
+    } else if (pct <= 1) {
+      level = "VERY_CLOSE"; proximityLabel = "BARDZO BLISKO";
+      message = "Kurs jest w odległości do 1% od poziomu planu.";
+    } else if (pct <= 2) {
+      level = "CLOSE"; proximityLabel = "BLISKO";
+      message = "Kurs jest w odległości do 2% od poziomu planu.";
+    } else if (pct <= 5) {
+      level = "NEAR"; proximityLabel = "ZBLIŻA SIĘ";
+      message = "Kurs jest w odległości do 5% od poziomu planu.";
+    } else {
+      level = "FAR"; proximityLabel = "DALEKO OD PLANU";
+      message = "Kurs jest dalej niż 5% od zapisanego poziomu planu.";
+    }
+  }
+
+  if (proximityBox) {
+    proximityBox.dataset.proximityLevel = level;
+    const strong = proximityBox.querySelector("strong");
+    const small = proximityBox.querySelector("small");
+    if (strong) strong.textContent = proximityLabel;
+    if (small) small.textContent = message;
+  }
+
+  const ranking = panel.closest("[data-daily-action-ranking]");
+  const summary = ranking?.querySelector?.("[data-daily-action-workflow-attention-summary]");
+  if (summary) {
+    const planned = summary.querySelector('[data-attention-stat="PLANNED"] b');
+    const near = summary.querySelector('[data-attention-stat="NEAR"] b');
+    const close = summary.querySelector('[data-attention-stat="CLOSE"] b');
+    const veryClose = summary.querySelector('[data-attention-stat="VERY_CLOSE"] b');
+    const atTarget = summary.querySelector('[data-attention-stat="AT_TARGET"] b');
+    const noPrice = summary.querySelector('[data-attention-stat="NO_MARKET_PRICE"] b');
+    const hasTarget = Number.isFinite(targetPrice) && targetPrice > 0;
+    const pct = Math.abs(Number(distancePct || 0));
+
+    if (planned) planned.textContent = hasTarget ? "1" : "0";
+    if (near) near.textContent = hasTarget && status !== "NO_MARKET_PRICE" && status !== "AT_TARGET" && pct <= 5 && pct > 2 ? "1" : "0";
+    if (close) close.textContent = hasTarget && status !== "NO_MARKET_PRICE" && status !== "AT_TARGET" && pct <= 2 && pct > 1 ? "1" : "0";
+    if (veryClose) veryClose.textContent = hasTarget && status !== "NO_MARKET_PRICE" && status !== "AT_TARGET" && pct <= 1 && pct > 0.000001 ? "1" : "0";
+    if (atTarget) atTarget.textContent = status === "AT_TARGET" ? "1" : "0";
+    if (noPrice) noPrice.textContent = hasTarget && status === "NO_MARKET_PRICE" ? "1" : "0";
+
+    const headline = summary.querySelector(".daily-action-workflow-attention-summary__headline strong");
+    const headlineText = summary.querySelector(".daily-action-workflow-attention-summary__headline small");
+    if (headline) headline.textContent = !hasTarget ? "BRAK AKTYWNYCH POZIOMÓW" :
+      level === "AT_TARGET" || level === "VERY_CLOSE" ? "WYMAGA UWAGI" :
+      level === "CLOSE" ? "BLISKO PLANU" :
+      level === "NEAR" ? "ZBLIŻA SIĘ" : "BRAK BLISKICH POZIOMÓW";
+    if (headlineText) headlineText.textContent = !hasTarget
+      ? "Dodaj poziom ceny w planie instrumentu, aby śledzić bliskość."
+      : message;
+  }
+
+  return true;
+}
+
 function saveDailyActionWorkflowContext(sourceElement) {
   const panel = sourceElement?.closest?.("[data-daily-action-workflow]");
   if (!panel) return false;
@@ -1340,6 +1460,9 @@ function saveDailyActionWorkflowContext(sourceElement) {
   if (status) {
     status.textContent = saved ? "Plan zapisany lokalnie." : "Nie udało się zapisać planu.";
   }
+
+  if (saved) refreshDailyActionWorkflowPlanIndicators(panel);
+
   return saved;
 }
 

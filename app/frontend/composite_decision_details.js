@@ -405,6 +405,30 @@ function dailyActionRecordFromDecisionDetails(details) {
     ""
   ).trim().toUpperCase();
 
+  const market = String(
+    details?.market ||
+    details?.instrument?.market ||
+    "GPW"
+  ).trim().toUpperCase();
+
+  const currentPriceCandidates = [
+    details?.current_price,
+    details?.currentPrice,
+    details?.market_price,
+    details?.marketPrice,
+    details?.price,
+    details?.last_price,
+    details?.lastPrice,
+  ];
+  let currentPrice = null;
+  for (const value of currentPriceCandidates) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      currentPrice = parsed;
+      break;
+    }
+  }
+
   const history =
     Array.isArray(details?.history) ? details.history :
     Array.isArray(details?.decision_history) ? details.decision_history :
@@ -415,6 +439,8 @@ function dailyActionRecordFromDecisionDetails(details) {
 
   return {
     symbol,
+    market,
+    current_price: currentPrice,
     name: String(
       details?.name ||
       details?.instrument_name ||
@@ -457,8 +483,29 @@ function normalizeDailyActionRankingRecords(records) {
       Array.isArray(record?.timeline) ? record.timeline :
       [];
 
+    const market = String(record?.market || "GPW").trim().toUpperCase();
+    const currentPriceCandidates = [
+      record?.current_price,
+      record?.currentPrice,
+      record?.market_price,
+      record?.marketPrice,
+      record?.price,
+      record?.last_price,
+      record?.lastPrice,
+    ];
+    let currentPrice = null;
+    for (const value of currentPriceCandidates) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        currentPrice = parsed;
+        break;
+      }
+    }
+
     normalized.push({
       symbol,
+      market,
+      current_price: currentPrice,
       name: String(record?.name || record?.instrument_name || ""),
       history,
     });
@@ -1062,6 +1109,7 @@ function dailyActionWorkflowFoundationMeta(value) {
 function renderDailyActionWorkflowFoundation(items = []) {
   const firstItem = Array.isArray(items) ? items.find((item) => item && (item.symbol || item.ticker)) : null;
   const symbol = dailyActionWorkflowSymbol(firstItem?.symbol || firstItem?.ticker || "");
+  const market = String(firstItem?.market || "GPW").trim().toUpperCase();
   const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredStateForSymbol(symbol));
   const context = dailyActionWorkflowContextForSymbol(symbol);
   const targetDistance = dailyActionWorkflowTargetDistance(firstItem, context);
@@ -1071,6 +1119,8 @@ function renderDailyActionWorkflowFoundation(items = []) {
          data-daily-action-workflow
          data-workflow-persisted
          data-workflow-symbol="${symbol}"
+         data-workflow-market="${market}"
+         data-workflow-current-price="${targetDistance.marketPrice ?? ""}"
          data-workflow-state="${workflow.state}">
       <div class="daily-action-workflow-foundation__header">
         <span>Plan działania${symbol ? ` · ${symbol}` : ""}</span>
