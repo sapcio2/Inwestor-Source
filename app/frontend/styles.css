@@ -4042,3 +4042,15 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-workflow-proximity[data-proximity-level="VERY_CLOSE"] > strong, .daily-action-workflow-proximity[data-proximity-level="AT_TARGET"] > strong { font-weight:800; }
 .daily-action-workflow-proximity[data-proximity-level="CLOSE"] > strong, .daily-action-workflow-proximity[data-proximity-level="NEAR"] > strong { font-weight:700; }
 @media (max-width:760px) { .daily-action-workflow-proximity { grid-template-columns:1fr; } }
+
+
+/* RC1.11.0h Workflow Attention Summary */
+.daily-action-workflow-attention-summary { display:grid; gap:7px; margin:7px 0 9px; padding:9px 10px; border:1px solid rgba(148,163,184,.14); border-radius:9px; }
+.daily-action-workflow-attention-summary__headline { display:grid; grid-template-columns:auto auto 1fr; gap:8px; align-items:baseline; }
+.daily-action-workflow-attention-summary__headline > span { font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; opacity:.62; }
+.daily-action-workflow-attention-summary__headline > strong { font-size:.72rem; }
+.daily-action-workflow-attention-summary__headline > small { opacity:.68; }
+.daily-action-workflow-attention-summary__stats { display:flex; flex-wrap:wrap; gap:6px; }
+.daily-action-workflow-attention-summary__stats > span { padding:3px 7px; border:1px solid rgba(148,163,184,.12); border-radius:999px; font-size:.68rem; opacity:.78; }
+.daily-action-workflow-attention-summary[data-workflow-attention-level="HIGH"] strong, .daily-action-workflow-attention-summary[data-workflow-attention-level="MEDIUM"] strong { font-weight:800; }
+@media (max-width:760px) { .daily-action-workflow-attention-summary__headline { grid-template-columns:1fr; } }

@@ -917,6 +917,53 @@ function renderDailyActionWorkflowTargetProximity(signal) {
   </div>`;
 }
 
+function dailyActionWorkflowAttentionSummary(items) {
+  const rows = Array.isArray(items) ? items : [];
+  const summary = { total: rows.length, planned: 0, missingMarketPrice: 0, near: 0, close: 0, veryClose: 0, atTarget: 0, attention: 0 };
+  const seen = new Set();
+  for (const item of rows) {
+    const symbol = dailyActionWorkflowSymbol(item?.symbol || item?.ticker || "");
+    if (!symbol || seen.has(symbol)) continue;
+    seen.add(symbol);
+    const context = dailyActionWorkflowContextForSymbol(symbol);
+    const targetPrice = Number(context?.targetPrice);
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0) continue;
+    summary.planned += 1;
+    const distance = dailyActionWorkflowTargetDistance(item, context);
+    const proximity = dailyActionWorkflowTargetProximity(distance);
+    if (proximity.level === "UNKNOWN") { summary.missingMarketPrice += 1; continue; }
+    if (proximity.level === "AT_TARGET") { summary.atTarget += 1; summary.attention += 1; continue; }
+    if (proximity.level === "VERY_CLOSE") { summary.veryClose += 1; summary.attention += 1; continue; }
+    if (proximity.level === "CLOSE") { summary.close += 1; summary.attention += 1; continue; }
+    if (proximity.level === "NEAR") { summary.near += 1; summary.attention += 1; }
+  }
+  return summary;
+}
+
+function dailyActionWorkflowAttentionHeadline(summary) {
+  if (!summary?.planned) return { level: "NONE", label: "BRAK AKTYWNYCH POZIOMÓW", message: "Dodaj poziom ceny w planie instrumentu, aby śledzić bliskość." };
+  if (summary.atTarget > 0 || summary.veryClose > 0) return { level: "HIGH", label: "WYMAGA UWAGI", message: `${summary.atTarget + summary.veryClose} instrumentów jest na poziomie lub maksymalnie 1% od planu.` };
+  if (summary.close > 0) return { level: "MEDIUM", label: "BLISKO PLANU", message: `${summary.close} instrumentów jest maksymalnie 2% od poziomu planu.` };
+  if (summary.near > 0) return { level: "LOW", label: "ZBLIŻA SIĘ", message: `${summary.near} instrumentów jest maksymalnie 5% od poziomu planu.` };
+  return { level: "QUIET", label: "BRAK BLISKICH POZIOMÓW", message: "Żaden instrument z dostępnym kursem nie znajduje się obecnie w odległości do 5% od planu." };
+}
+
+function renderDailyActionWorkflowAttentionSummary(items) {
+  const summary = dailyActionWorkflowAttentionSummary(items);
+  const headline = dailyActionWorkflowAttentionHeadline(summary);
+  return `<div class="daily-action-workflow-attention-summary" data-daily-action-workflow-attention-summary data-workflow-attention-level="${headline.level}">
+    <div class="daily-action-workflow-attention-summary__headline"><span>Plany cenowe</span><strong>${headline.label}</strong><small>${headline.message}</small></div>
+    <div class="daily-action-workflow-attention-summary__stats">
+      <span data-attention-stat="PLANNED">Poziomy: <b>${summary.planned}</b></span>
+      <span data-attention-stat="NEAR">&lt;=5%: <b>${summary.near}</b></span>
+      <span data-attention-stat="CLOSE">&lt;=2%: <b>${summary.close}</b></span>
+      <span data-attention-stat="VERY_CLOSE">&lt;=1%: <b>${summary.veryClose}</b></span>
+      <span data-attention-stat="AT_TARGET">Na poziomie: <b>${summary.atTarget}</b></span>
+      <span data-attention-stat="NO_MARKET_PRICE">Bez kursu: <b>${summary.missingMarketPrice}</b></span>
+    </div>
+  </div>`;
+}
+
 function dailyActionWorkflowTargetDistanceText(signal) {
   if (!signal || signal.status === "NO_TARGET") {
     return "Ustaw poziom ceny, aby zobaczyć odległość od planu.";
@@ -1082,6 +1129,7 @@ function renderDailyActionRanking(items, limit = 5) {
   }
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia ${renderDailyActionReadinessAttentionSignal(items)}</span><strong>Top ${ranked.length}</strong></div>
+    ${renderDailyActionWorkflowAttentionSummary(items)}
     ${renderDailyActionWorkflowFoundation(items)}
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
