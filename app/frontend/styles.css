@@ -3993,3 +3993,42 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-workflow-context__save { padding:6px 10px; border:1px solid rgba(148,163,184,.22); border-radius:7px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
 .daily-action-workflow-context > small { grid-column:1 / -1; min-height:1em; opacity:.68; }
 @media (max-width:760px) { .daily-action-workflow-context { grid-template-columns:1fr; } }
+
+
+/* RC1.11.0f Workflow Target Distance Signal */
+.daily-action-workflow-target-distance {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 7px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+}
+
+.daily-action-workflow-target-distance > span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.62;
+}
+
+.daily-action-workflow-target-distance > strong {
+  font-size: 0.72rem;
+}
+
+.daily-action-workflow-target-distance > small {
+  opacity: 0.68;
+}
+
+.daily-action-workflow-target-distance[data-target-distance-status="ABOVE"] > strong,
+.daily-action-workflow-target-distance[data-target-distance-status="BELOW"] > strong,
+.daily-action-workflow-target-distance[data-target-distance-status="AT_TARGET"] > strong {
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .daily-action-workflow-target-distance {
+    grid-template-columns: 1fr;
+  }
+}

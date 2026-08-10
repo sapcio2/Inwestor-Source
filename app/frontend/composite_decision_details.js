@@ -813,6 +813,91 @@ function dailyActionWorkflowContextForSymbol(symbol) {
   };
 }
 
+function dailyActionWorkflowMarketPrice(item) {
+  const candidates = [
+    item?.current_price,
+    item?.currentPrice,
+    item?.market_price,
+    item?.marketPrice,
+    item?.price,
+    item?.last_price,
+    item?.lastPrice,
+  ];
+
+  for (const value of candidates) {
+    const number = Number(value);
+    if (Number.isFinite(number) && number > 0) return number;
+  }
+
+  return null;
+}
+
+function dailyActionWorkflowTargetDistance(item, context) {
+  const marketPrice = dailyActionWorkflowMarketPrice(item);
+  const targetPrice = Number(context?.targetPrice);
+
+  if (!Number.isFinite(targetPrice) || targetPrice <= 0) {
+    return {
+      status: "NO_TARGET",
+      marketPrice,
+      targetPrice: null,
+      distance: null,
+      distancePct: null,
+      label: "BRAK POZIOMU PLANU",
+    };
+  }
+
+  if (!Number.isFinite(marketPrice) || marketPrice <= 0) {
+    return {
+      status: "NO_MARKET_PRICE",
+      marketPrice: null,
+      targetPrice,
+      distance: null,
+      distancePct: null,
+      label: "BRAK BIEŻĄCEGO KURSU",
+    };
+  }
+
+  const distance = marketPrice - targetPrice;
+  const distancePct = (distance / targetPrice) * 100;
+  const epsilon = 0.000001;
+
+  if (Math.abs(distance) <= epsilon) {
+    return {
+      status: "AT_TARGET",
+      marketPrice,
+      targetPrice,
+      distance: 0,
+      distancePct: 0,
+      label: "NA POZIOMIE PLANU",
+    };
+  }
+
+  return {
+    status: distance > 0 ? "ABOVE" : "BELOW",
+    marketPrice,
+    targetPrice,
+    distance,
+    distancePct,
+    label: distance > 0 ? "POWYŻEJ PLANU" : "PONIŻEJ PLANU",
+  };
+}
+
+function dailyActionWorkflowTargetDistanceText(signal) {
+  if (!signal || signal.status === "NO_TARGET") {
+    return "Ustaw poziom ceny, aby zobaczyć odległość od planu.";
+  }
+
+  if (signal.status === "NO_MARKET_PRICE") {
+    return "Brak bieżącego kursu w danych tego instrumentu.";
+  }
+
+  const absDistance = Math.abs(Number(signal.distance || 0));
+  const absPct = Math.abs(Number(signal.distancePct || 0));
+
+  return `Kurs ${Number(signal.marketPrice).toFixed(2)} · plan ${Number(signal.targetPrice).toFixed(2)} · różnica ${absDistance.toFixed(2)} (${absPct.toFixed(1)}%)`;
+}
+
 function dailyActionWorkflowEscapeAttribute(value) {
   return String(value || "")
     .replaceAll("&", "&amp;")
@@ -898,6 +983,7 @@ function renderDailyActionWorkflowFoundation(items = []) {
   const symbol = dailyActionWorkflowSymbol(firstItem?.symbol || firstItem?.ticker || "");
   const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredStateForSymbol(symbol));
   const context = dailyActionWorkflowContextForSymbol(symbol);
+  const targetDistance = dailyActionWorkflowTargetDistance(firstItem, context);
 
   return `
     <div class="daily-action-workflow-foundation"
@@ -916,6 +1002,13 @@ function renderDailyActionWorkflowFoundation(items = []) {
         <button type="button" data-workflow-option="WAIT_PRICE" data-set-daily-action-workflow="WAIT_PRICE">Czekam na cenę</button>
         <button type="button" data-workflow-option="PLANNING" data-set-daily-action-workflow="PLANNING">Planuję</button>
         <button type="button" data-workflow-option="SKIP" data-set-daily-action-workflow="SKIP">Pomijam</button>
+      </div>
+      <div class="daily-action-workflow-target-distance"
+           data-workflow-target-distance
+           data-target-distance-status="${targetDistance.status}">
+        <span>Odległość od planu</span>
+        <strong>${targetDistance.label}</strong>
+        <small>${dailyActionWorkflowTargetDistanceText(targetDistance)}</small>
       </div>
       <div class="daily-action-workflow-context" data-daily-action-workflow-context>
         <label>
