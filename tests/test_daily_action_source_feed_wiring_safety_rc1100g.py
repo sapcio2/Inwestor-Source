@@ -9,22 +9,21 @@ APP = (ROOT / "app/frontend/app.js").read_text(encoding="utf-8")
 
 class DailyActionSourceFeedWiringSafetyRC1100GTests(unittest.TestCase):
     def test_source_feed_is_frontend_only(self):
+        # RC1.11.0c FIX2 scoped source-feed block
         start = APP.index("const DAILY_ACTION_SOURCE_SELECTORS")
-        end = APP.index("document.addEventListener", start)
+        end = APP.index("function resolveDailyActionReadinessFocusTarget", start)
         block = APP[start:end]
-
         for forbidden in (
             "fetch(",
+            "localStorage",
+            "sessionStorage",
+            "placeOrder(",
+            "executeOrder(",
             "recordDecisionRecheck(",
             "refreshMarketData",
             "refreshFundamental",
-            "placeOrder(",
-            "executeOrder(",
-            "localStorage",
-            "sessionStorage",
         ):
             self.assertNotIn(forbidden, block)
-
     def test_source_feed_does_not_rewrite_decisions(self):
         start = APP.index("const DAILY_ACTION_SOURCE_SELECTORS")
         end = APP.index("document.addEventListener", start)

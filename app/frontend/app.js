@@ -1277,6 +1277,16 @@ function focusDailyActionReadiness(sourceElement = null) {
 }
 
 
+function persistDailyActionWorkflowState(value) {
+  const state = String(value || "").trim().toUpperCase();
+  const normalized = ["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"].includes(state) ? state : "WATCHING";
+  try {
+    window.localStorage?.setItem("inwestor.dailyActionWorkflowState.v1", normalized);
+  } catch (_error) {
+  }
+  return normalized;
+}
+
 function setDailyActionWorkflowState(value, sourceElement = null) {
   const panel = sourceElement?.closest?.("[data-daily-action-workflow]")
     || document.querySelector("[data-daily-action-workflow]");
@@ -1290,6 +1300,7 @@ function setDailyActionWorkflowState(value, sourceElement = null) {
   };
   const meta = labels[state] || labels.WATCHING;
   const normalized = labels[state] ? state : "WATCHING";
+  persistDailyActionWorkflowState(normalized);
   panel.dataset.workflowState = normalized;
   const header = panel.querySelector(".daily-action-workflow-foundation__header strong");
   const message = panel.querySelector(":scope > small");

@@ -787,6 +787,17 @@ function renderDailyActionReadinessAttentionSignal(items) {
 }
 
 
+const DAILY_ACTION_WORKFLOW_STORAGE_KEY = "inwestor.dailyActionWorkflowState.v1";
+
+function dailyActionWorkflowStoredState() {
+  try {
+    const value = String(window.localStorage?.getItem(DAILY_ACTION_WORKFLOW_STORAGE_KEY) || "").trim().toUpperCase();
+    return ["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"].includes(value) ? value : "WATCHING";
+  } catch (_error) {
+    return "WATCHING";
+  }
+}
+
 function dailyActionWorkflowFoundationState(value) {
   const state = String(value || "").trim().toUpperCase();
   const allowed = new Set(["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"]);
@@ -828,11 +839,12 @@ function dailyActionWorkflowFoundationMeta(value) {
 }
 
 function renderDailyActionWorkflowFoundation() {
-  const workflow = dailyActionWorkflowFoundationMeta("WATCHING");
+  const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredState());
 
   return `
     <div class="daily-action-workflow-foundation"
          data-daily-action-workflow
+         data-workflow-persisted
          data-workflow-state="${workflow.state}">
       <div class="daily-action-workflow-foundation__header">
         <span>Plan działania</span>
