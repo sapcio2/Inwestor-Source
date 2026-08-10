@@ -1425,8 +1425,15 @@ class CompositeRatingDiagnosticResponse(StrictModel):
     source: str | None = None
 
 
+class CompositeRatingRecencyContextResponse(StrictModel):
+    quote_time: str = ""
+    fundamentals_updated_at: str = ""
+    fair_value_created_at: str = ""
+
+
 class CompositeRatingResponse(StrictModel):
     valuation_context: dict[str, object] | None = None
+    recency_context: CompositeRatingRecencyContextResponse | None = None
     market: str
     ticker: str
     score: float | None = None
