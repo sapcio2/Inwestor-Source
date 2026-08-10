@@ -318,7 +318,7 @@ class TransactionsView {
             </td>
             <td class="numeric">${quantity(item.quantity)}</td>
             <td class="numeric">${money(item.price, currency)}</td>
-            <td class="numeric">${money(Math.abs(number(item.amount)), currency)}</td>
+            <td class="numeric">${money(Math.abs(number(item.amount)), "PLN")}</td>
             <td class="numeric">${money(Math.abs(number(item.fee)), currency)}</td>
             <td>${this.escape(currency)}</td>
             <td>${this.escape(item.source_file || "—")}</td>
