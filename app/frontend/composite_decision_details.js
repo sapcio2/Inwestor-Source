@@ -786,6 +786,70 @@ function renderDailyActionReadinessAttentionSignal(items) {
   return `<button type="button" class="daily-action-readiness-signal daily-action-readiness-signal--action" data-readiness-signal="${signal.status}" data-open-daily-action-readiness title="${signal.message}">${signal.label}</button>`;
 }
 
+
+function dailyActionWorkflowFoundationState(value) {
+  const state = String(value || "").trim().toUpperCase();
+  const allowed = new Set(["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"]);
+  return allowed.has(state) ? state : "WATCHING";
+}
+
+function dailyActionWorkflowFoundationMeta(value) {
+  const state = dailyActionWorkflowFoundationState(value);
+
+  if (state === "WAIT_PRICE") {
+    return {
+      state,
+      label: "CZEKAM NA CENĘ",
+      message: "Instrument pozostaje na radarze, ale decyzja czeka na lepszy poziom wejścia.",
+    };
+  }
+
+  if (state === "PLANNING") {
+    return {
+      state,
+      label: "PLANUJĘ",
+      message: "Instrument jest kandydatem do przygotowania planu działania.",
+    };
+  }
+
+  if (state === "SKIP") {
+    return {
+      state,
+      label: "POMIJAM",
+      message: "Instrument pozostaje poza aktywnym planem na dziś.",
+    };
+  }
+
+  return {
+    state: "WATCHING",
+    label: "OBSERWUJĘ",
+    message: "Instrument jest obserwowany bez automatycznego działania.",
+  };
+}
+
+function renderDailyActionWorkflowFoundation() {
+  const workflow = dailyActionWorkflowFoundationMeta("WATCHING");
+
+  return `
+    <div class="daily-action-workflow-foundation"
+         data-daily-action-workflow
+         data-workflow-state="${workflow.state}">
+      <div class="daily-action-workflow-foundation__header">
+        <span>Plan działania</span>
+        <strong>${workflow.label}</strong>
+      </div>
+      <small>${workflow.message}</small>
+      <div class="daily-action-workflow-foundation__states"
+           aria-label="Dostępne stany planu działania">
+        <span data-workflow-option="WATCHING">Obserwuję</span>
+        <span data-workflow-option="WAIT_PRICE">Czekam na cenę</span>
+        <span data-workflow-option="PLANNING">Planuję</span>
+        <span data-workflow-option="SKIP">Pomijam</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderDailyActionRanking(items, limit = 5) {
   const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
   if (!ranked.length) {
@@ -795,6 +859,7 @@ function renderDailyActionRanking(items, limit = 5) {
   }
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia ${renderDailyActionReadinessAttentionSignal(items)}</span><strong>Top ${ranked.length}</strong></div>
+    ${renderDailyActionWorkflowFoundation()}
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
     ${renderDailyActionReadinessExplanation(items)}

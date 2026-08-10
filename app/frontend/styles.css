@@ -3927,3 +3927,53 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-readiness-focus-guidance[data-readiness-focus-guidance="LOW_TRUST"] {
   border-color: rgba(239, 68, 68, 0.40);
 }
+
+
+/* RC1.11.0a Action Workflow Foundation */
+.daily-action-workflow-foundation {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 9px;
+  font-size: 0.74rem;
+}
+
+.daily-action-workflow-foundation__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.daily-action-workflow-foundation__header > span {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.62;
+}
+
+.daily-action-workflow-foundation > small {
+  opacity: 0.68;
+}
+
+.daily-action-workflow-foundation__states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.daily-action-workflow-foundation__states > span {
+  padding: 3px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+  opacity: 0.68;
+}
+
+.daily-action-workflow-foundation[data-workflow-state="WATCHING"] [data-workflow-option="WATCHING"],
+.daily-action-workflow-foundation[data-workflow-state="WAIT_PRICE"] [data-workflow-option="WAIT_PRICE"],
+.daily-action-workflow-foundation[data-workflow-state="PLANNING"] [data-workflow-option="PLANNING"],
+.daily-action-workflow-foundation[data-workflow-state="SKIP"] [data-workflow-option="SKIP"] {
+  opacity: 1;
+  font-weight: 700;
+}
