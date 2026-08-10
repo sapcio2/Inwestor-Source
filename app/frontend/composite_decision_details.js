@@ -788,6 +788,30 @@ function renderDailyActionReadinessAttentionSignal(items) {
 
 
 const DAILY_ACTION_WORKFLOW_STORAGE_KEY = "inwestor.dailyActionWorkflowState.v1";
+const DAILY_ACTION_WORKFLOW_BY_SYMBOL_STORAGE_KEY = "inwestor.dailyActionWorkflowStateBySymbol.v2";
+
+function dailyActionWorkflowSymbol(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+function dailyActionWorkflowStateMap() {
+  try {
+    const raw = window.localStorage?.getItem(DAILY_ACTION_WORKFLOW_BY_SYMBOL_STORAGE_KEY) || "{}";
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_error) {
+    return {};
+  }
+}
+
+function dailyActionWorkflowStoredStateForSymbol(symbol) {
+  const key = dailyActionWorkflowSymbol(symbol);
+  const map = dailyActionWorkflowStateMap();
+  const value = String(map[key] || "").trim().toUpperCase();
+  if (["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"].includes(value)) return value;
+  return dailyActionWorkflowStoredState();
+}
+
 
 function dailyActionWorkflowStoredState() {
   try {
@@ -838,16 +862,19 @@ function dailyActionWorkflowFoundationMeta(value) {
   };
 }
 
-function renderDailyActionWorkflowFoundation() {
-  const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredState());
+function renderDailyActionWorkflowFoundation(items = []) {
+  const firstItem = Array.isArray(items) ? items.find((item) => item && (item.symbol || item.ticker)) : null;
+  const symbol = dailyActionWorkflowSymbol(firstItem?.symbol || firstItem?.ticker || "");
+  const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredStateForSymbol(symbol));
 
   return `
     <div class="daily-action-workflow-foundation"
          data-daily-action-workflow
          data-workflow-persisted
+         data-workflow-symbol="${symbol}"
          data-workflow-state="${workflow.state}">
       <div class="daily-action-workflow-foundation__header">
-        <span>Plan działania</span>
+        <span>Plan działania${symbol ? ` · ${symbol}` : ""}</span>
         <strong>${workflow.label}</strong>
       </div>
       <small>${workflow.message}</small>
@@ -871,7 +898,7 @@ function renderDailyActionRanking(items, limit = 5) {
   }
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia ${renderDailyActionReadinessAttentionSignal(items)}</span><strong>Top ${ranked.length}</strong></div>
-    ${renderDailyActionWorkflowFoundation()}
+    ${renderDailyActionWorkflowFoundation(items)}
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
     ${renderDailyActionReadinessExplanation(items)}

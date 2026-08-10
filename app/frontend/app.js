@@ -1277,11 +1277,25 @@ function focusDailyActionReadiness(sourceElement = null) {
 }
 
 
-function persistDailyActionWorkflowState(value) {
+function persistDailyActionWorkflowState(value, symbol = "") {
   const state = String(value || "").trim().toUpperCase();
   const normalized = ["WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"].includes(state) ? state : "WATCHING";
   try {
-    window.localStorage?.setItem("inwestor.dailyActionWorkflowState.v1", normalized);
+    const key = String(symbol || "").trim().toUpperCase();
+    if (key) {
+      const storageKey = "inwestor.dailyActionWorkflowStateBySymbol.v2";
+      let map = {};
+      try {
+        const parsed = JSON.parse(window.localStorage?.getItem(storageKey) || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) map = parsed;
+      } catch (_error) {
+        map = {};
+      }
+      map[key] = normalized;
+      window.localStorage?.setItem(storageKey, JSON.stringify(map));
+    } else {
+      window.localStorage?.setItem("inwestor.dailyActionWorkflowState.v1", normalized);
+    }
   } catch (_error) {
   }
   return normalized;
@@ -1300,7 +1314,7 @@ function setDailyActionWorkflowState(value, sourceElement = null) {
   };
   const meta = labels[state] || labels.WATCHING;
   const normalized = labels[state] ? state : "WATCHING";
-  persistDailyActionWorkflowState(normalized);
+  persistDailyActionWorkflowState(normalized, panel.dataset.workflowSymbol || "");
   panel.dataset.workflowState = normalized;
   const header = panel.querySelector(".daily-action-workflow-foundation__header strong");
   const message = panel.querySelector(":scope > small");
