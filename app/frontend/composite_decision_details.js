@@ -1243,7 +1243,7 @@ function renderUnifiedDecisionTimeline(history) {
 }
 
 export function renderCompositeDecisionDetails(root, data, history = null) {
-  registerDailyActionLiveDecision(root);
+  registerDailyActionLiveDecision(data);
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
   const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
