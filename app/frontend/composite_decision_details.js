@@ -841,10 +841,10 @@ function renderDailyActionWorkflowFoundation() {
       <small>${workflow.message}</small>
       <div class="daily-action-workflow-foundation__states"
            aria-label="Dostępne stany planu działania">
-        <span data-workflow-option="WATCHING">Obserwuję</span>
-        <span data-workflow-option="WAIT_PRICE">Czekam na cenę</span>
-        <span data-workflow-option="PLANNING">Planuję</span>
-        <span data-workflow-option="SKIP">Pomijam</span>
+        <button type="button" data-workflow-option="WATCHING" data-set-daily-action-workflow="WATCHING">Obserwuję</button>
+        <button type="button" data-workflow-option="WAIT_PRICE" data-set-daily-action-workflow="WAIT_PRICE">Czekam na cenę</button>
+        <button type="button" data-workflow-option="PLANNING" data-set-daily-action-workflow="PLANNING">Planuję</button>
+        <button type="button" data-workflow-option="SKIP" data-set-daily-action-workflow="SKIP">Pomijam</button>
       </div>
     </div>
   `;

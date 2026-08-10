@@ -3963,7 +3963,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   gap: 6px;
 }
 
-.daily-action-workflow-foundation__states > span {
+.daily-action-workflow-foundation__states > button {
   padding: 3px 7px;
   border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 999px;
@@ -3977,3 +3977,9 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   opacity: 1;
   font-weight: 700;
 }
+
+
+/* RC1.11.0b Action Workflow Interactive State */
+.daily-action-workflow-foundation__states > button { background:transparent; font:inherit; cursor:pointer; }
+.daily-action-workflow-foundation__states > button:hover { opacity:.86; }
+.daily-action-workflow-foundation__states > button:focus-visible { outline:2px solid rgba(96,165,250,.55); outline-offset:2px; }

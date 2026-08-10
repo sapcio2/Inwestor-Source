@@ -1276,7 +1276,35 @@ function focusDailyActionReadiness(sourceElement = null) {
   return true;
 }
 
+
+function setDailyActionWorkflowState(value, sourceElement = null) {
+  const panel = sourceElement?.closest?.("[data-daily-action-workflow]")
+    || document.querySelector("[data-daily-action-workflow]");
+  if (!panel) return false;
+  const state = String(value || "").trim().toUpperCase();
+  const labels = {
+    WATCHING: { label: "OBSERWUJĘ", message: "Instrument jest obserwowany bez automatycznego działania." },
+    WAIT_PRICE: { label: "CZEKAM NA CENĘ", message: "Instrument pozostaje na radarze, ale decyzja czeka na lepszy poziom wejścia." },
+    PLANNING: { label: "PLANUJĘ", message: "Instrument jest kandydatem do przygotowania planu działania." },
+    SKIP: { label: "POMIJAM", message: "Instrument pozostaje poza aktywnym planem na dziś." },
+  };
+  const meta = labels[state] || labels.WATCHING;
+  const normalized = labels[state] ? state : "WATCHING";
+  panel.dataset.workflowState = normalized;
+  const header = panel.querySelector(".daily-action-workflow-foundation__header strong");
+  const message = panel.querySelector(":scope > small");
+  if (header) header.textContent = meta.label;
+  if (message) message.textContent = meta.message;
+  return true;
+}
+
 document.addEventListener("click", (event) => {
+  const workflowButton = event.target?.closest?.("[data-set-daily-action-workflow]");
+  if (workflowButton) {
+    setDailyActionWorkflowState(workflowButton.dataset.setDailyActionWorkflow, workflowButton);
+    return;
+  }
+
   const readinessButton = event.target?.closest?.("[data-open-daily-action-readiness]");
   if (readinessButton) {
     focusDailyActionReadiness(readinessButton);
