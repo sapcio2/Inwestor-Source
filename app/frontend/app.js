@@ -1301,6 +1301,48 @@ function persistDailyActionWorkflowState(value, symbol = "") {
   return normalized;
 }
 
+function persistDailyActionWorkflowContext(symbol, reason, targetPrice) {
+  const key = String(symbol || "").trim().toUpperCase();
+  if (!key) return false;
+  const normalizedReason = String(reason || "").trim().slice(0, 240);
+  const rawTarget = String(targetPrice || "").trim();
+  const numericTarget = rawTarget === "" ? null : Number(rawTarget);
+  const normalizedTarget = Number.isFinite(numericTarget) && numericTarget >= 0 ? rawTarget : "";
+  try {
+    const storageKey = "inwestor.dailyActionWorkflowContextBySymbol.v1";
+    let map = {};
+    try {
+      const parsed = JSON.parse(window.localStorage?.getItem(storageKey) || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) map = parsed;
+    } catch (_error) {
+      map = {};
+    }
+    map[key] = { reason: normalizedReason, targetPrice: normalizedTarget };
+    window.localStorage?.setItem(storageKey, JSON.stringify(map));
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
+function saveDailyActionWorkflowContext(sourceElement) {
+  const panel = sourceElement?.closest?.("[data-daily-action-workflow]");
+  if (!panel) return false;
+  const symbol = String(panel.dataset.workflowSymbol || "").trim().toUpperCase();
+  const reasonInput = panel.querySelector("[data-workflow-reason]");
+  const targetInput = panel.querySelector("[data-workflow-target-price]");
+  const status = panel.querySelector("[data-workflow-context-status]");
+  const saved = persistDailyActionWorkflowContext(
+    symbol,
+    reasonInput?.value || "",
+    targetInput?.value || ""
+  );
+  if (status) {
+    status.textContent = saved ? "Plan zapisany lokalnie." : "Nie udało się zapisać planu.";
+  }
+  return saved;
+}
+
 function setDailyActionWorkflowState(value, sourceElement = null) {
   const panel = sourceElement?.closest?.("[data-daily-action-workflow]")
     || document.querySelector("[data-daily-action-workflow]");
@@ -1324,6 +1366,12 @@ function setDailyActionWorkflowState(value, sourceElement = null) {
 }
 
 document.addEventListener("click", (event) => {
+  const contextSaveButton = event.target?.closest?.("[data-save-daily-action-workflow-context]");
+  if (contextSaveButton) {
+    saveDailyActionWorkflowContext(contextSaveButton);
+    return;
+  }
+
   const workflowButton = event.target?.closest?.("[data-set-daily-action-workflow]");
   if (workflowButton) {
     setDailyActionWorkflowState(workflowButton.dataset.setDailyActionWorkflow, workflowButton);

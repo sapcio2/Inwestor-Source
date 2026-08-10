@@ -789,6 +789,37 @@ function renderDailyActionReadinessAttentionSignal(items) {
 
 const DAILY_ACTION_WORKFLOW_STORAGE_KEY = "inwestor.dailyActionWorkflowState.v1";
 const DAILY_ACTION_WORKFLOW_BY_SYMBOL_STORAGE_KEY = "inwestor.dailyActionWorkflowStateBySymbol.v2";
+const DAILY_ACTION_WORKFLOW_CONTEXT_STORAGE_KEY = "inwestor.dailyActionWorkflowContextBySymbol.v1";
+
+function dailyActionWorkflowContextMap() {
+  try {
+    const raw = window.localStorage?.getItem(DAILY_ACTION_WORKFLOW_CONTEXT_STORAGE_KEY) || "{}";
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_error) {
+    return {};
+  }
+}
+
+function dailyActionWorkflowContextForSymbol(symbol) {
+  const key = dailyActionWorkflowSymbol(symbol);
+  const row = dailyActionWorkflowContextMap()[key];
+  if (!row || typeof row !== "object" || Array.isArray(row)) {
+    return { reason: "", targetPrice: "" };
+  }
+  return {
+    reason: String(row.reason || "").slice(0, 240),
+    targetPrice: String(row.targetPrice || "").slice(0, 32),
+  };
+}
+
+function dailyActionWorkflowEscapeAttribute(value) {
+  return String(value || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
 
 function dailyActionWorkflowSymbol(value) {
   return String(value || "").trim().toUpperCase();
@@ -866,6 +897,7 @@ function renderDailyActionWorkflowFoundation(items = []) {
   const firstItem = Array.isArray(items) ? items.find((item) => item && (item.symbol || item.ticker)) : null;
   const symbol = dailyActionWorkflowSymbol(firstItem?.symbol || firstItem?.ticker || "");
   const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredStateForSymbol(symbol));
+  const context = dailyActionWorkflowContextForSymbol(symbol);
 
   return `
     <div class="daily-action-workflow-foundation"
@@ -884,6 +916,30 @@ function renderDailyActionWorkflowFoundation(items = []) {
         <button type="button" data-workflow-option="WAIT_PRICE" data-set-daily-action-workflow="WAIT_PRICE">Czekam na cenę</button>
         <button type="button" data-workflow-option="PLANNING" data-set-daily-action-workflow="PLANNING">Planuję</button>
         <button type="button" data-workflow-option="SKIP" data-set-daily-action-workflow="SKIP">Pomijam</button>
+      </div>
+      <div class="daily-action-workflow-context" data-daily-action-workflow-context>
+        <label>
+          <span>Poziom ceny</span>
+          <input type="number"
+                 inputmode="decimal"
+                 step="0.01"
+                 min="0"
+                 data-workflow-target-price
+                 value="${dailyActionWorkflowEscapeAttribute(context.targetPrice)}"
+                 placeholder="np. 52.00">
+        </label>
+        <label class="daily-action-workflow-context__reason">
+          <span>Powód / warunek</span>
+          <input type="text"
+                 maxlength="240"
+                 data-workflow-reason
+                 value="${dailyActionWorkflowEscapeAttribute(context.reason)}"
+                 placeholder="np. Czekam na korektę do strefy wejścia">
+        </label>
+        <button type="button"
+                class="daily-action-workflow-context__save"
+                data-save-daily-action-workflow-context>Zapisz plan</button>
+        <small data-workflow-context-status aria-live="polite"></small>
       </div>
     </div>
   `;
