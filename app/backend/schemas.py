@@ -320,6 +320,31 @@ class DecisionCenterItemResponse(StrictModel):
     next_action: str
 
 
+class AttentionItemResponse(StrictModel):
+    severity: str
+    category: str
+    market: str = ""
+    ticker: str = ""
+    title: str
+    reason: str
+    action: str
+    source: str
+    priority: int = 0
+
+
+class AttentionBriefResponse(StrictModel):
+    status: str
+    message: str
+    attention_count: int
+    critical_count: int = 0
+    high_count: int = 0
+    checked_count: int = 0
+    quiet_count: int = 0
+    items: list[AttentionItemResponse] = []
+    limit: int = 5
+    automatic_trading: bool = False
+
+
 class DecisionCenterResponse(StrictModel):
     generated_at: str
     portfolio_score: int

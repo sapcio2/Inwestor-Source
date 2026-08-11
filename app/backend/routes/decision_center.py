@@ -5,12 +5,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.backend.authorization import authenticated_user
+from app.backend.attention_engine import build_attention_brief
 from app.backend.decision_center import (
     build_decision_center_response,
     find_decision,
 )
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import (
+    AttentionBriefResponse,
     DecisionCenterItemResponse,
     DecisionCenterResponse,
     CompositeActionQueueResponse,
@@ -53,6 +55,39 @@ def get_decision_center(
     )
     return DecisionCenterResponse.model_validate(
         build_decision_center_response(snapshot)
+    )
+
+
+@router.get(
+    "/attention",
+    response_model=AttentionBriefResponse,
+    summary="Pobierz Attention Brief",
+    description=(
+        "Agreguje istniejące sygnały Decision Center, Portfolio Health i "
+        "Composite Action Queue do krótkiej listy spraw wymagających uwagi. "
+        "Endpoint nie uruchamia nowych analiz, nie zapisuje stanu i nie składa zleceń."
+    ),
+    response_description="Krótka lista spraw wymagających uwagi.",
+    operation_id="decision_center.attention",
+)
+def get_attention_brief(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    limit: int = Query(default=5, ge=1, le=10),
+) -> AttentionBriefResponse:
+    snapshot = api.dashboard_snapshot(force_refresh=False)
+    decision_center = build_decision_center_response(snapshot)
+    composite_queue = api.composite_rating_action_queue(
+        market="",
+        limit=15,
+        min_coverage_pct=75.0,
+        include_avoid=False,
+    )
+    return AttentionBriefResponse.model_validate(
+        build_attention_brief(
+            decision_center,
+            composite_queue,
+            limit=limit,
+        )
     )
 
 
