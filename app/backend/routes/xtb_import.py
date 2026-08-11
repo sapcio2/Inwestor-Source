@@ -24,7 +24,7 @@ def _bad_request(error: ValueError) -> HTTPException:
     response_model=XTBImportPreviewResponse,
     summary="Sprawdź raport XTB",
     description=(
-        "Waliduje przesłany raport CSV XTB i zwraca jego podgląd bez zapisywania "
+        "Waliduje przesłany raport CSV lub XLSX XTB i zwraca jego podgląd bez zapisywania "
         "transakcji ani operacji gotówkowych w bazie danych."
     ),
     operation_id="imports.xtb.preview",
@@ -32,7 +32,7 @@ def _bad_request(error: ValueError) -> HTTPException:
 def preview_xtb_report(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     filename: str = Query(min_length=1, max_length=255),
-    content: bytes = Body(media_type="text/csv"),
+    content: bytes = Body(media_type="application/octet-stream"),
 ) -> XTBImportPreviewResponse:
     try:
         return XTBImportPreviewResponse.model_validate(
@@ -47,7 +47,7 @@ def preview_xtb_report(
     response_model=XTBImportResultResponse,
     summary="Importuj raport XTB",
     description=(
-        "Importuje zweryfikowany raport CSV XTB do bazy danych i zwraca liczbę "
+        "Importuje zweryfikowany raport CSV lub XLSX XTB do bazy danych i zwraca liczbę "
         "dodanych transakcji, operacji gotówkowych oraz ostrzeżenia importera."
     ),
     operation_id="imports.xtb.create",
@@ -55,7 +55,7 @@ def preview_xtb_report(
 def import_xtb_report(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     filename: str = Query(min_length=1, max_length=255),
-    content: bytes = Body(media_type="text/csv"),
+    content: bytes = Body(media_type="application/octet-stream"),
 ) -> XTBImportResultResponse:
     try:
         return XTBImportResultResponse.model_validate(

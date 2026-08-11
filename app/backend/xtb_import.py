@@ -8,7 +8,7 @@ from typing import Any
 from app.importers.xtb import import_file, read_report
 
 MAX_XTB_UPLOAD_BYTES = 10 * 1024 * 1024
-ALLOWED_SUFFIXES = {".csv"}
+ALLOWED_SUFFIXES = {".csv", ".xlsx"}
 TRADE_TYPES = {"Stock purchase", "Stock sell"}
 CASH_TYPES = {
     "Deposit", "IKE deposit", "Withdrawal", "Dividend",
@@ -21,7 +21,7 @@ def validate_upload(filename: str, content: bytes) -> str:
     if not safe_name:
         raise ValueError("Brak nazwy pliku XTB.")
     if Path(safe_name).suffix.lower() not in ALLOWED_SUFFIXES:
-        raise ValueError("Raport XTB musi być plikiem CSV.")
+        raise ValueError("Raport XTB musi być plikiem CSV lub XLSX.")
     if not content:
         raise ValueError("Przesłany plik jest pusty.")
     if len(content) > MAX_XTB_UPLOAD_BYTES:

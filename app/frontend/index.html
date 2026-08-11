@@ -984,19 +984,19 @@
           <div>
             <p class="section-label">RC1.5.0a</p>
             <h2>Import danych XTB</h2>
-            <p class="muted">Sprawdź raport CSV, zobacz wykryty rachunek i zakres danych, a następnie bezpiecznie zaimportuj go do Inwestora.</p>
+            <p class="muted">Sprawdź oryginalny raport XLSX lub CSV z XTB, zobacz wykryty rachunek i zakres danych, a następnie bezpiecznie zaimportuj go do Inwestora.</p>
           </div>
         </section>
         <section class="xtb-import-layout">
           <article class="card xtb-upload-card">
             <p class="section-label">Plik raportu</p>
             <label id="xtb-drop-zone" class="xtb-drop-zone" for="xtb-file-input">
-              <strong>Przeciągnij raport CSV tutaj</strong>
+              <strong>Przeciągnij raport XLSX lub CSV tutaj</strong>
               <span>lub kliknij, aby wybrać plik</span>
-              <input id="xtb-file-input" type="file" accept=".csv,text/csv" hidden>
+              <input id="xtb-file-input" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
             </label>
             <p id="xtb-selected-file" class="xtb-selected-file">Nie wybrano pliku</p>
-            <p id="xtb-import-message" class="xtb-message xtb-message-neutral">Wybierz raport CSV wyeksportowany z XTB.</p>
+            <p id="xtb-import-message" class="xtb-message xtb-message-neutral">Wybierz oryginalny raport XLSX lub CSV z XTB.</p>
             <div class="xtb-actions">
               <button id="xtb-import-button" class="button" type="button" disabled>Importuj do Inwestora</button>
               <button id="xtb-clear-button" class="button button-secondary" type="button" disabled>Wyczyść</button>

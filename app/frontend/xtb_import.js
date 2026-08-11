@@ -71,7 +71,7 @@ export class XTBImportView {
     this.preview = null;
     const input = this.el("xtb-file-input");
     if (input) input.value = "";
-    this.setMessage("Wybierz raport CSV wyeksportowany z XTB.", "neutral");
+    this.setMessage("Wybierz oryginalny raport XLSX lub CSV z XTB.", "neutral");
     const result = this.el("xtb-import-result");
     if (result) result.innerHTML = "";
     this.render();

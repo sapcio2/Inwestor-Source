@@ -1,5 +1,8 @@
 
 import csv, re
+import zipfile
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -45,43 +48,195 @@ def clean_ticker(ticker_full):
             return v[:-len(suffix)]
     return v
 
-def read_report(path: Path):
-    sample=path.read_text(encoding="utf-8-sig",errors="ignore")[:10000]
-    try:
-        delimiter=csv.Sniffer().sniff(sample,delimiters=",;\t").delimiter
-    except csv.Error:
-        delimiter=","
-    with path.open("r",newline="",encoding="utf-8-sig",errors="ignore") as f:
-        rows=list(csv.reader(f,delimiter=delimiter))
+_XLSX_MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_XLSX_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+_XLSX_DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
-    account_number=""
-    for row in rows[:20]:
-        if row and str(row[0]).strip().lower()=="account number":
-            account_number=str(row[1]).strip() if len(row)>1 else ""
+
+def _xlsx_column_index(reference):
+    letters = ""
+    for char in str(reference or ""):
+        if char.isalpha():
+            letters += char
+        else:
             break
-    account_type = (
-        AccountType.IKE
-        if "IKE" in path.name.upper()
-        else AccountType.ORDINARY
-    )
+    index = 0
+    for char in letters.upper():
+        index = index * 26 + (ord(char) - 64)
+    return max(0, index - 1)
 
-    required={"type","ticker","instrument","time","amount","id","comment"}
-    header_index=None
-    for i,row in enumerate(rows):
-        if required.issubset({str(v).strip().lower() for v in row}):
-            header_index=i
+
+def _xlsx_shared_strings(archive):
+    name = "xl/sharedStrings.xml"
+    if name not in archive.namelist():
+        return []
+    root = ET.fromstring(archive.read(name))
+    result = []
+    for item in root.findall(f"{{{_XLSX_MAIN_NS}}}si"):
+        result.append("".join(
+            node.text or ""
+            for node in item.findall(f".//{{{_XLSX_MAIN_NS}}}t")
+        ))
+    return result
+
+
+def _xlsx_sheet_paths(archive):
+    workbook = ET.fromstring(archive.read("xl/workbook.xml"))
+    relations = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+    relation_map = {
+        item.attrib["Id"]: item.attrib["Target"]
+        for item in relations.findall(f"{{{_XLSX_REL_NS}}}Relationship")
+    }
+    result = {}
+    for sheet in workbook.findall(f".//{{{_XLSX_MAIN_NS}}}sheet"):
+        name = str(sheet.attrib.get("name", "")).strip()
+        relation_id = sheet.attrib.get(f"{{{_XLSX_DOC_REL_NS}}}id", "")
+        target = relation_map.get(relation_id, "")
+        if target.startswith("/"):
+            target = target.lstrip("/")
+        elif not target.startswith("xl/"):
+            target = "xl/" + target.lstrip("./")
+        if name and target:
+            result[name] = target
+    return result
+
+
+def _xlsx_cell_value(cell, shared_strings):
+    cell_type = cell.attrib.get("t", "")
+    if cell_type == "inlineStr":
+        return "".join(
+            node.text or ""
+            for node in cell.findall(f".//{{{_XLSX_MAIN_NS}}}t")
+        )
+    value = cell.find(f"{{{_XLSX_MAIN_NS}}}v")
+    if value is None:
+        return ""
+    raw = value.text or ""
+    if cell_type == "s":
+        try:
+            return shared_strings[int(raw)]
+        except (ValueError, IndexError):
+            return raw
+    if cell_type == "b":
+        return "TRUE" if raw == "1" else "FALSE"
+    return raw
+
+
+def _xlsx_sheet_rows(path: Path, sheet_name: str):
+    try:
+        archive = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError) as error:
+        raise ValueError("Nie udało się otworzyć raportu XLSX XTB.") from error
+    with archive:
+        try:
+            shared_strings = _xlsx_shared_strings(archive)
+            sheet_paths = _xlsx_sheet_paths(archive)
+            sheet_path = sheet_paths[sheet_name]
+            root = ET.fromstring(archive.read(sheet_path))
+        except (KeyError, ET.ParseError) as error:
+            raise ValueError(
+                f"Raport XLSX XTB nie zawiera poprawnego arkusza {sheet_name}."
+            ) from error
+        rows = []
+        for row in root.findall(
+            f".//{{{_XLSX_MAIN_NS}}}sheetData/{{{_XLSX_MAIN_NS}}}row"
+        ):
+            values = []
+            for cell in row.findall(f"{{{_XLSX_MAIN_NS}}}c"):
+                column_index = _xlsx_column_index(cell.attrib.get("r", ""))
+                while len(values) <= column_index:
+                    values.append("")
+                values[column_index] = _xlsx_cell_value(cell, shared_strings)
+            rows.append(values)
+        return rows
+
+
+def _xlsx_excel_datetime(value):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        serial = float(text)
+    except ValueError:
+        return text
+    parsed = datetime(1899, 12, 30) + timedelta(days=serial)
+    return parsed.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _rows_to_xtb_report(rows, path: Path, *, xlsx=False):
+    account_number = ""
+    for row in rows[:20]:
+        if row and str(row[0]).strip().lower() == "account number":
+            account_number = str(row[1]).strip() if len(row) > 1 else ""
+            break
+
+    required = {"type", "ticker", "instrument", "time", "amount", "id", "comment"}
+    header_index = None
+    for index, row in enumerate(rows):
+        if required.issubset({str(value).strip().lower() for value in row}):
+            header_index = index
             break
     if header_index is None:
         raise ValueError("Nie znaleziono sekcji Cash Operations.")
 
-    headers=[str(v).strip() for v in rows[header_index]]
-    data=[]
-    for values in rows[header_index+1:]:
-        if not any(str(v).strip() for v in values):
+    headers = [str(value).strip() for value in rows[header_index]]
+    data = []
+    for values in rows[header_index + 1:]:
+        if not any(str(value).strip() for value in values):
             continue
-        padded=values+[""]*max(0,len(headers)-len(values))
-        data.append(dict(zip(headers,padded)))
-    return account_number,account_type,data
+        padded = list(values) + [""] * max(0, len(headers) - len(values))
+        record = dict(zip(headers, padded))
+        if xlsx and "Time" in record:
+            record["Time"] = _xlsx_excel_datetime(record.get("Time"))
+        for key, value in list(record.items()):
+            if value is None:
+                record[key] = ""
+            elif not isinstance(value, str):
+                record[key] = str(value)
+        data.append(record)
+
+    products = {
+        str(row.get("Product", "")).strip().upper()
+        for row in data
+        if str(row.get("Product", "")).strip()
+    }
+    account_type = (
+        AccountType.IKE
+        if "IKE" in products or "IKE" in path.name.upper()
+        else AccountType.ORDINARY
+    )
+    return account_number, account_type, data
+
+
+def _read_csv_report(path: Path):
+    sample = path.read_text(encoding="utf-8-sig", errors="ignore")[:10000]
+    try:
+        delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
+    except csv.Error:
+        delimiter = ","
+    with path.open(
+        "r",
+        newline="",
+        encoding="utf-8-sig",
+        errors="ignore",
+    ) as file:
+        rows = list(csv.reader(file, delimiter=delimiter))
+    return _rows_to_xtb_report(rows, path)
+
+
+def _read_xlsx_report(path: Path):
+    rows = _xlsx_sheet_rows(path, "Cash Operations")
+    return _rows_to_xtb_report(rows, path, xlsx=True)
+
+
+def read_report(path: Path):
+    suffix = path.suffix.lower()
+    if suffix == ".xlsx":
+        return _read_xlsx_report(path)
+    if suffix == ".csv":
+        return _read_csv_report(path)
+    raise ValueError("Raport XTB musi być plikiem CSV lub XLSX.")
+
 
 def _account_type_value(account_type):
     """Zwraca tekstową wartość typu rachunku."""
