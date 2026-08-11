@@ -462,10 +462,11 @@ function dailyActionLiveDecisionRecords() {
   return Array.from(dailyActionLiveRegistry.values());
 }
 
-function renderDailyActionLiveRanking(limit = 5) {
+function renderDailyActionLiveRanking(limit = 5, activeSymbol = "") {
   return renderDailyActionRankingFromDecisionRecords(
     dailyActionCombinedDecisionRecords(),
-    limit
+    limit,
+    activeSymbol
   );
 }
 
@@ -519,8 +520,12 @@ function buildDailyActionRankingFromDecisionRecords(records) {
   return rankDailyActionItems(normalizeDailyActionRankingRecords(records));
 }
 
-function renderDailyActionRankingFromDecisionRecords(records, limit = 5) {
-  return renderDailyActionRanking(normalizeDailyActionRankingRecords(records), limit);
+function renderDailyActionRankingFromDecisionRecords(records, limit = 5, activeSymbol = "") {
+  return renderDailyActionRanking(
+    normalizeDailyActionRankingRecords(records),
+    limit,
+    activeSymbol
+  );
 }
 
 
@@ -1106,8 +1111,20 @@ function dailyActionWorkflowFoundationMeta(value) {
   };
 }
 
-function renderDailyActionWorkflowFoundation(items = []) {
-  const firstItem = Array.isArray(items) ? items.find((item) => item && (item.symbol || item.ticker)) : null;
+function renderDailyActionWorkflowFoundation(items = [], activeSymbol = "") {
+  const rows = Array.isArray(items) ? items : [];
+  const normalizedActiveSymbol = dailyActionWorkflowSymbol(activeSymbol);
+  const activeItem = normalizedActiveSymbol
+    ? rows.find(
+        (item) =>
+          dailyActionWorkflowSymbol(item?.symbol || item?.ticker || "") ===
+          normalizedActiveSymbol
+      )
+    : null;
+  const firstItem =
+    activeItem ||
+    rows.find((item) => item && (item.symbol || item.ticker)) ||
+    null;
   const symbol = dailyActionWorkflowSymbol(firstItem?.symbol || firstItem?.ticker || "");
   const market = String(firstItem?.market || "GPW").trim().toUpperCase();
   const workflow = dailyActionWorkflowFoundationMeta(dailyActionWorkflowStoredStateForSymbol(symbol));
@@ -1170,7 +1187,7 @@ function renderDailyActionWorkflowFoundation(items = []) {
   `;
 }
 
-function renderDailyActionRanking(items, limit = 5) {
+function renderDailyActionRanking(items, limit = 5, activeSymbol = "") {
   const ranked = rankDailyActionItems(items).slice(0, Math.max(0, limit));
   if (!ranked.length) {
     return `<section class="daily-action-ranking" data-daily-action-ranking>
@@ -1180,7 +1197,7 @@ function renderDailyActionRanking(items, limit = 5) {
   return `<section class="daily-action-ranking" data-daily-action-ranking>
     <div class="daily-action-ranking__header"><span>Priorytety dnia ${renderDailyActionReadinessAttentionSignal(items)}</span><strong>Top ${ranked.length}</strong></div>
     ${renderDailyActionWorkflowAttentionSummary(items)}
-    ${renderDailyActionWorkflowFoundation(items)}
+    ${renderDailyActionWorkflowFoundation(items, activeSymbol)}
     ${renderDailyActionCoverageSummary(items)}
     ${renderDailyActionDataReadiness(items)}
     ${renderDailyActionReadinessExplanation(items)}
@@ -1293,7 +1310,15 @@ function renderUnifiedDecisionTimeline(history) {
 }
 
 export function renderCompositeDecisionDetails(root, data, history = null) {
-  registerDailyActionLiveDecision(data);
+  const dailyActionHistory = Array.isArray(history?.items)
+    ? history.items
+    : Array.isArray(data?.history)
+      ? data.history
+      : [];
+  registerDailyActionLiveDecision({
+    ...data,
+    history: dailyActionHistory,
+  });
   if (!root) return;
   const components = Array.isArray(data?.components) ? data.components : [];
   const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
@@ -1352,7 +1377,7 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           <p>${data.decision_change_summary || (data.decision_change_status === "NO_BASELINE" ? "Pierwszy zapisany stan jest bazą porównawczą." : "Brak istotnych zmian względem poprzedniej oceny.")}</p>
         </article>
       </div>
-      ${renderDailyActionLiveRanking(5)}
+      ${renderDailyActionLiveRanking(5, data?.ticker || data?.symbol || "")}
       ${renderDecisionDailyActionSummary(history)}
       ${renderDecisionAttentionCompactSignal(history)}
       <div class="decision-ux-summary__signals" aria-label="Najważniejsze sygnały decyzji">

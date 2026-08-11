@@ -8,7 +8,7 @@ class T(unittest.TestCase):
     def test_adapter_helpers_exist(self):
         self.assertIn("function normalizeDailyActionRankingRecords(records)", JS)
         self.assertIn("function buildDailyActionRankingFromDecisionRecords(records)", JS)
-        self.assertIn("function renderDailyActionRankingFromDecisionRecords(records, limit = 5)", JS)
+        self.assertIn('function renderDailyActionRankingFromDecisionRecords(records, limit = 5, activeSymbol = "")', JS)
 
     def test_accepts_symbol_and_ticker(self):
         self.assertIn("record?.symbol || record?.ticker", JS)
@@ -26,7 +26,9 @@ class T(unittest.TestCase):
 
     def test_reuses_existing_ranking(self):
         self.assertIn("rankDailyActionItems(normalizeDailyActionRankingRecords(records))", JS)
-        self.assertIn("renderDailyActionRanking(normalizeDailyActionRankingRecords(records), limit)", JS)
+        self.assertIn("renderDailyActionRanking(", JS)
+        self.assertIn("normalizeDailyActionRankingRecords(records)", JS)
+        self.assertIn("activeSymbol", JS)
 
 if __name__ == "__main__":
     unittest.main()

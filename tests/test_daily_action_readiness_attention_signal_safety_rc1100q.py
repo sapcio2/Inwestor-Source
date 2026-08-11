@@ -7,7 +7,7 @@ JS=(R/"app/frontend/composite_decision_details.js").read_text(encoding="utf-8")
 class T(unittest.TestCase):
     def test_signal_is_read_only(self):
         a=JS.index("function dailyActionReadinessAttentionSignal(items)")
-        b=JS.index("function renderDailyActionRanking(items, limit = 5)", a)
+        b=JS.index('function renderDailyActionRanking(items, limit = 5, activeSymbol = "")', a)
         block=JS[a:b]
         for forbidden in (
             "fetch(",
@@ -21,7 +21,7 @@ class T(unittest.TestCase):
 
     def test_signal_does_not_change_ranking_or_decision(self):
         a=JS.index("function dailyActionReadinessAttentionSignal(items)")
-        b=JS.index("function renderDailyActionRanking(items, limit = 5)", a)
+        b=JS.index('function renderDailyActionRanking(items, limit = 5, activeSymbol = "")', a)
         block=JS[a:b]
         self.assertNotIn(".sort(", block)
         self.assertNotIn("priority_action =", block)

@@ -35,7 +35,7 @@ class DailyActionRankingScopeRC1100FTests(unittest.TestCase):
 
     def test_live_ranking_uses_combined_scope(self):
         self.assertIn("dailyActionCombinedDecisionRecords()", JS)
-        start = JS.index("function renderDailyActionLiveRanking(limit = 5)")
+        start = JS.index('function renderDailyActionLiveRanking(limit = 5, activeSymbol = "")')
         end = JS.index("function normalizeDailyActionRankingRecords", start)
         block = JS[start:end]
         self.assertIn("dailyActionCombinedDecisionRecords()", block)

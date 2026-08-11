@@ -5,7 +5,7 @@ JS=(R/"app/frontend/composite_decision_details.js").read_text(encoding="utf-8")
 CSS=(R/"app/frontend/styles.css").read_text(encoding="utf-8")
 class T(unittest.TestCase):
  def test_helpers(self):
-  self.assertIn("function rankDailyActionItems(items)",JS); self.assertIn("function renderDailyActionRanking(items, limit = 5)",JS)
+  self.assertIn("function rankDailyActionItems(items)",JS); self.assertIn('function renderDailyActionRanking(items, limit = 5, activeSymbol = "")',JS)
  def test_reuses_daily_action(self):
   a=JS.index("function rankDailyActionItems(items)"); b=JS.index("function renderDailyActionRanking",a)
   self.assertIn("decisionDailyActionSummary(history)",JS[a:b])

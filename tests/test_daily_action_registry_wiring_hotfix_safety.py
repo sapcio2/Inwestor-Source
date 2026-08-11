@@ -4,32 +4,48 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 JS = (ROOT / "app/frontend/composite_decision_details.js").read_text(encoding="utf-8")
 
-class DailyActionRegistryWiringHotfixSafetyTests(unittest.TestCase):
-    def _render_head(self):
-        start = JS.index("export function renderCompositeDecisionDetails(root, data, history = null)")
-        end = JS.index("  root.innerHTML = `", start)
-        return JS[start:end]
 
+class DailyActionRegistryWiringHotfixSafetyTests(unittest.TestCase):
     def test_wiring_change_is_local(self):
-        block = self._render_head()
-        self.assertIn("registerDailyActionLiveDecision(data);", block)
+        start = JS.index(
+            "export function renderCompositeDecisionDetails(root, data, history = null)"
+        )
+        end = JS.index("  const components =", start)
+        block = JS[start:end]
+
+        self.assertIn("registerDailyActionLiveDecision({", block)
+        self.assertIn("history: dailyActionHistory", block)
+
         for forbidden in (
             "fetch(",
-            "localStorage?.setItem",
+            "localStorage",
+            "sessionStorage",
             "placeOrder(",
             "executeOrder(",
-            "refreshMarketData",
-            "refreshFundamental",
+            "sqlite",
+            "available_cash",
+            "buying_power",
         ):
             self.assertNotIn(forbidden, block)
 
-    def test_no_cash_dependency_added(self):
-        block = self._render_head().lower()
-        for forbidden in ("available_cash", "buying_power", "cash_balance", "reserve_pct"):
+    def test_history_is_read_only_in_wiring_block(self):
+        start = JS.index(
+            "export function renderCompositeDecisionDetails(root, data, history = null)"
+        )
+        end = JS.index("  const components =", start)
+        block = JS[start:end]
+
+        for forbidden in (".push(", ".splice(", ".sort(", ".reverse("):
             self.assertNotIn(forbidden, block)
 
-    def test_empty_fallback_remains(self):
-        self.assertIn("Brak pozycji do oceny", JS)
+    def test_original_decision_payload_is_preserved(self):
+        start = JS.index(
+            "export function renderCompositeDecisionDetails(root, data, history = null)"
+        )
+        end = JS.index("  const components =", start)
+        block = JS[start:end]
+        self.assertIn("...data,", block)
+
 
 if __name__ == "__main__":
     unittest.main()

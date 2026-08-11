@@ -10,7 +10,7 @@ class T(unittest.TestCase):
     def test_workflow_helpers_exist(self):
         self.assertIn("function dailyActionWorkflowFoundationState(value)", JS)
         self.assertIn("function dailyActionWorkflowFoundationMeta(value)", JS)
-        self.assertIn("function renderDailyActionWorkflowFoundation(items = [])", JS)
+        self.assertIn('function renderDailyActionWorkflowFoundation(items = [], activeSymbol = "")', JS)
 
     def test_four_workflow_states_exist(self):
         for token in ("WATCHING", "WAIT_PRICE", "PLANNING", "SKIP"):
@@ -21,7 +21,7 @@ class T(unittest.TestCase):
             self.assertIn(token, JS)
 
     def test_workflow_is_rendered(self):
-        self.assertIn("${renderDailyActionWorkflowFoundation(items)}", JS)
+        self.assertIn("${renderDailyActionWorkflowFoundation(items, activeSymbol)}", JS)
 
     def test_styles_exist(self):
         self.assertIn(".daily-action-workflow-foundation {", CSS)

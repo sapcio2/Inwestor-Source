@@ -7,7 +7,7 @@ JS = (ROOT / "app/frontend/composite_decision_details.js").read_text(encoding="u
 class T(unittest.TestCase):
     def test_workflow_foundation_is_read_only(self):
         a = JS.index("function dailyActionWorkflowFoundationState(value)")
-        b = JS.index("function renderDailyActionRanking(items, limit = 5)", a)
+        b = JS.index('function renderDailyActionRanking(items, limit = 5, activeSymbol = "")', a)
         block = JS[a:b]
 
         for forbidden in (
@@ -24,7 +24,7 @@ class T(unittest.TestCase):
 
     def test_workflow_foundation_does_not_change_ranking_or_decision(self):
         a = JS.index("function dailyActionWorkflowFoundationState(value)")
-        b = JS.index("function renderDailyActionRanking(items, limit = 5)", a)
+        b = JS.index('function renderDailyActionRanking(items, limit = 5, activeSymbol = "")', a)
         block = JS[a:b]
         self.assertNotIn(".sort(", block)
         self.assertNotIn("priority_action =", block)
