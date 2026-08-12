@@ -714,8 +714,61 @@ def composite_rating_service(
     if error:
         errors.append(error)
 
+    def _latest_quote_context() -> dict[str, Any]:
+        """Return price and timestamp from the same latest quote row."""
+        try:
+            row = connection.execute(
+                """
+                SELECT price, quote_time
+                FROM quotes
+                WHERE UPPER(ticker)=UPPER(?)
+                ORDER BY quote_time DESC
+                LIMIT 1
+                """,
+                (ticker,),
+            ).fetchone()
+        except (AttributeError, TypeError, sqlite3.Error):
+            return {"current_price": None, "quote_time": ""}
+
+        if row is None:
+            return {"current_price": None, "quote_time": ""}
+
+        if isinstance(row, sqlite3.Row):
+            price_value = row["price"]
+            quote_time = row["quote_time"]
+        else:
+            price_value = row[0]
+            quote_time = row[1]
+
+        try:
+            current_price = float(price_value)
+        except (TypeError, ValueError):
+            current_price = None
+
+        if current_price is not None and current_price <= 0:
+            current_price = None
+
+        return {
+            "current_price": current_price,
+            "quote_time": str(quote_time or ""),
+        }
+
+    quote_context = _latest_quote_context()
+
+    decision_valuation = valuation
+    if isinstance(valuation, dict):
+        decision_valuation = dict(valuation)
+        valuation_price = (
+            valuation.get("market_price")
+            or valuation.get("current_price")
+        )
+        canonical_price = quote_context.get("current_price") or valuation_price
+        decision_valuation["market_price"] = canonical_price
+        decision_valuation["current_price"] = canonical_price
+        decision_valuation["price_at_valuation"] = valuation_price
+
     result = composite_rating_from_engines(
-        valuation=valuation,
+        valuation=decision_valuation,
         financial_health=health,
         growth=growth,
         piotroski=piotroski,
@@ -725,7 +778,7 @@ def composite_rating_service(
     )
 
     diagnostics = _build_component_diagnostics(
-        valuation=valuation,
+        valuation=decision_valuation,
         financial_health=health,
         growth=growth,
         piotroski=piotroski,
@@ -736,13 +789,13 @@ def composite_rating_service(
     )
 
     valuation_context = None
-    if isinstance(valuation, dict):
+    if isinstance(decision_valuation, dict):
         valuation_context = {
-            "current_price": valuation.get("market_price") or valuation.get("current_price"),
-            "fair_value": valuation.get("fair_value") or valuation.get("proposed_fair_value"),
-            "confidence_pct": valuation.get("confidence_pct") or valuation.get("confidence_score"),
-            "source": valuation.get("source") or "FAIR_VALUE_PROPOSAL",
-            "created_at": valuation.get("created_at") or "",
+            "current_price": decision_valuation.get("market_price") or decision_valuation.get("current_price"),
+            "fair_value": decision_valuation.get("fair_value") or decision_valuation.get("proposed_fair_value"),
+            "confidence_pct": decision_valuation.get("confidence_pct") or decision_valuation.get("confidence_score"),
+            "source": decision_valuation.get("source") or "FAIR_VALUE_PROPOSAL",
+            "created_at": decision_valuation.get("created_at") or "",
         }
 
     def _latest_timestamp(sql: str, params: tuple[str, ...]) -> str:
@@ -759,10 +812,7 @@ def composite_rating_service(
         return str(value or "")
 
     recency_context = {
-        "quote_time": _latest_timestamp(
-            "SELECT quote_time FROM quotes WHERE UPPER(ticker)=UPPER(?) ORDER BY quote_time DESC LIMIT 1",
-            (ticker,),
-        ),
+        "quote_time": quote_context.get("quote_time") or "",
         "fundamentals_updated_at": _latest_timestamp(
             "SELECT updated_at FROM fundamentals WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) ORDER BY updated_at DESC LIMIT 1",
             (market, ticker),

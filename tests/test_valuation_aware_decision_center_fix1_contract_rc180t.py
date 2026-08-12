@@ -4,11 +4,41 @@ import unittest
 
 class ValuationAwareDecisionCenterFix1ContractTests(unittest.TestCase):
     def test_service_adds_valuation_context_to_final_return(self):
-        text = Path("app/backend/composite_rating_service.py").read_text(encoding="utf-8")
-        self.assertIn("valuation_context = None", text)
-        self.assertIn('"valuation_context": valuation_context', text)
-        self.assertIn('"current_price": valuation.get("market_price")', text)
-        self.assertIn('"fair_value": valuation.get("fair_value")', text)
+        service_path = Path(__file__).resolve().parents[1] / "app/backend/composite_rating_service.py"
+        text = service_path.read_text(encoding="utf-8")
+
+        self.assertIn(
+            '"current_price": decision_valuation.get("market_price")',
+            text,
+        )
+        self.assertIn(
+            '"fair_value": decision_valuation.get("fair_value")',
+            text,
+        )
+        self.assertIn(
+            '"confidence_pct": decision_valuation.get("confidence_pct")',
+            text,
+        )
+        self.assertIn(
+            '"source": decision_valuation.get("source")',
+            text,
+        )
+        self.assertIn(
+            '"created_at": decision_valuation.get("created_at")',
+            text,
+        )
+        self.assertIn(
+            'decision_valuation["price_at_valuation"] = valuation_price',
+            text,
+        )
+        self.assertIn(
+            '"valuation_context": valuation_context',
+            text,
+        )
+        self.assertNotIn(
+            '"current_price": valuation.get("market_price")',
+            text,
+        )
 
     def test_schema_exposes_fields(self):
         text = Path("app/backend/schemas.py").read_text(encoding="utf-8")
