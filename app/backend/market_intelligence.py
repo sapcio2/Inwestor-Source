@@ -119,7 +119,7 @@ def list_fundamentals(connection: sqlite3.Connection) -> dict[str, Any]:
     for raw in rows:
         row=dict(raw); completeness=_completeness(row); market=str(row.get("market") or ""); ticker=str(row.get("ticker") or "")
         quote=connection.execute("SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) ORDER BY quote_time DESC LIMIT 1",(ticker,)).fetchone(); current=float(quote[0]) if quote and quote[0] is not None else None
-        watch=connection.execute("SELECT fair_value FROM watchlist WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) LIMIT 1",(market,ticker)).fetchone(); active=float(watch[0]) if watch and watch[0] is not None else None
+        active=_canonical_active_fair_value(connection,market,ticker)
         proposal=None
         if _table(connection,"fair_value_proposals"):
             proposal=connection.execute("SELECT proposed_fair_value,confidence_score,status,id,created_at FROM fair_value_proposals WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) ORDER BY id DESC LIMIT 1",(market,ticker)).fetchone()
@@ -213,3 +213,35 @@ def financial_health_snapshot(
         "weakest_driver": result.get("weakest_driver"),
         "summary": str(result.get("summary") or ""),
     }
+
+def _canonical_active_fair_value(connection, market, ticker):
+    """Return last approved Fair Value, falling back to Watchlist value."""
+    approved = None
+    if _table(connection, "fair_value_proposals"):
+        approved = connection.execute(
+            """
+            SELECT proposed_fair_value
+            FROM fair_value_proposals
+            WHERE UPPER(market)=UPPER(?)
+              AND UPPER(ticker)=UPPER(?)
+              AND UPPER(status)='APPROVED'
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (market, ticker),
+        ).fetchone()
+    if approved and approved[0] is not None:
+        return float(approved[0])
+
+    watch = connection.execute(
+        """
+        SELECT fair_value
+        FROM watchlist
+        WHERE UPPER(market)=UPPER(?)
+          AND UPPER(ticker)=UPPER(?)
+        LIMIT 1
+        """,
+        (market, ticker),
+    ).fetchone()
+    return float(watch[0]) if watch and watch[0] is not None else None
+
