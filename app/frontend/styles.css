@@ -4054,3 +4054,112 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .daily-action-workflow-attention-summary__stats > span { padding:3px 7px; border:1px solid rgba(148,163,184,.12); border-radius:999px; font-size:.68rem; opacity:.78; }
 .daily-action-workflow-attention-summary[data-workflow-attention-level="HIGH"] strong, .daily-action-workflow-attention-summary[data-workflow-attention-level="MEDIUM"] strong { font-weight:800; }
 @media (max-width:760px) { .daily-action-workflow-attention-summary__headline { grid-template-columns:1fr; } }
+
+
+/* RC1.12.0e — Web Orders Management */
+.orders-actions-cell { min-width: 260px; }
+.orders-row-actions { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+.button-small { padding: .42rem .65rem; min-height: 32px; font-size: .82rem; }
+.orders-editor-modal[hidden] { display: none !important; }
+.orders-editor-card { width: min(760px, calc(100vw - 32px)); }
+.orders-editor-form { margin-top: 1rem; }
+.orders-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.orders-editor-grid label { display: grid; gap: .4rem; }
+.orders-editor-grid input,
+.orders-editor-grid select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  padding: .65rem .75rem;
+}
+.orders-editor-note { grid-column: 1 / -1; }
+.form-message { min-height: 1.25rem; margin: .8rem 0 0; }
+@media (max-width: 720px) {
+  .orders-editor-grid { grid-template-columns: 1fr; }
+  .orders-editor-note { grid-column: auto; }
+  .orders-actions-cell { min-width: 210px; }
+}
+
+
+/* RC1.12.0e FIX3 — dark order modal + synchronized account selector */
+.orders-editor-modal {
+  background: rgba(4, 8, 20, .72);
+  backdrop-filter: blur(5px);
+}
+.orders-editor-card {
+  background: #121a30 !important;
+  color: #eef3ff !important;
+  border: 1px solid #34436d !important;
+  box-shadow: 0 28px 80px rgba(0,0,0,.48) !important;
+}
+.orders-editor-card .modal-header { border-bottom-color: #2d3a60; }
+.orders-editor-card .section-label { color: #8ea8ff; }
+.orders-editor-card h3,
+.orders-editor-card label span { color: #eef3ff !important; }
+.orders-editor-card .muted { color: #aeb9d8 !important; }
+
+.orders-editor-grid input,
+.orders-editor-grid select {
+  border: 1px solid #40517f !important;
+  background: #0c1428 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.orders-editor-grid input:focus,
+.orders-editor-grid select:focus {
+  outline: 2px solid rgba(99, 132, 255, .45);
+  outline-offset: 1px;
+  border-color: #6384ff !important;
+}
+.orders-editor-grid input[readonly] {
+  background: #151f38 !important;
+  color: #bac6e6 !important;
+  cursor: default;
+}
+.orders-editor-card .icon-button { color: #dce5ff; }
+.orders-editor-card .form-message.negative { color: #ff9aab; }
+
+
+/* RC1.12.0e FIX4 — close button placement */
+.orders-editor-header {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 1rem;
+  position: relative;
+}
+.orders-editor-heading {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.orders-editor-close {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 1px solid #40517f !important;
+  border-radius: 9px !important;
+  background: #0c1428 !important;
+  color: #dce5ff !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.orders-editor-close:hover {
+  background: #182442 !important;
+  border-color: #6384ff !important;
+  color: #ffffff !important;
+}

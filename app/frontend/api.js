@@ -124,6 +124,85 @@ function getOrders() {
   return requestJson("/api/v1/orders");
 }
 
+function createOrder(values) {
+  return requestJson("/api/v1/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+}
+
+function updateOrder(orderId, values) {
+  return requestJson(`/api/v1/orders/${encodeURIComponent(orderId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+}
+
+function executeOrder(orderId) {
+  return requestJson(`/api/v1/orders/${encodeURIComponent(orderId)}/execute`, {
+    method: "POST",
+  });
+}
+
+function cancelOrder(orderId) {
+  return requestJson(`/api/v1/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST",
+  });
+}
+
+function deleteOrder(orderId) {
+  return requestJson(`/api/v1/orders/${encodeURIComponent(orderId)}`, {
+    method: "DELETE",
+  });
+}
+
+async function getOrderAccountCatalog(ordersPayload = null) {
+  const sources = [];
+  if (ordersPayload) sources.push(ordersPayload);
+
+  const optionalResults = await Promise.allSettled([
+    requestJson("/api/v1/transactions"),
+    requestJson("/api/v1/portfolio"),
+  ]);
+
+  optionalResults.forEach((result) => {
+    if (result.status === "fulfilled" && result.value) sources.push(result.value);
+  });
+
+  const byNumber = new Map();
+  const visited = new Set();
+
+  const collect = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (visited.has(value)) return;
+    visited.add(value);
+
+    if (Array.isArray(value)) {
+      value.forEach(collect);
+      return;
+    }
+
+    const number = String(value.account_number ?? "").trim();
+    const type = String(value.account_type ?? "").trim().toUpperCase();
+
+    if (number) {
+      const current = byNumber.get(number) || { account_number: number, account_type: "" };
+      if (!current.account_type && type) current.account_type = type;
+      byNumber.set(number, current);
+    }
+
+    Object.values(value).forEach(collect);
+  };
+
+  sources.forEach(collect);
+
+  return [...byNumber.values()]
+    .filter((item) => item.account_number)
+    .sort((a, b) => a.account_number.localeCompare(b.account_number, "pl"));
+}
+
 function getTransactions() {
   return requestJson("/api/v1/transactions?limit=500");
 }
@@ -299,6 +378,12 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   errorDetail,
   getCurrentUser,
   getOrders,
+  createOrder,
+  updateOrder,
+  executeOrder,
+  cancelOrder,
+  deleteOrder,
+  getOrderAccountCatalog,
   getTransactions,
   getPortfolio,
   getCashReserveSetting,

@@ -728,7 +728,56 @@
             <p class="muted">Aktywne i historyczne zlecenia, rezerwacje oraz filtry operacyjne.</p>
           </div>
           <span class="count-badge"><span id="orders-visible-count">0</span> widocznych</span>
+          <button id="orders-add-button" class="button" type="button">Dodaj zlecenie</button>
         </section>
+
+      <div id="orders-editor" class="modal orders-editor-modal" hidden aria-hidden="true">
+        <div class="modal-card orders-editor-card" role="dialog" aria-modal="true" aria-labelledby="orders-editor-title">
+          <div class="modal-header orders-editor-header">
+            <div class="orders-editor-heading">
+              <p class="section-label">Ręczne zlecenie</p>
+              <h3 id="orders-editor-title">Dodaj zlecenie</h3>
+              <p class="muted">Zlecenia XTB nie są importowane automatycznie. Tutaj zapisujesz ich stan ręcznie.</p>
+            </div>
+            <button id="orders-editor-close" class="icon-button orders-editor-close" type="button" aria-label="Zamknij" title="Zamknij">&times;</button>
+          </div>
+          <form id="orders-editor-form" class="orders-editor-form">
+            <div class="orders-editor-grid">
+              <label><span>Numer rachunku</span>
+                <select id="orders-edit-account" required>
+                  <option value="">Wybierz rachunek</option>
+                </select>
+              </label>
+              <label><span>Typ rachunku</span>
+                <input id="orders-edit-account-type" readonly aria-readonly="true" value="">
+              </label>
+              <label><span>Ticker</span><input id="orders-edit-ticker" required autocomplete="off"></label>
+              <label><span>Strona</span>
+                <select id="orders-edit-side">
+                  <option value="BUY">BUY</option>
+                  <option value="SELL">SELL</option>
+                </select>
+              </label>
+              <label><span>Ilość</span><input id="orders-edit-quantity" type="number" min="0.000001" step="any" required></label>
+              <label><span>Limit</span><input id="orders-edit-limit" type="number" min="0.000001" step="any" required></label>
+              <label><span>Waluta</span>
+                <select id="orders-edit-currency">
+                  <option value="PLN">PLN</option>
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                </select>
+              </label>
+              <label class="orders-editor-note"><span>Notatka</span><input id="orders-edit-note" autocomplete="off"></label>
+            </div>
+            <p id="orders-editor-message" class="form-message" aria-live="polite"></p>
+            <div class="modal-actions">
+              <button id="orders-editor-cancel" class="button button-secondary" type="button">Anuluj</button>
+              <button id="orders-editor-save" class="button" type="submit">Zapisz</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
 
         <section class="orders-summary-grid">
           <article class="card summary-card">
@@ -801,6 +850,7 @@
                 <th><button type="button" data-orders-sort="status">Status</button></th>
                 <th><button type="button" data-orders-sort="source">Źródło</button></th>
                 <th><button type="button" data-orders-sort="note">Notatka</button></th>
+                <th>Akcje</th>
               </tr></thead>
               <tbody id="orders-items-body">
                 <tr><td colspan="13" class="empty-state">Oczekiwanie na dane zleceń…</td></tr>
@@ -1275,7 +1325,7 @@
   <div class="table-wrap">
     <table class="portfolio-table financial-ratios-table">
       <thead><tr><th>Instrument</th><th>Okres</th><th class="numeric">ROE</th><th class="numeric">ROA</th><th class="numeric">ROIC</th><th class="numeric">EBITDA marża</th><th class="numeric">EBIT marża</th><th class="numeric">Net marża</th><th class="numeric">FCF marża</th><th class="numeric">D/E</th><th class="numeric">Current</th><th class="numeric">Asset turnover</th></tr></thead>
-      <tbody id="financial-ratios-body"><tr><td colspan="12" class="empty-state">Oczekiwanie na wskaźniki…</td></tr></tbody>
+      <tbody id="financial-ratios-body"><tr><td colspan="13" class="empty-state">Oczekiwanie na wskaźniki…</td></tr></tbody>
     </table>
   </div>
 </section>
