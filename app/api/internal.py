@@ -8,6 +8,7 @@ import sqlite3
 from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
+from app.backend.automation import (automation_status, automation_settings, automation_recent_runs, automation_run_details, automation_run_full_update)
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups, financial_health_snapshot
 from app.backend.composite_rating_service import composite_rating_service
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe, import_financial_statements_coverage)
@@ -631,6 +632,22 @@ class InwestorAPI:
             },
             "positions": positions,
         }
+
+    # RC1.13.0a — Automation Backend Foundation
+    def automation_status(self) -> dict[str, Any]:
+        return automation_status(self.connection)
+
+    def automation_settings(self) -> dict[str, Any]:
+        return automation_settings(self.connection)
+
+    def automation_recent_runs(self, *, limit: int = 20) -> dict[str, Any]:
+        return automation_recent_runs(self.connection, limit=limit)
+
+    def automation_run_details(self, *, run_id: int) -> dict[str, Any]:
+        return automation_run_details(self.connection, run_id=run_id)
+
+    def automation_run_full_update(self) -> dict[str, Any]:
+        return automation_run_full_update(self.connection)
 
     def scanner_profiles(self) -> dict[str, Any]:
         return scanner_profiles()

@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from typing import Any
+import sqlite3
+
+from app.services.automation import TASKS, get_settings, run_full_update
+
+
+def _row_to_dict(row: Any) -> dict[str, Any]:
+    if row is None:
+        return {}
+    try:
+        return dict(row)
+    except Exception:
+        return {}
+
+
+def automation_settings(connection: sqlite3.Connection) -> dict[str, Any]:
+    return {"settings": dict(get_settings(connection)), "tasks": list(TASKS)}
+
+
+def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
+    """Return canonical state and detect superseded RUNNING rows."""
+    latest = connection.execute(
+        "SELECT id,started_at,status,mode,summary,duration_seconds,finished_at "
+        "FROM automation_runs ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+
+    active_run = None
+    if latest is not None and str(latest["status"] or "").upper() == "RUNNING":
+        active_run = latest
+
+    stale_rows = connection.execute(
+        "SELECT id,started_at,status,mode,summary,duration_seconds,finished_at "
+        "FROM automation_runs "
+        "WHERE status='RUNNING' "
+        "AND id < COALESCE((SELECT MAX(id) FROM automation_runs), id) "
+        "ORDER BY id DESC LIMIT 20"
+    ).fetchall()
+
+    return {
+        "running": active_run is not None,
+        "active_run": _row_to_dict(active_run) if active_run is not None else None,
+        "latest_run": _row_to_dict(latest) if latest is not None else None,
+        "stale_run_count": len(stale_rows),
+        "stale_runs": [_row_to_dict(row) for row in stale_rows],
+        "settings": dict(get_settings(connection)),
+        "tasks": list(TASKS),
+    }
+
+
+def automation_recent_runs(connection: sqlite3.Connection, *, limit: int = 20) -> dict[str, Any]:
+    selected_limit = max(1, min(int(limit), 100))
+    rows = connection.execute(
+        "SELECT id,started_at,finished_at,status,mode,summary,duration_seconds "
+        "FROM automation_runs ORDER BY id DESC LIMIT ?",
+        (selected_limit,),
+    ).fetchall()
+    items = [_row_to_dict(row) for row in rows]
+    return {"items": items, "total": len(items)}
+
+
+def automation_run_details(connection: sqlite3.Connection, *, run_id: int) -> dict[str, Any]:
+    run = connection.execute(
+        "SELECT id,started_at,finished_at,status,mode,summary,duration_seconds "
+        "FROM automation_runs WHERE id=?",
+        (int(run_id),),
+    ).fetchone()
+    if run is None:
+        raise ValueError("Nie znaleziono uruchomienia automatyzacji.")
+    tasks = connection.execute(
+        "SELECT id,run_id,task_name,started_at,finished_at,status,processed_count,"
+        "message,error,duration_seconds FROM automation_tasks WHERE run_id=? ORDER BY id",
+        (int(run_id),),
+    ).fetchall()
+    return {"run": _row_to_dict(run), "tasks": [_row_to_dict(row) for row in tasks]}
+
+
+def automation_run_full_update(connection: sqlite3.Connection) -> dict[str, Any]:
+    return run_full_update(connection)
