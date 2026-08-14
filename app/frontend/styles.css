@@ -1820,6 +1820,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .market-data-message-warning { background: rgba(245,158,11,.14); }
 .market-data-message-error { background: rgba(220,38,38,.12); color: var(--negative); }
 .market-data-progress { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; }
+.market-data-progress[hidden] { display: none !important; }
 .market-data-progress span { width: 18px; height: 18px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: market-data-spin .8s linear infinite; }
 .market-data-progress p { margin: 0; }
 @keyframes market-data-spin { to { transform: rotate(360deg); } }

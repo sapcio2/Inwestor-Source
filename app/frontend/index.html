@@ -1095,7 +1095,7 @@
           <div>
             <p class="section-label">RC1.5.0b</p>
             <h2>Aktualizacja notowań</h2>
-            <p class="muted">Odśwież kursy portfela i watchlisty dla wszystkich rynków, GPW albo USA.</p>
+            <p class="muted">Odśwież kursy portfela i watchlisty dla wszystkich rynków, GPW albo USA. Automatyczne odświeżanie: GPW 09:00–17:10 i USA 15:30–22:00, co 15 minut w dni robocze.</p>
           </div>
           <button id="market-data-status-refresh" class="button button-secondary" type="button">Odśwież status</button>
         </section>
@@ -1108,7 +1108,7 @@
               <button class="button button-secondary" type="button" data-market-refresh="USA">Aktualizuj USA</button>
             </div>
             <div id="market-data-progress" class="market-data-progress" hidden><span></span><p>Pobieranie notowań…</p></div>
-            <p id="market-data-message" class="market-data-message market-data-message-neutral">Wybierz zakres aktualizacji.</p>
+            <p id="market-data-message" class="market-data-message market-data-message-neutral">Automatyczne odświeżanie jest aktywne. Przyciski poniżej służą do ręcznego odświeżania na żądanie.</p>
           </article>
           <article class="card">
             <p class="section-label">Stan danych rynkowych</p>
@@ -1116,8 +1116,8 @@
           </article>
         </section>
         <section class="card market-data-result-card">
-          <p class="section-label">Ostatni wynik</p>
-          <div id="market-data-result"><p class="muted">Brak aktualizacji w tej sesji.</p></div>
+          <p class="section-label">Ostatni wynik ręcznej aktualizacji</p>
+          <div id="market-data-result"><p class="muted">Brak ręcznej aktualizacji w tej sesji.</p></div>
         </section>
       </section>
 
