@@ -101,6 +101,119 @@ def _existing_event(
     ).fetchone()
 
 
+# RC1.13.0a.1 — Event Date Reconciliation
+_YFINANCE_EARNINGS_EVENT = "RAPORT — WYNIKI"
+_YFINANCE_EVENT_SHIFT_DAYS = 45
+
+
+def _reconcilable_yfinance_earnings_event(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    event_type: str,
+    event_date: str,
+    source: str,
+):
+    if (
+        str(source or "").strip().upper() != "YFINANCE"
+        or event_type != _YFINANCE_EARNINGS_EVENT
+    ):
+        return None
+
+    return connection.execute(
+        """
+        SELECT *
+        FROM calendar_events
+        WHERE UPPER(ticker)=UPPER(?)
+          AND event_type=?
+          AND UPPER(source)='YFINANCE'
+          AND status='PLANOWANE'
+          AND event_date>=?
+          AND ABS(julianday(event_date)-julianday(?))<=?
+        ORDER BY ABS(julianday(event_date)-julianday(?)),id
+        LIMIT 1
+        """,
+        (
+            ticker,
+            event_type,
+            date.today().isoformat(),
+            event_date,
+            _YFINANCE_EVENT_SHIFT_DAYS,
+            event_date,
+        ),
+    ).fetchone()
+
+
+def reconcile_yfinance_earnings_duplicates(
+    connection: sqlite3.Connection,
+    *,
+    max_shift_days: int = _YFINANCE_EVENT_SHIFT_DAYS,
+) -> dict[str, Any]:
+    rows = connection.execute(
+        """
+        SELECT *
+        FROM calendar_events
+        WHERE event_type=?
+          AND UPPER(source)='YFINANCE'
+          AND status='PLANOWANE'
+          AND event_date>=?
+        ORDER BY UPPER(ticker),event_date,id
+        """,
+        (_YFINANCE_EARNINGS_EVENT, date.today().isoformat()),
+    ).fetchall()
+
+    grouped: dict[str, list[Any]] = {}
+    for row in rows:
+        grouped.setdefault(str(row["ticker"] or "").upper(), []).append(row)
+
+    reconciled = 0
+    removed_ids: list[int] = []
+
+    for ticker_rows in grouped.values():
+        clusters: list[list[Any]] = []
+        for row in ticker_rows:
+            if not clusters:
+                clusters.append([row])
+                continue
+            previous = clusters[-1][-1]
+            previous_day = datetime.strptime(
+                previous["event_date"], "%Y-%m-%d"
+            ).date()
+            current_day = datetime.strptime(
+                row["event_date"], "%Y-%m-%d"
+            ).date()
+            if (current_day - previous_day).days <= int(max_shift_days):
+                clusters[-1].append(row)
+            else:
+                clusters.append([row])
+
+        for cluster in clusters:
+            if len(cluster) < 2:
+                continue
+            winner = max(
+                cluster,
+                key=lambda row: (
+                    str(row["updated_at"] or ""),
+                    str(row["created_at"] or ""),
+                    int(row["id"]),
+                ),
+            )
+            for row in cluster:
+                if int(row["id"]) == int(winner["id"]):
+                    continue
+                connection.execute(
+                    "DELETE FROM calendar_events WHERE id=?",
+                    (int(row["id"]),),
+                )
+                removed_ids.append(int(row["id"]))
+                reconciled += 1
+
+    if reconciled:
+        connection.commit()
+
+    return {"reconciled": reconciled, "removed_ids": removed_ids}
+
+
 def upsert_event(
     connection: sqlite3.Connection,
     *,
@@ -119,6 +232,14 @@ def upsert_event(
         return 0
 
     existing = _existing_event(connection, ticker, event_type, event_date)
+    if existing is None:
+        existing = _reconcilable_yfinance_earnings_event(
+            connection,
+            ticker=ticker,
+            event_type=event_type,
+            event_date=event_date,
+            source=source,
+        )
     data = {
         "ticker": ticker,
         "company_name": company_name,
