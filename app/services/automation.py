@@ -40,6 +40,10 @@ TASKS = [
     "RAPORT",
 ]
 
+# RC1.13.0b — Web full update intentionally excludes filesystem XTB import.
+# Desktop/legacy callers keep TASKS and the default include_xtb=True behavior.
+WEB_TASKS = [task for task in TASKS if task != "IMPORT_XTB"]
+
 
 def get_settings(connection: sqlite3.Connection) -> dict[str, str]:
     return {
@@ -505,6 +509,8 @@ def run_quality_checks(
 def run_full_update(
     connection: sqlite3.Connection,
     progress_callback: Callable[[str, str], None] | None = None,
+    *,
+    include_xtb: bool = True,
 ) -> dict[str, Any]:
     settings = get_settings(connection)
     run_id = _start_run(connection, "FULL")
@@ -588,7 +594,7 @@ def run_full_update(
     )
     execute(
         "IMPORT_XTB",
-        _enabled(settings, "auto_import_xtb"),
+        include_xtb and _enabled(settings, "auto_import_xtb"),
         lambda: import_new_xtb_files(connection),
     )
     execute(

@@ -1,0 +1,90 @@
+export class AutomationView {
+  constructor(documentRef, { getStatus, runFullUpdate, onUpdated }) {
+    this.document = documentRef;
+    this.getStatusRequest = getStatus;
+    this.runFullUpdateRequest = runFullUpdate;
+    this.onUpdated = onUpdated;
+    this.busy = false;
+    this.bind();
+  }
+
+  el(id) { return this.document.querySelector(`#${id}`); }
+
+  bind() {
+    this.el("automation-refresh-status")?.addEventListener("click", () => this.loadStatus());
+    this.el("automation-run-full-update")?.addEventListener("click", () => this.run());
+  }
+
+  setMessage(text, kind = "neutral") {
+    const el = this.el("automation-message");
+    if (!el) return;
+    el.textContent = text;
+    el.className = `automation-message automation-message-${kind}`;
+  }
+
+  setBusy(value) {
+    this.busy = Boolean(value);
+    const button = this.el("automation-run-full-update");
+    const refresh = this.el("automation-refresh-status");
+    const progress = this.el("automation-progress");
+    if (button) {
+      button.disabled = this.busy;
+      button.textContent = this.busy ? "Aktualizowanie…" : "Aktualizuj wszystko";
+    }
+    if (refresh) refresh.disabled = this.busy;
+    if (progress) progress.hidden = !this.busy;
+  }
+
+  renderStatus(data) {
+    const target = this.el("automation-status");
+    if (!target) return;
+    const latest = data?.latest_run;
+    const running = Boolean(data?.running);
+    const stale = Number(data?.stale_run_count || 0);
+    const policy = data?.web_policy || {};
+    const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
+    target.innerHTML = `
+      <div><span>Stan</span><strong>${running ? "TRWA AKTUALIZACJA" : "GOTOWY"}</strong></div>
+      <div><span>Ostatni run</span><strong>${latest ? `#${latest.id} · ${latest.status}` : "—"}</strong></div>
+      <div><span>XTB</span><strong>${policy.xtb_import === "MANUAL_WEB" ? "Ręczny import WWW" : "—"}</strong></div>
+      <div><span>Stare RUNNING</span><strong>${stale}</strong></div>
+      <p class="automation-task-list">${tasks.join(" → ")}</p>
+    `;
+  }
+
+  async loadStatus() {
+    try {
+      const data = await this.getStatusRequest();
+      this.renderStatus(data);
+      return data;
+    } catch (error) {
+      this.setMessage(error.message || "Nie udało się pobrać statusu automatyzacji.", "error");
+      return null;
+    }
+  }
+
+  async run() {
+    if (this.busy) return;
+    this.setBusy(true);
+    this.setMessage(
+      "Pełna aktualizacja trwa. XTB nie jest częścią tego przebiegu — raport XLSX importujesz osobno w widoku Import XTB.",
+      "pending",
+    );
+    try {
+      const result = await this.runFullUpdateRequest();
+      const failures = Array.isArray(result?.failures) ? result.failures : [];
+      this.setMessage(
+        failures.length
+          ? `Aktualizacja zakończona z błędami (${failures.length}).`
+          : `Pełna aktualizacja zakończona poprawnie (run #${result.run_id}).`,
+        failures.length ? "warning" : "success",
+      );
+      await this.loadStatus();
+      await this.onUpdated?.(result);
+    } catch (error) {
+      this.setMessage(error.message || "Pełna aktualizacja nie powiodła się.", "error");
+    } finally {
+      this.setBusy(false);
+    }
+  }
+}

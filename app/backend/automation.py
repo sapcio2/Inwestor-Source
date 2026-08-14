@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 import sqlite3
 
-from app.services.automation import TASKS, get_settings, run_full_update
+from app.services.automation import WEB_TASKS, get_settings, run_full_update
 
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
@@ -15,8 +15,19 @@ def _row_to_dict(row: Any) -> dict[str, Any]:
         return {}
 
 
+def _web_policy() -> dict[str, Any]:
+    return {
+        "xtb_import": "MANUAL_WEB",
+        "full_update_includes_xtb": False,
+    }
+
+
 def automation_settings(connection: sqlite3.Connection) -> dict[str, Any]:
-    return {"settings": dict(get_settings(connection)), "tasks": list(TASKS)}
+    return {
+        "settings": dict(get_settings(connection)),
+        "tasks": list(WEB_TASKS),
+        "web_policy": _web_policy(),
+    }
 
 
 def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
@@ -45,7 +56,8 @@ def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
         "stale_run_count": len(stale_rows),
         "stale_runs": [_row_to_dict(row) for row in stale_rows],
         "settings": dict(get_settings(connection)),
-        "tasks": list(TASKS),
+        "tasks": list(WEB_TASKS),
+        "web_policy": _web_policy(),
     }
 
 
@@ -77,4 +89,5 @@ def automation_run_details(connection: sqlite3.Connection, *, run_id: int) -> di
 
 
 def automation_run_full_update(connection: sqlite3.Connection) -> dict[str, Any]:
-    return run_full_update(connection)
+    # Web policy: XTB is uploaded manually as original XLSX/CSV through /imports/xtb.
+    return run_full_update(connection, include_xtb=False)

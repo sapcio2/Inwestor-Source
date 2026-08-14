@@ -5,7 +5,8 @@ import { renderCompositeRatingPriorities, renderCompositeRatingPrioritiesError }
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
 import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, importFinancialStatementsCoverageBatch, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
-  updateWatchlistLevels, getWebDashboardSummary, getDashboardEvents, importXTBFile, previewXTBImport, login, logout } from "./api.js";
+  updateWatchlistLevels, getWebDashboardSummary, getDashboardEvents, importXTBFile, previewXTBImport,
+  getAutomationStatus, runAutomationFullUpdate, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
 import { TransactionsView } from "./transactions.js";
 import { PortfolioView } from "./portfolio.js";
@@ -20,6 +21,7 @@ import { renderCompositeDecisionDetails, renderCompositeDecisionDetailsError } f
 import { renderDecisionEvidence } from "./decision_evidence_view.js";
 import { AIAdvisorView } from "./ai_advisor.js";
 import { XTBImportView } from "./xtb_import.js";
+import { AutomationView } from "./automation.js";
 import { MarketDataView } from "./market_data.js";
 import { ScannerView } from "./scanner.js";
 import { MarketIntelligenceView } from "./market_intelligence.js";
@@ -108,6 +110,15 @@ const xtbImportView = new XTBImportView(document, {
   },
 });
 const scannerView = new ScannerView(document, { getProfiles: getScannerProfiles, getResults: getScannerResults, run: runScanner });
+const automationView = new AutomationView(document, {
+  getStatus: getAutomationStatus,
+  runFullUpdate: runAutomationFullUpdate,
+  onUpdated: async () => {
+    await loadDashboard();
+    await marketDataView.loadStatus();
+  },
+});
+
 const marketIntelligenceView = new MarketIntelligenceView(document, { getStatus: getMarketIntelligenceStatus, getFundamentals, refreshOne: refreshFundamental, refreshAll: refreshAllFundamentals, listFairValue: getFairValueProposals, createFairValue: createFairValueProposal, createBatch: createFairValueBatch, review: reviewFairValueProposal, history: getFairValueHistory, getUniverse:getMarketIntelligenceUniverse, addUniverse:addMarketIntelligenceUniverse, updateUniverse:updateMarketIntelligenceUniverse, deleteUniverse:deleteMarketIntelligenceUniverse, importUniverse:importMarketIntelligenceUniverse, getGroups:getMarketIntelligenceGroups });
 const financialStatementsView = new FinancialStatementsView(document, { getStatus: getFinancialStatementsStatus, getStatements: getFinancialStatements, getImportStatus: getFinancialStatementImportStatus, getImportHistory: getFinancialStatementImportHistory, importOne: importFinancialStatementsOne, importUniverse: importFinancialStatementsUniverse, importCoverage: importFinancialStatementsCoverageBatch, getRatiosLatest: getFinancialRatiosLatest, getRatiosHistory: getFinancialRatiosHistory, getRatiosUniverse: getFinancialRatiosUniverse, getGrowthSummary: getFinancialGrowthSummary, getGrowthHistory: getFinancialGrowthHistory, getGrowthUniverse: getFinancialGrowthUniverse , calculateDCF , calculateComparableValuation });
 const financialHealthView = new FinancialHealthView(document, { getFinancialHealth });
@@ -741,7 +752,7 @@ function activateView(targetId) {
   document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
 }
 
-document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); if (button.dataset.viewTarget === "automation-view") automationView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";

@@ -46,6 +46,7 @@
       <button class="view-tab" type="button" data-view-target="ai-advisor-view">AI Advisor</button>
       <button class="view-tab" type="button" data-view-target="orders-view">Zlecenia</button>
       <button class="view-tab" type="button" data-view-target="transactions-view">Transakcje</button>
+      <button class="view-tab" type="button" data-view-target="automation-view">Aktualizacja</button>
       <button class="view-tab" type="button" data-view-target="xtb-import-view">Import XTB</button>
       <button class="view-tab" type="button" data-view-target="market-data-view">Notowania</button>
       <button class="view-tab" type="button" data-view-target="scanner-view">Skaner</button>
@@ -1034,7 +1035,7 @@
           <div>
             <p class="section-label">RC1.5.0a</p>
             <h2>Import danych XTB</h2>
-            <p class="muted">Sprawdź oryginalny raport XLSX lub CSV z XTB, zobacz wykryty rachunek i zakres danych, a następnie bezpiecznie zaimportuj go do Inwestora.</p>
+            <p class="muted">Ręczny import raz dziennie: wybierz oryginalny raport XLSX lub CSV z XTB bez kopiowania go do katalogu aplikacji. Ten import nie jest wykonywany przez „Aktualizuj wszystko”.</p>
           </div>
         </section>
         <section class="xtb-import-layout">
@@ -1060,6 +1061,32 @@
         <section class="card xtb-result-card">
           <p class="section-label">Ostatni wynik importu</p>
           <div id="xtb-import-result" class="xtb-import-result"><span class="muted">Brak importu w tej sesji.</span></div>
+        </section>
+      </section>
+
+      <section id="automation-view" class="app-view" hidden>
+        <section class="section-heading">
+          <div>
+            <p class="section-label">RC1.13.0b</p>
+            <h2>Aktualizacja Inwestora</h2>
+            <p class="muted">Jeden przebieg aktualizuje dane rynkowe i analityczne. Import XTB pozostaje osobnym, ręcznym uploadem oryginalnego XLSX/CSV przez Web.</p>
+          </div>
+          <div class="heading-actions">
+            <button id="automation-refresh-status" class="button button-secondary" type="button">Odśwież status</button>
+            <button id="automation-run-full-update" class="button" type="button">Aktualizuj wszystko</button>
+          </div>
+        </section>
+        <section class="automation-layout">
+          <article class="card">
+            <h3>Pełna aktualizacja Web</h3>
+            <p class="muted">BACKUP → NOTOWANIA → SKANER → FUNDAMENTY → RANKING → ALERTY → KONTROLA DANYCH → WYDARZENIA → RAPORT</p>
+            <div id="automation-progress" class="automation-progress" hidden><span></span><p>Aktualizacja może potrwać kilka minut…</p></div>
+            <p id="automation-message" class="automation-message automation-message-neutral">Gotowy do uruchomienia.</p>
+          </article>
+          <article class="card">
+            <h3>Status</h3>
+            <div id="automation-status" class="automation-status"><p class="muted">Status zostanie pobrany po otwarciu widoku.</p></div>
+          </article>
         </section>
       </section>
 

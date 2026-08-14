@@ -354,6 +354,14 @@ function refreshMarketData(scope = "ALL") {
 function previewXTBImport(file) { return xtbRequest("/preview", file); }
 function importXTBFile(file) { return xtbRequest("", file); }
 
+// RC1.13.0b — Web-aware full update.
+function getAutomationStatus() {
+  return requestJson("/api/v1/automation/status");
+}
+function runAutomationFullUpdate() {
+  return requestJson("/api/v1/automation/full-update", { method: "POST" });
+}
+
 
 function getMarketIntelligenceUniverse() { return requestJson("/api/v1/market-intelligence/universe"); }
 function addMarketIntelligenceUniverse(item) { return requestJson("/api/v1/market-intelligence/universe", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(item)}); }
@@ -370,6 +378,8 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   refreshMarketData,
   previewXTBImport,
   importXTBFile,
+  getAutomationStatus,
+  runAutomationFullUpdate,
   updateUser,
   setUserEnabled,
   resetUserPassword,

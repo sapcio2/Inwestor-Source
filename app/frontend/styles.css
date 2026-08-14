@@ -4163,3 +4163,20 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   border-color: #6384ff !important;
   color: #ffffff !important;
 }
+
+/* RC1.13.0b — Web-aware Full Update */
+.automation-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.automation-message { margin: .9rem 0 0; border-radius: 10px; padding: .8rem .9rem; }
+.automation-message-neutral, .automation-message-pending { background: var(--surface-muted); }
+.automation-message-success { background: rgba(29,185,84,.12); color: var(--positive); }
+.automation-message-warning { background: rgba(245,158,11,.14); }
+.automation-message-error { background: rgba(220,38,38,.12); color: var(--negative); }
+.automation-progress { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; }
+.automation-progress[hidden] { display: none !important; }
+.automation-progress span { width: 18px; height: 18px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: market-data-spin .8s linear infinite; }
+.automation-progress p { margin: 0; }
+.automation-status { display: grid; gap: .7rem; }
+.automation-status > div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: .55rem; }
+.automation-status > div span { color: var(--muted); }
+.automation-task-list { grid-column: 1 / -1; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+@media (max-width: 850px) { .automation-layout { grid-template-columns: 1fr; } }

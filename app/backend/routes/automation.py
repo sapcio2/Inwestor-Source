@@ -81,9 +81,10 @@ def get_automation_run(
     dependencies=[Depends(investment_writer)],
     summary="Uruchom pełną aktualizację",
     description=(
-        "Uruchamia istniejący canonical full-update orchestrator. "
-        "W RC1.13.0a wywołanie jest synchroniczne; wykonanie w tle i postęp WebSocket "
-        "zostaną dodane w następnym etapie."
+        "Uruchamia webowy full-update: backup, notowania, skaner, fundamenty, ranking, "
+        "alerty, kontrolę danych, wydarzenia i raport. Import XTB jest celowo wyłączony "
+        "z tego przebiegu i pozostaje ręcznym uploadem XLSX/CSV w widoku Import XTB. "
+        "Wywołanie jest jeszcze synchroniczne; wykonanie w tle będzie kolejnym etapem."
     ),
     operation_id="automation.full_update.run",
 )
