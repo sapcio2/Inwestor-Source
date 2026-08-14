@@ -495,9 +495,12 @@ class InwestorAPI:
     def __init__(
         self,
         connection: sqlite3.Connection | None = None,
+        *,
+        initialize_schema: bool = True,
     ) -> None:
         self.connection = connection or connect()
-        init_schema(self.connection)
+        if initialize_schema:
+            init_schema(self.connection)
         self._owns_connection = connection is None
         self.orders = PendingOrderService(self.connection)
         self.identity = IdentityService(self.connection)

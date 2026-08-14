@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+import sqlite3
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
@@ -196,12 +198,29 @@ class IdentityService:
         row=self.connection.execute("SELECT * FROM auth_sessions WHERE id=?",(int(session_id),)).fetchone()
         if row is None: raise SessionNotFoundError(f"Nie znaleziono sesji {session_id}.")
         return self._session(row)
+    def _touch_session_best_effort(self, session_id: int) -> None:
+        """Update session activity without making read-only Web requests fragile."""
+        try:
+            self.connection.execute(
+                "UPDATE auth_sessions SET last_seen_at=? WHERE id=?",
+                (self._now(), session_id),
+            )
+            self.connection.commit()
+        except sqlite3.OperationalError as exc:
+            try:
+                self.connection.rollback()
+            except sqlite3.Error:
+                pass
+            is_locked = "database is locked" in str(exc).lower()
+            if not is_locked:
+                raise
+
     def resolve_session(self,token:str,*,touch:bool=True)->tuple[SessionIdentity,UserIdentity]:
         row=self.connection.execute("""SELECT s.*,u.enabled AS user_enabled FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?""",(self._token_hash(token),)).fetchone()
         if row is None or row["revoked_at"] or not row["user_enabled"] or datetime.fromisoformat(row["expires_at"])<=datetime.now(timezone.utc):
             raise InvalidCredentialsError("Sesja jest nieprawidłowa lub wygasła.")
         if touch:
-            self.connection.execute("UPDATE auth_sessions SET last_seen_at=? WHERE id=?",(self._now(),row["id"])); self.connection.commit()
+            self._touch_session_best_effort(row["id"])
         return self.get_session(row["id"]),self.get_user(row["user_id"])
     def list_sessions(
         self,

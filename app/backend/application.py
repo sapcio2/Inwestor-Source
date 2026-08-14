@@ -33,11 +33,25 @@ from app.backend.routes.web_dashboard import router as web_dashboard_router
 from app.backend.websocket import WebSocketManager
 from app.backend.websocket_publisher import WebSocketEventPublisher
 from app.config import ensure_user_directories
+from app.database.db import connect, init_schema
 from app.core.event_bus import EventBus, event_bus
 from app.core.task_queue import task_queue
+from app.backend.startup_automation import start_startup_full_update
 from app.plugins.registry import register_builtin_plugins
 
 APIFactory = Callable[[], Any]
+
+def initialize_backend_schema() -> None:
+    connection = connect()
+    try:
+        init_schema(connection)
+    finally:
+        connection.close()
+
+def _runtime_api_factory(api_factory: APIFactory) -> APIFactory:
+    if api_factory is InwestorAPI:
+        return lambda: InwestorAPI(initialize_schema=False)
+    return api_factory
 
 def create_app(*, settings: BackendSettings | None = None, api_factory: APIFactory = InwestorAPI, initialize_runtime: bool = True, event_bus_instance: EventBus = event_bus) -> FastAPI:
     resolved = settings or BackendSettings.from_environment()
@@ -56,6 +70,8 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
         if initialize_runtime:
             ensure_user_directories()
             register_builtin_plugins()
+            initialize_backend_schema()
+            app.state.startup_update_thread = start_startup_full_update()
         websocket_publisher.start()
         try:
             yield
@@ -78,7 +94,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
         lifespan=lifespan,
     )
     application.state.settings = resolved
-    application.state.api_factory = api_factory
+    application.state.api_factory = _runtime_api_factory(api_factory) if initialize_runtime else api_factory
     application.state.websocket_manager = websocket_manager
     application.state.websocket_publisher = websocket_publisher
     application.state.task_queue = task_queue

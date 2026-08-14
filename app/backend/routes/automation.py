@@ -91,4 +91,7 @@ def get_automation_run(
 def run_full_update(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> dict:
-    return api.automation_run_full_update()
+    try:
+        return api.automation_run_full_update()
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error

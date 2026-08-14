@@ -47,6 +47,7 @@ export class AutomationView {
       <div><span>Stan</span><strong>${running ? "TRWA AKTUALIZACJA" : "GOTOWY"}</strong></div>
       <div><span>Ostatni run</span><strong>${latest ? `#${latest.id} · ${latest.status}` : "—"}</strong></div>
       <div><span>XTB</span><strong>${policy.xtb_import === "MANUAL_WEB" ? "Ręczny import WWW" : "—"}</strong></div>
+      <div><span>Start backendu</span><strong>${policy.startup_update === "AUTO_BACKEND_START" ? "Aktualizacja automatyczna" : "—"}</strong></div>
       <div><span>Stare RUNNING</span><strong>${stale}</strong></div>
       <p class="automation-task-list">${tasks.join(" → ")}</p>
     `;

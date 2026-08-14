@@ -2,8 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 import sqlite3
+from threading import Lock
 
 from app.services.automation import WEB_TASKS, get_settings, run_full_update
+
+# RC1.13.0c — one canonical Web full-update at a time per backend process.
+_FULL_UPDATE_LOCK = Lock()
 
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
@@ -19,6 +23,8 @@ def _web_policy() -> dict[str, Any]:
     return {
         "xtb_import": "MANUAL_WEB",
         "full_update_includes_xtb": False,
+        "startup_update": "AUTO_BACKEND_START",
+        "startup_execution": "BACKGROUND_THREAD",
     }
 
 
@@ -50,7 +56,7 @@ def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
     ).fetchall()
 
     return {
-        "running": active_run is not None,
+        "running": active_run is not None or _FULL_UPDATE_LOCK.locked(),
         "active_run": _row_to_dict(active_run) if active_run is not None else None,
         "latest_run": _row_to_dict(latest) if latest is not None else None,
         "stale_run_count": len(stale_rows),
@@ -90,4 +96,9 @@ def automation_run_details(connection: sqlite3.Connection, *, run_id: int) -> di
 
 def automation_run_full_update(connection: sqlite3.Connection) -> dict[str, Any]:
     # Web policy: XTB is uploaded manually as original XLSX/CSV through /imports/xtb.
-    return run_full_update(connection, include_xtb=False)
+    if not _FULL_UPDATE_LOCK.acquire(blocking=False):
+        raise RuntimeError("Pełna aktualizacja już trwa.")
+    try:
+        return run_full_update(connection, include_xtb=False)
+    finally:
+        _FULL_UPDATE_LOCK.release()

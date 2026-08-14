@@ -7,9 +7,15 @@ def connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(
         DB_PATH,
+        timeout=5.0,
         check_same_thread=False,
     )
     conn.row_factory = sqlite3.Row
+
+    # RC1.13.0c FIX3 — canonical SQLite runtime concurrency profile.
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
