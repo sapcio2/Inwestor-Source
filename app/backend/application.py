@@ -36,7 +36,7 @@ from app.config import ensure_user_directories
 from app.database.db import connect, init_schema
 from app.core.event_bus import EventBus, event_bus
 from app.core.task_queue import task_queue
-from app.backend.startup_automation import start_startup_full_update
+from app.backend.scheduled_automation import start_scheduled_automation
 from app.plugins.registry import register_builtin_plugins
 
 APIFactory = Callable[[], Any]
@@ -71,11 +71,14 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
             ensure_user_directories()
             register_builtin_plugins()
             initialize_backend_schema()
-            app.state.startup_update_thread = start_startup_full_update()
+            app.state.scheduled_automation = start_scheduled_automation()
         websocket_publisher.start()
         try:
             yield
         finally:
+            scheduler = getattr(app.state, "scheduled_automation", None)
+            if scheduler is not None:
+                scheduler.stop()
             await websocket_publisher.stop()
             await websocket_manager.close_all()
 

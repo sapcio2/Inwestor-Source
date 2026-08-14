@@ -7,12 +7,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SQLiteStartupConcurrencyContractRC1130cFix1Tests(unittest.TestCase):
-    def test_schema_is_initialized_synchronously_before_background_start(self):
+    def test_schema_is_initialized_synchronously_before_scheduler_start(self):
         text = (ROOT / "app/backend/application.py").read_text(encoding="utf-8")
         self.assertIn("initialize_backend_schema()", text)
         self.assertLess(
             text.index("initialize_backend_schema()"),
-            text.index("start_startup_full_update()"),
+            text.index("start_scheduled_automation()"),
         )
 
     def test_runtime_requests_do_not_repeat_init_schema(self):

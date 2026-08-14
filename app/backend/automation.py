@@ -10,6 +10,11 @@ from app.services.automation import WEB_TASKS, get_settings, run_full_update
 _FULL_UPDATE_LOCK = Lock()
 
 
+def automation_full_update_running() -> bool:
+    """Process-local guard used by lightweight scheduled jobs."""
+    return _FULL_UPDATE_LOCK.locked()
+
+
 def _row_to_dict(row: Any) -> dict[str, Any]:
     if row is None:
         return {}
@@ -23,8 +28,8 @@ def _web_policy() -> dict[str, Any]:
     return {
         "xtb_import": "MANUAL_WEB",
         "full_update_includes_xtb": False,
-        "startup_update": "AUTO_BACKEND_START",
-        "startup_execution": "BACKGROUND_THREAD",
+        "startup_update": "SCHEDULED_03_00",
+        "startup_execution": "SCHEDULER_THREAD",
     }
 
 
