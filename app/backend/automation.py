@@ -30,6 +30,8 @@ def _web_policy() -> dict[str, Any]:
         "full_update_includes_xtb": False,
         "startup_update": "SCHEDULED_03_00",
         "startup_execution": "SCHEDULER_THREAD",
+        "full_update_schedule": "03:00 Europe/Warsaw",
+        "quotes_schedule": "GPW 09:00–17:10 / USA 15:30–22:00 / co 15 min / pn–pt",
     }
 
 

@@ -46,9 +46,10 @@ export class AutomationView {
     target.innerHTML = `
       <div><span>Stan</span><strong>${running ? "TRWA AKTUALIZACJA" : "GOTOWY"}</strong></div>
       <div><span>Ostatni run</span><strong>${latest ? `#${latest.id} · ${latest.status}` : "—"}</strong></div>
-      <div><span>XTB</span><strong>${policy.xtb_import === "MANUAL_WEB" ? "Ręczny import WWW" : "—"}</strong></div>
-      <div><span>Start backendu</span><strong>${policy.startup_update === "AUTO_BACKEND_START" ? "Aktualizacja automatyczna" : "—"}</strong></div>
-      <div><span>Stare RUNNING</span><strong>${stale}</strong></div>
+      <div><span>Pełna aktualizacja</span><strong>${policy.startup_update === "SCHEDULED_03_00" ? "Codziennie o 03:00" : "Ręcznie"}</strong></div>
+      <div><span>Notowania automatyczne</span><strong>${policy.quotes_schedule || "GPW/USA · co 15 min w dni robocze"}</strong></div>
+      <div><span>XTB</span><strong>${policy.xtb_import === "MANUAL_WEB" ? "Ręczny import WWW (poza full-update)" : "—"}</strong></div>
+      <div><span>Historyczne RUNNING</span><strong>${stale ? `${stale} · nie oznacza aktywnego zadania` : "0"}</strong></div>
       <p class="automation-task-list">${tasks.join(" → ")}</p>
     `;
   }
