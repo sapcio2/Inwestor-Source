@@ -1,3 +1,12 @@
+function automationRecoveryHint(latest) {
+  if (!latest) return "—";
+  const status = String(latest.status || "").toUpperCase();
+  const failed = Number(latest.failed_count || 0);
+  if (status === "FAILED") return "Sprawdź komunikat błędu i ponów odświeżenie po usunięciu przyczyny.";
+  if (status === "PARTIAL" || failed > 0) return "Część instrumentów nie została odświeżona — kolejny slot spróbuje ponownie.";
+  return "Nie wymaga działania.";
+}
+
 function formatScheduleTimestamp(value) {
   if (!value) return "—";
   const match = String(value).match(
@@ -58,6 +67,9 @@ export class AutomationView {
     const scheduledQuotesLabel = scheduledQuotes
       ? `${scheduledQuotes.scope} · ${scheduledQuotes.status} · ${scheduledQuotes.finished_at || scheduledQuotes.started_at || "—"} · ${Number(scheduledQuotes.updated || 0)}/${Number(scheduledQuotes.targets || 0)}`
       : "Brak zarejestrowanego przebiegu";
+    const scheduledFailureCount = Number(scheduledQuotes?.failed_count || 0);
+    const scheduledError = String(scheduledQuotes?.error || "").trim();
+    const recoveryHint = automationRecoveryHint(scheduledQuotes);
     const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
     target.innerHTML = `
       <div><span>Stan</span><strong>${running ? "TRWA AKTUALIZACJA" : "GOTOWY"}</strong></div>
@@ -65,6 +77,8 @@ export class AutomationView {
       <div><span>Pełna aktualizacja</span><strong>${policy.startup_update === "SCHEDULED_03_00" ? "Codziennie o 03:00" : "Ręcznie"}</strong></div>
       <div><span>Notowania automatyczne</span><strong>${policy.quotes_schedule || "GPW/USA · co 15 min w dni robocze"}</strong></div>
       <div><span>Ostatni auto-refresh</span><strong>${scheduledQuotesLabel}</strong></div>
+      ${scheduledQuotes && (scheduledFailureCount > 0 || scheduledError) ? `<div><span>Problemy auto-refresh</span><strong>${scheduledFailureCount ? `${scheduledFailureCount} nieudanych` : "Błąd"}${scheduledError ? ` · ${scheduledError}` : ""}</strong></div>` : ""}
+      ${scheduledQuotes ? `<div><span>Odzyskanie</span><strong>${recoveryHint}</strong></div>` : ""}
       <div><span>Scheduler</span><strong>${operational.scheduler_active ? "AKTYWNY" : "NIEAKTYWNY"}</strong></div>
       <div><span>Następny FULL</span><strong>${formatScheduleTimestamp(operational.next_full_update)}</strong></div>
       <div><span>Następne GPW</span><strong>${formatScheduleTimestamp(operational.next_gpw_quotes)}</strong></div>
