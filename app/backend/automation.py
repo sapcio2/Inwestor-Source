@@ -35,6 +35,54 @@ def _web_policy() -> dict[str, Any]:
     }
 
 
+def _scheduled_quotes_status(connection: sqlite3.Connection) -> dict[str, Any]:
+    """Return persisted observability for automatic quote refreshes."""
+    try:
+        latest = connection.execute(
+            "SELECT id,scope,slot,started_at,finished_at,status,targets,updated,"
+            "failed_count,duration_ms,error FROM scheduled_quote_runs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        rows = connection.execute(
+            "SELECT id,scope,slot,started_at,finished_at,status,targets,updated,"
+            "failed_count,duration_ms,error FROM scheduled_quote_runs ORDER BY id DESC LIMIT 20"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        latest = None
+        rows = []
+    return {
+        "latest": _row_to_dict(latest) if latest is not None else None,
+        "items": [_row_to_dict(row) for row in rows],
+        "total": len(rows),
+    }
+
+
+def record_scheduled_quote_run(
+    connection: sqlite3.Connection, *, scope: str, slot: str, result: dict[str, Any] | None = None, error: str = ""
+) -> dict[str, Any]:
+    """Persist one scheduler quote execution without mixing it with FULL runs."""
+    payload = dict(result or {})
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS scheduled_quote_runs ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, slot TEXT NOT NULL UNIQUE,"
+        "started_at TEXT NOT NULL, finished_at TEXT NOT NULL, status TEXT NOT NULL,"
+        "targets INTEGER DEFAULT 0, updated INTEGER DEFAULT 0, failed_count INTEGER DEFAULT 0,"
+        "duration_ms INTEGER DEFAULT 0, error TEXT DEFAULT '')"
+    )
+    status = "FAILED" if error else ("PARTIAL" if int(payload.get("failed_count", 0) or 0) else "SUCCESS")
+    connection.execute(
+        "INSERT OR REPLACE INTO scheduled_quote_runs("
+        "scope,slot,started_at,finished_at,status,targets,updated,failed_count,duration_ms,error"
+        ") VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (
+            str(scope), str(slot), str(payload.get("started_at") or ""), str(payload.get("finished_at") or ""),
+            status, int(payload.get("targets", 0) or 0), int(payload.get("updated", 0) or 0),
+            int(payload.get("failed_count", 0) or 0), int(payload.get("duration_ms", 0) or 0), str(error or ""),
+        ),
+    )
+    connection.commit()
+    return _scheduled_quotes_status(connection)
+
+
 def automation_settings(connection: sqlite3.Connection) -> dict[str, Any]:
     return {
         "settings": dict(get_settings(connection)),
@@ -94,6 +142,7 @@ def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
         "latest_run": _row_to_dict(latest) if latest is not None else None,
         "stale_run_count": len(stale_rows),
         "stale_runs": [_row_to_dict(row) for row in stale_rows],
+        "scheduled_quotes": _scheduled_quotes_status(connection),
         "settings": dict(get_settings(connection)),
         "tasks": list(WEB_TASKS),
         "web_policy": _web_policy(),

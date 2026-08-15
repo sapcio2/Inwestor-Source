@@ -7,7 +7,7 @@ import time as time_module
 from typing import Callable
 from zoneinfo import ZoneInfo
 
-from app.backend.automation import automation_full_update_running, automation_run_full_update
+from app.backend.automation import automation_full_update_running, automation_run_full_update, record_scheduled_quote_run
 from app.backend.market_data import refresh_market_data
 from app.database.db import connect
 from app.services.logging_service import log_exception
@@ -85,7 +85,7 @@ class ScheduledAutomation:
                 if action.kind == "FULL":
                     self._run_full()
                 elif action.kind == "QUOTES":
-                    self._run_quotes(action.scope)
+                    self._run_quotes(action.scope, action.slot)
                 executed.append(action)
             except RuntimeError:
                 # A manual/full update may already own the canonical lock.
@@ -102,7 +102,7 @@ class ScheduledAutomation:
         finally:
             connection.close()
 
-    def _run_quotes(self, scope: str) -> None:
+    def _run_quotes(self, scope: str, slot: str) -> None:
         # Never mix a lightweight quote refresh with the canonical full update.
         if automation_full_update_running():
             raise RuntimeError("Pełna aktualizacja trwa.")
@@ -114,7 +114,12 @@ class ScheduledAutomation:
             }
             if str(settings.get("auto_quotes", "1")).strip().lower() not in {"1", "true", "yes", "tak"}:
                 return
-            refresh_market_data(connection, scope=scope)
+            try:
+                result = refresh_market_data(connection, scope=scope)
+            except Exception as exc:
+                record_scheduled_quote_run(connection, scope=scope, slot=slot, error=str(exc))
+                raise
+            record_scheduled_quote_run(connection, scope=scope, slot=slot, result=result)
         finally:
             connection.close()
 
