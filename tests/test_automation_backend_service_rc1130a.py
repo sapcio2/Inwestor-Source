@@ -47,8 +47,13 @@ class AutomationBackendServiceRC1130aTests(unittest.TestCase):
         self.assertIsNone(data["active_run"])
         self.assertEqual(data["latest_run"]["id"], 2)
         self.assertEqual(data["latest_run"]["status"], "SUCCESS")
-        self.assertEqual(data["stale_run_count"], 1)
-        self.assertEqual(data["stale_runs"][0]["id"], 1)
+        self.assertEqual(data["stale_run_count"], 0)
+        self.assertEqual(data["stale_runs"], [])
+        row = self.db.execute(
+            "SELECT status, finished_at FROM automation_runs WHERE id=1"
+        ).fetchone()
+        self.assertEqual(row["status"], "INTERRUPTED")
+        self.assertTrue(row["finished_at"])
 
     def test_newest_running_row_is_active(self):
         self.db.execute(
@@ -60,7 +65,11 @@ class AutomationBackendServiceRC1130aTests(unittest.TestCase):
         self.assertTrue(data["running"])
         self.assertEqual(data["active_run"]["id"], 3)
         self.assertEqual(data["latest_run"]["id"], 3)
-        self.assertEqual(data["stale_run_count"], 1)
+        self.assertEqual(data["stale_run_count"], 0)
+        row = self.db.execute(
+            "SELECT status FROM automation_runs WHERE id=1"
+        ).fetchone()
+        self.assertEqual(row["status"], "INTERRUPTED")
 
     def test_runs_and_details(self):
         runs = automation_recent_runs(self.db, limit=1)

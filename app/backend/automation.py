@@ -43,8 +43,34 @@ def automation_settings(connection: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
+def reconcile_stale_automation_runs(connection: sqlite3.Connection) -> int:
+    """Close historical RUNNING rows superseded by a newer automation run."""
+    newest = connection.execute(
+        "SELECT MAX(id) AS id FROM automation_runs"
+    ).fetchone()
+    newest_id = int(newest["id"] or 0) if newest is not None else 0
+    if newest_id <= 0:
+        return 0
+
+    cursor = connection.execute(
+        "UPDATE automation_runs "
+        "SET status='INTERRUPTED', "
+        "finished_at=COALESCE(finished_at, started_at), "
+        "summary=CASE WHEN COALESCE(summary,'')='' "
+        "THEN 'Historyczny RUNNING domknięty przez runtime reconciliation.' "
+        "ELSE summary END "
+        "WHERE status='RUNNING' AND id < ?",
+        (newest_id,),
+    )
+    changed = max(0, int(cursor.rowcount or 0))
+    if changed:
+        connection.commit()
+    return changed
+
+
 def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
-    """Return canonical state and detect superseded RUNNING rows."""
+    """Return canonical state after reconciling superseded RUNNING rows."""
+    reconcile_stale_automation_runs(connection)
     latest = connection.execute(
         "SELECT id,started_at,status,mode,summary,duration_seconds,finished_at "
         "FROM automation_runs ORDER BY id DESC LIMIT 1"
