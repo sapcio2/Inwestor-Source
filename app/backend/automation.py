@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Any
 import sqlite3
 from threading import Lock
+from datetime import datetime, timedelta, time
+from zoneinfo import ZoneInfo
 
 from app.services.automation import WEB_TASKS, get_settings, run_full_update
 
@@ -34,6 +36,44 @@ def _web_policy() -> dict[str, Any]:
         "quotes_schedule": "GPW 09:00–17:10 / USA 15:30–22:00 / co 15 min / pn–pt",
     }
 
+
+WARSAW = ZoneInfo("Europe/Warsaw")
+
+def _next_quarter_hour_in_window(local: datetime, start: time, end: time) -> datetime:
+    day = local.date()
+    if local.weekday() < 5:
+        start_dt = datetime.combine(day, start, tzinfo=WARSAW)
+        end_dt = datetime.combine(day, end, tzinfo=WARSAW)
+        if local < start_dt:
+            return start_dt
+        if local < end_dt:
+            minute = ((local.minute // 15) + 1) * 15
+            candidate = local.replace(second=0, microsecond=0)
+            if minute >= 60:
+                candidate = candidate.replace(minute=0) + timedelta(hours=1)
+            else:
+                candidate = candidate.replace(minute=minute)
+            if candidate <= end_dt:
+                return candidate
+    next_day = day + timedelta(days=1)
+    while next_day.weekday() >= 5:
+        next_day += timedelta(days=1)
+    return datetime.combine(next_day, start, tzinfo=WARSAW)
+
+def _automation_operational_schedule(now: datetime | None = None) -> dict[str, Any]:
+    local = (now or datetime.now(WARSAW)).astimezone(WARSAW)
+    full = local.replace(hour=3, minute=0, second=0, microsecond=0)
+    if full <= local:
+        full += timedelta(days=1)
+    gpw = _next_quarter_hour_in_window(local, time(9, 0), time(17, 0))
+    usa = _next_quarter_hour_in_window(local, time(15, 30), time(22, 0))
+    return {
+        "scheduler_active": True,
+        "timezone": "Europe/Warsaw",
+        "next_full_update": full.isoformat(timespec="minutes"),
+        "next_gpw_quotes": gpw.isoformat(timespec="minutes"),
+        "next_usa_quotes": usa.isoformat(timespec="minutes"),
+    }
 
 def _scheduled_quotes_status(connection: sqlite3.Connection) -> dict[str, Any]:
     """Return persisted observability for automatic quote refreshes."""
@@ -143,6 +183,7 @@ def automation_status(connection: sqlite3.Connection) -> dict[str, Any]:
         "stale_run_count": len(stale_rows),
         "stale_runs": [_row_to_dict(row) for row in stale_rows],
         "scheduled_quotes": _scheduled_quotes_status(connection),
+        "operational_schedule": _automation_operational_schedule(),
         "settings": dict(get_settings(connection)),
         "tasks": list(WEB_TASKS),
         "web_policy": _web_policy(),

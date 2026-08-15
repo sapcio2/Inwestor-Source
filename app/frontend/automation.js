@@ -1,3 +1,14 @@
+function formatScheduleTimestamp(value) {
+  if (!value) return "—";
+  const match = String(value).match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?([+-]\d{2}:\d{2})$/
+  );
+  if (!match) return value;
+  const [, year, month, day, hour, minute, offset] = match;
+  const zone = offset === "+02:00" ? "CEST" : offset === "+01:00" ? "CET" : `UTC${offset}`;
+  return `${day}.${month}.${year} ${hour}:${minute} ${zone}`;
+}
+
 export class AutomationView {
   constructor(documentRef, { getStatus, runFullUpdate, onUpdated }) {
     this.document = documentRef;
@@ -43,6 +54,7 @@ export class AutomationView {
     const stale = Number(data?.stale_run_count || 0);
     const policy = data?.web_policy || {};
     const scheduledQuotes = data?.scheduled_quotes?.latest || null;
+    const operational = data?.operational_schedule || {};
     const scheduledQuotesLabel = scheduledQuotes
       ? `${scheduledQuotes.scope} · ${scheduledQuotes.status} · ${scheduledQuotes.finished_at || scheduledQuotes.started_at || "—"} · ${Number(scheduledQuotes.updated || 0)}/${Number(scheduledQuotes.targets || 0)}`
       : "Brak zarejestrowanego przebiegu";
@@ -53,6 +65,10 @@ export class AutomationView {
       <div><span>Pełna aktualizacja</span><strong>${policy.startup_update === "SCHEDULED_03_00" ? "Codziennie o 03:00" : "Ręcznie"}</strong></div>
       <div><span>Notowania automatyczne</span><strong>${policy.quotes_schedule || "GPW/USA · co 15 min w dni robocze"}</strong></div>
       <div><span>Ostatni auto-refresh</span><strong>${scheduledQuotesLabel}</strong></div>
+      <div><span>Scheduler</span><strong>${operational.scheduler_active ? "AKTYWNY" : "NIEAKTYWNY"}</strong></div>
+      <div><span>Następny FULL</span><strong>${formatScheduleTimestamp(operational.next_full_update)}</strong></div>
+      <div><span>Następne GPW</span><strong>${formatScheduleTimestamp(operational.next_gpw_quotes)}</strong></div>
+      <div><span>Następne USA</span><strong>${formatScheduleTimestamp(operational.next_usa_quotes)}</strong></div>
       <div><span>XTB</span><strong>${policy.xtb_import === "MANUAL_WEB" ? "Ręczny import WWW (poza full-update)" : "—"}</strong></div>
       <div><span>Historyczne RUNNING</span><strong>${stale ? `${stale} · nie oznacza aktywnego zadania` : "0"}</strong></div>
       <p class="automation-task-list">${tasks.join(" → ")}</p>
