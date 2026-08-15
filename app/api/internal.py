@@ -962,8 +962,19 @@ class InwestorAPI:
     def xtb_import_preview(self, *, filename: str, content: bytes) -> dict[str, Any]:
         return preview_report(filename, content)
 
-    def xtb_import_file(self, *, filename: str, content: bytes) -> dict[str, Any]:
-        result = import_report(self.connection, filename, content)
+    def xtb_import_file(
+        self,
+        *,
+        filename: str,
+        content: bytes,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        result = import_report(
+            self.connection,
+            filename,
+            content,
+            user_id=user_id,
+        )
         event_bus.publish("portfolio.imported", **result)
         return result
 

@@ -74,18 +74,82 @@ def preview_report(filename: str, content: bytes) -> dict[str, Any]:
     return _with_temp_report(filename, content, build)
 
 
-def import_report(connection, filename: str, content: bytes) -> dict[str, Any]:
+
+def _table_max_id(connection, table: str) -> int:
+    row = connection.execute(
+        f"SELECT COALESCE(MAX(id), 0) FROM {table}"
+    ).fetchone()
+    return int(row[0] if row else 0)
+
+
+def _ownership_baseline(connection) -> dict[str, int]:
+    return {
+        "imports": _table_max_id(connection, "imports"),
+        "trades": _table_max_id(connection, "trades"),
+        "cash_operations": _table_max_id(connection, "cash_operations"),
+    }
+
+
+def _assign_new_import_ownership(
+    connection,
+    *,
+    user_id: int,
+    baseline: dict[str, int],
+) -> dict[str, int]:
+    mapping = (
+        ("imports", "import_owners", "import_id"),
+        ("trades", "trade_owners", "trade_id"),
+        ("cash_operations", "cash_operation_owners", "cash_operation_id"),
+    )
+    assigned: dict[str, int] = {}
+
+    for parent, owners, owner_id in mapping:
+        before = int(baseline.get(parent, 0))
+        cursor = connection.execute(
+            f"INSERT OR IGNORE INTO {owners}({owner_id}, user_id) "
+            f"SELECT id, ? FROM {parent} "
+            f"WHERE id > ? "
+            f"AND NOT EXISTS ("
+            f"SELECT 1 FROM {owners} existing "
+            f"WHERE existing.{owner_id} = {parent}.id"
+            f")",
+            (int(user_id), before),
+        )
+        assigned[parent] = max(int(cursor.rowcount or 0), 0)
+
+    connection.commit()
+    return assigned
+
+
+def import_report(
+    connection,
+    filename: str,
+    content: bytes,
+    *,
+    user_id: int | None = None,
+) -> dict[str, Any]:
     preview = preview_report(filename, content)
     if not preview["ready"]:
         raise ValueError("Raport XTB nie jest gotowy do importu.")
 
     def run(path: Path) -> dict[str, Any]:
+        baseline = _ownership_baseline(connection) if user_id is not None else None
         result = import_file(connection, path)
+
+        ownership = {}
+        if user_id is not None and baseline is not None:
+            ownership = _assign_new_import_ownership(
+                connection,
+                user_id=int(user_id),
+                baseline=baseline,
+            )
+
         return {
             **result,
             "account_number": preview["account_number"],
             "account_type": preview["account_type"],
             "source_rows": preview["row_count"],
             "warnings": preview["warnings"],
+            "ownership": ownership,
         }
     return _with_temp_report(filename, content, run)

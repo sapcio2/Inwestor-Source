@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
-from app.backend.authorization import investment_writer
+from app.backend.authorization import CurrentIdentity, get_current_identity, investment_writer
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import XTBImportPreviewResponse, XTBImportResultResponse
 
@@ -53,13 +53,18 @@ def preview_xtb_report(
     operation_id="imports.xtb.create",
 )
 def import_xtb_report(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     filename: str = Query(min_length=1, max_length=255),
     content: bytes = Body(media_type="application/octet-stream"),
 ) -> XTBImportResultResponse:
     try:
         return XTBImportResultResponse.model_validate(
-            api.xtb_import_file(filename=filename, content=content)
+            api.xtb_import_file(
+                filename=filename,
+                content=content,
+                user_id=int(identity.user["id"]),
+            )
         )
     except ValueError as error:
         raise _bad_request(error) from error

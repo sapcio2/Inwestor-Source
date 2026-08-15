@@ -20,7 +20,7 @@ class FakeAPI:
             "warnings": [], "ready": True,
         }
 
-    def xtb_import_file(self, *, filename, content):
+    def xtb_import_file(self, *, filename, content, user_id=None):
         type(self).imported += 1
         return {
             "file": filename, "trades": 1, "cash": 1,
