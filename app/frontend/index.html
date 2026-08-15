@@ -34,6 +34,7 @@
           <span><strong id="current-user-name">-</strong><small id="current-user-role">-</small></span>
           <button id="logout-button" class="button button-secondary" type="button">Wyloguj</button>
         </div>
+        <button id="users-tab" class="button button-secondary" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
         <button id="refresh-dashboard" class="button" type="button">Odśwież</button>
         <div id="connection-status" class="status-pill status-pending" aria-live="polite">Łączenie</div>
       </div>
@@ -53,7 +54,6 @@
       <button class="view-tab" type="button" data-view-target="market-intelligence-view">Market Intelligence</button>
       <button class="view-tab" type="button" data-view-target="financial-statements-view">Sprawozdania</button>
       <button class="view-tab" type="button" data-view-target="company-card-view">Karta spółki</button>
-      <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
     <div id="dashboard-error" class="alert" role="status" aria-live="polite" hidden></div>
