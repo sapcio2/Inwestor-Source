@@ -98,6 +98,9 @@ const portfolioView = new PortfolioView(document);
 const portfolioFinancialHealthView = new PortfolioFinancialHealthView(document, { getPortfolioFinancialHealth });
 const cashReserveSettingsView = new CashReserveSettingsView(document, { getCashReserveSetting, saveCashReserveSetting });
 const watchlistView = new WatchlistView(document);
+watchlistView.configure({
+  updateLevels: updateWatchlistLevels,
+});
 const decisionCenterView = new DecisionCenterView(document);
 const aiAdvisorView = new AIAdvisorView(document);
 const xtbImportView = new XTBImportView(document, {

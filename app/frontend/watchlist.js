@@ -38,6 +38,8 @@ class WatchlistView {
       this.render();
     }));
     this.el("watchlist-clear-filters")?.addEventListener("click", () => this.clearFilters());
+    this.el("watchlist-import-group-button")?.addEventListener("click", () => this.importGroup());
+    this.loadImportGroups();
     this.el("watchlist-group-chips")?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-watchlist-group]");
       if (!button) return;
@@ -57,6 +59,46 @@ class WatchlistView {
     this.el("watchlist-editor-cancel")?.addEventListener("click", () => this.closeEditor());
     this.el("watchlist-editor")?.addEventListener("click", (event) => { if (event.target === this.el("watchlist-editor")) this.closeEditor(); });
     this.el("watchlist-editor-form")?.addEventListener("submit", (event) => this.saveEditor(event));
+  }
+
+  async loadImportGroups() {
+    const select = this.el("watchlist-import-group");
+    if (!select) return;
+    try {
+      const response = await fetch("/api/v1/watchlist/groups", { credentials: "same-origin" });
+      if (!response.ok) return;
+      const body = await response.json();
+      const groups = Array.isArray(body?.groups) ? body.groups : [];
+      select.innerHTML = '<option value="">Wybierz grupę...</option>' +
+        groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join("");
+    } catch (_) {}
+  }
+
+  async importGroup() {
+    const select = this.el("watchlist-import-group");
+    const button = this.el("watchlist-import-group-button");
+    const message = this.el("watchlist-import-message");
+    const groupName = select?.value?.trim();
+    if (!groupName) {
+      if (message) { message.textContent = "Wybierz grupę do importu."; message.hidden = false; }
+      return;
+    }
+    if (button) button.disabled = true;
+    if (message) { message.textContent = `Importowanie grupy ${groupName}...`; message.hidden = false; }
+    try {
+      const response = await fetch(
+        `/api/v1/watchlist/groups/${encodeURIComponent(groupName)}/import`,
+        { method: "POST", credentials: "same-origin" },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `Błąd importu (${response.status}).`);
+      if (message) message.textContent = `Zaimportowano ${body.added ?? 0} nowych instrumentów z grupy ${groupName}. Łącznie: ${body.total ?? "—"}.`;
+      window.location.reload();
+    } catch (problem) {
+      if (message) { message.textContent = problem?.message || "Nie udało się zaimportować grupy."; message.hidden = false; }
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   setupHorizontalScroll() {

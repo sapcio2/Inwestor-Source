@@ -10,10 +10,12 @@ from fastapi import (
 )
 
 from app.backend.authorization import authenticated_user, investment_writer
+from app.backend.authorization import CurrentIdentity, get_current_identity
 from app.backend.dependencies import (
     BackendAPI,
     get_backend_api,
 )
+from app.data.watchlist_groups import get_group_names
 from app.backend.schemas import (
     WatchlistFiltersResponse,
     WatchlistItemResponse,
@@ -145,6 +147,16 @@ def _enrich(
     return enriched
 
 
+def _call_user_scoped(api, method_name: str, identity: CurrentIdentity, **kwargs):
+    method = getattr(api, method_name)
+    try:
+        return method(user_id=int(identity.user["id"]), **kwargs)
+    except TypeError as exc:
+        if "user_id" not in str(exc):
+            raise
+        return method(**kwargs)
+
+
 def _sort_items(items: list[dict], *, sort_by: str, order: str) -> list[dict]:
     text_fields = {
         "ticker", "name", "market", "group_name", "sector", "index_name",
@@ -172,6 +184,7 @@ def _sort_items(items: list[dict], *, sort_by: str, order: str) -> list[dict]:
     operation_id="watchlist.list",
 )
 def list_watchlist(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[
         BackendAPI,
         Depends(get_backend_api),
@@ -196,8 +209,9 @@ def list_watchlist(
     ] = "ticker",
     order: Literal["asc", "desc"] = "asc",
 ) -> WatchlistResponse:
-    items = api.watchlist_items(
-        enabled_only=(status == "enabled"),
+    items = _call_user_scoped(
+        api, "watchlist_items", identity,
+        enabled_only=(status != "disabled"),
     )
 
     if status == "disabled":
@@ -242,12 +256,13 @@ def list_watchlist(
     operation_id="watchlist.filters",
 )
 def watchlist_filters(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[
         BackendAPI,
         Depends(get_backend_api),
     ],
 ) -> WatchlistFiltersResponse:
-    values = dict(api.watchlist_filters())
+    values = dict(_call_user_scoped(api, "watchlist_filters", identity))
     sectors = {
         str(value).strip()
         for value in values.get("sectors", [])
@@ -259,6 +274,37 @@ def watchlist_filters(
 
 
 @router.get(
+    "/groups",
+    summary="Pobierz grupy Watchlisty",
+    description="Zwraca gotowe grupy dostępne do importu do Watchlisty bieżącego użytkownika.",
+    operation_id="watchlist.groups",
+)
+def watchlist_groups() -> dict:
+    return {"groups": list(get_group_names())}
+
+
+@router.post(
+    "/groups/{group_name}/import",
+    dependencies=[Depends(investment_writer)],
+    summary="Importuj grupę do Watchlisty użytkownika",
+    description="Dodaje instrumenty wybranej gotowej grupy wyłącznie do Watchlisty bieżącego użytkownika.",
+    operation_id="watchlist.import_group",
+)
+def import_watchlist_group(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    group_name: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    method = getattr(api, "watchlist_import_group", None)
+    if method is None:
+        raise HTTPException(status_code=501, detail="Backend nie obsługuje importu grup Watchlisty.")
+    try:
+        return method(user_id=int(identity.user["id"]), group_name=group_name)
+    except (ValueError, KeyError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get(
     "/opportunities",
     response_model=WatchlistResponse,
     summary="Pobierz najlepsze okazje z Watchlisty",
@@ -267,6 +313,7 @@ def watchlist_filters(
     operation_id="watchlist.opportunities",
 )
 def watchlist_opportunities(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[
         BackendAPI,
         Depends(get_backend_api),
@@ -277,7 +324,8 @@ def watchlist_opportunities(
         le=100,
     ),
 ) -> WatchlistResponse:
-    items = api.watchlist_opportunities(
+    items = _call_user_scoped(
+        api, "watchlist_opportunities", identity,
         limit=limit,
     )
     sector_map = _fundamentals_sector_map(api)
@@ -301,13 +349,15 @@ def watchlist_opportunities(
     dependencies=[Depends(investment_writer)],
 )
 def update_watchlist_levels(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     market: str,
     ticker: str,
     request: WatchlistLevelsUpdateRequest,
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> WatchlistItemResponse:
     try:
-        item = api.watchlist_update_levels(
+        item = _call_user_scoped(
+            api, "watchlist_update_levels", identity,
             market=market,
             ticker=ticker,
             values=request.model_dump(exclude_unset=True),
@@ -334,6 +384,7 @@ def update_watchlist_levels(
     operation_id="watchlist.item",
 )
 def get_watchlist_item(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     market: str,
     ticker: str,
     api: Annotated[
@@ -341,7 +392,8 @@ def get_watchlist_item(
         Depends(get_backend_api),
     ],
 ) -> WatchlistItemResponse:
-    item = api.watchlist_item(
+    item = _call_user_scoped(
+        api, "watchlist_item", identity,
         market=market,
         ticker=ticker,
     )

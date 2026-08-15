@@ -300,8 +300,15 @@
             <h2>Watchlista 2.0 Web</h2>
             <p class="muted">Nowoczesny przegląd grup, notowań, sygnałów i wycen z filtrowaniem na żywo.</p>
           </div>
-          <div id="watchlist-count" class="count-badge">0 instrumentów</div>
+          <div class="heading-actions">
+            <select id="watchlist-import-group" aria-label="Grupa do importu">
+              <option value="">Wybierz grupę...</option>
+            </select>
+            <button id="watchlist-import-group-button" class="button" type="button">Importuj grupę</button>
+            <div id="watchlist-count" class="count-badge">0 instrumentów</div>
+          </div>
         </section>
+        <p id="watchlist-import-message" class="operation-message" hidden></p>
 
         <section class="watchlist-summary-grid" aria-label="Podsumowanie watchlisty">
           <article class="card summary-card">

@@ -187,8 +187,47 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_user_alert_settings_user
         ON user_alert_settings(user_id, key);
+
+        CREATE TABLE IF NOT EXISTS user_watchlist_settings (
+            user_id INTEGER NOT NULL,
+            watchlist_id INTEGER NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+            group_name TEXT NOT NULL DEFAULT '',
+            buy1 REAL,
+            buy2 REAL,
+            buy3 REAL,
+            fair_value REAL,
+            fair_value_source TEXT NOT NULL DEFAULT '',
+            stop_loss REAL,
+            take_profit REAL,
+            target_weight REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY(user_id, watchlist_id),
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,
+            FOREIGN KEY(watchlist_id) REFERENCES watchlist(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_user_watchlist_settings_user
+        ON user_watchlist_settings(user_id, enabled, watchlist_id);
         """
     )
+
+    if _table_exists(connection, "watchlist"):
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO user_watchlist_settings(
+                user_id, watchlist_id, enabled, group_name,
+                buy1, buy2, buy3, fair_value, fair_value_source,
+                stop_loss, take_profit, target_weight, notes
+            )
+            SELECT
+                ?, id, enabled, COALESCE(group_name,''),
+                buy1, buy2, buy3, fair_value, COALESCE(fair_value_source,''),
+                stop_loss, take_profit, target_weight, COALESCE(notes,'')
+            FROM watchlist
+            """,
+            (admin_id,),
+        )
 
     connection.commit()
 

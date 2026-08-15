@@ -978,35 +978,112 @@ class InwestorAPI:
         event_bus.publish("portfolio.imported", **result)
         return result
 
+    @staticmethod
+    def _watchlist_signal_from_levels(item: dict[str, Any]) -> str:
+        current_price = float(item.get("current_price") or 0.0)
+        if current_price <= 0:
+            return str(item.get("signal") or "")
+        buy1 = item.get("buy1")
+        buy2 = item.get("buy2")
+        buy3 = item.get("buy3")
+        if buy3 is not None and current_price <= float(buy3):
+            return "KUP 3"
+        if buy2 is not None and current_price <= float(buy2):
+            return "KUP 2"
+        if buy1 is not None and current_price <= float(buy1):
+            return "KUP 1"
+        return "CZEKAJ"
+
+    def _has_user_watchlist_settings(self) -> bool:
+        row = self.connection.execute(
+            """
+            SELECT 1
+            FROM sqlite_master
+            WHERE type='table'
+              AND name='user_watchlist_settings'
+            LIMIT 1
+            """
+        ).fetchone()
+        return row is not None
+
+    def _user_watchlist_settings(self, user_id: int) -> dict[int, dict[str, Any]]:
+        if not self._has_user_watchlist_settings():
+            return {}
+        rows = self.connection.execute(
+            """
+            SELECT *
+            FROM user_watchlist_settings
+            WHERE user_id=?
+            """,
+            (int(user_id),),
+        ).fetchall()
+        return {int(row["watchlist_id"]): dict(row) for row in rows}
+
     def watchlist_items(
         self,
         *,
         enabled_only: bool = True,
+        user_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        return [
+        scoped_schema_available = (
+            user_id is not None
+            and self._has_user_watchlist_settings()
+        )
+        base_items = [
             asdict(item)
             for item in watchlist_service.get_items(
-                enabled_only=enabled_only,
+                enabled_only=False if scoped_schema_available else enabled_only,
             )
         ]
+        if user_id is None or not scoped_schema_available:
+            return base_items
+
+        settings = self._user_watchlist_settings(int(user_id))
+        private_fields = (
+            "enabled", "group_name", "buy1", "buy2", "buy3",
+            "fair_value", "fair_value_source", "stop_loss",
+            "take_profit", "target_weight", "notes",
+        )
+        result: list[dict[str, Any]] = []
+        for base in base_items:
+            row_id = int(base.get("id") or 0)
+            private = settings.get(row_id)
+            if private is None:
+                continue
+            item = dict(base)
+            for key in private_fields:
+                item[key] = private[key]
+            item["enabled"] = bool(item.get("enabled"))
+            if enabled_only and not item["enabled"]:
+                continue
+
+            current_price = float(item.get("current_price") or 0.0)
+            fair_value = item.get("fair_value")
+            if fair_value not in (None, 0, 0.0):
+                fair_value = float(fair_value)
+                item["fair_value"] = fair_value
+                if current_price > 0:
+                    item["margin_of_safety_pct"] = ((fair_value - current_price) / fair_value) * 100.0
+                    item["upside_pct"] = ((fair_value - current_price) / current_price) * 100.0
+            item["signal"] = self._watchlist_signal_from_levels(item)
+            result.append(item)
+        return result
 
     def watchlist_item(
         self,
         *,
         market: str,
         ticker: str,
+        user_id: int | None = None,
     ) -> dict[str, Any] | None:
         selected_market = str(market).strip().upper()
         selected_ticker = str(ticker).strip().upper()
-
-        for item in watchlist_service.get_items(
-            enabled_only=False,
-        ):
+        for item in self.watchlist_items(enabled_only=False, user_id=user_id):
             if (
-                item.market.strip().upper() == selected_market
-                and item.ticker.strip().upper() == selected_ticker
+                str(item.get("market") or "").strip().upper() == selected_market
+                and str(item.get("ticker") or "").strip().upper() == selected_ticker
             ):
-                return asdict(item)
+                return item
         return None
 
     def watchlist_update_levels(
@@ -1015,14 +1092,82 @@ class InwestorAPI:
         market: str,
         ticker: str,
         values: dict[str, Any],
+        user_id: int | None = None,
     ) -> dict[str, Any] | None:
         selected_market = str(market).strip().upper()
         selected_ticker = str(ticker).strip().upper()
+
+        if user_id is not None and self._has_user_watchlist_settings():
+            row = self.connection.execute(
+                """
+                SELECT w.id AS watchlist_id, s.*
+                FROM watchlist w
+                JOIN user_watchlist_settings s
+                  ON s.watchlist_id=w.id
+                 AND s.user_id=?
+                WHERE UPPER(w.market)=? AND UPPER(w.ticker)=?
+                LIMIT 1
+                """,
+                (int(user_id), selected_market, selected_ticker),
+            ).fetchone()
+            if row is None:
+                return None
+            watchlist_id = int(row["watchlist_id"])
+            allowed = (
+                "buy1", "buy2", "buy3", "stop_loss",
+                "take_profit", "fair_value", "target_weight", "notes",
+            )
+            merged = {key: row[key] for key in allowed}
+            for key, value in values.items():
+                if key in allowed:
+                    merged[key] = value
+
+            numeric = ("buy1", "buy2", "buy3", "stop_loss", "take_profit", "fair_value", "target_weight")
+            for key in numeric:
+                value = merged[key]
+                if value is not None and float(value) < 0:
+                    raise ValueError(f"{key} nie może być ujemne.")
+            levels = [merged["buy1"], merged["buy2"], merged["buy3"]]
+            present = [float(value) for value in levels if value is not None]
+            if len(present) > 1 and present != sorted(present, reverse=True):
+                raise ValueError("Poziomy muszą spełniać Kup 1 >= Kup 2 >= Kup 3.")
+            if merged["stop_loss"] is not None and merged["buy3"] is not None:
+                if float(merged["stop_loss"]) >= float(merged["buy3"]):
+                    raise ValueError("Stop Loss musi być niższy od Kup 3.")
+
+            self.connection.execute(
+                """
+                UPDATE user_watchlist_settings
+                SET buy1=?, buy2=?, buy3=?, stop_loss=?,
+                    take_profit=?, fair_value=?, target_weight=?, notes=?
+                WHERE user_id=? AND watchlist_id=?
+                """,
+                (
+                    merged["buy1"], merged["buy2"], merged["buy3"],
+                    merged["stop_loss"], merged["take_profit"],
+                    merged["fair_value"], merged["target_weight"],
+                    str(merged["notes"] or "").strip(),
+                    int(user_id), watchlist_id,
+                ),
+            )
+            self.connection.commit()
+            event_bus.publish(
+                "watchlist.updated",
+                market=selected_market,
+                ticker=selected_ticker,
+                user_id=int(user_id),
+            )
+            return self.watchlist_item(
+                market=selected_market,
+                ticker=selected_ticker,
+                user_id=int(user_id),
+            )
+
         row = self.connection.execute(
             """
             SELECT *
             FROM watchlist
-            WHERE UPPER(market) = ? AND UPPER(ticker) = ?
+            WHERE UPPER(market)=? AND UPPER(ticker)=?
             LIMIT 1
             """,
             (selected_market, selected_ticker),
@@ -1044,7 +1189,6 @@ class InwestorAPI:
             value = merged[key]
             if value is not None and float(value) < 0:
                 raise ValueError(f"{key} nie może być ujemne.")
-
         levels = [merged["buy1"], merged["buy2"], merged["buy3"]]
         present = [float(value) for value in levels if value is not None]
         if len(present) > 1 and present != sorted(present, reverse=True):
@@ -1056,9 +1200,9 @@ class InwestorAPI:
         self.connection.execute(
             """
             UPDATE watchlist
-            SET buy1 = ?, buy2 = ?, buy3 = ?, stop_loss = ?,
-                take_profit = ?, fair_value = ?, target_weight = ?, notes = ?
-            WHERE UPPER(market) = ? AND UPPER(ticker) = ?
+            SET buy1=?, buy2=?, buy3=?, stop_loss=?,
+                take_profit=?, fair_value=?, target_weight=?, notes=?
+            WHERE UPPER(market)=? AND UPPER(ticker)=?
             """,
             (
                 merged["buy1"], merged["buy2"], merged["buy3"],
@@ -1121,17 +1265,35 @@ class InwestorAPI:
         fair_value = updated["valuation_fair_value"]
         if fair_value is None:
             fair_value = updated["fair_value"]
+
         current_price = float(updated["current_price"] or 0.0)
+
         margin = updated["margin_of_safety_pct"]
-        if margin is None and fair_value not in (None, 0, 0.0) and current_price > 0:
-            margin = ((float(fair_value) - current_price) / float(fair_value)) * 100.0
+        if (
+            margin is None
+            and fair_value not in (None, 0, 0.0)
+            and current_price > 0
+        ):
+            margin = (
+                (float(fair_value) - current_price)
+                / float(fair_value)
+            ) * 100.0
+
         upside = updated["upside_pct"]
-        if upside is None and current_price > 0 and fair_value is not None:
-            upside = ((float(fair_value) - current_price) / current_price) * 100.0
+        if (
+            upside is None
+            and current_price > 0
+            and fair_value is not None
+        ):
+            upside = (
+                (float(fair_value) - current_price)
+                / current_price
+            ) * 100.0
 
         buy1 = updated["buy1"]
         buy2 = updated["buy2"]
         buy3 = updated["buy3"]
+
         signal = ""
         if current_price > 0:
             if buy3 is not None and current_price <= float(buy3):
@@ -1173,25 +1335,163 @@ class InwestorAPI:
             "signal": signal,
         }
 
-    def watchlist_filters(self) -> dict[str, list[str]]:
+    def watchlist_filters(
+        self,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, list[str]]:
+        if user_id is None or not self._has_user_watchlist_settings():
+            return {
+                "markets": watchlist_service.get_markets(),
+                "groups": watchlist_service.get_groups(),
+                "sectors": watchlist_service.get_sectors(),
+                "indexes": watchlist_service.get_indexes(),
+            }
+
+        items = self.watchlist_items(enabled_only=False, user_id=int(user_id))
+
+        def distinct(key: str, *, upper: bool = False) -> list[str]:
+            values = {
+                (str(item.get(key) or "").strip().upper() if upper else str(item.get(key) or "").strip())
+                for item in items
+                if str(item.get(key) or "").strip()
+            }
+            return sorted(values, key=str.casefold)
+
         return {
-            "markets": watchlist_service.get_markets(),
-            "groups": watchlist_service.get_groups(),
-            "sectors": watchlist_service.get_sectors(),
-            "indexes": watchlist_service.get_indexes(),
+            "markets": distinct("market", upper=True),
+            "groups": distinct("group_name"),
+            "sectors": distinct("sector"),
+            "indexes": distinct("index_name", upper=True),
         }
 
     def watchlist_opportunities(
         self,
         *,
         limit: int = 10,
+        user_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        return [
-            asdict(item)
-            for item in watchlist_service.get_best_opportunities(
-                limit=limit,
+        if user_id is None or not self._has_user_watchlist_settings():
+            return [
+                asdict(item)
+                for item in watchlist_service.get_best_opportunities(limit=limit)
+            ]
+
+        items = self.watchlist_items(enabled_only=True, user_id=int(user_id))
+        valued = [item for item in items if item.get("margin_of_safety_pct") is not None]
+        valued.sort(
+            key=lambda item: (
+                -float(item.get("margin_of_safety_pct") or 0.0),
+                -float(item.get("valuation_confidence") or -1),
+                str(item.get("ticker") or ""),
             )
-        ]
+        )
+        return valued[:max(0, int(limit))]
+
+    def watchlist_import_group(
+        self,
+        *,
+        user_id: int,
+        group_name: str,
+    ) -> dict[str, Any]:
+        selected_group = str(group_name or "").strip()
+        if not selected_group:
+            raise ValueError("Nazwa grupy nie może być pusta.")
+        if not self._has_user_watchlist_settings():
+            raise RuntimeError("Baza nie zawiera tabeli user_watchlist_settings.")
+
+        import_result = watchlist_service.import_group(selected_group)
+
+        rows = self.connection.execute(
+            '''
+            SELECT
+                id, enabled, COALESCE(group_name,'') AS group_name,
+                buy1, buy2, buy3, fair_value,
+                COALESCE(fair_value_source,'') AS fair_value_source,
+                stop_loss, take_profit, target_weight,
+                COALESCE(notes,'') AS notes
+            FROM watchlist
+            WHERE LOWER(TRIM(COALESCE(group_name,''))) = LOWER(TRIM(?))
+            ORDER BY id
+            ''',
+            (selected_group,),
+        ).fetchall()
+
+        if not rows:
+            imported_tickers = []
+            for attr in ("tickers", "items", "members"):
+                value = getattr(import_result, attr, None)
+                if value:
+                    for item in value:
+                        ticker = getattr(item, "ticker", item)
+                        if ticker:
+                            imported_tickers.append(str(ticker).strip().upper())
+            if imported_tickers:
+                placeholders = ",".join("?" for _ in imported_tickers)
+                rows = self.connection.execute(
+                    f'''
+                    SELECT
+                        id, enabled, COALESCE(group_name,'') AS group_name,
+                        buy1, buy2, buy3, fair_value,
+                        COALESCE(fair_value_source,'') AS fair_value_source,
+                        stop_loss, take_profit, target_weight,
+                        COALESCE(notes,'') AS notes
+                    FROM watchlist
+                    WHERE UPPER(ticker) IN ({placeholders})
+                    ORDER BY id
+                    ''',
+                    imported_tickers,
+                ).fetchall()
+
+        before = self.connection.execute(
+            "SELECT COUNT(*) FROM user_watchlist_settings WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()[0]
+
+        for row in rows:
+            self.connection.execute(
+                '''
+                INSERT OR IGNORE INTO user_watchlist_settings(
+                    user_id, watchlist_id, enabled, group_name,
+                    buy1, buy2, buy3, fair_value, fair_value_source,
+                    stop_loss, take_profit, target_weight, notes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ''',
+                (
+                    int(user_id),
+                    int(row["id"]),
+                    int(bool(row["enabled"])),
+                    selected_group,
+                    None,
+                    None,
+                    None,
+                    None,
+                    "",
+                    None,
+                    None,
+                    None,
+                    "",
+                ),
+            )
+        self.connection.commit()
+
+        after = self.connection.execute(
+            "SELECT COUNT(*) FROM user_watchlist_settings WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()[0]
+        added = max(0, int(after) - int(before))
+        event_bus.publish(
+            "watchlist.group_imported",
+            user_id=int(user_id),
+            group_name=selected_group,
+            added=added,
+        )
+        return {
+            "group_name": selected_group,
+            "catalogue_items": len(rows),
+            "added": added,
+            "total": int(after),
+        }
 
     def transaction_list(
         self,
