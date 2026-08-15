@@ -12,9 +12,9 @@ RATINGS = ("EXCELLENT", "GOOD", "WATCH", "RISK", "DISTRESS", "INCOMPLETE")
 SEVERITY_ORDER = {"INFO": 0, "WARNING": 1, "HIGH": 2, "CRITICAL": 3}
 
 
-def _position_universe(connection: sqlite3.Connection) -> list[dict[str, Any]]:
+def _position_universe(connection: sqlite3.Connection, user_id=None) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
-    for row in valued_positions(connection):
+    for row in valued_positions(connection, user_id=user_id):
         market = str(row["market"] or "").strip().upper()
         ticker = str(row["ticker"] or "").strip().upper()
         if not market or not ticker:
@@ -35,8 +35,9 @@ def _position_universe(connection: sqlite3.Connection) -> list[dict[str, Any]]:
 
 def portfolio_financial_health(
     connection: sqlite3.Connection,
+    user_id=None,
 ) -> dict[str, Any]:
-    positions = _position_universe(connection)
+    positions = _position_universe(connection, user_id=user_id)
     total_value = sum(float(item["value_pln"]) for item in positions)
 
     ranking: list[dict[str, Any]] = []

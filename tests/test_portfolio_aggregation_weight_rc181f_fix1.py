@@ -2,7 +2,7 @@ import unittest
 import app.api.internal as m
 class API:
     connection=object()
-    def portfolio_summary(self): return {"summary":{"value_pln":100000.0,"available_cash_pln":1000.0}}
+    def portfolio_summary(self, *, user_id=None): return {"summary":{"value_pln":100000.0,"available_cash_pln":1000.0}}
 class T(unittest.TestCase):
     def test_weight_from_value(self):
         old=m._rc181f_aggregate_portfolio_position

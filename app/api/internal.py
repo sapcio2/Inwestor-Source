@@ -25,10 +25,12 @@ from app.core.services.pending_order_service import PendingOrderService
 from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
 from app.intelligence.dashboard_intelligence import dashboard_intelligence
+from app.backend.user_dashboard_scope import scope_dashboard_snapshot
 from app.plugins.registry import plugin_registry
 from app.portfolio.cash import cash_summary
 from app.portfolio.positions import valued_positions
-from app.decision.capital_management import cash_reserve_pct, save_cash_reserve_pct
+from app.database.migrations import _ensure_multi_user_data_ownership
+from app.decision.capital_management import cash_reserve_pct, save_cash_reserve_pct, user_cash_reserve_pct, save_user_cash_reserve_pct
 from app.backend.portfolio_financial_health import portfolio_financial_health
 from app.services.alerts import list_alerts
 from app.services.profile_manager import profile_statistics
@@ -500,6 +502,8 @@ class InwestorAPI:
         initialize_schema: bool = True,
     ) -> None:
         self.connection = connection or connect()
+        if isinstance(self.connection, sqlite3.Connection):
+            _ensure_multi_user_data_ownership(self.connection)
         if initialize_schema:
             init_schema(self.connection)
         self._owns_connection = connection is None
@@ -532,11 +536,19 @@ class InwestorAPI:
             "plugins": len(plugin_registry.list_plugins()),
         }
 
-    def portfolio_financial_health(self) -> dict[str, Any]:
-        return portfolio_financial_health(self.connection)
+    def portfolio_financial_health(self, *, user_id: int | None = None) -> dict[str, Any]:
+        return portfolio_financial_health(self.connection, user_id=user_id)
 
-    def cash_reserve_setting(self) -> dict[str, Any]:
-        value = cash_reserve_pct(self.connection)
+    def cash_reserve_setting(
+        self,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        value = (
+            user_cash_reserve_pct(self.connection, user_id)
+            if user_id is not None
+            else cash_reserve_pct(self.connection)
+        )
         return {
             "min_cash_reserve_pct": value,
             "deployable_pct": round(100.0 - value, 2),
@@ -546,19 +558,28 @@ class InwestorAPI:
         self,
         *,
         min_cash_reserve_pct: float,
+        user_id: int | None = None,
     ) -> dict[str, Any]:
-        value = save_cash_reserve_pct(
-            self.connection,
-            min_cash_reserve_pct,
+        value = (
+            save_user_cash_reserve_pct(
+                self.connection,
+                user_id,
+                min_cash_reserve_pct,
+            )
+            if user_id is not None
+            else save_cash_reserve_pct(
+                self.connection,
+                min_cash_reserve_pct,
+            )
         )
         return {
             "min_cash_reserve_pct": value,
             "deployable_pct": round(100.0 - value, 2),
         }
 
-    def portfolio_summary(self) -> dict[str, Any]:
-        raw_positions = valued_positions(self.connection)
-        cash = cash_summary(self.connection)
+    def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
+        raw_positions = valued_positions(self.connection, user_id=user_id)
+        cash = cash_summary(self.connection, user_id=user_id)
         value_pln = sum(float(row["value_pln"]) for row in raw_positions)
         gain_pln = sum(float(row["unrealized_pln"]) for row in raw_positions)
         cost_pln = value_pln - gain_pln
@@ -1164,6 +1185,7 @@ class InwestorAPI:
     def transaction_list(
         self,
         *,
+        user_id: int | None = None,
         account_number: str | None = None,
         ticker: str | None = None,
         side: str | None = None,
@@ -1174,6 +1196,13 @@ class InwestorAPI:
     ) -> dict[str, Any]:
         conditions: list[str] = []
         parameters: list[Any] = []
+
+        if user_id is not None:
+            conditions.append(
+                "EXISTS (SELECT 1 FROM trade_owners o "
+                "WHERE o.trade_id = t.id AND o.user_id = ?)"
+            )
+            parameters.append(int(user_id))
 
         if account_number:
             conditions.append("UPPER(t.account_number) = UPPER(?)")
@@ -1280,11 +1309,12 @@ class InwestorAPI:
         self,
         *,
         force_refresh: bool = False,
+        user_id: int | None = None,
     ) -> dict[str, Any]:
         data = dashboard_intelligence.build(
             force_refresh=force_refresh,
         )
-        return {
+        snapshot = {
             "is_complete": data.is_complete,
             "errors": list(data.errors),
             "summary": _json_value(data.summary),
@@ -1303,6 +1333,32 @@ class InwestorAPI:
             "events": _json_value(data.events),
             "status": _json_value(data.status),
         }
+        if user_id is None:
+            return snapshot
+
+        scoped = scope_dashboard_snapshot(
+            snapshot,
+            portfolio=self.portfolio_summary(user_id=user_id),
+            financial_health=self.portfolio_financial_health(user_id=user_id),
+        )
+
+        # The legacy global watchlist/calendar belongs to the administrator.
+        # Ordinary users keep event filtering and must not inherit admin events.
+        try:
+            admin_row = self.connection.execute(
+                "SELECT role FROM auth_users WHERE id=?",
+                (int(user_id),),
+            ).fetchone()
+            role = str(
+                admin_row["role"] if isinstance(admin_row, sqlite3.Row) else admin_row[0]
+            ).upper() if admin_row else ""
+        except (sqlite3.Error, TypeError, KeyError, IndexError):
+            role = ""
+
+        if role == "ADMIN":
+            scoped["events"] = snapshot.get("events") or []
+
+        return scoped
 
     def active_alerts(self) -> list[dict[str, Any]]:
         return [

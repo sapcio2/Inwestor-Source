@@ -30,7 +30,7 @@ REPORT = {
 
 class Fake:
     closed = 0
-    def portfolio_summary(self): return REPORT
+    def portfolio_summary(self, *, user_id=None): return REPORT
     def close(self): type(self).closed += 1
 
 class BackendPortfolioTests(unittest.TestCase):

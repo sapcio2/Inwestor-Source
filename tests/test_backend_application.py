@@ -12,7 +12,7 @@ class _FakeAPI:
             "plugins": 3,
         }
 
-    def portfolio_summary(self):
+    def portfolio_summary(self, *, user_id=None):
         return {
             "summary": {
                 "position_count": 0,

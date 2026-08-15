@@ -66,7 +66,7 @@ class FakeAPI:
     calls = []
     closed = 0
 
-    def transaction_list(self, **filters):
+    def transaction_list(self, *, user_id=None, **filters):
         type(self).calls.append(filters)
         return REPORT
 

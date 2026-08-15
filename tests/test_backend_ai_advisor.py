@@ -159,7 +159,7 @@ class FakeAPI:
     calls = []
     closed = 0
 
-    def dashboard_snapshot(self, *, force_refresh=False):
+    def dashboard_snapshot(self, *, force_refresh=False, **kwargs):
         type(self).calls.append(force_refresh)
         return SNAPSHOT
 
@@ -242,7 +242,7 @@ class BackendAIAdvisorTests(unittest.TestCase):
 
     def test_missing_advisor_returns_stable_empty_report(self):
         class EmptyAPI(FakeAPI):
-            def dashboard_snapshot(self, *, force_refresh=False):
+            def dashboard_snapshot(self, *, force_refresh=False, **kwargs):
                 return {
                     "generated_at": "2026-08-03T16:00:00+00:00",
                     "portfolio_health": None,

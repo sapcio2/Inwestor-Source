@@ -10,7 +10,7 @@ class _FakeDashboardAPI:
     closed_instances = 0
     force_refresh_values = []
 
-    def dashboard_snapshot(self, *, force_refresh=False):
+    def dashboard_snapshot(self, *, force_refresh=False, user_id=None):
         type(self).force_refresh_values.append(force_refresh)
         return {
             "is_complete": True,

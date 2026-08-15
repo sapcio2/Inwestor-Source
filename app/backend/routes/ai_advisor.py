@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.backend.ai_advisor import build_ai_advisor_response
-from app.backend.authorization import authenticated_user
+from app.backend.authorization import CurrentIdentity, authenticated_user, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import AIAdvisorResponse
 
@@ -31,6 +31,7 @@ router = APIRouter(
     operation_id="ai_advisor.report",
 )
 def get_ai_advisor(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     force_refresh: bool = Query(
         default=False,
@@ -39,6 +40,7 @@ def get_ai_advisor(
 ) -> AIAdvisorResponse:
     snapshot = api.dashboard_snapshot(
         force_refresh=force_refresh,
+        user_id=int(identity.user["id"]),
     )
     return AIAdvisorResponse.model_validate(
         build_ai_advisor_response(snapshot)

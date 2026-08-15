@@ -5,7 +5,7 @@ from app.backend.application import create_app
 from app.backend.config import BackendSettings
 
 class FakeAPI:
-    def dashboard_snapshot(self, force_refresh=False):
+    def dashboard_snapshot(self, force_refresh=False, user_id=None):
         return {
             "ranking": {},
             "portfolio_score": 70,

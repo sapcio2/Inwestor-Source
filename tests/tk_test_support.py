@@ -26,6 +26,9 @@ class TkTestCaseMixin:
         except tk.TclError as exc:
             self.skipTest(f"Brak dostępnego środowiska graficznego: {exc}")
         self.root = root
+        if not getattr(self, "_tk_cleanup_registered", False):
+            self.addCleanup(self.cleanup_tk)
+            self._tk_cleanup_registered = True
         return root
 
     def cleanup_tk(self, *objects: Any) -> None:
@@ -42,7 +45,7 @@ class TkTestCaseMixin:
             except (tk.TclError, RuntimeError):
                 pass
 
-        # Usuń referencje przechowywane przez TestCase przed gc.collect().
+        # Usuń referencje przechowywane przez TestCase.
         for name, value in tuple(vars(self).items()):
             if name.startswith("_outcome"):
                 continue
@@ -51,6 +54,10 @@ class TkTestCaseMixin:
                     delattr(self, name)
                 except AttributeError:
                     pass
+
+        # Zbierz Variable/Widget, dopóki interpreter Tcl nadal żyje.
+        gc.collect()
+        gc.collect()
 
         if root is not None:
             try:
@@ -63,7 +70,10 @@ class TkTestCaseMixin:
             except (tk.TclError, RuntimeError):
                 pass
 
-        # Destruktory Variable.__del__ muszą wykonać się jeszcze tutaj,
-        # w tym samym (głównym) wątku, w którym utworzono interpreter Tcl.
+        try:
+            self.root = None
+        except Exception:
+            pass
+
         gc.collect()
         gc.collect()

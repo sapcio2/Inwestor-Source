@@ -9,7 +9,7 @@ from app.backend.config import BackendSettings
 
 
 class FakeAPI:
-    def transaction_list(self, **filters):
+    def transaction_list(self, *, user_id=None, **filters):
         return {
             "total": 0,
             "limit": 200,

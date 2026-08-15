@@ -14,7 +14,9 @@ class AttentionEngineSafetyRC1120aTests(unittest.TestCase):
         start = ROUTE.index("def get_attention_brief(")
         end = ROUTE.index('@router.get(\n    "/composite-actions"', start)
         block = ROUTE[start:end]
-        self.assertIn("dashboard_snapshot(force_refresh=False)", block)
+        self.assertIn("dashboard_snapshot(", block)
+        self.assertIn("force_refresh=False", block)
+        self.assertIn('user_id=int(identity.user["id"])', block)
         self.assertNotIn("force_refresh=True", block)
 
     def test_automatic_trading_disabled(self):

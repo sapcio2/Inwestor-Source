@@ -29,7 +29,7 @@ RECOMMENDATION = {
 
 
 class FakeAPI:
-    def dashboard_snapshot(self, *, force_refresh=False):
+    def dashboard_snapshot(self, *, force_refresh=False, **kwargs):
         return {
             "generated_at": "2026-08-04T16:00:00+00:00",
             "portfolio_health": None,

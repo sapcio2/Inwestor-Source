@@ -12,16 +12,17 @@ class BackendAPI(Protocol):
     def health(self) -> dict[str, Any]:
         ...
 
-    def portfolio_summary(self) -> dict[str, Any]:
+    def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
-    def cash_reserve_setting(self) -> dict[str, Any]:
+    def cash_reserve_setting(self, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
     def cash_reserve_setting_update(
         self,
         *,
         min_cash_reserve_pct: float,
+        user_id: int | None = None,
     ) -> dict[str, Any]:
         ...
 
@@ -66,7 +67,7 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any]:
         ...
 
-    def transaction_list(self, **filters: Any) -> dict[str, Any]:
+    def transaction_list(self, *, user_id: int | None = None, **filters: Any) -> dict[str, Any]:
         ...
 
     def order_list(self, **filters: Any) -> dict[str, Any]:

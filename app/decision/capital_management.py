@@ -169,6 +169,87 @@ def _latest_decision_stats(connection: sqlite3.Connection, ticker: str) -> dict[
     }
 
 
+
+def _ensure_user_capital_settings(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_capital_settings (
+            user_id INTEGER NOT NULL,
+            key TEXT NOT NULL,
+            value REAL NOT NULL,
+            PRIMARY KEY(user_id, key)
+        )
+        """
+    )
+
+
+def _legacy_admin_user_id(connection: sqlite3.Connection) -> int | None:
+    try:
+        row = connection.execute(
+            """
+            SELECT id
+            FROM auth_users
+            WHERE UPPER(role)='ADMIN'
+            ORDER BY id
+            LIMIT 1
+            """
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    if not row:
+        return None
+    try:
+        return int(row["id"])
+    except (TypeError, KeyError):
+        return int(row[0])
+
+
+def user_cash_reserve_pct(
+    connection: sqlite3.Connection,
+    user_id: int,
+) -> float:
+    _ensure_user_capital_settings(connection)
+    row = connection.execute(
+        """
+        SELECT value
+        FROM user_capital_settings
+        WHERE user_id=? AND key='min_cash_reserve_pct'
+        """,
+        (int(user_id),),
+    ).fetchone()
+    if row:
+        try:
+            return float(row["value"])
+        except (TypeError, KeyError):
+            return float(row[0])
+
+    if _legacy_admin_user_id(connection) == int(user_id):
+        return cash_reserve_pct(connection)
+
+    return float(DEFAULTS["min_cash_reserve_pct"])
+
+
+def save_user_cash_reserve_pct(
+    connection: sqlite3.Connection,
+    user_id: int,
+    value: float,
+) -> float:
+    normalized = float(value)
+    if not 0 <= normalized < 100:
+        raise ValueError("min_cash_reserve_pct musi być w zakresie 0 <= x < 100")
+
+    _ensure_user_capital_settings(connection)
+    connection.execute(
+        """
+        INSERT INTO user_capital_settings(user_id,key,value)
+        VALUES(?, 'min_cash_reserve_pct', ?)
+        ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value
+        """,
+        (int(user_id), normalized),
+    )
+    connection.commit()
+    return normalized
+
 def kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> float:
     if avg_win <= 0 or avg_loss <= 0:
         return 0.0

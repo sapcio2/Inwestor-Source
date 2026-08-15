@@ -5,7 +5,7 @@ from app.backend.application import create_app
 from app.backend.config import BackendSettings
 
 class Fake:
-    def portfolio_summary(self):
+    def portfolio_summary(self, *, user_id=None):
         return {"summary":{"position_count":0,"value_pln":0.0,"gain_pln":0.0,"gain_pct":0.0,
                            "total_cash_pln":0.0,"reserved_cash_pln":0.0,"available_cash_pln":0.0,
                            "net_worth_pln":0.0},

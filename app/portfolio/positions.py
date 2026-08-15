@@ -1,15 +1,26 @@
 from app.core.services.order_side import OrderSide
 
 
-def calculate_positions(conn):
-    rows=conn.execute("""
-        SELECT t.id,t.trade_time,t.side,t.ticker,t.quantity,t.price,t.fee,
-               t.account_number,t.account_type,
-               i.ticker_full,i.name,i.market,i.currency
-        FROM trades t
-        JOIN instruments i ON i.ticker=t.ticker
-        ORDER BY t.account_number,t.ticker,t.trade_time,t.id
-    """).fetchall()
+def calculate_positions(conn, user_id=None):
+    if user_id is None:
+        rows=conn.execute("""
+            SELECT t.id,t.trade_time,t.side,t.ticker,t.quantity,t.price,t.fee,
+                   t.account_number,t.account_type,
+                   i.ticker_full,i.name,i.market,i.currency
+            FROM trades t
+            JOIN instruments i ON i.ticker=t.ticker
+            ORDER BY t.account_number,t.ticker,t.trade_time,t.id
+        """).fetchall()
+    else:
+        rows=conn.execute("""
+            SELECT t.id,t.trade_time,t.side,t.ticker,t.quantity,t.price,t.fee,
+                   t.account_number,t.account_type,
+                   i.ticker_full,i.name,i.market,i.currency
+            FROM trades t
+            JOIN trade_owners o ON o.trade_id=t.id AND o.user_id=?
+            JOIN instruments i ON i.ticker=t.ticker
+            ORDER BY t.account_number,t.ticker,t.trade_time,t.id
+        """, (int(user_id),)).fetchall()
     state={}
     for tr in rows:
         key=(tr["account_number"],tr["ticker"])
@@ -46,7 +57,7 @@ def fx_rates(conn):
         elif r["pair"]=="EURPLN": rates["EUR"]=float(r["rate"])
     return rates
 
-def valued_positions(conn):
+def valued_positions(conn, user_id=None):
     rates=fx_rates(conn)
     quotes={r["ticker"]:r for r in conn.execute("SELECT * FROM quotes")}
     fundamentals={
@@ -71,7 +82,7 @@ def valued_positions(conn):
         )
     }
     out=[]
-    for p in calculate_positions(conn):
+    for p in calculate_positions(conn, user_id=user_id):
         q=quotes.get(p["ticker"])
         price=float(q["price"]) if q else 0.0
         fx=rates.get(p["currency"],0.0)

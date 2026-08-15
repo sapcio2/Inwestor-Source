@@ -131,7 +131,7 @@ class FakeAPI:
     calls = []
     closed = 0
 
-    def dashboard_snapshot(self, *, force_refresh=False):
+    def dashboard_snapshot(self, *, force_refresh=False, user_id=None):
         type(self).calls.append(force_refresh)
         return SNAPSHOT
 

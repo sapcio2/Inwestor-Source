@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.backend.authorization import authenticated_user
+from app.backend.authorization import CurrentIdentity, authenticated_user, get_current_identity
 from app.backend.attention_engine import build_attention_brief
 from app.backend.decision_center import (
     build_decision_center_response,
@@ -44,6 +44,7 @@ router = APIRouter(
     operation_id="decision_center.list",
 )
 def get_decision_center(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     force_refresh: bool = Query(
         default=False,
@@ -52,6 +53,7 @@ def get_decision_center(
 ) -> DecisionCenterResponse:
     snapshot = api.dashboard_snapshot(
         force_refresh=force_refresh,
+        user_id=int(identity.user["id"]),
     )
     return DecisionCenterResponse.model_validate(
         build_decision_center_response(snapshot)
@@ -71,10 +73,14 @@ def get_decision_center(
     operation_id="decision_center.attention",
 )
 def get_attention_brief(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     limit: int = Query(default=5, ge=1, le=10),
 ) -> AttentionBriefResponse:
-    snapshot = api.dashboard_snapshot(force_refresh=False)
+    snapshot = api.dashboard_snapshot(
+        force_refresh=False,
+        user_id=int(identity.user["id"]),
+    )
     decision_center = build_decision_center_response(snapshot)
     composite_queue = api.composite_rating_action_queue(
         market="",
@@ -201,12 +207,14 @@ def record_composite_action_recheck(
     operation_id="decision_center.item",
 )
 def get_decision_center_item(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     ticker: str,
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     force_refresh: bool = Query(default=False),
 ) -> DecisionCenterItemResponse:
     snapshot = api.dashboard_snapshot(
         force_refresh=force_refresh,
+        user_id=int(identity.user["id"]),
     )
     response = build_decision_center_response(snapshot)
     item = find_decision(response, ticker)

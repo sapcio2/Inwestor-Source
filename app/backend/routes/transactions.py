@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from app.backend.authorization import authenticated_user
+from app.backend.authorization import CurrentIdentity, authenticated_user, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import TransactionListResponse
 
@@ -28,6 +28,7 @@ router = APIRouter(
     operation_id="transactions.list",
 )
 def list_transactions(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     account_number: str | None = None,
     ticker: str | None = None,
@@ -39,6 +40,7 @@ def list_transactions(
 ) -> TransactionListResponse:
     return TransactionListResponse.model_validate(
         api.transaction_list(
+            user_id=int(identity.user["id"]),
             account_number=account_number,
             ticker=ticker,
             side=side,
