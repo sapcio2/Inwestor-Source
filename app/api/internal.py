@@ -21,7 +21,7 @@ from app.backend.dcf_valuation import DCFAssumptions, dcf_valuation
 from app.backend.comparable_valuation import comparable_valuation
 from app.backend.scanner import scanner_profiles, scanner_results, scanner_run
 from app.core.event_bus import event_bus
-from app.core.services.pending_order_service import PendingOrderService
+from app.core.services.pending_order_service import PendingOrderService, PendingOrderNotFoundError
 from app.core.services.watchlist_service import watchlist_service
 from app.database.db import connect, init_schema
 from app.intelligence.dashboard_intelligence import dashboard_intelligence
@@ -1377,36 +1377,100 @@ class InwestorAPI:
     def profile_summary(self) -> dict[str, Any]:
         return profile_statistics()
 
-    def order_list(self, **filters: Any) -> dict[str, Any]:
-        return self.orders.list_orders(**filters)
+    def _assert_order_owner(
+        self,
+        order_id: int,
+        user_id: int | None,
+    ) -> None:
+        if user_id is None:
+            return
+        row = self.connection.execute(
+            "SELECT 1 FROM pending_order_owners "
+            "WHERE pending_order_id=? AND user_id=?",
+            (int(order_id), int(user_id)),
+        ).fetchone()
+        if not row:
+            raise PendingOrderNotFoundError(
+                f"Nie znaleziono zlecenia {int(order_id)}."
+            )
 
-    def order_get(self, order_id: int) -> dict[str, Any]:
+    def order_list(
+        self,
+        *,
+        user_id: int | None = None,
+        **filters: Any,
+    ) -> dict[str, Any]:
+        return self.orders.list_orders(user_id=user_id, **filters)
+
+    def order_get(
+        self,
+        order_id: int,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        self._assert_order_owner(order_id, user_id)
         return self.orders.get_order(order_id).to_dict()
 
-    def order_create(self, **values: Any) -> dict[str, Any]:
-        return self.orders.create_order(**values).to_dict()
+    def order_create(
+        self,
+        *,
+        user_id: int | None = None,
+        **values: Any,
+    ) -> dict[str, Any]:
+        order = self.orders.create_order(**values)
+        if user_id is not None:
+            self.connection.execute(
+                "INSERT OR IGNORE INTO pending_order_owners"
+                "(pending_order_id,user_id) VALUES(?,?)",
+                (int(order.id), int(user_id)),
+            )
+            self.connection.commit()
+        return order.to_dict()
 
     def order_update(
         self,
         order_id: int,
+        *,
+        user_id: int | None = None,
         **values: Any,
     ) -> dict[str, Any]:
-        return self.orders.update_order(
-            order_id,
-            **values,
-        ).to_dict()
+        self._assert_order_owner(order_id, user_id)
+        return self.orders.update_order(order_id, **values).to_dict()
 
-    def order_execute(self, order_id: int) -> dict[str, Any]:
+    def order_execute(
+        self,
+        order_id: int,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        self._assert_order_owner(order_id, user_id)
         return self.orders.execute_order(order_id).to_dict()
 
-    def order_cancel(self, order_id: int) -> dict[str, Any]:
+    def order_cancel(
+        self,
+        order_id: int,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        self._assert_order_owner(order_id, user_id)
         return self.orders.cancel_order(order_id).to_dict()
 
-    def order_delete(self, order_id: int) -> dict[str, Any]:
-        return self.orders.delete_order(order_id).to_dict()
+    def order_delete(
+        self,
+        order_id: int,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        self._assert_order_owner(order_id, user_id)
+        result = self.orders.delete_order(order_id)
+        if user_id is not None:
+            self.connection.execute(
+                "DELETE FROM pending_order_owners WHERE pending_order_id=?",
+                (int(order_id),),
+            )
+            self.connection.commit()
+        return result.to_dict() if hasattr(result, "to_dict") else result
 
-    def auth_users_list(self) -> list[dict[str, Any]]:
-        return [user.to_dict() for user in self.identity.list_users()]
 
     def auth_user_get(self, user_id: int) -> dict[str, Any]:
         return self.identity.get_user(user_id).to_dict()

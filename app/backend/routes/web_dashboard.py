@@ -2,7 +2,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
-from app.backend.authorization import authenticated_user
+from app.backend.authorization import CurrentIdentity, authenticated_user, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import WebDashboardSummaryResponse
 
@@ -48,11 +48,12 @@ def _order_summary(report: dict[str, Any]) -> dict[str, Any]:
     operation_id="dashboard.web_summary",
 )
 async def web_dashboard_summary(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     request: Request,
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> WebDashboardSummaryResponse:
     health = api.health()
-    orders = api.order_list()
+    orders = api.order_list(user_id=int(identity.user["id"]))
     records = request.app.state.task_queue.list_records(limit=25)
     manager = request.app.state.websocket_manager
     connections = await manager.connection_count()

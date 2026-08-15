@@ -38,7 +38,7 @@ class FakeOrdersAPI:
             "items": [ORDER],
         }
 
-    def order_get(self, order_id):
+    def order_get(self, order_id, **kwargs):
         if order_id == 404:
             raise PendingOrderNotFoundError(
                 "Brak zlecenia."
@@ -63,19 +63,19 @@ class FakeOrdersAPI:
             "note": values["note"],
         }
 
-    def order_execute(self, order_id):
+    def order_execute(self, order_id, **kwargs):
         return {
             **ORDER,
             "status": "EXECUTED",
         }
 
-    def order_cancel(self, order_id):
+    def order_cancel(self, order_id, **kwargs):
         return {
             **ORDER,
             "status": "CANCELLED",
         }
 
-    def order_delete(self, order_id):
+    def order_delete(self, order_id, **kwargs):
         return ORDER
 
     def close(self):

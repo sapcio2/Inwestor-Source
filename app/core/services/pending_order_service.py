@@ -78,6 +78,7 @@ class PendingOrderService:
 
     def list_orders(
         self,
+        user_id: int | None = None,
         *,
         status: str | None = None,
         account_number: str | None = None,
@@ -85,6 +86,12 @@ class PendingOrderService:
     ) -> dict[str, Any]:
         where = []
         params: list[Any] = []
+        if user_id is not None:
+            where.append(
+                "EXISTS (SELECT 1 FROM pending_order_owners o "
+                "WHERE o.pending_order_id = pending_orders.id AND o.user_id = ?)"
+            )
+            params.append(int(user_id))
 
         if status:
             status = normalize_order_status(status)

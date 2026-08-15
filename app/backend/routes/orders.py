@@ -11,7 +11,7 @@ from fastapi import (
     status,
 )
 
-from app.backend.authorization import authenticated_user, investment_writer
+from app.backend.authorization import CurrentIdentity, authenticated_user, get_current_identity, investment_writer
 from app.backend.dependencies import (
     BackendAPI,
     get_backend_api,
@@ -91,6 +91,7 @@ def _raise_http(error: Exception) -> None:
     operation_id="orders.list",
 )
 def list_orders(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[
         BackendAPI,
         Depends(get_backend_api),
@@ -108,6 +109,7 @@ def list_orders(
 ):
     try:
         return api.order_list(
+            user_id=int(identity.user["id"]),
             status=order_status,
             account_number=account_number,
             ticker=ticker,
@@ -125,6 +127,7 @@ def list_orders(
     operation_id="orders.get",
 )
 def get_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     order_id: int,
     api: Annotated[
         BackendAPI,
@@ -132,7 +135,7 @@ def get_order(
     ],
 ):
     try:
-        return api.order_get(order_id)
+        return api.order_get(order_id, user_id=int(identity.user["id"]))
     except Exception as error:
         _raise_http(error)
 
@@ -148,6 +151,7 @@ def get_order(
     dependencies=[Depends(investment_writer)],
 )
 def create_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     request: PendingOrderWriteRequest,
     api: Annotated[
         BackendAPI,
@@ -156,6 +160,7 @@ def create_order(
 ):
     try:
         order = api.order_create(
+            user_id=int(identity.user["id"]),
             **request.model_dump(),
             source="WEB",
         )
@@ -178,6 +183,7 @@ def create_order(
     dependencies=[Depends(investment_writer)],
 )
 def update_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     order_id: int,
     request: PendingOrderWriteRequest,
     api: Annotated[
@@ -188,6 +194,7 @@ def update_order(
     try:
         order = api.order_update(
             order_id,
+            user_id=int(identity.user["id"]),
             **request.model_dump(),
         )
     except Exception as error:
@@ -209,6 +216,7 @@ def update_order(
     dependencies=[Depends(investment_writer)],
 )
 def execute_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     order_id: int,
     api: Annotated[
         BackendAPI,
@@ -216,7 +224,7 @@ def execute_order(
     ],
 ):
     try:
-        order = api.order_execute(order_id)
+        order = api.order_execute(order_id, user_id=int(identity.user["id"]))
     except Exception as error:
         _raise_http(error)
 
@@ -236,6 +244,7 @@ def execute_order(
     dependencies=[Depends(investment_writer)],
 )
 def cancel_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     order_id: int,
     api: Annotated[
         BackendAPI,
@@ -243,7 +252,7 @@ def cancel_order(
     ],
 ):
     try:
-        order = api.order_cancel(order_id)
+        order = api.order_cancel(order_id, user_id=int(identity.user["id"]))
     except Exception as error:
         _raise_http(error)
 
@@ -262,6 +271,7 @@ def cancel_order(
     dependencies=[Depends(investment_writer)],
 )
 def delete_order(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     order_id: int,
     api: Annotated[
         BackendAPI,
@@ -269,7 +279,7 @@ def delete_order(
     ],
 ):
     try:
-        api.order_delete(order_id)
+        api.order_delete(order_id, user_id=int(identity.user["id"]))
     except Exception as error:
         _raise_http(error)
 

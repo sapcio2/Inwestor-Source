@@ -70,29 +70,30 @@ class BackendAPI(Protocol):
     def transaction_list(self, *, user_id: int | None = None, **filters: Any) -> dict[str, Any]:
         ...
 
-    def order_list(self, **filters: Any) -> dict[str, Any]:
+    def order_list(self, *, user_id: int | None = None, **filters: Any) -> dict[str, Any]:
         ...
 
-    def order_get(self, order_id: int) -> dict[str, Any]:
+    def order_get(self, order_id: int, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
-    def order_create(self, **values: Any) -> dict[str, Any]:
+    def order_create(self, *, user_id: int | None = None, **values: Any) -> dict[str, Any]:
         ...
 
     def order_update(
         self,
         order_id: int,
+        user_id: int | None = None,
         **values: Any,
     ) -> dict[str, Any]:
         ...
 
-    def order_execute(self, order_id: int) -> dict[str, Any]:
+    def order_execute(self, order_id: int, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
-    def order_cancel(self, order_id: int) -> dict[str, Any]:
+    def order_cancel(self, order_id: int, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
-    def order_delete(self, order_id: int) -> dict[str, Any]:
+    def order_delete(self, order_id: int, *, user_id: int | None = None) -> dict[str, Any]:
         ...
 
     def scanner_profiles(self) -> dict[str, Any]: ...
