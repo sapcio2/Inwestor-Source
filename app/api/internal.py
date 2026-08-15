@@ -1371,7 +1371,7 @@ class InwestorAPI:
 
         return scoped
 
-    def active_alerts(self) -> list[dict[str, Any]]:
+    def active_alerts(self, *, user_id: int | None = None) -> list[dict[str, Any]]:
         return [
             dict(row)
             for row in list_alerts(
@@ -1379,6 +1379,7 @@ class InwestorAPI:
                 status="AKTYWNE",
                 category="WSZYSTKIE",
                 priority_max=5,
+                user_id=user_id,
             )
         ]
 

@@ -21,41 +21,47 @@ DEFAULT_SETTINGS = {
 }
 
 
-def ensure_alert_settings(connection: sqlite3.Connection) -> None:
-    for key, value in DEFAULT_SETTINGS.items():
-        connection.execute(
-            """
-            INSERT OR IGNORE INTO alert_settings(key,value)
-            VALUES(?,?)
-            """,
-            (key, value),
-        )
+def _legacy_admin_user_id(connection: sqlite3.Connection) -> int | None:
+    try:
+        row = connection.execute(
+            "SELECT id FROM auth_users WHERE role='ADMIN' ORDER BY enabled DESC,id ASC LIMIT 1"
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    return int(row["id"] if isinstance(row, sqlite3.Row) else row[0])
+
+
+def _effective_user_id(connection: sqlite3.Connection, user_id: int | None) -> int | None:
+    return int(user_id) if user_id is not None else _legacy_admin_user_id(connection)
+
+
+def _stored_alert_key(alert_key: str, user_id: int | None) -> str:
+    return alert_key if user_id is None else f"USER:{int(user_id)}:{alert_key}"
+
+
+def ensure_alert_settings(connection: sqlite3.Connection, user_id: int | None = None) -> None:
+    if user_id is None:
+        for key, value in DEFAULT_SETTINGS.items():
+            connection.execute("INSERT OR IGNORE INTO alert_settings(key,value) VALUES(?,?)", (key,value))
+    else:
+        for key, value in DEFAULT_SETTINGS.items():
+            connection.execute("INSERT OR IGNORE INTO user_alert_settings(user_id,key,value) VALUES(?,?,?)", (int(user_id),key,value))
     connection.commit()
 
 
-def get_settings(connection: sqlite3.Connection) -> dict[str, float]:
-    ensure_alert_settings(connection)
-    return {
-        row["key"]: float(row["value"])
-        for row in connection.execute(
-            "SELECT key,value FROM alert_settings"
-        ).fetchall()
-    }
+def get_settings(connection: sqlite3.Connection, user_id: int | None = None) -> dict[str, float]:
+    ensure_alert_settings(connection, user_id=user_id)
+    rows = connection.execute("SELECT key,value FROM alert_settings").fetchall() if user_id is None else connection.execute("SELECT key,value FROM user_alert_settings WHERE user_id=?", (int(user_id),)).fetchall()
+    return {row["key"]: float(row["value"]) for row in rows}
 
 
-def update_setting(
-    connection: sqlite3.Connection,
-    key: str,
-    value: float,
-) -> None:
-    connection.execute(
-        """
-        INSERT INTO alert_settings(key,value)
-        VALUES(?,?)
-        ON CONFLICT(key) DO UPDATE SET value=excluded.value
-        """,
-        (key, value),
-    )
+def update_setting(connection: sqlite3.Connection, key: str, value: float, user_id: int | None = None) -> None:
+    if user_id is None:
+        connection.execute("INSERT INTO alert_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key,value))
+    else:
+        connection.execute("INSERT INTO user_alert_settings(user_id,key,value) VALUES(?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value", (int(user_id),key,value))
     connection.commit()
 
 
@@ -73,15 +79,18 @@ def _upsert_alert(
     threshold_value: float | None = None,
     event_date: str = "",
     source: str = "",
+    user_id: int | None = None,
 ) -> None:
     now = datetime.now().isoformat(timespec="seconds")
+    owner_user_id = _effective_user_id(connection, user_id)
+    alert_key = _stored_alert_key(alert_key, user_id)
     existing = connection.execute(
-        "SELECT status,first_seen FROM alerts WHERE alert_key=?",
+        "SELECT id,status,first_seen FROM alerts WHERE alert_key=?",
         (alert_key,),
     ).fetchone()
 
     if existing is None:
-        connection.execute(
+        cursor = connection.execute(
             """
             INSERT INTO alerts(
                 alert_key,ticker,company_name,category,priority,title,reason,
@@ -105,6 +114,8 @@ def _upsert_alert(
                 source,
             ),
         )
+        if owner_user_id is not None:
+            connection.execute("INSERT OR REPLACE INTO alert_owners(alert_id,user_id) VALUES(?,?)", (int(cursor.lastrowid), int(owner_user_id)))
         connection.execute(
             """
             INSERT INTO alert_history(
@@ -114,6 +125,9 @@ def _upsert_alert(
             (alert_key, now, "UTWORZONY", reason),
         )
         return
+
+    if owner_user_id is not None:
+        connection.execute("INSERT OR REPLACE INTO alert_owners(alert_id,user_id) VALUES(?,?)", (int(existing["id"]), int(owner_user_id)))
 
     status = existing["status"]
     if status == "ZAMKNIĘTY":
@@ -165,8 +179,9 @@ def _upsert_alert(
 
 def _portfolio_lookup(
     connection: sqlite3.Connection,
+    user_id: int | None = None,
 ) -> tuple[dict[str, float], dict[str, str], float]:
-    positions = valued_positions(connection)
+    positions = valued_positions(connection, user_id=user_id)
     values: dict[str, float] = {}
     names: dict[str, str] = {}
     total = 0.0
@@ -178,8 +193,8 @@ def _portfolio_lookup(
     return values, names, total
 
 
-def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
-    settings = get_settings(connection)
+def generate_alerts(connection: sqlite3.Connection, user_id: int | None = None) -> dict[str, Any]:
+    settings = get_settings(connection, user_id=user_id)
     active_keys: set[str] = set()
     created_categories: dict[str, int] = {}
 
@@ -190,7 +205,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
         ).fetchall()
     }
     portfolio_values, portfolio_names, portfolio_total = _portfolio_lookup(
-        connection
+        connection, user_id=user_id
     )
 
     def register(category: str) -> None:
@@ -212,6 +227,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -239,6 +255,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -260,6 +277,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -281,6 +299,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -308,6 +327,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
             active_keys.add(key)
             _upsert_alert(
                 connection,
+                user_id=user_id,
                 alert_key=key,
                 ticker=ticker,
                 company_name=portfolio_names.get(ticker, ticker),
@@ -348,6 +368,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -373,6 +394,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -401,6 +423,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
                 active_keys.add(key)
                 _upsert_alert(
                     connection,
+                    user_id=user_id,
                     alert_key=key,
                     ticker=ticker,
                     company_name=row["name"],
@@ -440,6 +463,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
         priority = 1 if days <= 1 else 2 if days <= 3 else 3
         _upsert_alert(
             connection,
+            user_id=user_id,
             alert_key=key,
             ticker=row["ticker"],
             company_name=row["company_name"],
@@ -465,6 +489,7 @@ def generate_alerts(connection: sqlite3.Connection) -> dict[str, Any]:
             active_keys.add(key)
             _upsert_alert(
                 connection,
+                user_id=user_id,
                 alert_key=key,
                 ticker=ticker,
                 company_name=portfolio_names.get(ticker, ticker),
@@ -523,9 +548,14 @@ def list_alerts(
     category: str = "WSZYSTKIE",
     priority_max: int = 5,
     search: str = "",
+    user_id: int | None = None,
 ) -> list[sqlite3.Row]:
-    sql = "SELECT * FROM alerts WHERE priority <= ?"
-    params: list[Any] = [priority_max]
+    if user_id is None:
+        sql = "SELECT * FROM alerts WHERE priority <= ?"
+        params: list[Any] = [priority_max]
+    else:
+        sql = "SELECT a.* FROM alerts a JOIN alert_owners o ON o.alert_id=a.id WHERE o.user_id=? AND a.priority <= ?"
+        params = [int(user_id), priority_max]
 
     if status == "AKTYWNE":
         sql += " AND status IN ('NOWY','POTWIERDZONY')"
@@ -554,12 +584,13 @@ def list_alerts(
 def acknowledge_alert(
     connection: sqlite3.Connection,
     alert_id: int,
+    user_id: int | None = None,
 ) -> None:
     now = datetime.now().isoformat(timespec="seconds")
-    row = connection.execute(
-        "SELECT alert_key FROM alerts WHERE id=?",
-        (alert_id,),
-    ).fetchone()
+    if user_id is None:
+        row = connection.execute("SELECT alert_key FROM alerts WHERE id=?", (alert_id,)).fetchone()
+    else:
+        row = connection.execute("SELECT a.alert_key FROM alerts a JOIN alert_owners o ON o.alert_id=a.id WHERE a.id=? AND o.user_id=?", (alert_id,int(user_id))).fetchone()
     if row is None:
         return
     connection.execute(
@@ -584,12 +615,13 @@ def acknowledge_alert(
 def close_alert(
     connection: sqlite3.Connection,
     alert_id: int,
+    user_id: int | None = None,
 ) -> None:
     now = datetime.now().isoformat(timespec="seconds")
-    row = connection.execute(
-        "SELECT alert_key FROM alerts WHERE id=?",
-        (alert_id,),
-    ).fetchone()
+    if user_id is None:
+        row = connection.execute("SELECT alert_key FROM alerts WHERE id=?", (alert_id,)).fetchone()
+    else:
+        row = connection.execute("SELECT a.alert_key FROM alerts a JOIN alert_owners o ON o.alert_id=a.id WHERE a.id=? AND o.user_id=?", (alert_id,int(user_id))).fetchone()
     if row is None:
         return
     connection.execute(

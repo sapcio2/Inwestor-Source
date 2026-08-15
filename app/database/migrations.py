@@ -102,6 +102,8 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
         ("cash_operations", "cash_operation_owners", "cash_operation_id"),
         ("pending_orders", "pending_order_owners", "pending_order_id"),
         ("imports", "import_owners", "import_id"),
+        ("alerts", "alert_owners", "alert_id"),
+        ("calendar_events", "calendar_event_owners", "calendar_event_id"),
     )
 
     for parent_table, owner_table, owner_column in ownership_tables:
@@ -173,6 +175,20 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
             """,
             (admin_id,),
         )
+
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS user_alert_settings (
+            user_id INTEGER NOT NULL,
+            key TEXT NOT NULL,
+            value REAL NOT NULL,
+            PRIMARY KEY(user_id, key),
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_alert_settings_user
+        ON user_alert_settings(user_id, key);
+        """
+    )
 
     connection.commit()
 

@@ -24,6 +24,29 @@ _PRIVATE_NUMERIC_KEYS = {
     "cash_pct",
 }
 
+_PRIVATE_TEXT_KEYS = {
+    "ticker",
+    "symbol",
+    "instrument",
+    "largest_position_ticker",
+    "portfolio_priority",
+    "priority",
+    "priority_type",
+    "reason",
+    "warning",
+    "action",
+    "recommendation",
+    "next_action",
+    "next_step",
+    "focus_ticker",
+    "focus_reason",
+    "focus_action",
+    "title",
+    "message",
+    "summary",
+    "explanation",
+}
+
 
 def _ticker(value: Any) -> str:
     return str(value or "").strip().upper()
@@ -93,9 +116,7 @@ def _empty_private_structure(value: Any) -> Any:
                 result[key] = _empty_private_structure(item)
             elif key in _PRIVATE_NUMERIC_KEYS or isinstance(item, (int, float)):
                 result[key] = 0
-            elif key in ("ticker", "symbol", "instrument", "largest_position_ticker"):
-                result[key] = ""
-            elif key in ("title", "message", "reason", "explanation", "next_step"):
+            elif key in _PRIVATE_TEXT_KEYS and isinstance(item, str):
                 result[key] = ""
             else:
                 result[key] = item
