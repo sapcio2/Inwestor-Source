@@ -69,6 +69,113 @@ def _current_version(connection: sqlite3.Connection) -> int:
     return int((row["version"] if isinstance(row, sqlite3.Row) else row[0]) if row else 0)
 
 
+
+def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
+    """Idempotent ownership bootstrap compatible with empty/minimal databases."""
+    if not _table_exists(connection, "auth_users"):
+        return
+
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS investment_accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            broker TEXT NOT NULL DEFAULT 'XTB',
+            account_number TEXT NOT NULL DEFAULT '',
+            account_type TEXT NOT NULL DEFAULT '',
+            label TEXT NOT NULL DEFAULT '',
+            currency TEXT NOT NULL DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+            created_at TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,
+            UNIQUE(user_id, broker, account_number, account_type)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_investment_accounts_user
+        ON investment_accounts(user_id, enabled, broker, account_number);
+        """
+    )
+
+    ownership_tables = (
+        ("trades", "trade_owners", "trade_id"),
+        ("cash_operations", "cash_operation_owners", "cash_operation_id"),
+        ("pending_orders", "pending_order_owners", "pending_order_id"),
+        ("imports", "import_owners", "import_id"),
+    )
+
+    for parent_table, owner_table, owner_column in ownership_tables:
+        if not _table_exists(connection, parent_table):
+            continue
+        connection.executescript(
+            f"""
+            CREATE TABLE IF NOT EXISTS {owner_table} (
+                {owner_column} INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                FOREIGN KEY({owner_column}) REFERENCES {parent_table}(id) ON DELETE CASCADE,
+                FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_{owner_table}_user
+            ON {owner_table}(user_id, {owner_column});
+            """
+        )
+
+    admin = connection.execute(
+        """
+        SELECT id FROM auth_users
+        WHERE role='ADMIN'
+        ORDER BY enabled DESC, id ASC
+        LIMIT 1
+        """
+    ).fetchone()
+    if admin is None:
+        connection.commit()
+        return
+
+    admin_id = int(admin["id"] if isinstance(admin, sqlite3.Row) else admin[0])
+
+    for parent_table, owner_table, owner_column in ownership_tables:
+        if not _table_exists(connection, parent_table) or not _table_exists(connection, owner_table):
+            continue
+        connection.execute(
+            f"INSERT OR IGNORE INTO {owner_table}({owner_column}, user_id) SELECT id, ? FROM {parent_table}",
+            (admin_id,),
+        )
+
+    account_sources = [
+        table
+        for table in ("trades", "cash_operations", "pending_orders", "imports")
+        if _table_exists(connection, table)
+        and {"account_number", "account_type"}.issubset(_columns(connection, table))
+    ]
+    if account_sources:
+        union_sql = " UNION ".join(
+            f"SELECT DISTINCT account_number, account_type FROM {table}"
+            for table in account_sources
+        )
+        connection.execute(
+            f"""
+            INSERT OR IGNORE INTO investment_accounts(
+                user_id, broker, account_number, account_type,
+                label, currency, enabled, created_at, updated_at
+            )
+            SELECT
+                ?, 'XTB', x.account_number, x.account_type,
+                CASE
+                    WHEN TRIM(COALESCE(x.account_type,'')) <> '' THEN x.account_type
+                    WHEN TRIM(COALESCE(x.account_number,'')) <> '' THEN x.account_number
+                    ELSE 'Rachunek XTB'
+                END,
+                '', 1, datetime('now'), datetime('now')
+            FROM ({union_sql}) x
+            WHERE TRIM(COALESCE(x.account_number,'')) <> ''
+               OR TRIM(COALESCE(x.account_type,'')) <> ''
+            """,
+            (admin_id,),
+        )
+
+    connection.commit()
+
 def migrate(connection: sqlite3.Connection) -> int:
     current = _current_version(connection)
     _bootstrap_migration_dependencies(connection)
@@ -1020,6 +1127,10 @@ def migrate(connection: sqlite3.Connection) -> int:
             ),
         )
         connection.commit()
+
+    # RC1.14.0b FIX1: ownership foundation jako idempotentny bootstrap
+    # zgodny z pustymi/minimalnymi bazami i schema_version=407.
+    _ensure_multi_user_data_ownership(connection)
 
     # RC1.6.0f Fix3: niezależne universum Market Intelligence.
     # Utworzenie tabeli nie może zależeć od obecności tabeli instruments,
