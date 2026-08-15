@@ -121,6 +121,22 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .watchlist-toolbar input, .watchlist-toolbar select { width: 100%; border: 1px solid #34436d; border-radius: 10px; padding: 10px 11px; background: #0f172c; color: #f5f7ff; outline: none; }
 .watchlist-toolbar input:focus, .watchlist-toolbar select:focus { border-color: #758be4; box-shadow: 0 0 0 3px rgba(117,139,228,.15); }
 .watchlist-table { min-width: 1500px; }
+.watchlist-scroll-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 20px;
+  margin: 8px 18px 0;
+  padding-top: 3px;
+  background: #0b1020;
+  box-shadow: 0 6px 14px rgba(4, 8, 18, .28);
+  scrollbar-width: auto;
+}
+.watchlist-scroll-top-spacer { height: 1px; min-width: 1px; }
+.watchlist-table-wrap { overscroll-behavior-x: contain; }
+
 .watchlist-table th button[data-direction="asc"]::after { content: " ▲"; color: #aab9ff; }
 .watchlist-table th button[data-direction="desc"]::after { content: " ▼"; color: #aab9ff; }
 .signal-badge { display: inline-block; min-width: 70px; border-radius: 999px; padding: 5px 9px; text-align: center; font-size: .72rem; font-weight: 900; }
@@ -4181,3 +4197,32 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .automation-status > div span { color: var(--muted); }
 .automation-task-list { grid-column: 1 / -1; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
 @media (max-width: 850px) { .automation-layout { grid-template-columns: 1fr; } }
+
+/* RC1.13.0d.2 FIX1 — Watchlist sticky scroll + editor contrast */
+.watchlist-editor-card {
+  background: #121a30;
+  border-color: #34436d;
+  color: #f5f7ff;
+}
+.watchlist-editor-card .modal-heading,
+.watchlist-editor-card .modal-heading h3,
+.watchlist-editor-card .modal-heading p,
+.watchlist-editor-card .watchlist-editor-form label { color: #f5f7ff; }
+.watchlist-editor-card .watchlist-editor-form label > span { color: #aeb9d8; font-weight: 700; }
+.watchlist-editor-card .watchlist-editor-form input,
+.watchlist-editor-card .watchlist-editor-form textarea {
+  box-sizing: border-box;
+  border: 1px solid #40517f;
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: #0f172c;
+  color: #f5f7ff;
+  outline: none;
+}
+.watchlist-editor-card .watchlist-editor-form input:focus,
+.watchlist-editor-card .watchlist-editor-form textarea:focus {
+  border-color: #758be4;
+  box-shadow: 0 0 0 3px rgba(117,139,228,.15);
+}
+.watchlist-editor-card .icon-button { color: #dce4ff; }
+

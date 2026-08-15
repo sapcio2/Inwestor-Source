@@ -21,6 +21,7 @@ class WatchlistView {
     this.updateLevels = null;
     this.editingItem = null;
     this.bind();
+    this.setupHorizontalScroll();
   }
 
   el(id) { return this.document.querySelector(`#${id}`); }
@@ -56,6 +57,45 @@ class WatchlistView {
     this.el("watchlist-editor-cancel")?.addEventListener("click", () => this.closeEditor());
     this.el("watchlist-editor")?.addEventListener("click", (event) => { if (event.target === this.el("watchlist-editor")) this.closeEditor(); });
     this.el("watchlist-editor-form")?.addEventListener("submit", (event) => this.saveEditor(event));
+  }
+
+  setupHorizontalScroll() {
+    const top = this.el("watchlist-scroll-top");
+    const wrap = this.el("watchlist-table-wrap");
+    if (!top || !wrap) return;
+
+    let syncing = false;
+    top.addEventListener("scroll", () => {
+      if (syncing) return;
+      syncing = true;
+      wrap.scrollLeft = top.scrollLeft;
+      syncing = false;
+    });
+    wrap.addEventListener("scroll", () => {
+      if (syncing) return;
+      syncing = true;
+      top.scrollLeft = wrap.scrollLeft;
+      syncing = false;
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      this.horizontalScrollObserver = new ResizeObserver(() => this.syncHorizontalScrollWidth());
+      this.horizontalScrollObserver.observe(wrap);
+      const table = wrap.querySelector(".watchlist-table");
+      if (table) this.horizontalScrollObserver.observe(table);
+    }
+    this.syncHorizontalScrollWidth();
+  }
+
+  syncHorizontalScrollWidth() {
+    const top = this.el("watchlist-scroll-top");
+    const spacer = this.el("watchlist-scroll-top-spacer");
+    const wrap = this.el("watchlist-table-wrap");
+    const table = wrap?.querySelector(".watchlist-table");
+    if (!top || !spacer || !wrap || !table) return;
+
+    spacer.style.width = `${Math.max(table.scrollWidth, wrap.scrollWidth, wrap.clientWidth)}px`;
+    top.scrollLeft = wrap.scrollLeft;
   }
 
   normalize(item) {
@@ -225,6 +265,7 @@ class WatchlistView {
       button.dataset.direction = button.dataset.watchlistSort === this.sortKey ? this.sortDirection : "";
     });
     this.document.querySelectorAll("[data-watchlist-group]").forEach((button) => button.classList.toggle("is-active", (button.dataset.watchlistGroup || "") === this.group));
+    this.syncHorizontalScrollWidth();
   }
 }
 
