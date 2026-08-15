@@ -29,6 +29,7 @@ from app.backend.routes.automation import router as automation_router
 from app.backend.routes.market_intelligence import router as market_intelligence_router
 from app.backend.routes.fair_value import router as fair_value_router
 from app.backend.routes.scanner import router as scanner_router
+from app.backend.routes.company_card import router as company_card_router
 from app.backend.routes.web_dashboard import router as web_dashboard_router
 from app.backend.websocket import WebSocketManager
 from app.backend.websocket_publisher import WebSocketEventPublisher
@@ -124,6 +125,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(market_intelligence_router)
     application.include_router(fair_value_router)
     application.include_router(scanner_router)
+    application.include_router(company_card_router)
     application.include_router(websocket_router)
     application.include_router(frontend_router)
     return application

@@ -9,6 +9,7 @@ from app.core.services.identity import IdentityService
 from app.backend.xtb_import import import_report, preview_report
 from app.backend.market_data import market_data_status, refresh_market_data
 from app.backend.automation import (automation_status, automation_settings, automation_recent_runs, automation_run_details, automation_run_full_update)
+from app.backend.company_card import company_card_history
 from app.backend.market_intelligence import intelligence_status, list_fundamentals, refresh_all as refresh_all_intelligence, refresh_one as refresh_one_intelligence, list_universe, add_universe_item, update_universe_item, delete_universe_item, import_universe, available_groups, financial_health_snapshot
 from app.backend.composite_rating_service import composite_rating_service
 from app.backend.financial_statements import (financial_statements_status, list_financial_statements, financial_statement_import_status, financial_statement_sync_history, import_financial_statements_for_target, import_financial_statements_universe, import_financial_statements_coverage)
@@ -925,6 +926,9 @@ class InwestorAPI:
             period_type=period_type,
             limit=limit,
         )
+
+    def company_card_history(self, *, market: str, ticker: str, period: str = "6m") -> dict[str, Any]:
+        return company_card_history(self.connection, market=market, ticker=ticker, period=period)
 
     def market_data_status(self) -> dict[str, Any]:
         return market_data_status(self.connection)

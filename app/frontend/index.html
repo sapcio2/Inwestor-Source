@@ -52,6 +52,7 @@
       <button class="view-tab" type="button" data-view-target="scanner-view">Skaner</button>
       <button class="view-tab" type="button" data-view-target="market-intelligence-view">Market Intelligence</button>
       <button class="view-tab" type="button" data-view-target="financial-statements-view">Sprawozdania</button>
+      <button class="view-tab" type="button" data-view-target="company-card-view">Karta spółki</button>
       <button id="users-tab" class="view-tab" type="button" data-view-target="users-view" hidden>Użytkownicy</button>
     </nav>
 
@@ -1457,6 +1458,14 @@
         <button id="fv-create-missing" type="button" hidden>Legacy missing proposals</button>
         <button id="fv-create-all" type="button" hidden>Legacy all proposals</button>
       </section>
+      <section id="company-card-view" class="app-view" hidden>
+        <div class="section-heading"><div><p class="section-label">RC1.14.0A</p><h2 id="company-title">Karta spółki · historia kursu</h2><p>Sprawdź zachowanie kursu oraz podstawowe wskaźniki techniczne dla wybranego okresu.</p></div></div>
+        <section class="card company-card-controls"><form id="company-card-form" class="company-card-form"><label><span>Rynek</span><select id="company-market"><option value="GPW">GPW</option><option value="USA">USA</option></select></label><label><span>Ticker</span><input id="company-ticker" required autocomplete="off" placeholder="np. PZU lub AMZN"></label><button class="button" type="submit">Pokaż historię</button></form><div id="company-periods" class="company-periods"></div><p id="company-message" class="automation-message automation-message-neutral">Wybierz spółkę i okres.</p></section>
+        <section id="company-stats" class="company-summary-grid"></section>
+        <section class="card company-chart-card"><div class="company-chart-heading"><div><p class="section-label">KURS</p><h3>Historia ceny i średnie EMA</h3></div></div><div id="company-price-chart" class="company-price-chart"><p class="empty-state">Oczekiwanie na dane…</p></div></section>
+        <section class="card"><div class="company-chart-heading"><div><p class="section-label">ANALIZA TECHNICZNA</p><h3>Wskaźniki</h3></div></div><div id="company-technical" class="company-technical-grid"><p class="muted">Oczekiwanie na dane…</p></div></section>
+      </section>
+
       <section id="users-view" class="app-view" hidden>
         <section class="section-heading">
           <div>
@@ -1515,6 +1524,7 @@
 
     <footer><span>Inwestor 5.0</span><span id="frontend-version">RC1.7.0g</span></footer>
   </div>
+  <script type="module" src="/static/company_card.js"></script>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>
