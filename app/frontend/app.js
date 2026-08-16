@@ -4,7 +4,7 @@ import { getCompositeRatingPriorities } from "./api.js";
 import { renderCompositeRatingPriorities, renderCompositeRatingPrioritiesError } from "./composite_rating_priorities.js";
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
-import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, importFinancialStatementsCoverageBatch, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
+import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, importFinancialStatementsCoverageBatch, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, getMarketDataQuotes, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, getDashboardEvents, importXTBFile, previewXTBImport,
   getAutomationStatus, runAutomationFullUpdate, login, logout } from "./api.js";
 import { OrdersView } from "./orders.js";
@@ -128,6 +128,7 @@ const financialHealthView = new FinancialHealthView(document, { getFinancialHeal
 
 const marketDataView = new MarketDataView(document, {
   getStatus: getMarketDataStatus,
+  getQuotes: getMarketDataQuotes,
   refresh: refreshMarketData,
 });
 document.querySelector(`[data-view-target="market-intelligence-view"]`)?.addEventListener("click", () => marketIntelligenceView.load());
@@ -755,7 +756,7 @@ function activateView(targetId) {
   document.querySelectorAll("[data-view-target]").forEach((button) => button.classList.toggle("is-active", button.dataset.viewTarget === targetId));
 }
 
-document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.loadStatus(); if (button.dataset.viewTarget === "automation-view") automationView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.load(); if (button.dataset.viewTarget === "automation-view") automationView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";

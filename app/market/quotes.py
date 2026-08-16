@@ -392,6 +392,65 @@ def benchmark_snapshot(
     return None
 
 
+def ensure_market_quotes_table(conn):
+    """Ensure canonical market-scoped quote storage exists."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS market_quotes (
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            provider_ticker TEXT NOT NULL DEFAULT '',
+            quote_time TEXT NOT NULL DEFAULT '',
+            price REAL NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (market, ticker)
+        )
+        """
+    )
+
+
+def upsert_market_quote(
+    conn,
+    *,
+    market,
+    ticker,
+    provider_ticker_value,
+    quote_time,
+    price,
+    currency,
+    source="Yahoo Finance / yfinance",
+):
+    ensure_market_quotes_table(conn)
+    normalized_market = str(market or "").strip().upper()
+    normalized_ticker = str(ticker or "").strip().upper()
+    if not normalized_market or not normalized_ticker:
+        raise ValueError("market and ticker are required for canonical quote")
+
+    conn.execute(
+        """
+        INSERT INTO market_quotes(
+            market,ticker,provider_ticker,quote_time,price,currency,source
+        )
+        VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(market,ticker) DO UPDATE SET
+            provider_ticker=excluded.provider_ticker,
+            quote_time=excluded.quote_time,
+            price=excluded.price,
+            currency=excluded.currency,
+            source=excluded.source
+        """,
+        (
+            normalized_market,
+            normalized_ticker,
+            str(provider_ticker_value or ""),
+            str(quote_time or ""),
+            float(price or 0),
+            str(currency or "").strip().upper(),
+            str(source or ""),
+        ),
+    )
+
 def load_quote_targets(conn):
     """
     Return unique instruments that should receive market quotes.
@@ -444,6 +503,16 @@ def refresh_all(conn, *, market=None):
             if not price:
                 failed.append(f"{item['ticker']} → {symbol}")
                 continue
+            upsert_market_quote(
+                conn,
+                market=item["market"],
+                ticker=item["ticker"],
+                provider_ticker_value=symbol,
+                quote_time=now,
+                price=price,
+                currency=item["currency"],
+            )
+            # Legacy compatibility for market-unaware consumers.
             conn.execute("""
                 INSERT INTO quotes(ticker,provider_ticker,quote_time,price,currency,source)
                 VALUES(?,?,?,?,?,'Yahoo Finance / yfinance')

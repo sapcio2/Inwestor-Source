@@ -24,6 +24,21 @@ def get_market_data_status(
     return MarketDataStatusResponse.model_validate(api.market_data_status())
 
 
+@router.get(
+    "/quotes",
+    summary="Pobierz zapisane notowania",
+    description=(
+        "Zwraca aktualnie zapisane kursy z tabeli quotes wraz z nazwą "
+        "instrumentu i rynkiem, gdy te dane są dostępne."
+    ),
+    operation_id="market_data.quotes",
+)
+def get_market_data_quotes(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    return api.market_data_quotes()
+
+
 @router.post(
     "/refresh",
     response_model=MarketDataRefreshResponse,

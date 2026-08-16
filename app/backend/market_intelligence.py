@@ -118,7 +118,30 @@ def list_fundamentals(connection: sqlite3.Connection) -> dict[str, Any]:
     items=[]
     for raw in rows:
         row=dict(raw); completeness=_completeness(row); market=str(row.get("market") or ""); ticker=str(row.get("ticker") or "")
-        quote=connection.execute("SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) ORDER BY quote_time DESC LIMIT 1",(ticker,)).fetchone(); current=float(quote[0]) if quote and quote[0] is not None else None
+        canonical_exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_quotes'"
+        ).fetchone()
+        if canonical_exists:
+            quote = connection.execute(
+                """
+                SELECT price
+                FROM market_quotes
+                WHERE UPPER(market)=UPPER(?)
+                  AND UPPER(ticker)=UPPER(?)
+                ORDER BY quote_time DESC
+                LIMIT 1
+                """,
+                (market, ticker),
+            ).fetchone()
+        else:
+            quote = None
+        if quote is None:
+            quote = connection.execute(
+                "SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) "
+                "ORDER BY quote_time DESC LIMIT 1",
+                (ticker,),
+            ).fetchone()
+        current=float(quote[0]) if quote and quote[0] is not None else None
         active=_canonical_active_fair_value(connection,market,ticker)
         proposal=None
         if _table(connection,"fair_value_proposals"):

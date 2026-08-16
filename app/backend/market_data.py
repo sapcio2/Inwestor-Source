@@ -48,6 +48,89 @@ def market_data_status(connection) -> dict[str, Any]:
     }
 
 
+def list_market_quotes(connection) -> dict[str, Any]:
+    canonical_exists = connection.execute(
+        """
+        SELECT 1
+        FROM sqlite_master
+        WHERE type='table' AND name='market_quotes'
+        """
+    ).fetchone()
+
+    canonical_count = 0
+    if canonical_exists:
+        canonical_count = int(
+            connection.execute(
+                "SELECT COUNT(*) FROM market_quotes"
+            ).fetchone()[0]
+        )
+
+    if canonical_count:
+        rows = connection.execute(
+            """
+            SELECT
+                q.ticker,
+                q.provider_ticker,
+                q.quote_time,
+                q.price,
+                q.currency,
+                q.source,
+                COALESCE(
+                    (
+                        SELECT w.name
+                        FROM watchlist w
+                        WHERE UPPER(w.market)=UPPER(q.market)
+                          AND UPPER(w.ticker)=UPPER(q.ticker)
+                        ORDER BY w.id
+                        LIMIT 1
+                    ),
+                    (
+                        SELECT i.name
+                        FROM instruments i
+                        WHERE UPPER(i.market)=UPPER(q.market)
+                          AND UPPER(i.ticker)=UPPER(q.ticker)
+                        LIMIT 1
+                    ),
+                    ''
+                ) AS name,
+                UPPER(q.market) AS market
+            FROM market_quotes q
+            ORDER BY UPPER(q.ticker), UPPER(q.market), q.ticker
+            """
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            """
+            SELECT
+                q.ticker,
+                q.provider_ticker,
+                q.quote_time,
+                q.price,
+                q.currency,
+                q.source,
+                COALESCE(i.name, '') AS name,
+                CASE
+                    WHEN TRIM(COALESCE(i.market, '')) <> ''
+                        THEN UPPER(TRIM(i.market))
+                    WHEN UPPER(TRIM(COALESCE(q.provider_ticker, ''))) LIKE '%.WA'
+                        THEN 'GPW'
+                    WHEN UPPER(TRIM(COALESCE(q.currency, ''))) = 'USD'
+                        THEN 'USA'
+                    ELSE ''
+                END AS market
+            FROM quotes q
+            LEFT JOIN instruments i
+              ON UPPER(i.ticker) = UPPER(q.ticker)
+            ORDER BY UPPER(q.ticker), q.ticker
+            """
+        ).fetchall()
+
+    items = [dict(row) for row in rows]
+    return {
+        "total": len(items),
+        "items": items,
+    }
+
 def refresh_market_data(connection, *, scope: str = "ALL") -> dict[str, Any]:
     selected_scope = normalize_scope(scope)
     started_at = datetime.now().isoformat(timespec="seconds")

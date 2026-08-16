@@ -353,6 +353,10 @@ function getMarketDataStatus() {
   return requestJson("/api/v1/market-data/status");
 }
 
+function getMarketDataQuotes() {
+  return requestJson("/api/v1/market-data/quotes");
+}
+
 function refreshMarketData(scope = "ALL") {
   return requestJson("/api/v1/market-data/refresh", {
     method: "POST",
@@ -385,6 +389,7 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getScannerResults,
   runScanner,
   getMarketDataStatus,
+  getMarketDataQuotes,
   refreshMarketData,
   previewXTBImport,
   importXTBFile,

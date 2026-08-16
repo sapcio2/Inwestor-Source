@@ -1189,6 +1189,50 @@
           <p class="section-label">Ostatni wynik ręcznej aktualizacji</p>
           <div id="market-data-result"><p class="muted">Brak ręcznej aktualizacji w tej sesji.</p></div>
         </section>
+
+        <section class="card market-data-quotes-card">
+          <div class="market-data-quotes-heading">
+            <div>
+              <p class="section-label">Zapisane kursy</p>
+              <h3>Aktualne notowania</h3>
+              <p class="muted">Kursy zapisane w lokalnej bazie Inwestora. Brak nazwy spółki nie ukrywa notowania.</p>
+            </div>
+            <div id="market-data-quotes-count" class="count-badge">0 / 0</div>
+          </div>
+
+          <div class="market-data-quotes-toolbar">
+            <input
+              id="market-data-quotes-search"
+              type="search"
+              placeholder="Szukaj tickeru lub spółki…"
+              autocomplete="off"
+            >
+            <select id="market-data-quotes-market">
+              <option value="">Wszystkie rynki</option>
+              <option value="GPW">GPW</option>
+              <option value="USA">USA</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="portfolio-table market-data-quotes-table">
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>Spółka</th>
+                  <th>Rynek</th>
+                  <th class="numeric">Kurs</th>
+                  <th>Waluta</th>
+                  <th>Ostatnie notowanie</th>
+                  <th>Źródło</th>
+                </tr>
+              </thead>
+              <tbody id="market-data-quotes-body">
+                <tr><td colspan="7" class="empty-state">Otwórz Notowania, aby pobrać zapisane kursy.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </section>
 
 

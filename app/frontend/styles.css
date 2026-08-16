@@ -4384,3 +4384,68 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     table-layout: auto;
   }
 }
+
+
+/* RC1.15.0b — tabela zapisanych notowań */
+.market-data-quotes-card {
+  margin-top: 16px;
+}
+.market-data-quotes-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.market-data-quotes-heading h3 {
+  margin: 2px 0 0;
+}
+.market-data-quotes-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.market-data-quotes-toolbar input,
+.market-data-quotes-toolbar select {
+  min-height: 40px;
+}
+.market-data-quotes-toolbar input {
+  flex: 1 1 360px;
+  min-width: 220px;
+}
+.market-data-quotes-toolbar select {
+  flex: 0 0 170px;
+}
+.market-data-quotes-table {
+  width: 100%;
+  table-layout: fixed;
+}
+.market-data-quotes-table th:nth-child(1),
+.market-data-quotes-table td:nth-child(1) { width: 9%; }
+.market-data-quotes-table th:nth-child(2),
+.market-data-quotes-table td:nth-child(2) { width: 18%; }
+.market-data-quotes-table th:nth-child(3),
+.market-data-quotes-table td:nth-child(3) { width: 9%; }
+.market-data-quotes-table th:nth-child(4),
+.market-data-quotes-table td:nth-child(4) { width: 12%; }
+.market-data-quotes-table th:nth-child(5),
+.market-data-quotes-table td:nth-child(5) { width: 8%; }
+.market-data-quotes-table th:nth-child(6),
+.market-data-quotes-table td:nth-child(6) { width: 20%; }
+.market-data-quotes-table th:nth-child(7),
+.market-data-quotes-table td:nth-child(7) { width: 24%; }
+.market-data-quotes-table td {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .market-data-quotes-toolbar {
+    flex-direction: column;
+  }
+  .market-data-quotes-toolbar select {
+    flex-basis: auto;
+  }
+  .market-data-quotes-table {
+    min-width: 900px;
+    table-layout: auto;
+  }
+}

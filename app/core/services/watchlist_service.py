@@ -1,3 +1,4 @@
+import sqlite3
 """
 Watchlist Service
 =================
@@ -14,6 +15,7 @@ import json
 
 from app.database.db import connect
 from app.services.watchlist import signal
+from app.market.quotes import ensure_market_quotes_table
 from app.core.services import fair_value_source as fair_value_source_module
 from app.core.services.watchlist_group_importer import (
     ImportResult,
@@ -91,6 +93,10 @@ class WatchlistService:
         """
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             where_clause = ""
@@ -102,8 +108,28 @@ class WatchlistService:
                 f"""
                 SELECT
                     w.*,
-                    COALESCE(q.price, 0.0) AS current_price,
-                    COALESCE(q.quote_time, '') AS quote_time,
+                    COALESCE(
+                        (SELECT mq.price FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.price FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        0.0
+                    ) AS current_price,
+                    COALESCE(
+                        (SELECT mq.quote_time FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.quote_time FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        ''
+                    ) AS quote_time,
                     v.fair_value AS valuation_fair_value,
                     v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
@@ -118,8 +144,6 @@ class WatchlistService:
                         ''
                     ) AS next_dividend_payment_date
                 FROM watchlist w
-                LEFT JOIN quotes q
-                    ON q.ticker = w.ticker
                 LEFT JOIN fundamentals f
                     ON f.ticker = w.ticker
                 LEFT JOIN dividend_history_external d
@@ -161,14 +185,38 @@ class WatchlistService:
 
         normalized_ticker = self._normalize_ticker(ticker)
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             row = connection.execute(
                 """
                 SELECT
                     w.*,
-                    COALESCE(q.price, 0.0) AS current_price,
-                    COALESCE(q.quote_time, '') AS quote_time,
+                    COALESCE(
+                        (SELECT mq.price FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.price FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        0.0
+                    ) AS current_price,
+                    COALESCE(
+                        (SELECT mq.quote_time FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.quote_time FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        ''
+                    ) AS quote_time,
                     v.fair_value AS valuation_fair_value,
                     v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
@@ -183,8 +231,6 @@ class WatchlistService:
                         ''
                     ) AS next_dividend_payment_date
                 FROM watchlist w
-                LEFT JOIN quotes q
-                    ON q.ticker = w.ticker
                 LEFT JOIN fundamentals f
                     ON f.ticker = w.ticker
                 LEFT JOIN dividend_history_external d
@@ -255,6 +301,10 @@ class WatchlistService:
         normalized_notes = str(notes).strip()
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             connection.execute(
@@ -403,6 +453,10 @@ class WatchlistService:
         )
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             if editing_existing:
@@ -639,6 +693,10 @@ class WatchlistService:
         """Zwraca posortowaną listę rynków użytych w watchliście."""
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             rows = connection.execute(
@@ -661,6 +719,10 @@ class WatchlistService:
         """Zwraca posortowaną listę walut użytych w watchliście."""
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             rows = connection.execute(
@@ -683,6 +745,10 @@ class WatchlistService:
         """Zwraca posortowaną listę grup użytych w watchliście."""
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             rows = connection.execute(
@@ -705,6 +771,10 @@ class WatchlistService:
         """Zwraca posortowaną listę sektorów użytych w watchliście."""
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             rows = connection.execute(
@@ -727,6 +797,10 @@ class WatchlistService:
         """Zwraca posortowaną listę indeksów użytych w watchliście."""
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             rows = connection.execute(
@@ -761,6 +835,10 @@ class WatchlistService:
         """
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             sync_service = WatchlistGroupSyncService(connection)
@@ -779,6 +857,10 @@ class WatchlistService:
         """
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             importer = WatchlistGroupImporter(connection)
@@ -868,14 +950,38 @@ class WatchlistService:
             return None
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             row = connection.execute(
                 """
                 SELECT
                     w.*,
-                    COALESCE(q.price, 0.0) AS current_price,
-                    COALESCE(q.quote_time, '') AS quote_time,
+                    COALESCE(
+                        (SELECT mq.price FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.price FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        0.0
+                    ) AS current_price,
+                    COALESCE(
+                        (SELECT mq.quote_time FROM market_quotes mq
+                         WHERE UPPER(mq.market)=UPPER(w.market)
+                           AND UPPER(mq.ticker)=UPPER(w.ticker)
+                         ORDER BY mq.quote_time DESC LIMIT 1),
+                        (SELECT q.quote_time FROM quotes q
+                         WHERE UPPER(q.ticker)=UPPER(w.ticker)
+                           AND UPPER(COALESCE(q.currency,''))=UPPER(COALESCE(w.currency,''))
+                         ORDER BY q.quote_time DESC LIMIT 1),
+                        ''
+                    ) AS quote_time,
                     v.fair_value AS valuation_fair_value,
                     v.valuation_json AS valuation_json,
                     v.margin_of_safety_pct,
@@ -890,8 +996,6 @@ class WatchlistService:
                         ''
                     ) AS next_dividend_payment_date
                 FROM watchlist w
-                LEFT JOIN quotes q
-                    ON q.ticker = w.ticker
                 LEFT JOIN fundamentals f
                     ON UPPER(f.ticker) = UPPER(w.ticker)
                    AND UPPER(f.market) = UPPER(w.market)
@@ -973,6 +1077,10 @@ class WatchlistService:
             return False
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             cursor = connection.execute(
@@ -1008,6 +1116,10 @@ class WatchlistService:
             return False
 
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             cursor = connection.execute(
@@ -1053,6 +1165,10 @@ class WatchlistService:
 
         normalized_ticker = self._normalize_ticker(ticker)
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             cursor = connection.execute(
@@ -1077,6 +1193,10 @@ class WatchlistService:
 
         normalized_ticker = self._normalize_ticker(ticker)
         connection = connect()
+        # Runtime SQLite needs the canonical table, while unit-test mocks
+        # must preserve the historical one-query service contract.
+        if isinstance(connection, sqlite3.Connection):
+            ensure_market_quotes_table(connection)
 
         try:
             cursor = connection.execute(

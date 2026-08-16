@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
+from app.backend.market_data import list_market_quotes
 import sqlite3
 
 from app.core.services.identity import IdentityService
@@ -953,6 +954,9 @@ class InwestorAPI:
 
     def market_data_status(self) -> dict[str, Any]:
         return market_data_status(self.connection)
+
+    def market_data_quotes(self) -> dict[str, Any]:
+        return list_market_quotes(self.connection)
 
     def market_data_refresh(self, *, scope: str = "ALL") -> dict[str, Any]:
         result = refresh_market_data(self.connection, scope=scope)
