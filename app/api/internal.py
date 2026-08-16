@@ -1784,6 +1784,17 @@ class InwestorAPI:
         return result.to_dict() if hasattr(result, "to_dict") else result
 
 
+    def auth_users_list(self) -> list[dict[str, Any]]:
+        rows = self.connection.execute(
+            """
+            SELECT id,username,display_name,role,enabled,
+                   must_change_password,created_at,updated_at,last_login_at
+            FROM auth_users
+            ORDER BY id
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def auth_user_get(self, user_id: int) -> dict[str, Any]:
         return self.identity.get_user(user_id).to_dict()
 
