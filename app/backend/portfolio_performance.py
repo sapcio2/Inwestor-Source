@@ -35,6 +35,69 @@ def _comparison_frame(connection, frame):
     return normalized_comparison(frame, series)
 
 
+def _relative_benchmark_metrics(comparison, name: str) -> dict[str, Any]:
+    # Risk/relative-return metrics from aligned daily observations.
+    empty = {
+        "relative_observation_count": 0,
+        "tracking_error_pct": None,
+        "information_ratio": None,
+        "beta": None,
+        "correlation": None,
+    }
+    if (
+        comparison.empty
+        or "Portfel" not in comparison.columns
+        or name not in comparison.columns
+    ):
+        return empty
+
+    pair = comparison[["Portfel", name]].dropna()
+    returns = pair.pct_change().dropna()
+    if len(returns) < 2:
+        result = dict(empty)
+        result["relative_observation_count"] = int(len(returns))
+        return result
+
+    portfolio_returns = returns["Portfel"].astype(float)
+    benchmark_daily = returns[name].astype(float)
+    active_returns = portfolio_returns - benchmark_daily
+
+    active_std = float(active_returns.std())
+    benchmark_var = float(benchmark_daily.var())
+    portfolio_std = float(portfolio_returns.std())
+    benchmark_std = float(benchmark_daily.std())
+
+    tracking_error_pct = (
+        active_std * (252.0 ** 0.5) * 100.0
+        if active_std == active_std
+        else None
+    )
+    information_ratio = (
+        float(active_returns.mean()) / active_std * (252.0 ** 0.5)
+        if active_std == active_std and active_std > 0
+        else None
+    )
+    beta = (
+        float(portfolio_returns.cov(benchmark_daily)) / benchmark_var
+        if benchmark_var == benchmark_var and benchmark_var > 0
+        else None
+    )
+
+    correlation = None
+    if portfolio_std > 0 and benchmark_std > 0:
+        candidate = float(portfolio_returns.corr(benchmark_daily))
+        if candidate == candidate:
+            correlation = candidate
+
+    return {
+        "relative_observation_count": int(len(returns)),
+        "tracking_error_pct": tracking_error_pct,
+        "information_ratio": information_ratio,
+        "beta": beta,
+        "correlation": correlation,
+    }
+
+
 def _benchmark_rows(comparison) -> list[dict[str, Any]]:
     if comparison.empty or len(comparison) < 2:
         return []
@@ -48,6 +111,7 @@ def _benchmark_rows(comparison) -> list[dict[str, Any]]:
         if item["name"] == "Portfel":
             continue
         value = float(item["return_pct"])
+        relative = _relative_benchmark_metrics(comparison, str(item["name"]))
         result.append(
             {
                 "name": str(item["name"]),
@@ -55,6 +119,7 @@ def _benchmark_rows(comparison) -> list[dict[str, Any]]:
                 "portfolio_return_pct": portfolio,
                 "difference_pp": float(portfolio - value) if portfolio is not None else None,
                 "outperformed": bool(portfolio > value) if portfolio is not None else None,
+                **relative,
             }
         )
     return result

@@ -133,12 +133,16 @@ class PortfolioPerformanceView {
 
     if (!rows.length) {
       const catalog = (this.report?.benchmarks || []).map((item) => perfEscape(item.name)).join(", ");
-      body.innerHTML = `<tr><td colspan="4" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek i historii benchmarków. Benchmarki uzupełnia „Aktualizuj wszystko”. Dostępne: ${catalog || "brak"}.</td></tr>`; return;
+      body.innerHTML = `<tr><td colspan="8" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek i historii benchmarków. Benchmarki uzupełnia „Aktualizuj wszystko”. Dostępne: ${catalog || "brak"}.</td></tr>`; return;
     }
     body.innerHTML = rows.map((row) => {
       const diff = row.difference_pp == null ? "—" : perfMetric(row.difference_pp, " pp");
       const verdict = row.outperformed === true ? " · portfel lepszy" : row.outperformed === false ? " · benchmark lepszy" : "";
-      return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.portfolio_return_pct, "%")}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td></tr>`;
+      const tracking = perfMetric(row.tracking_error_pct, "%");
+      const information = perfMetric(row.information_ratio, "", 2);
+      const beta = perfMetric(row.beta, "", 2);
+      const correlation = perfMetric(row.correlation, "", 2);
+      return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.portfolio_return_pct, "%")}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td><td class="numeric">${tracking}</td><td class="numeric">${information}</td><td class="numeric">${beta}</td><td class="numeric">${correlation}</td></tr>`;
     }).join("");
   }
   renderDecisions() {
