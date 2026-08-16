@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import ANY, patch
 
+import pandas as pd
+
 from app.backend.portfolio_performance import build_portfolio_performance
 
 
@@ -20,13 +22,28 @@ class WebPortfolioPerformanceFoundationRC1160aTests(unittest.TestCase):
             "snapshot_count": 0,
             "monthly_returns": [],
         }
+        frame = pd.DataFrame(
+            columns=["value", "gain", "position_count"],
+            index=pd.DatetimeIndex([], name="date"),
+        )
+
         with patch(
+            "app.backend.portfolio_performance.save_user_daily_snapshot"
+        ) as save_snapshot, patch(
+            "app.backend.portfolio_performance.user_snapshot_frame",
+            return_value=frame,
+        ) as snapshot_frame, patch(
             "app.backend.portfolio_performance.performance_metrics",
             return_value=expected,
-        ) as mocked:
+        ) as mocked, patch(
+            "app.backend.portfolio_performance._benchmark_rows",
+            return_value=[],
+        ):
             result = build_portfolio_performance(object(), user_id=7)
 
-        mocked.assert_called_once_with(ANY, user_id=7)
+        save_snapshot.assert_called_once_with(ANY, user_id=7)
+        snapshot_frame.assert_called_once_with(ANY, user_id=7)
+        mocked.assert_called_once_with(ANY, frame=frame, user_id=7)
         self.assertEqual(result["scope"], "current-user")
         self.assertTrue(result["history_is_private"])
         self.assertEqual(result["metrics"]["current_value"], 123456.0)

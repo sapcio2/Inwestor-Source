@@ -2,7 +2,58 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.performance import BENCHMARKS, performance_metrics
+from app.services.performance import (
+    BENCHMARKS,
+    benchmark_frame,
+    benchmark_returns,
+    normalized_comparison,
+    performance_metrics,
+    save_user_daily_snapshot,
+    user_snapshot_frame,
+)
+
+
+def _history_rows(frame) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for index, row in frame.iterrows():
+        rows.append(
+            {
+                "date": index.date().isoformat(),
+                "value": float(row["value"]),
+                "gain": float(row["gain"]),
+                "position_count": int(row["position_count"]),
+            }
+        )
+    return rows
+
+
+def _benchmark_rows(connection, frame) -> list[dict[str, Any]]:
+    if frame.empty or len(frame) < 2:
+        return []
+
+    series = {name: benchmark_frame(connection, name) for name in BENCHMARKS}
+    comparison = normalized_comparison(frame, series)
+    returns = benchmark_returns(comparison)
+    portfolio = next(
+        (float(item["return_pct"]) for item in returns if item["name"] == "Portfel"),
+        None,
+    )
+
+    result = []
+    for item in returns:
+        if item["name"] == "Portfel":
+            continue
+        value = float(item["return_pct"])
+        result.append(
+            {
+                "name": str(item["name"]),
+                "return_pct": value,
+                "difference_pp": (
+                    float(portfolio - value) if portfolio is not None else None
+                ),
+            }
+        )
+    return result
 
 
 def build_portfolio_performance(
@@ -10,8 +61,12 @@ def build_portfolio_performance(
     *,
     user_id: int,
 ) -> dict[str, Any]:
-    """Current-user Performance foundation for Web."""
-    metrics = performance_metrics(connection, user_id=int(user_id))
+    """Current-user Performance with private daily Web history."""
+    uid = int(user_id)
+
+    save_user_daily_snapshot(connection, user_id=uid)
+    frame = user_snapshot_frame(connection, user_id=uid)
+    metrics = performance_metrics(connection, frame=frame, user_id=uid)
 
     monthly = [
         {
@@ -39,7 +94,7 @@ def build_portfolio_performance(
             {"name": str(name), "provider_ticker": str(symbol)}
             for name, symbol in BENCHMARKS.items()
         ],
-        "history": [],
-        "benchmark_returns": [],
+        "history": _history_rows(frame),
+        "benchmark_returns": _benchmark_rows(connection, frame),
         "decision_statistics": None,
     }

@@ -65,6 +65,113 @@ def current_portfolio_snapshot(
     }
 
 
+
+def _ensure_user_performance_snapshot_schema(
+    connection: sqlite3.Connection,
+) -> None:
+    """Create the private Web performance history table when needed."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_portfolio_performance_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            snapshot_time TEXT NOT NULL,
+            snapshot_date TEXT NOT NULL,
+            total_value_pln REAL NOT NULL DEFAULT 0,
+            total_gain_pln REAL NOT NULL DEFAULT 0,
+            position_count INTEGER NOT NULL DEFAULT 0,
+            accounts_json TEXT NOT NULL DEFAULT '[]',
+            UNIQUE(user_id, snapshot_date),
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_user_performance_snapshot_user_date
+        ON user_portfolio_performance_snapshots(user_id, snapshot_date)
+        """
+    )
+
+
+def save_user_daily_snapshot(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    snapshot: dict[str, Any] | None = None,
+) -> int:
+    _ensure_user_performance_snapshot_schema(connection)
+    snapshot = snapshot or current_portfolio_snapshot(
+        connection,
+        user_id=int(user_id),
+    )
+    connection.execute(
+        """
+        INSERT INTO user_portfolio_performance_snapshots(
+            user_id,snapshot_time,snapshot_date,total_value_pln,total_gain_pln,
+            position_count,accounts_json
+        ) VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(user_id,snapshot_date) DO UPDATE SET
+            snapshot_time=excluded.snapshot_time,
+            total_value_pln=excluded.total_value_pln,
+            total_gain_pln=excluded.total_gain_pln,
+            position_count=excluded.position_count,
+            accounts_json=excluded.accounts_json
+        """,
+        (
+            int(user_id),
+            snapshot["snapshot_time"],
+            snapshot["snapshot_date"],
+            snapshot["total_value"],
+            snapshot["total_gain"],
+            snapshot["position_count"],
+            json.dumps(snapshot["accounts"], ensure_ascii=False),
+        ),
+    )
+    row = connection.execute(
+        """
+        SELECT id
+        FROM user_portfolio_performance_snapshots
+        WHERE user_id=? AND snapshot_date=?
+        """,
+        (int(user_id), snapshot["snapshot_date"]),
+    ).fetchone()
+    connection.commit()
+    return int(row["id"] if hasattr(row, "keys") else row[0])
+
+
+def user_snapshot_frame(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+) -> pd.DataFrame:
+    _ensure_user_performance_snapshot_schema(connection)
+    rows = connection.execute(
+        """
+        SELECT snapshot_date,total_value_pln,total_gain_pln,position_count
+        FROM user_portfolio_performance_snapshots
+        WHERE user_id=?
+        ORDER BY snapshot_date
+        """,
+        (int(user_id),),
+    ).fetchall()
+    if not rows:
+        return pd.DataFrame(
+            columns=["value", "gain", "position_count"],
+            index=pd.DatetimeIndex([], name="date"),
+        )
+    frame = pd.DataFrame([dict(row) for row in rows])
+    frame["date"] = pd.to_datetime(frame["snapshot_date"])
+    frame = frame.set_index("date").sort_index()
+    frame = frame.rename(
+        columns={
+            "total_value_pln": "value",
+            "total_gain_pln": "gain",
+        }
+    )
+    return frame[["value", "gain", "position_count"]]
+
+
 def save_daily_snapshot(
     connection: sqlite3.Connection,
     snapshot: dict[str, Any] | None = None,
@@ -230,10 +337,7 @@ def performance_metrics(
         frame = (
             snapshot_frame(connection)
             if user_id is None
-            else pd.DataFrame(
-                columns=["value", "gain", "position_count"],
-                index=pd.DatetimeIndex([], name="date"),
-            )
+            else user_snapshot_frame(connection, user_id=int(user_id))
         )
     snapshot = current_portfolio_snapshot(connection, user_id=user_id)
 

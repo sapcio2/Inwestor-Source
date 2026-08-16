@@ -482,7 +482,7 @@ def migrate(connection: sqlite3.Connection) -> int:
                 accounts_json TEXT NOT NULL DEFAULT '[]'
             );
 
-            CREATE TABLE IF NOT EXISTS benchmark_history (
+            CREATE TABLE IF NOT EXISTS user_portfolio_performance_snapshots (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                user_id INTEGER NOT NULL,\n                snapshot_time TEXT NOT NULL,\n                snapshot_date TEXT NOT NULL,\n                total_value_pln REAL NOT NULL DEFAULT 0,\n                total_gain_pln REAL NOT NULL DEFAULT 0,\n                position_count INTEGER NOT NULL DEFAULT 0,\n                accounts_json TEXT NOT NULL DEFAULT '[]',\n                UNIQUE(user_id, snapshot_date),\n                FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE\n            );\n\n            CREATE INDEX IF NOT EXISTS idx_user_performance_snapshot_user_date\n                ON user_portfolio_performance_snapshots(user_id, snapshot_date);\n\n            CREATE TABLE IF NOT EXISTS benchmark_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 benchmark_name TEXT NOT NULL,
                 provider_ticker TEXT NOT NULL,

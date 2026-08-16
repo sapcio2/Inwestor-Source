@@ -4508,3 +4508,27 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-template-columns: repeat(2, minmax(120px, 1fr));
   }
 }
+
+
+/* RC1.16.0b — private performance chart */
+.performance-history-chart {
+  width: 100%;
+  overflow: hidden;
+}
+.performance-history-chart svg {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+}
+.performance-history-chart text {
+  font-size: 13px;
+  fill: currentColor;
+  opacity: .72;
+}
+.performance-history-summary {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 10px 8px 4px;
+}

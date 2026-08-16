@@ -123,7 +123,7 @@ class PortfolioPerformanceView {
 
     this.renderMonthly();
     this.renderBenchmarks();
-    this.renderHistoryNotice();
+    this.renderHistory();
   }
 
   renderMonthly() {
@@ -131,7 +131,7 @@ class PortfolioPerformanceView {
     if (!body) return;
     const rows = this.report?.monthly_returns || [];
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="2" class="empty-state">Brak prywatnej historii miesięcznej dla bieżącego użytkownika.</td></tr>';
+      body.innerHTML = '<tr><td colspan="2" class="empty-state">Za mało prywatnej historii do wyniku miesięcznego.</td></tr>';
       return;
     }
     body.innerHTML = rows.slice().reverse().map((row) => `
@@ -148,7 +148,7 @@ class PortfolioPerformanceView {
     const rows = this.report?.benchmark_returns || [];
     if (!rows.length) {
       const catalog = (this.report?.benchmarks || []).map((item) => perfEscape(item.name)).join(", ");
-      body.innerHTML = `<tr><td colspan="3" class="empty-state">Porównanie wymaga prywatnej historii portfela. Dostępne benchmarki: ${catalog || "brak"}.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="3" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek portfela. Dostępne benchmarki: ${catalog || "brak"}.</td></tr>`;
       return;
     }
     body.innerHTML = rows.map((row) => `
@@ -160,17 +160,57 @@ class PortfolioPerformanceView {
     `).join("");
   }
 
-  renderHistoryNotice() {
+  renderHistory() {
     const node = this.element("portfolio-performance-history");
     if (!node) return;
     const rows = this.report?.history || [];
+
     if (!rows.length) {
       node.innerHTML = `
         <div class="performance-history-empty">
-          <strong>Historia użytkownika nie jest jeszcze zapisana.</strong>
-          <p>RC1.16.0a nie używa globalnych migawek desktopowych, aby nie mieszać danych użytkowników. Następny etap może dodać prywatne migawki Web i wtedy wykres, benchmarki oraz statystyki historyczne wypełnią się automatycznie.</p>
+          <strong>Brak prywatnej historii użytkownika.</strong>
+          <p>Pierwsza migawka zostanie zapisana automatycznie po odświeżeniu tego widoku.</p>
         </div>`;
+      return;
     }
+
+    if (rows.length === 1) {
+      const row = rows[0];
+      node.innerHTML = `
+        <div class="performance-history-empty">
+          <strong>Pierwsza prywatna migawka została zapisana.</strong>
+          <p>${perfEscape(row.date)} · ${perfMoney(row.value)}. Wykres i metryki zmian zaczną być miarodajne po zapisaniu kolejnych dni.</p>
+        </div>`;
+      return;
+    }
+
+    const width = 960;
+    const height = 300;
+    const padX = 46;
+    const padY = 26;
+    const values = rows.map((row) => Number(row.value || 0));
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const span = Math.max(1, maxValue - minValue);
+    const x = (index) => padX + index * ((width - padX * 2) / Math.max(1, rows.length - 1));
+    const y = (value) => height - padY - ((value - minValue) / span) * (height - padY * 2);
+    const points = rows.map((row, index) => `${x(index).toFixed(1)},${y(Number(row.value || 0)).toFixed(1)}`).join(" ");
+
+    node.innerHTML = `
+      <div class="performance-history-chart">
+        <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Historia wartości portfela">
+          <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"></polyline>
+          <text x="${padX}" y="${height - 6}" text-anchor="start">${perfEscape(rows[0].date)}</text>
+          <text x="${width - padX}" y="${height - 6}" text-anchor="end">${perfEscape(rows[rows.length - 1].date)}</text>
+          <text x="${padX}" y="18" text-anchor="start">${perfEscape(perfMoney(maxValue))}</text>
+          <text x="${padX}" y="${height - padY - 4}" text-anchor="start">${perfEscape(perfMoney(minValue))}</text>
+        </svg>
+      </div>
+      <div class="performance-history-summary">
+        <span>Początek: <strong>${perfMoney(values[0])}</strong></span>
+        <span>Ostatnia wartość: <strong>${perfMoney(values[values.length - 1])}</strong></span>
+        <span>Migawki: <strong>${rows.length}</strong></span>
+      </div>`;
   }
 }
 
