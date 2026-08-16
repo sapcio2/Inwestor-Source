@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 from app.config import REPORTS_DIR
 from app.database.db import connect, init_schema
 from app.services.decision_assistant import (
+    analysis_by_id,
     analysis_history,
     analyze_decision,
     available_tickers,
@@ -443,10 +444,10 @@ class DecisionAssistantTab(ttk.Frame):
         selected = self.history_tree.selection()
         if not selected:
             return
-        row = self.connection.execute(
-            "SELECT analysis_json FROM decision_analyses WHERE id=?",
-            (int(selected[0]),),
-        ).fetchone()
+        row = analysis_by_id(
+            self.connection,
+            int(selected[0]),
+        )
         if row is None:
             return
         try:

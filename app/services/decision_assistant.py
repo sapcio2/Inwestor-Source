@@ -56,8 +56,9 @@ def available_tickers(connection: sqlite3.Connection) -> list[dict[str, str]]:
 def _position_summary(
     connection: sqlite3.Connection,
     ticker: str,
+    user_id: int | None = None,
 ) -> dict[str, float]:
-    positions = valued_positions(connection)
+    positions = valued_positions(connection, user_id=user_id)
     selected = [row for row in positions if row["ticker"] == ticker]
     all_value = sum(_safe_float(row["value_pln"]) for row in positions)
 
@@ -101,36 +102,134 @@ def _upcoming_events(
     connection: sqlite3.Connection,
     ticker: str,
     days: int = 14,
+    user_id: int | None = None,
 ) -> list[sqlite3.Row]:
     start = date.today()
     end = start + timedelta(days=days)
+    if user_id is None:
+        return connection.execute(
+            """
+            SELECT event_type,event_date,status,notes
+            FROM calendar_events
+            WHERE ticker=?
+              AND event_date BETWEEN ? AND ?
+              AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
+            ORDER BY event_date
+            """,
+            (ticker, start.isoformat(), end.isoformat()),
+        ).fetchall()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='calendar_event_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return []
+
     return connection.execute(
         """
-        SELECT event_type,event_date,status,notes
-        FROM calendar_events
-        WHERE ticker=?
-          AND event_date BETWEEN ? AND ?
-          AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
-        ORDER BY event_date
+        SELECT e.event_type,e.event_date,e.status,e.notes
+        FROM calendar_events e
+        JOIN calendar_event_owners o
+          ON o.calendar_event_id=e.id
+         AND o.user_id=?
+        WHERE e.ticker=?
+          AND e.event_date BETWEEN ? AND ?
+          AND e.status NOT IN ('ZREALIZOWANE','ANULOWANE')
+        ORDER BY e.event_date
         """,
-        (ticker, start.isoformat(), end.isoformat()),
+        (int(user_id), ticker, start.isoformat(), end.isoformat()),
     ).fetchall()
 
 
 def _active_alerts(
     connection: sqlite3.Connection,
     ticker: str,
+    user_id: int | None = None,
 ) -> list[sqlite3.Row]:
+    if user_id is None:
+        return connection.execute(
+            """
+            SELECT priority,category,title,reason,status
+            FROM alerts
+            WHERE ticker=?
+              AND status IN ('NOWY','POTWIERDZONY')
+            ORDER BY priority,last_seen DESC
+            """,
+            (ticker,),
+        ).fetchall()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='alert_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return []
+
     return connection.execute(
         """
-        SELECT priority,category,title,reason,status
-        FROM alerts
-        WHERE ticker=?
-          AND status IN ('NOWY','POTWIERDZONY')
-        ORDER BY priority,last_seen DESC
+        SELECT a.priority,a.category,a.title,a.reason,a.status
+        FROM alerts a
+        JOIN alert_owners o
+          ON o.alert_id=a.id
+         AND o.user_id=?
+        WHERE a.ticker=?
+          AND a.status IN ('NOWY','POTWIERDZONY')
+        ORDER BY a.priority,a.last_seen DESC
         """,
-        (ticker,),
+        (int(user_id), ticker),
     ).fetchall()
+
+
+def _watchlist_row(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+    user_id: int | None = None,
+):
+    base = connection.execute(
+        """
+        SELECT *
+        FROM watchlist
+        WHERE UPPER(market)=?
+          AND UPPER(ticker)=UPPER(?)
+        LIMIT 1
+        """,
+        (str(market or "").strip().upper(), ticker),
+    ).fetchone()
+    if base is None or user_id is None:
+        return base
+
+    settings_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='user_watchlist_settings' LIMIT 1"
+    ).fetchone()
+    if settings_table is None:
+        return None
+
+    private = connection.execute(
+        """
+        SELECT *
+        FROM user_watchlist_settings
+        WHERE user_id=?
+          AND watchlist_id=?
+        LIMIT 1
+        """,
+        (int(user_id), int(base["id"])),
+    ).fetchone()
+    if private is None:
+        return None
+
+    merged = dict(base)
+    for key in (
+        "enabled", "group_name", "buy1", "buy2", "buy3",
+        "fair_value", "fair_value_source", "stop_loss",
+        "take_profit", "target_weight", "notes",
+    ):
+        if key in private.keys():
+            merged[key] = private[key]
+    return merged
 
 
 def analyze_decision(
@@ -141,6 +240,7 @@ def analyze_decision(
     max_position_pct: float,
     event_buffer_days: int = 7,
     market: str | None = None,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     normalized_market = str(market or "").strip().upper()
     instrument = connection.execute(
@@ -213,10 +313,12 @@ def analyze_decision(
         """,
         (ticker,),
     ).fetchone()
-    watch = connection.execute(
-        "SELECT * FROM watchlist WHERE ticker=?",
-        (ticker,),
-    ).fetchone()
+    watch = _watchlist_row(
+        connection,
+        market=instrument_market,
+        ticker=ticker,
+        user_id=user_id,
+    )
 
     price = 0.0
     quote_time = ""
@@ -236,7 +338,7 @@ def analyze_decision(
     if price <= 0:
         raise ValueError("Brak aktualnego kursu dla wybranej spółki.")
 
-    position = _position_summary(connection, ticker)
+    position = _position_summary(connection, ticker, user_id=user_id)
     unit_pln = price * fx
     planned_shares = max(0, int(planned_shares))
     purchase_amount = planned_shares * unit_pln
@@ -269,8 +371,8 @@ def analyze_decision(
     watch_signal = (
         watchlist_signal(price, watch) if watch is not None else "BRAK STRATEGII"
     )
-    upcoming = _upcoming_events(connection, ticker, max(14, event_buffer_days))
-    active_alerts = _active_alerts(connection, ticker)
+    upcoming = _upcoming_events(connection, ticker, max(14, event_buffer_days), user_id=user_id)
+    active_alerts = _active_alerts(connection, ticker, user_id=user_id)
 
     critical_alerts = [
         row for row in active_alerts
@@ -586,6 +688,7 @@ def analyze_decision(
 def save_analysis(
     connection: sqlite3.Connection,
     analysis: dict[str, Any],
+    user_id: int | None = None,
 ) -> int:
     cursor = connection.execute(
         """
@@ -614,30 +717,92 @@ def save_analysis(
             json.dumps(analysis, ensure_ascii=False),
         ),
     )
+    analysis_id = int(cursor.lastrowid)
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='decision_analysis_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                "INSERT OR REPLACE INTO decision_analysis_owners("
+                "decision_analysis_id,user_id) VALUES(?,?)",
+                (analysis_id, int(user_id)),
+            )
     connection.commit()
-    return int(cursor.lastrowid)
+    return analysis_id
 
 
 def analysis_history(
     connection: sqlite3.Connection,
     ticker: str = "",
+    *,
+    user_id: int | None = None,
+    limit: int = 200,
 ) -> list[sqlite3.Row]:
-    if ticker:
+    safe_limit = max(1, min(500, int(limit or 200)))
+
+    if user_id is None:
+        if ticker:
+            return connection.execute(
+                "SELECT * FROM decision_analyses "
+                "WHERE ticker=? ORDER BY created_at DESC,id DESC LIMIT ?",
+                (ticker, safe_limit),
+            ).fetchall()
         return connection.execute(
-            """
-            SELECT *
-            FROM decision_analyses
-            WHERE ticker=?
-            ORDER BY created_at DESC
-            LIMIT 200
-            """,
-            (ticker,),
+            "SELECT * FROM decision_analyses "
+            "ORDER BY created_at DESC,id DESC LIMIT ?",
+            (safe_limit,),
         ).fetchall()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='decision_analysis_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return []
+
+    sql = (
+        "SELECT a.* FROM decision_analyses a "
+        "JOIN decision_analysis_owners o "
+        "ON o.decision_analysis_id=a.id AND o.user_id=?"
+    )
+    params: list[Any] = [int(user_id)]
+    if ticker:
+        sql += " WHERE a.ticker=?"
+        params.append(ticker)
+    sql += " ORDER BY a.created_at DESC,a.id DESC LIMIT ?"
+    params.append(safe_limit)
+    return connection.execute(sql, params).fetchall()
+
+
+def analysis_by_id(
+    connection: sqlite3.Connection,
+    analysis_id: int,
+    *,
+    user_id: int | None = None,
+):
+    if user_id is None:
+        return connection.execute(
+            "SELECT * FROM decision_analyses WHERE id=?",
+            (int(analysis_id),),
+        ).fetchone()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='decision_analysis_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return None
+
     return connection.execute(
         """
-        SELECT *
-        FROM decision_analyses
-        ORDER BY created_at DESC
-        LIMIT 200
-        """
-    ).fetchall()
+        SELECT a.*
+        FROM decision_analyses a
+        JOIN decision_analysis_owners o
+          ON o.decision_analysis_id=a.id
+         AND o.user_id=?
+        WHERE a.id=?
+        """,
+        (int(user_id), int(analysis_id)),
+    ).fetchone()
