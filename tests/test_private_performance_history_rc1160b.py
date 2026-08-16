@@ -126,11 +126,16 @@ class PrivatePerformanceHistoryRC1160bTests(unittest.TestCase):
             "app.backend.portfolio_performance.performance_metrics",
             return_value=metrics,
         ), patch(
+            "app.backend.portfolio_performance._comparison_frame",
+            return_value=pd.DataFrame(),
+        ) as comparison_frame, patch(
             "app.backend.portfolio_performance._benchmark_rows",
             return_value=[],
         ):
             result = build_portfolio_performance(object(), user_id=7)
         save.assert_called_once_with(ANY, user_id=7)
+        comparison_frame.assert_called_once_with(ANY, frame)
+        self.assertEqual(result["comparison"], [])
         self.assertTrue(result["history_is_private"])
         self.assertEqual(len(result["history"]), 2)
         self.assertEqual(result["history"][0]["date"], "2026-08-15")

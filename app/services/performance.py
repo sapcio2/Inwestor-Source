@@ -22,6 +22,7 @@ BENCHMARKS = {
 }
 
 
+
 def _float(value: Any, default: float = 0.0) -> float:
     try:
         return float(value) if value is not None else default
@@ -462,6 +463,92 @@ def save_benchmark_series(
     return count
 
 
+
+def update_benchmarks_incremental(
+    connection: sqlite3.Connection,
+    *,
+    today: date | None = None,
+) -> dict[str, Any]:
+    """Incrementally refresh public benchmark history for Web/automation."""
+    today = today or date.today()
+    first_snapshot = connection.execute(
+        "SELECT MIN(snapshot_date) AS d FROM user_portfolio_performance_snapshots"
+    ).fetchone()
+    first_date = (
+        date.fromisoformat(first_snapshot["d"])
+        if first_snapshot is not None and first_snapshot["d"]
+        else None
+    )
+    if first_date is None:
+        return {
+            "status": "skipped",
+            "reason": "no_private_snapshots",
+            "benchmarks": 0,
+            "saved": 0,
+            "errors": [],
+        }
+
+    earliest_needed = first_date - pd.Timedelta(days=10)
+    if hasattr(earliest_needed, "date"):
+        earliest_needed = earliest_needed.date()
+    end_date = (today + pd.Timedelta(days=1))
+    if hasattr(end_date, "date"):
+        end_date = end_date.date()
+
+    saved = 0
+    errors: list[str] = []
+    updated = 0
+
+    for name in BENCHMARKS:
+        row = connection.execute(
+            """
+            SELECT MIN(price_date) AS first_date, MAX(price_date) AS last_date
+            FROM benchmark_history
+            WHERE benchmark_name=?
+            """,
+            (name,),
+        ).fetchone()
+        first_existing = date.fromisoformat(row["first_date"]) if row is not None and row["first_date"] else None
+        last_existing = date.fromisoformat(row["last_date"]) if row is not None and row["last_date"] else None
+
+        if name == "S&P 500":
+            if first_existing is None or first_existing > earliest_needed:
+                start = earliest_needed
+            elif last_existing is None:
+                start = earliest_needed
+            else:
+                start = max(earliest_needed, last_existing - pd.Timedelta(days=2))
+                if hasattr(start, "date"):
+                    start = start.date()
+        else:
+            # GPW benchmark history is forward-only. Yahoo currently does not
+            # provide reliable multi-day history for these symbols, while the
+            # Stooq CSV endpoint requires browser-side JS verification.
+            if last_existing is None:
+                start = max(earliest_needed, today - pd.Timedelta(days=3))
+                if hasattr(start, "date"):
+                    start = start.date()
+            else:
+                start = last_existing - pd.Timedelta(days=2)
+                if hasattr(start, "date"):
+                    start = start.date()
+
+        try:
+            series = download_benchmark(name, start.isoformat(), end_date.isoformat())
+            saved += save_benchmark_series(connection, name, series)
+            updated += 1
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+
+    return {
+        "status": "ok" if not errors else "partial",
+        "benchmarks": updated,
+        "saved": saved,
+        "errors": errors,
+        "first_private_snapshot": first_date.isoformat(),
+        "requested_through": today.isoformat(),
+    }
+
 def benchmark_frame(connection: sqlite3.Connection, name: str) -> pd.Series:
     rows = connection.execute(
         """
@@ -497,11 +584,12 @@ def normalized_comparison(
     for name, series in benchmarks.items():
         if series.empty:
             continue
-        aligned = series.reindex(result.index, method="ffill")
-        aligned = aligned.bfill()
-        if aligned.empty or aligned.iloc[0] <= 0:
+        expanded_index = series.index.union(result.index).sort_values()
+        aligned = series.reindex(expanded_index).ffill().reindex(result.index)
+        valid = aligned.dropna()
+        if valid.empty or valid.iloc[0] <= 0:
             continue
-        result[name] = aligned / aligned.iloc[0] * 100
+        result[name] = aligned / float(valid.iloc[0]) * 100
     return result.dropna(how="all")
 
 

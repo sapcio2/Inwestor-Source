@@ -27,18 +27,21 @@ def _history_rows(frame) -> list[dict[str, Any]]:
     return rows
 
 
-def _benchmark_rows(connection, frame) -> list[dict[str, Any]]:
-    if frame.empty or len(frame) < 2:
-        return []
-
+def _comparison_frame(connection, frame):
+    if frame.empty:
+        return normalized_comparison(frame, {})
     series = {name: benchmark_frame(connection, name) for name in BENCHMARKS}
-    comparison = normalized_comparison(frame, series)
+    return normalized_comparison(frame, series)
+
+
+def _benchmark_rows(comparison) -> list[dict[str, Any]]:
+    if comparison.empty or len(comparison) < 2:
+        return []
     returns = benchmark_returns(comparison)
     portfolio = next(
         (float(item["return_pct"]) for item in returns if item["name"] == "Portfel"),
         None,
     )
-
     result = []
     for item in returns:
         if item["name"] == "Portfel":
@@ -48,25 +51,35 @@ def _benchmark_rows(connection, frame) -> list[dict[str, Any]]:
             {
                 "name": str(item["name"]),
                 "return_pct": value,
-                "difference_pp": (
-                    float(portfolio - value) if portfolio is not None else None
-                ),
+                "portfolio_return_pct": portfolio,
+                "difference_pp": float(portfolio - value) if portfolio is not None else None,
+                "outperformed": bool(portfolio > value) if portfolio is not None else None,
             }
         )
     return result
 
 
-def build_portfolio_performance(
-    connection,
-    *,
-    user_id: int,
-) -> dict[str, Any]:
-    """Current-user Performance with private daily Web history."""
-    uid = int(user_id)
+def _comparison_rows(comparison) -> list[dict[str, Any]]:
+    if comparison.empty:
+        return []
+    rows: list[dict[str, Any]] = []
+    for index, row in comparison.iterrows():
+        item: dict[str, Any] = {"date": index.date().isoformat()}
+        for column in comparison.columns:
+            value = row.get(column)
+            if value is not None and value == value:
+                item[str(column)] = float(value)
+        rows.append(item)
+    return rows
 
+
+def build_portfolio_performance(connection, *, user_id: int) -> dict[str, Any]:
+    """Current-user Performance with private history and global benchmarks."""
+    uid = int(user_id)
     save_user_daily_snapshot(connection, user_id=uid)
     frame = user_snapshot_frame(connection, user_id=uid)
     metrics = performance_metrics(connection, frame=frame, user_id=uid)
+    comparison = _comparison_frame(connection, frame)
 
     monthly = [
         {
@@ -95,6 +108,7 @@ def build_portfolio_performance(
             for name, symbol in BENCHMARKS.items()
         ],
         "history": _history_rows(frame),
-        "benchmark_returns": _benchmark_rows(connection, frame),
+        "comparison": _comparison_rows(comparison),
+        "benchmark_returns": _benchmark_rows(comparison),
         "decision_statistics": None,
     }

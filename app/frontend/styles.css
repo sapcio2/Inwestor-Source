@@ -4532,3 +4532,12 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   justify-content: center;
   padding: 10px 8px 4px;
 }
+
+/* RC1.16.0c — normalized benchmark comparison */
+.performance-chart-title { display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:4px 8px 8px; }
+.performance-comparison-chart { border-top:1px solid var(--border-color, rgba(255,255,255,.12)); padding-top:8px; }
+.performance-baseline { stroke:currentColor; stroke-width:1; stroke-dasharray:6 6; opacity:.22; }
+.performance-comparison-line { opacity:.82; }
+.performance-comparison-line[data-series="Portfel"] { opacity:1; }
+.performance-comparison-legend { display:flex; flex-wrap:wrap; gap:8px 16px; justify-content:center; padding:8px 8px 2px; }
+.performance-comparison-legend-item::before { content:"—"; margin-right:5px; }

@@ -25,6 +25,7 @@ from app.services.daily_reports import (
     save_report_snapshot,
 )
 from app.services.logging_service import log_exception
+from app.services.performance import update_benchmarks_incremental
 
 
 TASKS = [
@@ -506,7 +507,7 @@ def run_quality_checks(
     }
 
 
-def run_full_update(
+def _run_full_update_without_benchmarks(
     connection: sqlite3.Connection,
     progress_callback: Callable[[str, str], None] | None = None,
     *,
@@ -730,3 +731,29 @@ def quality_issues(
             detected_at DESC
     """
     return connection.execute(sql, params).fetchall()
+
+# RC1.16.0c — public benchmark history is part of every canonical full-update.
+def run_full_update(*args, **kwargs):
+    result = _run_full_update_without_benchmarks(*args, **kwargs)
+    connection = args[0] if args else kwargs.get("connection")
+    benchmark_update = {
+        "status": "skipped",
+        "reason": "connection_not_resolved",
+        "benchmarks": 0,
+        "saved": 0,
+        "errors": [],
+    }
+    if connection is not None:
+        try:
+            benchmark_update = update_benchmarks_incremental(connection)
+        except Exception as exc:
+            benchmark_update = {
+                "status": "partial",
+                "benchmarks": 0,
+                "saved": 0,
+                "errors": [str(exc)],
+            }
+    if isinstance(result, dict):
+        result = dict(result)
+        result["benchmark_update"] = benchmark_update
+    return result

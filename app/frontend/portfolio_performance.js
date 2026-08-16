@@ -9,62 +9,41 @@ function perfEscape(value) {
 
 function perfMoney(value) {
   return new Intl.NumberFormat("pl-PL", {
-    style: "currency",
-    currency: "PLN",
-    maximumFractionDigits: 2,
+    style: "currency", currency: "PLN", maximumFractionDigits: 2,
   }).format(Number(value || 0));
 }
 
 function perfMetric(value, suffix = "", digits = 2) {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return "za mało danych";
-  }
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return "za mało danych";
   const number = Number(value);
   return `${number > 0 ? "+" : ""}${number.toLocaleString("pl-PL", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
   })}${suffix}`;
 }
 
 class PortfolioPerformanceView {
   constructor(root = document) {
-    this.root = root;
-    this.loaded = false;
-    this.report = null;
-    this.activeSection = "overview";
-    this.bind();
+    this.root = root; this.loaded = false; this.report = null; this.activeSection = "overview"; this.bind();
   }
-
-  element(id) {
-    return this.root.querySelector(`#${id}`);
-  }
-
+  element(id) { return this.root.querySelector(`#${id}`); }
   bind() {
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
       button.addEventListener("click", () => this.switchRoot(button.dataset.portfolioSubview));
     });
-
     this.root.querySelectorAll("[data-performance-section]").forEach((button) => {
       button.addEventListener("click", () => this.switchSection(button.dataset.performanceSection));
     });
-
     this.element("portfolio-performance-refresh")?.addEventListener("click", () => this.load(true));
   }
-
   switchRoot(target) {
-    const view = this.element("portfolio-view");
-    if (!view) return;
-
+    const view = this.element("portfolio-view"); if (!view) return;
     const performance = target === "performance";
     view.classList.toggle("show-performance", performance);
-
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.portfolioSubview === target);
     });
-
     if (performance && !this.loaded) this.load();
   }
-
   switchSection(section) {
     this.activeSection = section;
     this.root.querySelectorAll("[data-performance-section]").forEach((button) => {
@@ -74,37 +53,25 @@ class PortfolioPerformanceView {
       panel.hidden = panel.dataset.performancePanel !== section;
     });
   }
-
   setMessage(text, kind = "neutral") {
-    const node = this.element("portfolio-performance-message");
-    if (!node) return;
-    node.hidden = !text;
-    node.textContent = text || "";
-    node.className = `operation-message performance-message-${kind}`;
+    const node = this.element("portfolio-performance-message"); if (!node) return;
+    node.hidden = !text; node.textContent = text || ""; node.className = `operation-message performance-message-${kind}`;
   }
-
   async load(force = false) {
     if (this.loaded && !force) return;
     this.setMessage("Pobieranie wyników portfela…", "pending");
-
     try {
       const response = await fetch("/api/v1/portfolio/performance", {
-        credentials: "same-origin",
-        headers: { "Accept": "application/json" },
+        credentials: "same-origin", headers: { "Accept": "application/json" },
       });
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.detail || `HTTP ${response.status}`);
+        const body = await response.json().catch(() => ({})); throw new Error(body.detail || `HTTP ${response.status}`);
       }
-      this.report = await response.json();
-      this.loaded = true;
-      this.render();
-      this.setMessage("", "success");
+      this.report = await response.json(); this.loaded = true; this.render(); this.setMessage("", "success");
     } catch (error) {
       this.setMessage(error?.message || "Nie udało się pobrać wyników portfela.", "error");
     }
   }
-
   render() {
     const metrics = this.report?.metrics || {};
     const values = {
@@ -116,104 +83,70 @@ class PortfolioPerformanceView {
       "portfolio-performance-sortino": perfMetric(metrics.sortino, "", 2),
       "portfolio-performance-days": String(metrics.snapshot_count || 0),
     };
-    Object.entries(values).forEach(([id, value]) => {
-      const node = this.element(id);
-      if (node) node.textContent = value;
-    });
-
-    this.renderMonthly();
-    this.renderBenchmarks();
-    this.renderHistory();
+    Object.entries(values).forEach(([id, value]) => { const node = this.element(id); if (node) node.textContent = value; });
+    this.renderMonthly(); this.renderBenchmarks(); this.renderHistory();
   }
-
   renderMonthly() {
-    const body = this.element("portfolio-performance-monthly-body");
-    if (!body) return;
+    const body = this.element("portfolio-performance-monthly-body"); if (!body) return;
     const rows = this.report?.monthly_returns || [];
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="2" class="empty-state">Za mało prywatnej historii do wyniku miesięcznego.</td></tr>';
-      return;
+      body.innerHTML = '<tr><td colspan="2" class="empty-state">Za mało prywatnej historii do wyniku miesięcznego.</td></tr>'; return;
     }
-    body.innerHTML = rows.slice().reverse().map((row) => `
-      <tr>
-        <td>${perfEscape(row.month)}</td>
-        <td class="numeric"><strong>${perfMetric(row.return_pct, "%")}</strong></td>
-      </tr>
-    `).join("");
+    body.innerHTML = rows.slice().reverse().map((row) => `<tr><td>${perfEscape(row.month)}</td><td class="numeric"><strong>${perfMetric(row.return_pct, "%")}</strong></td></tr>`).join("");
   }
-
   renderBenchmarks() {
-    const body = this.element("portfolio-performance-benchmarks-body");
-    if (!body) return;
+    const body = this.element("portfolio-performance-benchmarks-body"); if (!body) return;
     const rows = this.report?.benchmark_returns || [];
     if (!rows.length) {
       const catalog = (this.report?.benchmarks || []).map((item) => perfEscape(item.name)).join(", ");
-      body.innerHTML = `<tr><td colspan="3" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek portfela. Dostępne benchmarki: ${catalog || "brak"}.</td></tr>`;
-      return;
+      body.innerHTML = `<tr><td colspan="3" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek i historii benchmarków. Benchmarki uzupełnia „Aktualizuj wszystko”. Dostępne: ${catalog || "brak"}.</td></tr>`; return;
     }
-    body.innerHTML = rows.map((row) => `
-      <tr>
-        <td>${perfEscape(row.name)}</td>
-        <td class="numeric">${perfMetric(row.return_pct, "%")}</td>
-        <td class="numeric">${row.difference_pp == null ? "—" : perfMetric(row.difference_pp, " pp")}</td>
-      </tr>
-    `).join("");
+    body.innerHTML = rows.map((row) => {
+      const diff = row.difference_pp == null ? "—" : perfMetric(row.difference_pp, " pp");
+      const verdict = row.outperformed === true ? " · portfel lepszy" : row.outperformed === false ? " · benchmark lepszy" : "";
+      return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td></tr>`;
+    }).join("");
   }
-
   renderHistory() {
-    const node = this.element("portfolio-performance-history");
-    if (!node) return;
-    const rows = this.report?.history || [];
-
-    if (!rows.length) {
-      node.innerHTML = `
-        <div class="performance-history-empty">
-          <strong>Brak prywatnej historii użytkownika.</strong>
-          <p>Pierwsza migawka zostanie zapisana automatycznie po odświeżeniu tego widoku.</p>
-        </div>`;
-      return;
+    const node = this.element("portfolio-performance-history"); if (!node) return;
+    const history = this.report?.history || []; const comparison = this.report?.comparison || [];
+    if (!history.length) {
+      node.innerHTML = `<div class="performance-history-empty"><strong>Brak prywatnej historii użytkownika.</strong><p>Pierwsza migawka zostanie zapisana automatycznie po odświeżeniu tego widoku.</p></div>`; return;
     }
-
-    if (rows.length === 1) {
-      const row = rows[0];
-      node.innerHTML = `
-        <div class="performance-history-empty">
-          <strong>Pierwsza prywatna migawka została zapisana.</strong>
-          <p>${perfEscape(row.date)} · ${perfMoney(row.value)}. Wykres i metryki zmian zaczną być miarodajne po zapisaniu kolejnych dni.</p>
-        </div>`;
-      return;
+    if (history.length === 1) {
+      const row = history[0];
+      node.innerHTML = `<div class="performance-history-empty"><strong>Pierwsza prywatna migawka została zapisana.</strong><p>${perfEscape(row.date)} · ${perfMoney(row.value)}. Wykres porównawczy zacznie być miarodajny po kolejnych dniach.</p></div>`; return;
     }
-
-    const width = 960;
-    const height = 300;
-    const padX = 46;
-    const padY = 26;
+    if (comparison.length >= 2 && comparison.some((row) => Object.keys(row).some((key) => key !== "date" && key !== "Portfel"))) {
+      this.renderComparisonChart(node, comparison); return;
+    }
+    this.renderValueChart(node, history);
+  }
+  renderComparisonChart(node, rows) {
+    const width = 960, height = 320, padX = 48, padY = 30;
+    const names = [];
+    rows.forEach((row) => Object.keys(row).forEach((key) => { if (key !== "date" && !names.includes(key)) names.push(key); }));
+    const allValues = rows.flatMap((row) => names.map((name) => Number(row[name])).filter(Number.isFinite));
+    const minValue = Math.min(...allValues), maxValue = Math.max(...allValues), span = Math.max(1, maxValue - minValue);
+    const x = (i) => padX + i * ((width - padX * 2) / Math.max(1, rows.length - 1));
+    const y = (v) => height - padY - ((v - minValue) / span) * (height - padY * 2);
+    const lines = names.map((name, idx) => {
+      const points = rows.map((row, i) => { const v = Number(row[name]); return Number.isFinite(v) ? `${x(i).toFixed(1)},${y(v).toFixed(1)}` : null; }).filter(Boolean).join(" ");
+      return `<polyline class="performance-comparison-line line-${idx}" data-series="${perfEscape(name)}" points="${points}" fill="none" stroke="currentColor" stroke-width="${name === "Portfel" ? 3.5 : 2}" vector-effect="non-scaling-stroke"></polyline>`;
+    }).join("");
+    const legend = names.map((name, idx) => `<span class="performance-comparison-legend-item line-${idx}">${perfEscape(name)}</span>`).join("");
+    node.innerHTML = `<div class="performance-chart-title"><strong>Portfel vs benchmarki</strong><span class="muted">Wspólny start = 100</span></div><div class="performance-history-chart performance-comparison-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Porównanie portfela z benchmarkami"><line x1="${padX}" y1="${y(100).toFixed(1)}" x2="${width - padX}" y2="${y(100).toFixed(1)}" class="performance-baseline"></line>${lines}<text x="${padX}" y="${height - 7}" text-anchor="start">${perfEscape(rows[0].date)}</text><text x="${width - padX}" y="${height - 7}" text-anchor="end">${perfEscape(rows[rows.length - 1].date)}</text><text x="${padX}" y="18" text-anchor="start">${maxValue.toFixed(1)}</text><text x="${padX}" y="${height - padY - 5}" text-anchor="start">${minValue.toFixed(1)}</text></svg></div><div class="performance-comparison-legend">${legend}</div>`;
+  }
+  renderValueChart(node, rows) {
+    const width = 960, height = 300, padX = 46, padY = 26;
     const values = rows.map((row) => Number(row.value || 0));
-    const minValue = Math.min(...values);
-    const maxValue = Math.max(...values);
-    const span = Math.max(1, maxValue - minValue);
-    const x = (index) => padX + index * ((width - padX * 2) / Math.max(1, rows.length - 1));
-    const y = (value) => height - padY - ((value - minValue) / span) * (height - padY * 2);
-    const points = rows.map((row, index) => `${x(index).toFixed(1)},${y(Number(row.value || 0)).toFixed(1)}`).join(" ");
-
-    node.innerHTML = `
-      <div class="performance-history-chart">
-        <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Historia wartości portfela">
-          <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"></polyline>
-          <text x="${padX}" y="${height - 6}" text-anchor="start">${perfEscape(rows[0].date)}</text>
-          <text x="${width - padX}" y="${height - 6}" text-anchor="end">${perfEscape(rows[rows.length - 1].date)}</text>
-          <text x="${padX}" y="18" text-anchor="start">${perfEscape(perfMoney(maxValue))}</text>
-          <text x="${padX}" y="${height - padY - 4}" text-anchor="start">${perfEscape(perfMoney(minValue))}</text>
-        </svg>
-      </div>
-      <div class="performance-history-summary">
-        <span>Początek: <strong>${perfMoney(values[0])}</strong></span>
-        <span>Ostatnia wartość: <strong>${perfMoney(values[values.length - 1])}</strong></span>
-        <span>Migawki: <strong>${rows.length}</strong></span>
-      </div>`;
+    const minValue = Math.min(...values), maxValue = Math.max(...values), span = Math.max(1, maxValue - minValue);
+    const x = (i) => padX + i * ((width - padX * 2) / Math.max(1, rows.length - 1));
+    const y = (v) => height - padY - ((v - minValue) / span) * (height - padY * 2);
+    const points = rows.map((row, i) => `${x(i).toFixed(1)},${y(Number(row.value || 0)).toFixed(1)}`).join(" ");
+    node.innerHTML = `<div class="performance-history-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Historia wartości portfela"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"></polyline><text x="${padX}" y="${height - 6}" text-anchor="start">${perfEscape(rows[0].date)}</text><text x="${width - padX}" y="${height - 6}" text-anchor="end">${perfEscape(rows[rows.length - 1].date)}</text><text x="${padX}" y="18" text-anchor="start">${perfEscape(perfMoney(maxValue))}</text><text x="${padX}" y="${height - padY - 4}" text-anchor="start">${perfEscape(perfMoney(minValue))}</text></svg></div><div class="performance-history-summary"><span>Początek: <strong>${perfMoney(values[0])}</strong></span><span>Ostatnia wartość: <strong>${perfMoney(values[values.length - 1])}</strong></span><span>Migawki: <strong>${rows.length}</strong></span></div>`;
   }
 }
 
 const portfolioPerformanceView = new PortfolioPerformanceView(document);
-
 export { PortfolioPerformanceView };
