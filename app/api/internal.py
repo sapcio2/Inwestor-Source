@@ -674,14 +674,14 @@ class InwestorAPI:
     def automation_run_full_update(self) -> dict[str, Any]:
         return automation_run_full_update(self.connection)
 
-    def scanner_profiles(self) -> dict[str, Any]:
-        return scanner_profiles()
+    def scanner_profiles(self, *, user_id: int | None = None) -> dict[str, Any]:
+        return scanner_profiles(self.connection, user_id=user_id)
 
     def scanner_results(self, **filters: Any) -> dict[str, Any]:
         return scanner_results(self.connection, **filters)
 
-    def scanner_run(self, *, profile: str, period: str = "1y") -> dict[str, Any]:
-        result = scanner_run(self.connection, profile=profile, period=period)
+    def scanner_run(self, *, profile: str, period: str = "1y", user_id: int | None = None) -> dict[str, Any]:
+        result = scanner_run(self.connection, profile=profile, period=period, user_id=user_id)
         event_bus.publish("scanner.finished", **{k: v for k, v in result.items() if k != "items"})
         return result
 
@@ -1905,7 +1905,7 @@ class InwestorAPI:
             include_avoid=include_avoid,
         )
 
-    def composite_rating_decision_details(self, *, market: str, ticker: str) -> dict[str, Any]:
+    def composite_rating_decision_details(self, *, market: str, ticker: str, user_id: int | None = None) -> dict[str, Any]:
         composite = self.market_intelligence_composite_rating(market=market, ticker=ticker)
         priority_payload = self.composite_rating_priorities(
             market=market,
@@ -1954,22 +1954,30 @@ class InwestorAPI:
         history = persist_and_compare_decision_snapshot(
             self.connection, market=market, ticker=ticker, snapshot=snapshot
         )
+        if user_id is not None:
+            fp=str(snapshot.get("decision_snapshot_fingerprint") or "").strip()
+            row=self.connection.execute("SELECT id FROM decision_snapshot_history WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) AND fingerprint=? ORDER BY id DESC LIMIT 1",(market,ticker,fp)).fetchone()
+            if row is not None:
+                self.connection.execute("INSERT OR IGNORE INTO decision_snapshot_history_owners(snapshot_id,user_id) VALUES(?,?)",(int(row["id"]),int(user_id)))
+                self.connection.commit()
         details.update(history)
         return details
 
-    def composite_rating_decision_history(self, *, market: str, ticker: str, limit: int = 20) -> dict[str, Any]:
-        return build_decision_history_timeline(
-            self.connection, market=market, ticker=ticker, limit=limit
-        )
+    def composite_rating_decision_history(self, *, market: str, ticker: str, limit: int = 20, user_id: int | None = None) -> dict[str, Any]:
+        return build_decision_history_timeline(self.connection, market=market, ticker=ticker, limit=limit, user_id=user_id)
 
-    def composite_rating_decision_recheck_record(self, *, market: str, ticker: str, payload: dict[str, Any]) -> dict[str, Any]:
-        return record_decision_recheck(
+    def composite_rating_decision_recheck_record(self, *, market: str, ticker: str, payload: dict[str, Any], user_id: int | None = None) -> dict[str, Any]:
+        result=record_decision_recheck(
             self.connection, market=market, ticker=ticker,
             action_code=str(payload.get("action_code") or "REFRESH"),
             action_label=str(payload.get("action_label") or "Odśwież dane"),
             before=payload.get("before") or {}, after=payload.get("after") or {},
             changed=bool(payload.get("changed", False)), changes=list(payload.get("changes") or []),
         )
+        if user_id is not None and result.get("id") is not None:
+            self.connection.execute("INSERT OR IGNORE INTO decision_recheck_history_owners(recheck_id,user_id) VALUES(?,?)",(int(result["id"]),int(user_id)))
+            self.connection.commit()
+        return result
 
     def market_intelligence_composite_rating_ranking(
         self,

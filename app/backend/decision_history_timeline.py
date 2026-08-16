@@ -7,12 +7,21 @@ from app.backend.decision_snapshot_history import decision_snapshot_history
 from app.backend.decision_recheck_history import decision_recheck_history
 
 
-def build_decision_history_timeline(connection, *, market: str, ticker: str, limit: int = 20) -> dict[str, Any]:
+def _table_exists(connection, name: str) -> bool:
+    return connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",(name,)).fetchone() is not None
+
+def _owned_ids(connection, table: str, id_column: str, user_id: int) -> set[int]:
+    if not _table_exists(connection,table): return set()
+    return {int(r[0]) for r in connection.execute(f"SELECT {id_column} FROM {table} WHERE user_id=?",(int(user_id),)).fetchall()}
+
+def build_decision_history_timeline(connection, *, market: str, ticker: str, limit: int = 20, user_id: int | None = None) -> dict[str, Any]:
     """Return persisted decision snapshots as a readable newest-first timeline."""
-    safe_limit = max(1, min(100, int(limit or 20)))
-    # Read one extra row so the oldest returned item can still be compared with
-    # the immediately preceding persisted state when available.
-    rows = decision_snapshot_history(connection, market=market, ticker=ticker, limit=safe_limit + 1)
+    safe_limit=max(1,min(100,int(limit or 20)))
+    rows=decision_snapshot_history(connection,market=market,ticker=ticker,limit=200 if user_id is not None else safe_limit+1)
+    if user_id is not None and _table_exists(connection,'decision_snapshot_history_owners'):
+        allowed=_owned_ids(connection,'decision_snapshot_history_owners','snapshot_id',int(user_id))
+        rows=[r for r in rows if int(r.get('id') or 0) in allowed]
+    rows=rows[:safe_limit+1]
     items: list[dict[str, Any]] = []
     visible = rows[:safe_limit]
     for index, row in enumerate(visible):
@@ -44,8 +53,26 @@ def build_decision_history_timeline(connection, *, market: str, ticker: str, lim
         "count": len(items),
         "has_history": bool(items),
         "items": items,
-        "rechecks": decision_recheck_history(connection, market=market_norm, ticker=ticker_norm, limit=safe_limit),
+        "rechecks": decision_recheck_history(
+            connection,
+            market=market_norm,
+            ticker=ticker_norm,
+            limit=safe_limit,
+        ) if user_id is None else _scoped_rechecks(
+            connection,
+            market=market_norm,
+            ticker=ticker_norm,
+            limit=safe_limit,
+            user_id=user_id,
+        ),
     }
+
+def _scoped_rechecks(connection, *, market: str, ticker: str, limit: int, user_id: int | None):
+    rows=decision_recheck_history(connection,market=market,ticker=ticker,limit=200 if user_id is not None else limit)
+    if user_id is None or not _table_exists(connection,'decision_recheck_history_owners'):
+        return rows[:limit]
+    allowed=_owned_ids(connection,'decision_recheck_history_owners','recheck_id',int(user_id))
+    return [r for r in rows if int(r.get('id') or 0) in allowed][:limit]
 
 
 __all__ = ["build_decision_history_timeline"]

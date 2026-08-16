@@ -140,13 +140,11 @@ def get_composite_action_queue(
 def get_composite_action_details(
     market: str,
     ticker: str,
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> CompositeDecisionDetailsResponse:
     return CompositeDecisionDetailsResponse.model_validate(
-        api.composite_rating_decision_details(
-            market=market,
-            ticker=ticker,
-        )
+        api.composite_rating_decision_details(market=market,ticker=ticker,user_id=int(identity.user["id"]))
     )
 
 @router.get(
@@ -163,11 +161,12 @@ def get_composite_action_details(
 def get_composite_action_history(
     market: str,
     ticker: str,
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
     limit: int = Query(default=20, ge=1, le=100),
 ) -> DecisionHistoryTimelineResponse:
     return DecisionHistoryTimelineResponse.model_validate(
-        api.composite_rating_decision_history(market=market, ticker=ticker, limit=limit)
+        api.composite_rating_decision_history(market=market,ticker=ticker,limit=limit,user_id=int(identity.user["id"]))
     )
 
 
@@ -186,12 +185,11 @@ def record_composite_action_recheck(
     market: str,
     ticker: str,
     body: DecisionRecheckRecordRequest,
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> DecisionRecheckHistoryItemResponse:
     return DecisionRecheckHistoryItemResponse.model_validate(
-        api.composite_rating_decision_recheck_record(
-            market=market, ticker=ticker, payload=body.model_dump()
-        )
+        api.composite_rating_decision_recheck_record(market=market,ticker=ticker,payload=body.model_dump(),user_id=int(identity.user["id"]))
     )
 
 

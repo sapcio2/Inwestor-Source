@@ -180,6 +180,9 @@ def _group_company_to_universe_row(company) -> dict[str, str]:
 
 def resolve_scan_universe(
     profile: str = SCAN_PROFILE_ALL,
+    *,
+    connection: sqlite3.Connection | None = None,
+    user_id: int | None = None,
 ) -> list[dict[str, str]]:
     normalized_profile = str(profile or SCAN_PROFILE_ALL).strip()
 
@@ -194,20 +197,36 @@ def resolve_scan_universe(
         ]
 
     if normalized_profile == SCAN_PROFILE_WATCHLIST:
+        if connection is not None and user_id is not None:
+            table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_watchlist_settings' LIMIT 1"
+            ).fetchone()
+            if table is not None:
+                rows = connection.execute(
+                    """
+                    SELECT w.ticker,COALESCE(w.name,w.ticker) AS name,w.market,w.currency
+                    FROM watchlist w
+                    JOIN user_watchlist_settings s
+                      ON s.watchlist_id=w.id AND s.user_id=?
+                    WHERE s.enabled=1
+                    ORDER BY UPPER(w.market),UPPER(w.ticker)
+                    """, (int(user_id),),
+                ).fetchall()
+                return [{
+                    "ticker":str(r["ticker"]).strip().upper(),
+                    "name":str(r["name"] or r["ticker"]).strip(),
+                    "market":str(r["market"]).strip().upper(),
+                    "currency":str(r["currency"]).strip().upper(),
+                    "provider_ticker":default_provider_ticker(r["ticker"],r["market"]),
+                } for r in rows]
         items = WatchlistService().get_items(enabled_only=True)
         return [
             {
                 "ticker": str(item.ticker).strip().upper(),
-                "name": (
-                    str(item.name).strip()
-                    or str(item.ticker).strip().upper()
-                ),
+                "name": (str(item.name).strip() or str(item.ticker).strip().upper()),
                 "market": str(item.market).strip().upper(),
                 "currency": str(item.currency).strip().upper(),
-                "provider_ticker": default_provider_ticker(
-                    item.ticker,
-                    item.market,
-                ),
+                "provider_ticker": default_provider_ticker(item.ticker,item.market),
             }
             for item in items
         ]
@@ -219,8 +238,8 @@ def resolve_scan_universe(
     ]
 
 
-def scan_profile_size(profile: str) -> int:
-    return len(resolve_scan_universe(profile))
+def scan_profile_size(profile: str, *, connection: sqlite3.Connection | None = None, user_id: int | None = None) -> int:
+    return len(resolve_scan_universe(profile, connection=connection, user_id=user_id))
 
 
 def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
@@ -366,8 +385,10 @@ def run_scan(
     connection: sqlite3.Connection,
     period: str = "1y",
     profile: str = SCAN_PROFILE_ALL,
+    *,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
-    universe = resolve_scan_universe(profile)
+    universe = resolve_scan_universe(profile, connection=connection, user_id=user_id)
     if not universe:
         raise ValueError("Lista skanera jest pusta.")
 
@@ -504,7 +525,7 @@ def run_scan(
             result,
         )
 
-    connection.execute(
+    run_cursor = connection.execute(
         """
         INSERT INTO scanner_runs(
             scan_time,period,instrument_count,success_count,failed_count
@@ -512,6 +533,15 @@ def run_scan(
         """,
         (now, period, len(universe), len(results), len(failed)),
     )
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='scanner_run_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                "INSERT OR IGNORE INTO scanner_run_owners(scanner_run_id,user_id) VALUES(?,?)",
+                (int(run_cursor.lastrowid), int(user_id)),
+            )
     connection.commit()
 
     results.sort(key=lambda row: row["score"], reverse=True)

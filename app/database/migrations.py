@@ -178,6 +178,34 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
 
     connection.executescript(
         """
+        CREATE TABLE IF NOT EXISTS scanner_run_owners (
+            scanner_run_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            PRIMARY KEY(scanner_run_id,user_id),
+            FOREIGN KEY(scanner_run_id) REFERENCES scanner_runs(id) ON DELETE CASCADE,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_scanner_run_owners_user
+        ON scanner_run_owners(user_id,scanner_run_id);
+
+        CREATE TABLE IF NOT EXISTS decision_snapshot_history_owners (
+            snapshot_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            PRIMARY KEY(snapshot_id,user_id),
+            FOREIGN KEY(snapshot_id) REFERENCES decision_snapshot_history(id) ON DELETE CASCADE,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_decision_snapshot_history_owners_user
+        ON decision_snapshot_history_owners(user_id,snapshot_id);
+
+        CREATE TABLE IF NOT EXISTS decision_recheck_history_owners (
+            recheck_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            PRIMARY KEY(recheck_id,user_id),
+            FOREIGN KEY(recheck_id) REFERENCES decision_recheck_history(id) ON DELETE CASCADE,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_decision_recheck_history_owners_user
+        ON decision_recheck_history_owners(user_id,recheck_id);
+
         CREATE TABLE IF NOT EXISTS user_alert_settings (
             user_id INTEGER NOT NULL,
             key TEXT NOT NULL,
@@ -229,6 +257,54 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
             (admin_id,),
         )
 
+    if _table_exists(connection, "scanner_runs"):
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO scanner_run_owners(
+                scanner_run_id,user_id
+            )
+            SELECT r.id,?
+            FROM scanner_runs r
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM scanner_run_owners o
+                WHERE o.scanner_run_id=r.id
+            )
+            """,
+            (admin_id,),
+        )
+    if _table_exists(connection, "decision_snapshot_history"):
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO decision_snapshot_history_owners(
+                snapshot_id,user_id
+            )
+            SELECT h.id,?
+            FROM decision_snapshot_history h
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM decision_snapshot_history_owners o
+                WHERE o.snapshot_id=h.id
+            )
+            """,
+            (admin_id,),
+        )
+    if _table_exists(connection, "decision_recheck_history"):
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO decision_recheck_history_owners(
+                recheck_id,user_id
+            )
+            SELECT h.id,?
+            FROM decision_recheck_history h
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM decision_recheck_history_owners o
+                WHERE o.recheck_id=h.id
+            )
+            """,
+            (admin_id,),
+        )
     connection.commit()
 
 def migrate(connection: sqlite3.Connection) -> int:
