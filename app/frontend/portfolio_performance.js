@@ -79,8 +79,11 @@ class PortfolioPerformanceView {
       "portfolio-performance-xirr": perfMetric(metrics.xirr_pct, "%"),
       "portfolio-performance-cagr": perfMetric(metrics.cagr_pct, "%"),
       "portfolio-performance-drawdown": perfMetric(metrics.max_drawdown_pct, "%"),
+      "portfolio-performance-volatility": perfMetric(metrics.volatility_pct, "%"),
       "portfolio-performance-sharpe": perfMetric(metrics.sharpe, "", 2),
       "portfolio-performance-sortino": perfMetric(metrics.sortino, "", 2),
+      "portfolio-performance-best-month": perfMetric(metrics.best_month_pct, "%"),
+      "portfolio-performance-worst-month": perfMetric(metrics.worst_month_pct, "%"),
       "portfolio-performance-days": String(metrics.snapshot_count || 0),
     };
     Object.entries(values).forEach(([id, value]) => { const node = this.element(id); if (node) node.textContent = value; });
