@@ -1493,6 +1493,189 @@ class InwestorAPI:
             "total": int(after),
         }
 
+    def transaction_dividends(
+        self,
+        *,
+        user_id: int | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        safe_limit = max(1, min(1000, int(limit or 500)))
+        conditions = ["c.operation_type IN ('Dividend','Withholding tax')"]
+        params: list[Any] = []
+
+        if user_id is not None:
+            conditions.append(
+                "EXISTS (SELECT 1 FROM cash_operation_owners o "
+                "WHERE o.cash_operation_id=c.id AND o.user_id=?)"
+            )
+            params.append(int(user_id))
+
+        sql = (
+            "SELECT c.id,c.operation_time,c.operation_type,c.ticker,"
+            "c.instrument,c.amount,c.currency,c.account_number,"
+            "c.account_type,c.comment,c.source_file "
+            "FROM cash_operations c WHERE "
+            + " AND ".join(conditions)
+            + " ORDER BY c.operation_time DESC,c.id DESC LIMIT ?"
+        )
+        params.append(max(safe_limit * 3, safe_limit))
+        rows = [
+            dict(row)
+            for row in self.connection.execute(sql, params).fetchall()
+        ]
+
+        def key(row: dict[str, Any]) -> tuple[str, str, str, str]:
+            return (
+                str(row.get("ticker") or "").strip().upper(),
+                str(row.get("account_number") or "").strip(),
+                str(row.get("account_type") or "").strip().upper(),
+                str(row.get("currency") or "PLN").strip().upper(),
+            )
+
+        def epoch(value: Any) -> float | None:
+            raw = str(value or "").strip()
+            if not raw:
+                return None
+            try:
+                from datetime import datetime as _datetime
+                return _datetime.fromisoformat(
+                    raw.replace("Z", "+00:00")
+                ).timestamp()
+            except Exception:
+                return None
+
+        taxes_by_key: dict[
+            tuple[str, str, str, str],
+            list[dict[str, Any]],
+        ] = {}
+        dividends: list[dict[str, Any]] = []
+
+        for row in rows:
+            if str(row.get("operation_type") or "") == "Withholding tax":
+                taxes_by_key.setdefault(key(row), []).append(row)
+            elif str(row.get("operation_type") or "") == "Dividend":
+                dividends.append(row)
+
+        used_tax_ids: set[int] = set()
+        items: list[dict[str, Any]] = []
+        totals: dict[str, dict[str, float]] = {}
+
+        for dividend in dividends[:safe_limit]:
+            gross = float(dividend.get("amount") or 0.0)
+            dividend_epoch = epoch(dividend.get("operation_time"))
+            candidates = taxes_by_key.get(key(dividend), [])
+            best: dict[str, Any] | None = None
+            best_distance: float | None = None
+
+            for tax_row in candidates:
+                tax_id = int(tax_row.get("id") or 0)
+                if tax_id in used_tax_ids:
+                    continue
+                tax_epoch = epoch(tax_row.get("operation_time"))
+                if dividend_epoch is None or tax_epoch is None:
+                    distance = 0.0
+                else:
+                    distance = abs(dividend_epoch - tax_epoch)
+                if distance > 300.0:
+                    continue
+                if best is None or best_distance is None or distance < best_distance:
+                    best = tax_row
+                    best_distance = distance
+
+            tax = 0.0
+            tax_id: int | None = None
+            if best is not None:
+                tax_id = int(best.get("id") or 0)
+                used_tax_ids.add(tax_id)
+                tax = float(best.get("amount") or 0.0)
+
+            currency = str(
+                dividend.get("currency") or "PLN"
+            ).strip().upper()
+            net = gross + tax
+            bucket = totals.setdefault(
+                currency,
+                {"gross": 0.0, "tax": 0.0, "net": 0.0},
+            )
+            bucket["gross"] += gross
+            bucket["tax"] += tax
+            bucket["net"] += net
+
+            items.append({
+                "id": int(dividend.get("id") or 0),
+                "tax_operation_id": tax_id,
+                "operation_time": str(dividend.get("operation_time") or ""),
+                "ticker": str(dividend.get("ticker") or ""),
+                "instrument": str(dividend.get("instrument") or ""),
+                "account_number": str(dividend.get("account_number") or ""),
+                "account_type": str(dividend.get("account_type") or ""),
+                "gross": gross,
+                "tax": tax,
+                "net": net,
+                "currency": currency,
+                "comment": str(dividend.get("comment") or ""),
+                "source_file": str(dividend.get("source_file") or ""),
+            })
+
+        grouped: dict[
+            tuple[str, str, str, str, str],
+            dict[str, Any],
+        ] = {}
+
+        for item in items:
+            day = str(item.get("operation_time") or "")[:10]
+            group_key = (
+                day,
+                str(item.get("account_number") or ""),
+                str(item.get("account_type") or "").upper(),
+                str(item.get("ticker") or "").upper(),
+                str(item.get("currency") or "PLN").upper(),
+            )
+            current = grouped.get(group_key)
+            if current is None:
+                grouped[group_key] = {
+                    **item,
+                    "operation_time": day,
+                    "gross": float(item.get("gross") or 0.0),
+                    "tax": float(item.get("tax") or 0.0),
+                    "net": float(item.get("net") or 0.0),
+                    "payment_count": 1,
+                }
+                continue
+
+            current["gross"] += float(item.get("gross") or 0.0)
+            current["tax"] += float(item.get("tax") or 0.0)
+            current["net"] += float(item.get("net") or 0.0)
+            current["payment_count"] = int(
+                current.get("payment_count") or 1
+            ) + 1
+
+        grouped_items = sorted(
+            grouped.values(),
+            key=lambda row: (
+                str(row.get("operation_time") or ""),
+                int(row.get("id") or 0),
+            ),
+            reverse=True,
+        )
+
+        grouped_totals: dict[str, dict[str, float]] = {}
+        for item in grouped_items:
+            currency = str(item.get("currency") or "PLN").upper()
+            bucket = grouped_totals.setdefault(
+                currency,
+                {"gross": 0.0, "tax": 0.0, "net": 0.0},
+            )
+            bucket["gross"] += float(item.get("gross") or 0.0)
+            bucket["tax"] += float(item.get("tax") or 0.0)
+            bucket["net"] += float(item.get("net") or 0.0)
+
+        return {
+            "total": len(grouped_items),
+            "items": grouped_items,
+            "totals_by_currency": grouped_totals,
+        }
+
     def transaction_list(
         self,
         *,

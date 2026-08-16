@@ -887,6 +887,17 @@
           </span>
         </section>
 
+        <div class="transactions-mode-switch" role="tablist" aria-label="Widok transakcji">
+          <button class="transactions-mode-button is-active" type="button"
+            data-transactions-mode="trades" role="tab" aria-selected="true">
+            Transakcje
+          </button>
+          <button class="transactions-mode-button" type="button"
+            data-transactions-mode="dividends" role="tab" aria-selected="false">
+            Dywidendy
+          </button>
+        </div>
+
         <section class="transactions-summary-grid">
           <article class="card summary-card">
             <p class="section-label">Wszystkie transakcje</p>
@@ -1037,6 +1048,54 @@
           <div id="transactions-table-summary" class="table-summary">
             0 transakcji
           </div>
+        </section>
+
+        <section id="transactions-dividends-panel" class="transactions-dividends-panel" hidden>
+          <section class="transactions-summary-grid dividends-summary-grid">
+            <article class="card summary-card">
+              <p class="section-label">Wypłaty</p>
+              <p id="dividends-payment-count" class="summary-value">—</p>
+              <p class="muted">Liczba otrzymanych dywidend</p>
+            </article>
+            <article class="card summary-card">
+              <p class="section-label">Brutto</p>
+              <p id="dividends-gross-total" class="summary-value summary-value-compact">—</p>
+              <p class="muted">Suma brutto według waluty</p>
+            </article>
+            <article class="card summary-card">
+              <p class="section-label">Podatek</p>
+              <p id="dividends-tax-total" class="summary-value summary-value-compact">—</p>
+              <p class="muted">Pobrany podatek według waluty</p>
+            </article>
+            <article class="card summary-card">
+              <p class="section-label">Netto</p>
+              <p id="dividends-net-total" class="summary-value summary-value-compact">—</p>
+              <p class="muted">Kwota netto według waluty</p>
+            </article>
+          </section>
+
+          <section class="card transactions-panel dividends-table-panel">
+            <div class="table-wrap">
+              <table class="portfolio-table transactions-table dividends-table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Rachunek</th>
+                    <th>Ticker</th>
+                    <th>Spółka</th>
+                    <th class="numeric">Brutto</th>
+                    <th class="numeric">Podatek</th>
+                    <th class="numeric">Netto</th>
+                    <th>Waluta</th>
+                  </tr>
+                </thead>
+                <tbody id="dividends-items-body">
+                  <tr><td colspan="8" class="empty-state">Oczekiwanie na dywidendy…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="dividends-table-summary" class="table-summary">0 wypłat</div>
+          </section>
         </section>
       </section>
 

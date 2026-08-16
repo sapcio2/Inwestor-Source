@@ -67,6 +67,14 @@ class BackendAPI(Protocol):
     ) -> dict[str, Any]:
         ...
 
+    def transaction_dividends(
+        self,
+        *,
+        user_id: int | None = None,
+        limit: int = 500,
+    ) -> dict[str, Any]:
+        ...
+
     def transaction_list(self, *, user_id: int | None = None, **filters: Any) -> dict[str, Any]:
         ...
 

@@ -4249,3 +4249,138 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   opacity: .28;
   cursor: not-allowed;
 }
+
+
+/* RC1.15.0a — Dywidendy wewnątrz widoku Transakcje */
+.transactions-mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid #33426f;
+  border-radius: 12px;
+  background: #10182c;
+}
+.transactions-mode-button {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 16px;
+  background: transparent;
+  color: #9eabd1;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+.transactions-mode-button:hover {
+  color: #fff;
+  background: #182544;
+}
+.transactions-mode-button.is-active {
+  color: #fff;
+  background: #29427d;
+}
+.transactions-dividends-panel[hidden] {
+  display: none;
+}
+.dividends-summary-grid {
+  margin-top: 0;
+}
+.summary-value-compact {
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  line-height: 1.35;
+}
+.dividends-table-panel {
+  margin-top: 16px;
+}
+.dividends-table td small {
+  display: block;
+  margin-top: 3px;
+  color: #8f9aba;
+}
+
+
+/* RC1.15.0a FIX2 — kompaktowe tabele Transakcje / Dywidendy */
+#transactions-view .transactions-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+#transactions-view .transactions-table th:nth-child(1),
+#transactions-view .transactions-table td:nth-child(1) { width: 3.5%; }
+#transactions-view .transactions-table th:nth-child(2),
+#transactions-view .transactions-table td:nth-child(2) { width: 7%; }
+#transactions-view .transactions-table th:nth-child(3),
+#transactions-view .transactions-table td:nth-child(3) { width: 10%; }
+#transactions-view .transactions-table th:nth-child(4),
+#transactions-view .transactions-table td:nth-child(4) { width: 5%; }
+#transactions-view .transactions-table th:nth-child(5),
+#transactions-view .transactions-table td:nth-child(5) { width: 7%; }
+#transactions-view .transactions-table th:nth-child(6),
+#transactions-view .transactions-table td:nth-child(6) { width: 7%; }
+#transactions-view .transactions-table th:nth-child(7),
+#transactions-view .transactions-table td:nth-child(7) { width: 5%; }
+#transactions-view .transactions-table th:nth-child(8),
+#transactions-view .transactions-table td:nth-child(8) { width: 6%; }
+#transactions-view .transactions-table th:nth-child(9),
+#transactions-view .transactions-table td:nth-child(9) { width: 7%; }
+#transactions-view .transactions-table th:nth-child(10),
+#transactions-view .transactions-table td:nth-child(10) { width: 6%; }
+#transactions-view .transactions-table th:nth-child(11),
+#transactions-view .transactions-table td:nth-child(11) { width: 5%; }
+#transactions-view .transactions-table th:nth-child(12),
+#transactions-view .transactions-table td:nth-child(12) { width: 14%; }
+#transactions-view .transactions-table td:nth-child(12) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
+#transactions-view .transactions-table th:nth-child(13),
+#transactions-view .transactions-table td:nth-child(13) { width: 17.5%; }
+#transactions-view .transactions-table td:nth-child(13) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#transactions-dividends-panel .dividends-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+#transactions-dividends-panel .dividends-table th:nth-child(1),
+#transactions-dividends-panel .dividends-table td:nth-child(1) { width: 15%; }
+#transactions-dividends-panel .dividends-table th:nth-child(2),
+#transactions-dividends-panel .dividends-table td:nth-child(2) { width: 13%; }
+#transactions-dividends-panel .dividends-table th:nth-child(3),
+#transactions-dividends-panel .dividends-table td:nth-child(3) { width: 11.6%; }
+#transactions-dividends-panel .dividends-table th:nth-child(4),
+#transactions-dividends-panel .dividends-table td:nth-child(4) { width: 14.4%; }
+#transactions-dividends-panel .dividends-table th:nth-child(5),
+#transactions-dividends-panel .dividends-table td:nth-child(5) { width: 13%; }
+#transactions-dividends-panel .dividends-table th:nth-child(6),
+#transactions-dividends-panel .dividends-table td:nth-child(6) { width: 13%; }
+#transactions-dividends-panel .dividends-table th:nth-child(7),
+#transactions-dividends-panel .dividends-table td:nth-child(7) { width: 13%; }
+#transactions-dividends-panel .dividends-table th:nth-child(8),
+#transactions-dividends-panel .dividends-table td:nth-child(8) { width: 7%; }
+#transactions-dividends-panel .dividend-ticker-cell {
+  white-space: nowrap;
+}
+#transactions-dividends-panel .dividend-company-cell {
+  overflow-wrap: anywhere;
+}
+#transactions-dividends-panel .dividends-table th,
+#transactions-dividends-panel .dividends-table td {
+  overflow: hidden;
+}
+
+@media (max-width: 1050px) {
+  #transactions-view .transactions-table {
+    min-width: 1250px;
+    table-layout: auto;
+  }
+  #transactions-dividends-panel .dividends-table {
+    min-width: 900px;
+    table-layout: auto;
+  }
+}

@@ -208,7 +208,13 @@ async function getOrderAccountCatalog(ordersPayload = null) {
 }
 
 function getTransactions() {
-  return requestJson("/api/v1/transactions?limit=500");
+  return Promise.all([
+    requestJson("/api/v1/transactions?limit=500"),
+    requestJson("/api/v1/transactions/dividends?limit=500"),
+  ]).then(([transactions, dividends]) => ({
+    ...transactions,
+    dividends,
+  }));
 }
 
 function getPortfolio() {

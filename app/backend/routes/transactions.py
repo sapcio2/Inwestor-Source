@@ -17,6 +17,27 @@ router = APIRouter(
 
 
 @router.get(
+    "/dividends",
+    summary="Pobierz otrzymane dywidendy",
+    description=(
+        "Zwraca wypłaty Dividend wraz z odpowiadającym podatkiem "
+        "Withholding tax dla bieżącego użytkownika."
+    ),
+    response_description="Lista otrzymanych dywidend.",
+    operation_id="transactions.dividends",
+)
+def list_dividends(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    limit: int = Query(default=500, ge=1, le=1000),
+) -> dict:
+    return api.transaction_dividends(
+        user_id=int(identity.user["id"]),
+        limit=limit,
+    )
+
+
+@router.get(
     "",
     response_model=TransactionListResponse,
     summary="Pobierz historię transakcji",

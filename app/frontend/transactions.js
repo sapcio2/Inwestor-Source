@@ -62,6 +62,8 @@ class TransactionsView {
     this.report = null;
     this.items = [];
     this.visibleItems = [];
+    this.dividends = { total: 0, items: [], totals_by_currency: {} };
+    this.mode = "trades";
     this.sortKey = "trade_time";
     this.sortDirection = "desc";
 
@@ -81,11 +83,26 @@ class TransactionsView {
     this.tableSummary = this.document.querySelector(
       "#transactions-table-summary",
     );
+    this.dividendsPanel = this.document.querySelector(
+      "#transactions-dividends-panel",
+    );
+    this.dividendsBody = this.document.querySelector("#dividends-items-body");
+    this.dividendsTableSummary = this.document.querySelector(
+      "#dividends-table-summary",
+    );
 
     this.bind();
   }
 
   bind() {
+    this.document
+      .querySelectorAll("[data-transactions-mode]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          this.setMode(button.dataset.transactionsMode || "trades");
+        });
+      });
+
     [
       this.search,
       this.accountFilter,
@@ -131,8 +148,15 @@ class TransactionsView {
   setData(report) {
     this.report = report || null;
     this.items = Array.isArray(report?.items) ? report.items : [];
+    this.dividends = report?.dividends || {
+      total: 0,
+      items: [],
+      totals_by_currency: {},
+    };
     this.populateAccounts();
     this.render();
+    this.renderDividends();
+    this.setMode(this.mode);
   }
 
   populateAccounts() {
@@ -327,6 +351,105 @@ class TransactionsView {
         `;
       })
       .join("");
+  }
+
+  setMode(mode) {
+    this.mode = mode === "dividends" ? "dividends" : "trades";
+    const dividendsMode = this.mode === "dividends";
+
+    this.document
+      .querySelectorAll("[data-transactions-mode]")
+      .forEach((button) => {
+        const active = button.dataset.transactionsMode === this.mode;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-selected", active ? "true" : "false");
+      });
+
+    this.document
+      .querySelectorAll(".transactions-summary-grid:not(.dividends-summary-grid)")
+      .forEach((element) => {
+        element.hidden = dividendsMode;
+      });
+
+    const transactionsPanel = this.document.querySelector(
+      "#transactions-view > .transactions-panel",
+    );
+    if (transactionsPanel) transactionsPanel.hidden = dividendsMode;
+    if (this.dividendsPanel) this.dividendsPanel.hidden = !dividendsMode;
+
+    const visibleCount = this.document.querySelector(
+      "#transactions-visible-count",
+    );
+    if (visibleCount) {
+      visibleCount.textContent = dividendsMode
+        ? String(this.dividends?.items?.length || 0)
+        : String(this.visibleItems.length);
+    }
+  }
+
+  totalsText(field) {
+    const totals = this.dividends?.totals_by_currency || {};
+    const rows = Object.entries(totals)
+      .sort(([left], [right]) => left.localeCompare(right, "pl"))
+      .map(([currency, values]) => money(values?.[field] || 0, currency));
+    return rows.length ? rows.join(" · ") : "—";
+  }
+
+  renderDividends() {
+    const items = Array.isArray(this.dividends?.items)
+      ? this.dividends.items
+      : [];
+
+    const values = {
+      "dividends-payment-count": items.length,
+      "dividends-gross-total": this.totalsText("gross"),
+      "dividends-tax-total": this.totalsText("tax"),
+      "dividends-net-total": this.totalsText("net"),
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const element = this.document.querySelector(`#${id}`);
+      if (element) element.textContent = value;
+    });
+
+    if (this.dividendsTableSummary) {
+      this.dividendsTableSummary.textContent =
+        `${items.length} ${items.length === 1 ? "wypłata" : "wypłat"}`;
+    }
+    if (!this.dividendsBody) return;
+
+    if (!items.length) {
+      this.dividendsBody.innerHTML = `
+        <tr>
+          <td colspan="8" class="empty-state">
+            Brak otrzymanych dywidend.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    this.dividendsBody.innerHTML = items.map((item) => {
+      const currency = upper(item.currency) || "PLN";
+      return `
+        <tr>
+          <td>${dateTime(item.operation_time)}</td>
+          <td>
+            ${this.escape(item.account_number || "—")}
+            <small>${this.escape(item.account_type || "")}</small>
+          </td>
+          <td class="dividend-ticker-cell">
+            <strong>${this.escape(item.ticker || "—")}</strong>
+          </td>
+          <td class="dividend-company-cell">
+            ${this.escape(item.instrument || "—")}
+          </td>
+          <td class="numeric">${money(item.gross, currency)}</td>
+          <td class="numeric">${money(item.tax, currency)}</td>
+          <td class="numeric"><strong>${money(item.net, currency)}</strong></td>
+          <td>${this.escape(currency)}</td>
+        </tr>
+      `;
+    }).join("");
   }
 
   escape(value) {
