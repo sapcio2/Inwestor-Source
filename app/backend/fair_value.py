@@ -200,8 +200,23 @@ def _number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _latest_price(connection: sqlite3.Connection, ticker: str) -> float | None:
-    row=connection.execute("SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) LIMIT 1",(ticker,)).fetchone()
+def _latest_price(connection: sqlite3.Connection, market: str, ticker: str) -> float | None:
+    table = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='market_quotes'"
+    ).fetchone()
+    row = None
+    if table is not None:
+        row = connection.execute(
+            "SELECT price FROM market_quotes "
+            "WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?) "
+            "ORDER BY quote_time DESC LIMIT 1",
+            (market, ticker),
+        ).fetchone()
+    if row is None:
+        row = connection.execute(
+            "SELECT price FROM quotes WHERE UPPER(ticker)=UPPER(?) LIMIT 1",
+            (ticker,),
+        ).fetchone()
     return _number(row[0]) if row else None
 
 
@@ -558,7 +573,7 @@ def _apply_data_quality_confidence_guard(
 def create_proposal(connection: sqlite3.Connection, *, market: str, ticker: str) -> dict[str, Any]:
     _ensure_tables(connection)
     row=_fundamental(connection,market,ticker)
-    price=_latest_price(connection,ticker)
+    price=_latest_price(connection, market, ticker)
     if not price or price<=0:
         raise ValueError(f"Brak aktualnego kursu dla {market}:{ticker}.")
     annual_statement_count=_annual_statement_count(connection,market,ticker)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
+from app.backend.portfolio_performance import build_portfolio_performance
 from app.backend.market_data import list_market_quotes
 import sqlite3
 
@@ -660,6 +661,15 @@ class InwestorAPI:
         }
 
     # RC1.13.0a — Automation Backend Foundation
+
+    def portfolio_performance(self, user_id: int | None = None) -> dict[str, Any]:
+        if user_id is None:
+            raise ValueError("portfolio performance requires current user")
+        return build_portfolio_performance(
+            self.connection,
+            user_id=int(user_id),
+        )
+
     def automation_status(self) -> dict[str, Any]:
         return automation_status(self.connection)
 

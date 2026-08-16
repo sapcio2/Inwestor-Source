@@ -83,7 +83,7 @@
       </section>
 
       <section id="portfolio-view" class="app-view">
-      <section class="section-heading">
+      <section class="section-heading portfolio-main-heading">
         <div>
           <p class="section-label">RC1.4.0a</p>
           <h2>Portfolio Web</h2>
@@ -91,6 +91,75 @@
         </div>
         <div id="portfolio-count" class="count-badge">0 pozycji</div>
       </section>
+
+      <div class="portfolio-subview-switch" role="tablist" aria-label="Widok Portfolio">
+        <button class="button button-secondary is-active" type="button" data-portfolio-subview="portfolio">Portfel</button>
+        <button class="button button-secondary" type="button" data-portfolio-subview="performance">Wyniki</button>
+      </div>
+
+      <section class="portfolio-performance-panel" aria-label="Wyniki portfela">
+        <section class="section-heading compact-heading">
+          <div>
+            <p class="section-label">RC1.16.0a</p>
+            <h3>Wyniki portfela</h3>
+            <p class="muted">Metryki Performance dla aktualnie zalogowanego użytkownika. Historia globalna z desktopu nie jest mieszana z danymi użytkownika.</p>
+          </div>
+          <button id="portfolio-performance-refresh" class="button button-secondary" type="button">Odśwież</button>
+        </section>
+
+        <p id="portfolio-performance-message" class="operation-message" hidden></p>
+
+        <section class="performance-metrics-grid" aria-label="Metryki wyników portfela">
+          <article class="card performance-metric-card"><p class="section-label">Wartość</p><p id="portfolio-performance-value" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">XIRR</p><p id="portfolio-performance-xirr" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">CAGR</p><p id="portfolio-performance-cagr" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">Max obsunięcie</p><p id="portfolio-performance-drawdown" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">Sharpe</p><p id="portfolio-performance-sharpe" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">Sortino</p><p id="portfolio-performance-sortino" class="summary-value">—</p></article>
+          <article class="card performance-metric-card"><p class="section-label">Dni historii</p><p id="portfolio-performance-days" class="summary-value">—</p></article>
+        </section>
+
+        <div class="performance-section-tabs" role="tablist" aria-label="Sekcje wyników">
+          <button class="button button-secondary is-active" type="button" data-performance-section="overview">Wykres</button>
+          <button class="button button-secondary" type="button" data-performance-section="monthly">Miesięczne</button>
+          <button class="button button-secondary" type="button" data-performance-section="benchmarks">Benchmarki</button>
+          <button class="button button-secondary" type="button" data-performance-section="decisions">Skuteczność decyzji</button>
+        </div>
+
+        <section class="card" data-performance-panel="overview">
+          <div id="portfolio-performance-history"></div>
+        </section>
+
+        <section class="card" data-performance-panel="monthly" hidden>
+          <div class="table-wrap">
+            <table class="portfolio-table">
+              <thead><tr><th>Miesiąc</th><th class="numeric">Zwrot %</th></tr></thead>
+              <tbody id="portfolio-performance-monthly-body">
+                <tr><td colspan="2" class="empty-state">Oczekiwanie na dane…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" data-performance-panel="benchmarks" hidden>
+          <div class="table-wrap">
+            <table class="portfolio-table">
+              <thead><tr><th>Benchmark</th><th class="numeric">Zwrot %</th><th class="numeric">Różnica do portfela</th></tr></thead>
+              <tbody id="portfolio-performance-benchmarks-body">
+                <tr><td colspan="3" class="empty-state">Oczekiwanie na dane…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" data-performance-panel="decisions" hidden>
+          <div class="performance-history-empty">
+            <strong>Skuteczność decyzji będzie podłączona w kolejnym kroku.</strong>
+            <p>Najpierw zachowujemy pełną izolację użytkowników. Nie pobieramy globalnych statystyk decyzji desktopu do prywatnego widoku Web.</p>
+          </div>
+        </section>
+      </section>
+
 
       <section class="portfolio-summary-grid" aria-label="Podsumowanie portfela">
         <article class="card summary-card">
@@ -1637,5 +1706,6 @@
   <script type="module" src="/static/company_card.js"></script>
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/session_identity_guard.js"></script>
+  <script type="module" src="/static/portfolio_performance.js"></script>
 </body>
 </html>

@@ -87,3 +87,19 @@ def cash_reserve_setting_update(
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@router.get(
+    "/portfolio/performance",
+    summary="Pobierz wyniki portfela",
+    description=(
+        "Zwraca bezpieczne metryki Performance dla aktualnie "
+        "zalogowanego użytkownika. Globalna historia desktopowa nie jest "
+        "używana jako prywatna historia Web."
+    ),
+    operation_id="portfolio.performance",
+)
+def portfolio_performance_endpoint(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+) -> dict:
+    return api.portfolio_performance(user_id=int(identity.user["id"]))

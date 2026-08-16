@@ -272,7 +272,7 @@ def save_fundamentals(
 ) -> None:
     """Zapisz lub zaktualizuj dane fundamentalne.
 
-    Celowo nie używamy ``ON CONFLICT(ticker)``. Starsze bazy oraz lekkie
+    Celowo nie używamy ``ON CONFLICT(market,ticker)``. Starsze bazy oraz lekkie
     schematy testowe mogą nie mieć unikalnego indeksu na kolumnie ``ticker``.
     Sekwencja UPDATE -> INSERT zachowuje kompatybilność z każdym wspieranym
     wariantem schematu, a jednocześnie nie duplikuje istniejącego rekordu.
@@ -340,7 +340,7 @@ def save_fundamentals(
     """
 
     cursor = connection.execute(
-        f"UPDATE fundamentals SET {assignments} WHERE ticker=:ticker",
+        f"UPDATE fundamentals SET {assignments} WHERE market=:market AND ticker=:ticker",
         payload,
     )
     if cursor.rowcount == 0:

@@ -4449,3 +4449,62 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     table-layout: auto;
   }
 }
+
+/* RC1.16.0a — Portfolio -> Wyniki */
+.portfolio-subview-switch {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.portfolio-subview-switch .button.is-active,
+.performance-section-tabs .button.is-active {
+  border-color: var(--accent, #7c8cff);
+  box-shadow: inset 0 0 0 1px var(--accent, #7c8cff);
+}
+#portfolio-view .portfolio-performance-panel {
+  display: none;
+}
+#portfolio-view.show-performance > :not(.portfolio-main-heading):not(.portfolio-subview-switch):not(.portfolio-performance-panel) {
+  display: none !important;
+}
+#portfolio-view.show-performance .portfolio-performance-panel {
+  display: block;
+}
+.performance-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.performance-metric-card {
+  min-width: 0;
+}
+.performance-metric-card .summary-value {
+  font-size: 1.25rem;
+}
+.performance-section-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.performance-history-empty {
+  padding: 28px;
+  text-align: center;
+  border: 1px dashed var(--border-color, rgba(255,255,255,.18));
+  border-radius: 10px;
+}
+.performance-history-empty p {
+  max-width: 780px;
+  margin: 8px auto 0;
+}
+@media (max-width: 1200px) {
+  .performance-metrics-grid {
+    grid-template-columns: repeat(4, minmax(130px, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .performance-metrics-grid {
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+}

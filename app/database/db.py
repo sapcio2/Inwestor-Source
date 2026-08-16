@@ -349,7 +349,8 @@ def init_schema(conn):
         industry TEXT NOT NULL DEFAULT '',
         fundamental_score INTEGER NOT NULL DEFAULT 0,
         fundamental_rating TEXT NOT NULL DEFAULT '',
-        source TEXT NOT NULL DEFAULT ''
+        source TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(market, ticker)
     );
 
     CREATE TABLE IF NOT EXISTS combined_scores (
