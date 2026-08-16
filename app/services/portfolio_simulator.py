@@ -48,9 +48,12 @@ def available_instruments(connection: sqlite3.Connection) -> list[dict[str, str]
     return sorted(items.values(), key=lambda row: (row["name"], row["ticker"]))
 
 
-def current_portfolio(connection: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+def current_portfolio(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
-    for row in valued_positions(connection):
+    for row in valued_positions(connection, user_id=user_id):
         ticker = row["ticker"]
         item = result.setdefault(
             ticker,
@@ -85,8 +88,9 @@ def simulate(
     actions: list[dict[str, Any]],
     starting_cash_pln: float,
     max_position_pct: float,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
-    portfolio = current_portfolio(connection)
+    portfolio = current_portfolio(connection, user_id=user_id)
     rates = _fx_rates(connection)
 
     quotes = {
@@ -278,6 +282,7 @@ def save_scenario(
     connection: sqlite3.Connection,
     name: str,
     result: dict[str, Any],
+    user_id: int | None = None,
 ) -> int:
     cursor = connection.execute(
         """
@@ -299,18 +304,76 @@ def save_scenario(
             json.dumps(result, ensure_ascii=False),
         ),
     )
+    simulation_id = int(cursor.lastrowid)
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='portfolio_simulation_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                "INSERT OR REPLACE INTO portfolio_simulation_owners("
+                "portfolio_simulation_id,user_id) VALUES(?,?)",
+                (simulation_id, int(user_id)),
+            )
     connection.commit()
-    return int(cursor.lastrowid)
+    return simulation_id
 
 
-def simulation_history(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+def simulation_history(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int | None = None,
+    limit: int = 200,
+) -> list[sqlite3.Row]:
+    safe_limit = max(1, min(500, int(limit or 200)))
+    if user_id is None:
+        return connection.execute(
+            "SELECT id,created_at,name,starting_cash_pln,cash_after_pln,"
+            "projected_total_pln,realized_pln,top3_pct,top5_pct,scenario_json "
+            "FROM portfolio_simulations "
+            "ORDER BY created_at DESC,id DESC LIMIT ?",
+            (safe_limit,),
+        ).fetchall()
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='portfolio_simulation_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return []
     return connection.execute(
-        """
-        SELECT id,created_at,name,starting_cash_pln,cash_after_pln,
-               projected_total_pln,realized_pln,top3_pct,top5_pct,
-               scenario_json
-        FROM portfolio_simulations
-        ORDER BY created_at DESC
-        LIMIT 200
-        """
+        "SELECT s.id,s.created_at,s.name,s.starting_cash_pln,s.cash_after_pln,"
+        "s.projected_total_pln,s.realized_pln,s.top3_pct,s.top5_pct,s.scenario_json "
+        "FROM portfolio_simulations s JOIN portfolio_simulation_owners o "
+        "ON o.portfolio_simulation_id=s.id AND o.user_id=? "
+        "ORDER BY s.created_at DESC,s.id DESC LIMIT ?",
+        (int(user_id), safe_limit),
     ).fetchall()
+
+
+def simulation_by_id(
+    connection: sqlite3.Connection,
+    simulation_id: int,
+    *,
+    user_id: int | None = None,
+):
+    if user_id is None:
+        return connection.execute(
+            "SELECT id,created_at,name,starting_cash_pln,cash_after_pln,"
+            "projected_total_pln,realized_pln,top3_pct,top5_pct,scenario_json "
+            "FROM portfolio_simulations WHERE id=?",
+            (int(simulation_id),),
+        ).fetchone()
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='portfolio_simulation_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return None
+    return connection.execute(
+        "SELECT s.id,s.created_at,s.name,s.starting_cash_pln,s.cash_after_pln,"
+        "s.projected_total_pln,s.realized_pln,s.top3_pct,s.top5_pct,s.scenario_json "
+        "FROM portfolio_simulations s JOIN portfolio_simulation_owners o "
+        "ON o.portfolio_simulation_id=s.id AND o.user_id=? WHERE s.id=?",
+        (int(user_id), int(simulation_id)),
+    ).fetchone()

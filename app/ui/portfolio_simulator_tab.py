@@ -13,6 +13,7 @@ from app.services.portfolio_simulator import (
     available_instruments,
     save_scenario,
     simulate,
+    simulation_by_id,
     simulation_history,
 )
 
@@ -428,10 +429,10 @@ class PortfolioSimulatorTab(ttk.Frame):
         selected = self.history_tree.selection()
         if not selected:
             return
-        row = self.connection.execute(
-            "SELECT scenario_json FROM portfolio_simulations WHERE id=?",
-            (int(selected[0]),),
-        ).fetchone()
+        row = simulation_by_id(
+            self.connection,
+            int(selected[0]),
+        )
         if row:
             result = json.loads(row["scenario_json"])
             self.current_result = result

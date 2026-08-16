@@ -106,6 +106,7 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
         ("calendar_events", "calendar_event_owners", "calendar_event_id"),
         ("purchase_plans", "purchase_plan_owners", "purchase_plan_id"),
         ("generated_reports", "generated_report_owners", "generated_report_id"),
+        ("portfolio_simulations", "portfolio_simulation_owners", "portfolio_simulation_id"),
     )
 
     for parent_table, owner_table, owner_column in ownership_tables:
