@@ -212,6 +212,7 @@ def save_report_snapshot(
     report: dict[str, Any],
     html_path: str = "",
     text_path: str = "",
+    user_id: int | None = None,
 ) -> int:
     cursor = connection.execute(
         """
@@ -232,8 +233,54 @@ def save_report_snapshot(
             text_path,
         ),
     )
+    report_id = int(cursor.lastrowid)
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='generated_report_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                "INSERT OR REPLACE INTO generated_report_owners("
+                "generated_report_id,user_id) VALUES(?,?)",
+                (report_id, int(user_id)),
+            )
     connection.commit()
-    return int(cursor.lastrowid)
+    return report_id
+
+
+def generated_report_history(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int | None = None,
+    limit: int = 200,
+):
+    safe_limit = max(1, min(500, int(limit or 200)))
+    if user_id is None:
+        return connection.execute(
+            "SELECT id,created_at,total_value_pln,total_gain_pln,"
+            "risk_score,active_alerts,upcoming_events "
+            "FROM generated_reports "
+            "ORDER BY created_at DESC,id DESC LIMIT ?",
+            (safe_limit,),
+        ).fetchall()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='generated_report_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return []
+
+    return connection.execute(
+        "SELECT r.id,r.created_at,r.total_value_pln,r.total_gain_pln,"
+        "r.risk_score,r.active_alerts,r.upcoming_events "
+        "FROM generated_reports r "
+        "JOIN generated_report_owners o "
+        "ON o.generated_report_id=r.id AND o.user_id=? "
+        "ORDER BY r.created_at DESC,r.id DESC LIMIT ?",
+        (int(user_id), safe_limit),
+    ).fetchall()
 
 
 def render_text(report: dict[str, Any]) -> str:

@@ -10,6 +10,7 @@ from app.database.db import connect, init_schema
 from app.services.daily_reports import (
     build_daily_report,
     create_report_files,
+    generated_report_history,
     render_text,
     save_report_snapshot,
 )
@@ -193,15 +194,10 @@ class ReportsTab(ttk.Frame):
     def refresh_history(self):
         self.ensure_connection()
         self.history_tree.delete(*self.history_tree.get_children())
-        rows = self.connection.execute(
-            """
-            SELECT id,created_at,total_value_pln,total_gain_pln,
-                   risk_score,active_alerts,upcoming_events
-            FROM generated_reports
-            ORDER BY created_at DESC
-            LIMIT 200
-            """
-        ).fetchall()
+        rows = generated_report_history(
+            self.connection,
+            limit=200,
+        )
         for row in rows:
             self.history_tree.insert(
                 "",
