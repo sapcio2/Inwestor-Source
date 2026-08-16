@@ -84,7 +84,7 @@ class PortfolioPerformanceView {
       "portfolio-performance-days": String(metrics.snapshot_count || 0),
     };
     Object.entries(values).forEach(([id, value]) => { const node = this.element(id); if (node) node.textContent = value; });
-    this.renderMonthly(); this.renderBenchmarks(); this.renderHistory();
+    this.renderMonthly(); this.renderBenchmarks(); this.renderDecisions(); this.renderHistory();
   }
   renderMonthly() {
     const body = this.element("portfolio-performance-monthly-body"); if (!body) return;
@@ -107,6 +107,51 @@ class PortfolioPerformanceView {
       return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td></tr>`;
     }).join("");
   }
+  renderDecisions() {
+    const stats = this.report?.decision_statistics || {};
+    const rows = Array.isArray(stats.rows) ? stats.rows : [];
+
+    const pct = (value, digits = 2) => {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+      const number = Number(value);
+      return `${number >= 0 ? "+" : ""}${number.toFixed(digits)}%`;
+    };
+
+    const values = {
+      "portfolio-decision-count": String(stats.count ?? 0),
+      "portfolio-decision-average": pct(stats.average_return, 2),
+      "portfolio-decision-seven": pct(stats.after_7?.success_rate, 1),
+      "portfolio-decision-thirty": pct(stats.after_30?.success_rate, 1),
+      "portfolio-decision-ninety": pct(stats.after_90?.success_rate, 1),
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = this.element(id);
+      if (node) node.textContent = value;
+    });
+
+    const body = this.element("portfolio-performance-decisions-body");
+    if (!body) return;
+
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty-state">Brak ocenionych prywatnych decyzji dla tego użytkownika.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows
+      .slice()
+      .sort((a, b) => Number(b.return_pct || 0) - Number(a.return_pct || 0))
+      .map((row) => `
+        <tr>
+          <td><strong>${perfEscape(row.ticker || "—")}</strong></td>
+          <td>${perfEscape(row.action || "—")}</td>
+          <td class="numeric">${Number(row.age_days || 0)}</td>
+          <td class="numeric"><strong>${pct(row.return_pct, 2)}</strong></td>
+          <td class="numeric">${Number(row.score || 0)}</td>
+          <td class="numeric">${Number(row.confidence || 0)}%</td>
+        </tr>
+      `).join("");
+  }
+
   renderHistory() {
     const node = this.element("portfolio-performance-history"); if (!node) return;
     const history = this.report?.history || []; const comparison = this.report?.comparison || [];

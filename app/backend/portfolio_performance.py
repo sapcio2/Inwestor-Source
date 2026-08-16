@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.performance import (
+    decision_statistics,
     BENCHMARKS,
     benchmark_frame,
     benchmark_returns,
@@ -80,6 +81,22 @@ def build_portfolio_performance(connection, *, user_id: int) -> dict[str, Any]:
     frame = user_snapshot_frame(connection, user_id=uid)
     metrics = performance_metrics(connection, frame=frame, user_id=uid)
     comparison = _comparison_frame(connection, frame)
+    if hasattr(connection, "execute"):
+        decision_stats = decision_statistics(connection, user_id=uid)
+    else:
+        decision_stats = {
+            "scope": "current-user",
+            "user_id": uid,
+            "count": 0,
+            "positive": 0,
+            "average_return": 0.0,
+            "after_7": {"count": 0, "success_rate": 0.0},
+            "after_30": {"count": 0, "success_rate": 0.0},
+            "after_90": {"count": 0, "success_rate": 0.0},
+            "best": [],
+            "worst": [],
+            "rows": [],
+        }
 
     monthly = [
         {
@@ -110,5 +127,5 @@ def build_portfolio_performance(connection, *, user_id: int) -> dict[str, Any]:
         "history": _history_rows(frame),
         "comparison": _comparison_rows(comparison),
         "benchmark_returns": _benchmark_rows(comparison),
-        "decision_statistics": None,
+        "decision_statistics": decision_stats,
     }

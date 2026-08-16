@@ -610,7 +610,7 @@ def benchmark_returns(comparison: pd.DataFrame) -> list[dict[str, Any]]:
     return rows
 
 
-def decision_statistics(connection: sqlite3.Connection) -> dict[str, Any]:
+def _decision_statistics_legacy(connection: sqlite3.Connection) -> dict[str, Any]:
     rows = connection.execute(
         """
         SELECT d.*,q.price AS current_price
@@ -679,3 +679,96 @@ def decision_statistics(connection: sqlite3.Connection) -> dict[str, Any]:
         "worst": list(reversed(sorted_results[-5:])),
         "rows": results,
     }
+
+def _ensure_investor_decision_owners(
+    connection: sqlite3.Connection,
+) -> None:
+    """Create private ownership for legacy investor_decisions."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS investor_decision_owners(
+            decision_id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_investor_decision_owners_user
+        ON investor_decision_owners(user_id, decision_id)
+        """
+    )
+
+    admin_row = None
+    try:
+        admin_row = connection.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE LOWER(COALESCE(role,''))='admin'
+            ORDER BY id
+            LIMIT 1
+            """
+        ).fetchone()
+    except sqlite3.Error:
+        admin_row = None
+
+    if admin_row is None:
+        try:
+            admin_row = connection.execute(
+                "SELECT id FROM users ORDER BY id LIMIT 1"
+            ).fetchone()
+        except sqlite3.Error:
+            admin_row = None
+
+    if admin_row is not None:
+        admin_id = int(admin_row[0])
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO investor_decision_owners(decision_id,user_id)
+            SELECT d.id, ?
+            FROM investor_decisions d
+            LEFT JOIN investor_decision_owners o
+              ON o.decision_id=d.id
+            WHERE o.decision_id IS NULL
+            """,
+            (admin_id,),
+        )
+    connection.commit()
+
+
+def decision_statistics(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    """Decision Performance with optional current-user isolation."""
+    if user_id is None:
+        return _decision_statistics_legacy(connection)
+
+    _ensure_investor_decision_owners(connection)
+
+    scoped = sqlite3.connect(":memory:")
+    scoped.row_factory = sqlite3.Row
+    try:
+        connection.backup(scoped)
+        scoped.execute(
+            """
+            DELETE FROM investor_decisions
+            WHERE id NOT IN (
+                SELECT decision_id
+                FROM investor_decision_owners
+                WHERE user_id=?
+            )
+            """,
+            (int(user_id),),
+        )
+        scoped.commit()
+        result = _decision_statistics_legacy(scoped)
+    finally:
+        scoped.close()
+
+    result = dict(result)
+    result["scope"] = "current-user"
+    result["user_id"] = int(user_id)
+    return result
