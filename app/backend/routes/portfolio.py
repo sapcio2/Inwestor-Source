@@ -108,6 +108,19 @@ def portfolio_performance_endpoint(
     return api.portfolio_performance(user_id=int(identity.user["id"]))
 
 
+def _portfolio_simulator_cash_reserve_pct(api: BackendAPI, *, user_id: int) -> float:
+    # Read private cash reserve when supported; keep legacy API compatibility.
+    getter = getattr(api, "cash_reserve_setting", None)
+    if not callable(getter):
+        return 0.0
+
+    setting = getter(user_id=user_id) or {}
+    try:
+        value = float(setting.get("min_cash_reserve_pct") or 0.0)
+    except (TypeError, ValueError, AttributeError):
+        value = 0.0
+    return max(0.0, min(90.0, value))
+
 # RC1.17.0a — Web Portfolio Simulator Foundation.
 class PortfolioSimulatorActionRequest(BaseModel):
     ticker: str = Field(min_length=1, max_length=32)
@@ -118,7 +131,7 @@ class PortfolioSimulatorActionRequest(BaseModel):
 
 class PortfolioSimulatorRunRequest(BaseModel):
     actions: list[PortfolioSimulatorActionRequest] = Field(default_factory=list)
-    starting_cash_pln: float = Field(default=10000.0, ge=0)
+    starting_cash_pln: float | None = Field(default=None, ge=0)
     max_position_pct: float = Field(default=12.0, gt=0, le=100)
 
 
@@ -132,12 +145,49 @@ class PortfolioSimulatorRunRequest(BaseModel):
 )
 def portfolio_simulator_instruments(
     api: Annotated[BackendAPI, Depends(get_backend_api)],
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
 ) -> dict:
     connection = getattr(api, "connection", None)
     if connection is None:
         from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
-    return {"items": available_instruments(connection)}
+
+    user_id = int(identity.user["id"])
+    portfolio = api.portfolio_summary(user_id=user_id)
+    summary = portfolio.get("summary") or {}
+    positions = portfolio.get("positions") or []
+
+    ordered = sorted(
+        positions,
+        key=lambda item: float(item.get("value_pln") or 0.0),
+        reverse=True,
+    )
+    top3_pct = sum(
+        float(item.get("position_weight_pct") or 0.0)
+        for item in ordered[:3]
+    )
+    largest = ordered[0] if ordered else {}
+
+    reserve_pct = _portfolio_simulator_cash_reserve_pct(
+        api,
+        user_id=user_id,
+    )
+
+    return {
+        "items": available_instruments(connection),
+        "context": {
+            "available_cash_pln": float(summary.get("available_cash_pln") or 0.0),
+            "positions_value_pln": float(summary.get("value_pln") or 0.0),
+            "net_worth_pln": float(summary.get("net_worth_pln") or 0.0),
+            "position_count": int(summary.get("position_count") or 0),
+            "top3_pct": top3_pct,
+            "largest_position_ticker": str(largest.get("ticker") or ""),
+            "largest_position_pct": float(
+                largest.get("position_weight_pct") or 0.0
+            ),
+            "min_cash_reserve_pct": reserve_pct,
+        },
+    }
 
 
 @router.post(
@@ -159,10 +209,104 @@ def portfolio_simulator_run(
         from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
 
-    return simulate_portfolio(
+    user_id = int(identity.user["id"])
+    starting_cash_pln = request.starting_cash_pln
+    if starting_cash_pln is None:
+        portfolio = api.portfolio_summary(user_id=user_id)
+        starting_cash_pln = float(
+            (portfolio.get("summary") or {}).get("available_cash_pln") or 0.0
+        )
+
+    result = simulate_portfolio(
         connection,
         [item.model_dump() for item in request.actions],
-        starting_cash_pln=float(request.starting_cash_pln),
+        starting_cash_pln=float(starting_cash_pln),
         max_position_pct=float(request.max_position_pct),
-        user_id=int(identity.user["id"]),
+        user_id=user_id,
     )
+
+    reserve_pct = _portfolio_simulator_cash_reserve_pct(
+        api,
+        user_id=user_id,
+    )
+
+    comparison = result.get("comparison") or {}
+    before = comparison.get("before") or {}
+    initial_total = float(
+        before.get("total_pln")
+        or (
+            float(result.get("initial_positions_value_pln") or 0.0)
+            + float(starting_cash_pln)
+        )
+    )
+    required_reserve = round(initial_total * reserve_pct / 100.0, 2)
+
+    action_rows = result.get("actions") or []
+    buy_total = round(
+        sum(
+            float(item.get("amount_pln") or 0.0)
+            for item in action_rows
+            if str(item.get("side") or "").upper() == "BUY"
+        ),
+        2,
+    )
+    sell_total = round(
+        sum(
+            float(item.get("amount_pln") or 0.0)
+            for item in action_rows
+            if str(item.get("side") or "").upper() == "SELL"
+        ),
+        2,
+    )
+
+    cash_after = round(float(result.get("cash_after_pln") or 0.0), 2)
+    safe_buy_budget = round(
+        max(0.0, float(starting_cash_pln) + sell_total - required_reserve),
+        2,
+    )
+    reserve_shortfall = round(max(0.0, required_reserve - cash_after), 2)
+    negative_cash_shortfall = round(max(0.0, -cash_after), 2)
+
+    if cash_after < 0:
+        status = "NEGATIVE_CASH"
+    elif reserve_shortfall > 0:
+        status = "RESERVE_BREACH"
+    else:
+        status = "OK"
+
+    single_buy = [
+        item
+        for item in action_rows
+        if str(item.get("side") or "").upper() == "BUY"
+    ]
+    single_sell = [
+        item
+        for item in action_rows
+        if str(item.get("side") or "").upper() == "SELL"
+    ]
+    suggested_max_quantity = None
+    suggested_ticker = ""
+    if len(single_buy) == 1 and not single_sell:
+        item = single_buy[0]
+        quantity = float(item.get("quantity") or 0.0)
+        amount = float(item.get("amount_pln") or 0.0)
+        if quantity > 0 and amount > 0:
+            unit_cost = amount / quantity
+            suggested_max_quantity = int(safe_buy_budget // unit_cost)
+            suggested_ticker = str(item.get("ticker") or "")
+
+    result["feasibility"] = {
+        "status": status,
+        "reserve_pct": reserve_pct,
+        "starting_cash_pln": round(float(starting_cash_pln), 2),
+        "required_reserve_pln": required_reserve,
+        "safe_buy_budget_pln": safe_buy_budget,
+        "buy_total_pln": buy_total,
+        "sell_total_pln": sell_total,
+        "cash_after_pln": cash_after,
+        "reserve_shortfall_pln": reserve_shortfall,
+        "negative_cash_shortfall_pln": negative_cash_shortfall,
+        "suggested_ticker": suggested_ticker,
+        "suggested_max_quantity": suggested_max_quantity,
+    }
+    return result

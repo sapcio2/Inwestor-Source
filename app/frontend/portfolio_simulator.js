@@ -25,6 +25,27 @@ function simMoney(value) {
   }).format(n);
 }
 
+function simSignedMoney(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (Math.abs(n) < 0.005) return simMoney(0);
+  return `${n > 0 ? "+" : "−"}${simMoney(Math.abs(n))}`;
+}
+
+function simSignedPp(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (Math.abs(n) < 0.005) return "0,00 pp";
+  return `${n > 0 ? "+" : "−"}${simNumber(Math.abs(n), 2)} pp`;
+}
+
+function simSignedNumber(value, digits = 2) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (Math.abs(n) < 1e-9) return simNumber(0, digits);
+  return `${n > 0 ? "+" : "−"}${simNumber(Math.abs(n), digits)}`;
+}
+
 async function simRequest(url, options = {}) {
   const response = await fetch(url, {
     credentials: "same-origin",
@@ -53,6 +74,7 @@ class PortfolioSimulatorView {
     this.instruments = [];
     this.bound = false;
     this.loaded = false;
+    this.context = {};
   }
 
   el(id) {
@@ -110,6 +132,21 @@ class PortfolioSimulatorView {
       );
       this.instruments = Array.isArray(data?.items) ? data.items : [];
       this.loaded = true;
+
+      const context = data?.context || {};
+      this.context = context;
+      const availableCash = Number(context.available_cash_pln);
+      const cashInput = this.el("simulator-starting-cash");
+      if (cashInput && Number.isFinite(availableCash)) {
+        cashInput.value = String(Math.max(0, availableCash).toFixed(2));
+      }
+      const cashHint = this.el("simulator-cash-hint");
+      if (cashHint && Number.isFinite(availableCash)) {
+        cashHint.textContent = (
+          `Rzeczywista dostępna gotówka: ${simMoney(availableCash)}. `
+          + "Możesz ją zmienić tylko dla tego hipotetycznego scenariusza."
+        );
+      }
 
       const select = this.el("simulator-ticker");
       if (select) {
@@ -255,22 +292,285 @@ class PortfolioSimulatorView {
     }
   }
 
-  renderResult(result) {
-    const values = {
-      "simulator-total": simMoney(result?.projected_total_pln),
-      "simulator-cash-after": simMoney(result?.cash_after_pln),
-      "simulator-realized": simMoney(result?.realized_pln),
-      "simulator-top3": Number.isFinite(Number(result?.top3_pct))
-        ? `${simNumber(result.top3_pct, 1)}%`
-        : "—",
-      "simulator-top5": Number.isFinite(Number(result?.top5_pct))
-        ? `${simNumber(result.top5_pct, 1)}%`
-        : "—",
+  renderFeasibility(result) {
+    const node = this.el("simulator-feasibility");
+    if (!node) return;
+
+    const feasibility = result?.feasibility || {};
+    const status = String(feasibility.status || "").toUpperCase();
+    if (!status) {
+      node.hidden = true;
+      return;
+    }
+
+    node.hidden = false;
+    node.classList.remove(
+      "simulator-feasibility-ok",
+      "simulator-feasibility-warning",
+      "simulator-feasibility-danger",
+    );
+
+    const title = this.el("simulator-feasibility-title");
+    const message = this.el("simulator-feasibility-message");
+    const badge = this.el("simulator-feasibility-badge");
+
+    if (status === "OK") {
+      node.classList.add("simulator-feasibility-ok");
+      if (title) title.textContent = "Scenariusz zachowuje zapas gotówki";
+      if (message) {
+        message.textContent = (
+          "Po wykonaniu scenariusza pozostaje co najmniej ustawiony "
+          + "minimalny zapas gotówki."
+        );
+      }
+      if (badge) badge.textContent = "WYKONALNY";
+    } else if (status === "NEGATIVE_CASH") {
+      node.classList.add("simulator-feasibility-danger");
+      if (title) title.textContent = "Scenariusz jest niewykonalny gotówkowo";
+      if (message) {
+        message.textContent = (
+          `Po operacjach gotówka spada poniżej zera o `
+          + `${simMoney(feasibility.negative_cash_shortfall_pln)}.`
+        );
+      }
+      if (badge) badge.textContent = "BRAK GOTÓWKI";
+    } else if (status === "RESERVE_BREACH") {
+      node.classList.add("simulator-feasibility-warning");
+      if (title) title.textContent = "Scenariusz narusza ustawiony zapas gotówki";
+      if (message) {
+        message.textContent = (
+          `Do zachowania zapasu ${simNumber(feasibility.reserve_pct, 2)}% `
+          + `brakuje ${simMoney(feasibility.reserve_shortfall_pln)}.`
+        );
+      }
+      if (badge) badge.textContent = "PONIŻEJ ZAPASU";
+    } else {
+      node.classList.add("simulator-feasibility-warning");
+      if (title) title.textContent = "Nieznany status wykonalności scenariusza";
+      if (message) {
+        message.textContent = (
+          "Backend zwrócił nierozpoznany status wykonalności. "
+          + "Sprawdź szczegóły scenariusza."
+        );
+      }
+      if (badge) badge.textContent = "SPRAWDŹ";
+    }
+
+    const fields = {
+      "simulator-feasibility-cash": simMoney(feasibility.starting_cash_pln),
+      "simulator-feasibility-reserve": (
+        `${simMoney(feasibility.required_reserve_pln)} `
+        + `(${simNumber(feasibility.reserve_pct, 2)}%)`
+      ),
+      "simulator-feasibility-budget": simMoney(feasibility.safe_buy_budget_pln),
+      "simulator-feasibility-buys": simMoney(feasibility.buy_total_pln),
+      "simulator-feasibility-after": simMoney(feasibility.cash_after_pln),
+      "simulator-feasibility-shortfall": simMoney(
+        feasibility.reserve_shortfall_pln,
+      ),
     };
-    Object.entries(values).forEach(([id, value]) => {
-      const node = this.el(id);
-      if (node) node.textContent = value;
+    Object.entries(fields).forEach(([id, value]) => {
+      const element = this.el(id);
+      if (element) element.textContent = value;
     });
+
+    const suggestion = this.el("simulator-feasibility-suggestion");
+    if (suggestion) {
+      const quantity = Number(feasibility.suggested_max_quantity);
+      const ticker = String(feasibility.suggested_ticker || "");
+      if (
+        status !== "OK"
+        && ticker
+        && Number.isFinite(quantity)
+        && quantity >= 0
+      ) {
+        suggestion.hidden = false;
+        suggestion.textContent = (
+          quantity > 0
+            ? `Przy tym zapasie gotówki orientacyjny maksymalny bezpieczny `
+              + `zakup ${ticker} to ${simNumber(quantity, 0)} szt.`
+            : `Przy tym zapasie gotówki nie ma obecnie bezpiecznego budżetu `
+              + `na zakup ${ticker}.`
+        );
+      } else {
+        suggestion.hidden = true;
+        suggestion.textContent = "";
+      }
+    }
+  }
+
+  renderComparison(result) {
+    const body = this.el("simulator-comparison-body");
+    if (!body) return;
+
+    const comparison = result?.comparison || {};
+    const before = comparison.before || {};
+    const after = comparison.after || {};
+    const delta = comparison.delta || {};
+
+    // RC1.17.0b FIX1 — backward-compatible result fallback.
+    // RC1.17.0a exposed these root fields directly. Keeping them readable
+    // makes the enhanced Before/After view compatible with the foundation
+    // contract and with older backend-shaped results.
+    const legacyProjectedTotal = Number(result?.projected_total_pln);
+    const legacyCashAfter = Number(result?.cash_after_pln);
+    const legacyRealized = Number(result?.realized_pln);
+    const legacyTop3 = Number(result?.top3_pct);
+    const legacyTop5 = Number(result?.top5_pct);
+
+    const beforePositions = Number(before.positions_value_pln);
+    const beforeCash = Number(before.cash_pln);
+    const beforeTotal = Number(before.total_pln);
+    const afterPositions = Number(after.positions_value_pln);
+    const afterCash = Number(after.cash_pln);
+    const afterTotal = Number(after.total_pln);
+
+    const resolvedBeforePositions = Number.isFinite(beforePositions)
+      ? beforePositions
+      : Number(result?.initial_positions_value_pln);
+    const resolvedBeforeCash = Number.isFinite(beforeCash)
+      ? beforeCash
+      : Number(result?.starting_cash_pln);
+    const resolvedBeforeTotal = Number.isFinite(beforeTotal)
+      ? beforeTotal
+      : resolvedBeforePositions + resolvedBeforeCash;
+
+    const resolvedAfterCash = Number.isFinite(afterCash)
+      ? afterCash
+      : legacyCashAfter;
+    const resolvedAfterTotal = Number.isFinite(afterTotal)
+      ? afterTotal
+      : legacyProjectedTotal;
+    const resolvedAfterPositions = Number.isFinite(afterPositions)
+      ? afterPositions
+      : Number(result?.projected_positions_value_pln);
+
+    const resolvedBeforeTop3 = Number(before.top3_pct);
+    const resolvedAfterTop3 = Number.isFinite(Number(after.top3_pct))
+      ? Number(after.top3_pct)
+      : legacyTop3;
+    const resolvedBeforeTop5 = Number(before.top5_pct);
+    const resolvedAfterTop5 = Number.isFinite(Number(after.top5_pct))
+      ? Number(after.top5_pct)
+      : legacyTop5;
+
+    const rows = [
+      [
+        "Wartość pozycji",
+        simMoney(resolvedBeforePositions),
+        simMoney(resolvedAfterPositions),
+        simSignedMoney(
+          Number.isFinite(Number(delta.positions_value_pln))
+            ? delta.positions_value_pln
+            : resolvedAfterPositions - resolvedBeforePositions
+        ),
+      ],
+      [
+        "Gotówka scenariusza",
+        simMoney(resolvedBeforeCash),
+        simMoney(resolvedAfterCash),
+        simSignedMoney(
+          Number.isFinite(Number(delta.cash_pln))
+            ? delta.cash_pln
+            : resolvedAfterCash - resolvedBeforeCash
+        ),
+      ],
+      [
+        "Wartość łącznie",
+        simMoney(resolvedBeforeTotal),
+        simMoney(resolvedAfterTotal),
+        simSignedMoney(
+          Number.isFinite(Number(delta.total_pln))
+            ? delta.total_pln
+            : resolvedAfterTotal - resolvedBeforeTotal
+        ),
+      ],
+      [
+        "TOP 3 koncentracja",
+        `${simNumber(resolvedBeforeTop3, 2)}%`,
+        `${simNumber(resolvedAfterTop3, 2)}%`,
+        simSignedPp(
+          Number.isFinite(Number(delta.top3_pp))
+            ? delta.top3_pp
+            : resolvedAfterTop3 - resolvedBeforeTop3
+        ),
+      ],
+      [
+        "TOP 5 koncentracja",
+        `${simNumber(resolvedBeforeTop5, 2)}%`,
+        `${simNumber(resolvedAfterTop5, 2)}%`,
+        simSignedPp(
+          Number.isFinite(Number(delta.top5_pp))
+            ? delta.top5_pp
+            : resolvedAfterTop5 - resolvedBeforeTop5
+        ),
+      ],
+      [
+        "Największa pozycja",
+        `${simEscape(before.largest_position_ticker || "—")} · ${simNumber(before.largest_position_pct, 2)}%`,
+        `${simEscape(after.largest_position_ticker || "—")} · ${simNumber(after.largest_position_pct, 2)}%`,
+        simSignedPp(delta.largest_position_pp),
+      ],
+      [
+        "Liczba pozycji",
+        simNumber(before.position_count, 0),
+        simNumber(after.position_count, 0),
+        simSignedNumber(delta.position_count, 0),
+      ],
+    ];
+
+    body.innerHTML = rows.map(([label, beforeValue, afterValue, change]) => `
+      <tr>
+        <td><strong>${label}</strong></td>
+        <td class="numeric">${beforeValue}</td>
+        <td class="numeric">${afterValue}</td>
+        <td class="numeric simulator-delta">${change}</td>
+      </tr>
+    `).join("");
+  }
+
+  renderChanges(result) {
+    const body = this.el("simulator-changes-body");
+    if (!body) return;
+
+    const changes = Array.isArray(result?.changes) ? result.changes : [];
+    if (!changes.length) {
+      body.innerHTML = (
+        '<tr><td colspan="6" class="empty-state">'
+        + "Scenariusz nie zmienił żadnej pozycji.</td></tr>"
+      );
+      return;
+    }
+
+    body.innerHTML = changes.map((row) => `
+      <tr>
+        <td>
+          <strong>${simEscape(row.ticker)}</strong>
+          <br><span class="muted">${simEscape(row.name || "")}</span>
+        </td>
+        <td class="numeric">${simNumber(row.before_shares, 4)}</td>
+        <td class="numeric">${simNumber(row.after_shares, 4)}</td>
+        <td class="numeric">${simNumber(row.before_weight_pct, 2)}%</td>
+        <td class="numeric">${simNumber(row.after_weight_pct, 2)}%</td>
+        <td class="numeric simulator-delta">${simSignedPp(row.weight_delta_pp)}</td>
+      </tr>
+    `).join("");
+  }
+
+  renderResult(result) {
+    this.renderFeasibility(result);
+    this.renderComparison(result);
+    this.renderChanges(result);
+
+    const realizedNote = this.el("simulator-realized-note");
+    if (realizedNote) {
+      const realized = Number.isFinite(Number(result?.realized_pln))
+        ? Number(result.realized_pln)
+        : 0;
+      realizedNote.textContent = (
+        `Wynik zrealizowany: ${simMoney(realized)}`
+      );
+    }
 
     const positions = Array.isArray(result?.positions)
       ? result.positions

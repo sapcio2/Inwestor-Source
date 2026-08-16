@@ -221,7 +221,11 @@
 
         <section class="card simulator-controls">
           <div class="simulator-params">
-            <label><span>Gotówka początkowa PLN</span><input id="simulator-starting-cash" type="number" min="0" step="100" value="10000"></label>
+            <label>
+              <span>Gotówka do scenariusza PLN</span>
+              <input id="simulator-starting-cash" type="number" min="0" step="100" placeholder="Ładowanie rzeczywistej gotówki…">
+              <small id="simulator-cash-hint" class="muted">Domyślnie: dostępna gotówka aktualnego użytkownika.</small>
+            </label>
             <label><span>Maks. waga pozycji %</span><input id="simulator-max-weight" type="number" min="0.1" max="100" step="0.5" value="12"></label>
           </div>
           <div class="simulator-action-form">
@@ -250,12 +254,71 @@
           </div>
         </section>
 
-        <section class="simulator-metrics-grid">
-          <article class="card"><p class="section-label">Wartość po operacjach</p><p id="simulator-total" class="summary-value">—</p></article>
-          <article class="card"><p class="section-label">Gotówka po operacjach</p><p id="simulator-cash-after" class="summary-value">—</p></article>
-          <article class="card"><p class="section-label">Wynik zrealizowany</p><p id="simulator-realized" class="summary-value">—</p></article>
-          <article class="card"><p class="section-label">TOP 3</p><p id="simulator-top3" class="summary-value">—</p></article>
-          <article class="card"><p class="section-label">TOP 5</p><p id="simulator-top5" class="summary-value">—</p></article>
+        <section id="simulator-feasibility" class="card simulator-feasibility-card" hidden>
+          <div class="simulator-feasibility-head">
+            <div>
+              <p class="section-label">Wykonalność scenariusza</p>
+              <h3 id="simulator-feasibility-title">—</h3>
+              <p id="simulator-feasibility-message" class="muted">—</p>
+            </div>
+            <span id="simulator-feasibility-badge" class="simulator-feasibility-badge">—</span>
+          </div>
+          <div class="simulator-feasibility-grid">
+            <div><span>Dostępna gotówka</span><strong id="simulator-feasibility-cash">—</strong></div>
+            <div><span>Wymagany zapas</span><strong id="simulator-feasibility-reserve">—</strong></div>
+            <div><span>Bezpieczny budżet zakupów</span><strong id="simulator-feasibility-budget">—</strong></div>
+            <div><span>Zakupy w scenariuszu</span><strong id="simulator-feasibility-buys">—</strong></div>
+            <div><span>Gotówka po scenariuszu</span><strong id="simulator-feasibility-after">—</strong></div>
+            <div><span>Brakuje do zapasu</span><strong id="simulator-feasibility-shortfall">—</strong></div>
+          </div>
+          <p id="simulator-feasibility-suggestion" class="simulator-feasibility-suggestion" hidden></p>
+        </section>
+
+        <section class="card simulator-comparison-card">
+          <div class="section-heading compact-heading">
+            <div>
+              <p class="section-label">Wpływ scenariusza</p>
+              <h3>Portfel przed → po</h3>
+              <p class="muted">Najważniejsze zmiany po wykonaniu wyłącznie operacji z tego scenariusza.</p>
+            </div>
+            <p id="simulator-realized-note" class="muted">Wynik zrealizowany: —</p>
+          </div>
+          <div class="table-wrap">
+            <table class="portfolio-table simulator-comparison-table">
+              <thead>
+                <tr><th>Parametr</th><th class="numeric">Przed</th><th class="numeric">Po</th><th class="numeric">Zmiana</th></tr>
+              </thead>
+              <tbody id="simulator-comparison-body">
+                <tr><td colspan="4" class="empty-state">Uruchom symulację.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card simulator-changes-card">
+          <div class="section-heading compact-heading">
+            <div>
+              <p class="section-label">Wpływ operacji</p>
+              <h3>Zmienione pozycje</h3>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="portfolio-table">
+              <thead>
+                <tr>
+                  <th>Instrument</th>
+                  <th class="numeric">Akcje przed</th>
+                  <th class="numeric">Akcje po</th>
+                  <th class="numeric">Waga przed</th>
+                  <th class="numeric">Waga po</th>
+                  <th class="numeric">Zmiana wagi</th>
+                </tr>
+              </thead>
+              <tbody id="simulator-changes-body">
+                <tr><td colspan="6" class="empty-state">Uruchom symulację.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section class="card">

@@ -4637,3 +4637,106 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-template-columns: 1fr;
   }
 }
+
+
+/* RC1.17.0b — Simulator Before / After analytics */
+.simulator-comparison-card,
+.simulator-changes-card {
+  overflow: hidden;
+}
+.simulator-comparison-table td:first-child {
+  min-width: 190px;
+}
+.simulator-comparison-table td.numeric,
+.simulator-comparison-table th.numeric {
+  min-width: 145px;
+}
+.simulator-delta {
+  font-weight: 700;
+}
+.simulator-params small {
+  display: block;
+  max-width: 330px;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .simulator-comparison-table {
+    min-width: 650px;
+  }
+}
+
+
+/* RC1.17.0b FIX2 — scenario feasibility / private cash reserve */
+.simulator-feasibility-card {
+  border-width: 1px;
+}
+.simulator-feasibility-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.simulator-feasibility-head h3 {
+  margin: 4px 0 8px;
+}
+.simulator-feasibility-badge {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 7px 11px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.simulator-feasibility-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(160px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.simulator-feasibility-grid > div {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.simulator-feasibility-grid span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.simulator-feasibility-grid strong {
+  font-size: 1rem;
+}
+.simulator-feasibility-ok {
+  border-color: rgba(46, 204, 113, 0.65);
+}
+.simulator-feasibility-warning {
+  border-color: rgba(245, 166, 35, 0.72);
+}
+.simulator-feasibility-danger {
+  border-color: rgba(255, 99, 132, 0.78);
+}
+.simulator-feasibility-suggestion {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .simulator-feasibility-grid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .simulator-feasibility-head {
+    display: block;
+  }
+  .simulator-feasibility-badge {
+    display: inline-block;
+    margin-top: 8px;
+  }
+  .simulator-feasibility-grid {
+    grid-template-columns: 1fr;
+  }
+}

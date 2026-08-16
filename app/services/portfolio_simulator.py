@@ -91,6 +91,10 @@ def simulate(
     user_id: int | None = None,
 ) -> dict[str, Any]:
     portfolio = current_portfolio(connection, user_id=user_id)
+    initial_portfolio = {
+        ticker: dict(item)
+        for ticker, item in portfolio.items()
+    }
     rates = _fx_rates(connection)
 
     quotes = {
@@ -103,6 +107,22 @@ def simulate(
     }
 
     initial_value = sum(item["value_pln"] for item in portfolio.values())
+    initial_total = initial_value + float(starting_cash_pln)
+    initial_values = sorted(
+        (
+            (ticker, float(item.get("value_pln") or 0.0))
+            for ticker, item in initial_portfolio.items()
+            if float(item.get("shares") or 0.0) > 1e-9
+        ),
+        key=lambda pair: pair[1],
+        reverse=True,
+    )
+    initial_top3_value = sum(value for _, value in initial_values[:3])
+    initial_top5_value = sum(value for _, value in initial_values[:5])
+    initial_largest_ticker = initial_values[0][0] if initial_values else ""
+    initial_largest_value = initial_values[0][1] if initial_values else 0.0
+    initial_position_count = len(initial_values)
+
     cash = float(starting_cash_pln)
     realized_pln = 0.0
     warnings: list[str] = []
@@ -247,6 +267,104 @@ def simulate(
     rows.sort(key=lambda row: row["value_pln"], reverse=True)
     top3 = sum(row["value_pln"] for row in rows[:3])
     top5 = sum(row["value_pln"] for row in rows[:5])
+    largest_after = rows[0] if rows else None
+
+    before_top3_pct = (
+        initial_top3_value / initial_total * 100
+        if initial_total > 0 else 0.0
+    )
+    before_top5_pct = (
+        initial_top5_value / initial_total * 100
+        if initial_total > 0 else 0.0
+    )
+    before_largest_pct = (
+        initial_largest_value / initial_total * 100
+        if initial_total > 0 else 0.0
+    )
+    after_top3_pct = top3 / projected_total * 100 if projected_total > 0 else 0.0
+    after_top5_pct = top5 / projected_total * 100 if projected_total > 0 else 0.0
+    after_largest_pct = (
+        float(largest_after["weight_pct"])
+        if largest_after is not None else 0.0
+    )
+
+    after_by_ticker = {str(row["ticker"]): row for row in rows}
+    changes = []
+    all_tickers = sorted(set(initial_portfolio) | set(after_by_ticker))
+    for ticker in all_tickers:
+        before = initial_portfolio.get(ticker) or {}
+        after = after_by_ticker.get(ticker) or {}
+
+        before_shares = float(before.get("shares") or 0.0)
+        after_shares = float(after.get("shares") or 0.0)
+        before_value = float(before.get("value_pln") or 0.0)
+        after_value = float(after.get("value_pln") or 0.0)
+        before_weight = (
+            before_value / initial_total * 100
+            if initial_total > 0 else 0.0
+        )
+        after_weight = float(after.get("weight_pct") or 0.0)
+
+        if (
+            abs(after_shares - before_shares) <= 1e-9
+            and abs(after_value - before_value) <= 0.005
+        ):
+            continue
+
+        changes.append(
+            {
+                "ticker": ticker,
+                "name": str(
+                    after.get("name")
+                    or before.get("name")
+                    or ticker
+                ),
+                "before_shares": before_shares,
+                "after_shares": after_shares,
+                "shares_delta": after_shares - before_shares,
+                "before_value_pln": before_value,
+                "after_value_pln": after_value,
+                "value_delta_pln": after_value - before_value,
+                "before_weight_pct": before_weight,
+                "after_weight_pct": after_weight,
+                "weight_delta_pp": after_weight - before_weight,
+            }
+        )
+
+    comparison = {
+        "before": {
+            "positions_value_pln": initial_value,
+            "cash_pln": float(starting_cash_pln),
+            "total_pln": initial_total,
+            "top3_pct": before_top3_pct,
+            "top5_pct": before_top5_pct,
+            "largest_position_ticker": initial_largest_ticker,
+            "largest_position_pct": before_largest_pct,
+            "position_count": initial_position_count,
+        },
+        "after": {
+            "positions_value_pln": total_positions,
+            "cash_pln": cash,
+            "total_pln": projected_total,
+            "top3_pct": after_top3_pct,
+            "top5_pct": after_top5_pct,
+            "largest_position_ticker": (
+                str(largest_after["ticker"])
+                if largest_after is not None else ""
+            ),
+            "largest_position_pct": after_largest_pct,
+            "position_count": len(rows),
+        },
+        "delta": {
+            "positions_value_pln": total_positions - initial_value,
+            "cash_pln": cash - float(starting_cash_pln),
+            "total_pln": projected_total - initial_total,
+            "top3_pp": after_top3_pct - before_top3_pct,
+            "top5_pp": after_top5_pct - before_top5_pct,
+            "largest_position_pp": after_largest_pct - before_largest_pct,
+            "position_count": len(rows) - initial_position_count,
+        },
+    }
 
     stress = []
     for change_pct in (-10, -5, 5, 10):
@@ -268,9 +386,11 @@ def simulate(
         "projected_positions_value_pln": total_positions,
         "projected_total_pln": projected_total,
         "realized_pln": realized_pln,
-        "top3_pct": top3 / projected_total * 100 if projected_total > 0 else 0.0,
-        "top5_pct": top5 / projected_total * 100 if projected_total > 0 else 0.0,
+        "top3_pct": after_top3_pct,
+        "top5_pct": after_top5_pct,
         "max_position_pct": max_position_pct,
+        "comparison": comparison,
+        "changes": changes,
         "actions": action_results,
         "positions": rows,
         "warnings": list(dict.fromkeys(warnings)),
