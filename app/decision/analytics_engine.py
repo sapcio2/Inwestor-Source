@@ -511,10 +511,138 @@ def _valuation_adjustment(connection: sqlite3.Connection, ticker: str):
 
     return adjustment, positives, warnings
 
+
+def _analytics_watchlist_row(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+    user_id: int | None = None,
+):
+    base = fetch_one(
+        connection,
+        """
+        SELECT *
+        FROM watchlist
+        WHERE UPPER(market)=?
+          AND UPPER(ticker)=UPPER(?)
+        LIMIT 1
+        """,
+        (str(market or "").strip().upper(), ticker),
+    )
+    if base is None or user_id is None:
+        return base
+
+    try:
+        private = connection.execute(
+            """
+            SELECT *
+            FROM user_watchlist_settings
+            WHERE user_id=?
+              AND watchlist_id=?
+            LIMIT 1
+            """,
+            (int(user_id), int(base["id"])),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+
+    if private is None:
+        return None
+
+    merged = dict(base)
+    for key in (
+        "enabled", "group_name", "buy1", "buy2", "buy3",
+        "fair_value", "fair_value_source", "stop_loss",
+        "take_profit", "target_weight", "notes",
+    ):
+        if key in private.keys():
+            merged[key] = private[key]
+    return merged
+
+
+def _analytics_active_alerts(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    user_id: int | None = None,
+) -> list[sqlite3.Row]:
+    if user_id is None:
+        return _rows(
+            connection,
+            """
+            SELECT priority,title
+            FROM alerts
+            WHERE ticker=?
+              AND status IN ('NOWY','POTWIERDZONY')
+            """,
+            (ticker,),
+        )
+
+    try:
+        return connection.execute(
+            """
+            SELECT a.priority,a.title
+            FROM alerts a
+            JOIN alert_owners o
+              ON o.alert_id=a.id
+             AND o.user_id=?
+            WHERE a.ticker=?
+              AND a.status IN ('NOWY','POTWIERDZONY')
+            ORDER BY a.priority,a.last_seen DESC
+            """,
+            (int(user_id), ticker),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
+def _analytics_next_event(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    user_id: int | None = None,
+):
+    if user_id is None:
+        return fetch_one(
+            connection,
+            """
+            SELECT event_date,event_type
+            FROM calendar_events
+            WHERE ticker=?
+              AND event_date>=?
+              AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
+            ORDER BY event_date
+            LIMIT 1
+            """,
+            (ticker, date.today().isoformat()),
+        )
+
+    try:
+        return connection.execute(
+            """
+            SELECT e.event_date,e.event_type
+            FROM calendar_events e
+            JOIN calendar_event_owners o
+              ON o.calendar_event_id=e.id
+             AND o.user_id=?
+            WHERE e.ticker=?
+              AND e.event_date>=?
+              AND e.status NOT IN ('ZREALIZOWANE','ANULOWANE')
+            ORDER BY e.event_date
+            LIMIT 1
+            """,
+            (int(user_id), ticker, date.today().isoformat()),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+
+
 def analyze_position(
     connection: sqlite3.Connection,
     position: dict[str, Any],
     total_value: float,
+    user_id: int | None = None,
 ) -> PositionAnalysis:
     ticker = position["ticker"]
     current_price = safe_float(position["current_price"])
@@ -533,10 +661,11 @@ def analyze_position(
         "SELECT * FROM scanner_results WHERE UPPER(market)=? AND UPPER(ticker)=UPPER(?)",
         (market, ticker),
     )
-    watch = fetch_one(
+    watch = _analytics_watchlist_row(
         connection,
-        "SELECT * FROM watchlist WHERE ticker=?",
-        (ticker,),
+        market=market,
+        ticker=ticker,
+        user_id=user_id,
     )
 
     max_position_pct = _setting(connection, "max_position_pct", 12.0)
@@ -552,30 +681,17 @@ def analyze_position(
     except sqlite3.OperationalError:
         pass
 
-    active_alerts = _rows(
+    active_alerts = _analytics_active_alerts(
         connection,
-        """
-        SELECT priority,title
-        FROM alerts
-        WHERE ticker=?
-          AND status IN ('NOWY','POTWIERDZONY')
-        """,
-        (ticker,),
+        ticker=ticker,
+        user_id=user_id,
     )
     high_alerts = sum(1 for alert in active_alerts if int(alert["priority"]) <= 2)
 
-    event = fetch_one(
+    event = _analytics_next_event(
         connection,
-        """
-        SELECT event_date,event_type
-        FROM calendar_events
-        WHERE ticker=?
-          AND event_date>=?
-          AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
-        ORDER BY event_date
-        LIMIT 1
-        """,
-        (ticker, date.today().isoformat()),
+        ticker=ticker,
+        user_id=user_id,
     )
     event_days = None
     if event is not None:
@@ -692,13 +808,21 @@ def analyze_position(
     )
 
 
-def analyze_portfolio(connection: sqlite3.Connection) -> dict[str, Any]:
-    raw_positions = valued_positions(connection)
+def analyze_portfolio(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    raw_positions = valued_positions(connection, user_id=user_id)
     total_value = sum(safe_float(row["value_pln"]) for row in raw_positions)
     total_gain = sum(safe_float(row["unrealized_pln"]) for row in raw_positions)
 
     analyses = [
-        analyze_position(connection, dict(position), total_value)
+        analyze_position(
+            connection,
+            dict(position),
+            total_value,
+            user_id=user_id,
+        )
         for position in raw_positions
     ]
     analyses.sort(
@@ -772,7 +896,11 @@ def analyze_portfolio(connection: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
-def save_snapshot(connection: sqlite3.Connection, analysis: dict[str, Any]) -> int:
+def save_snapshot(
+    connection: sqlite3.Connection,
+    analysis: dict[str, Any],
+    user_id: int | None = None,
+) -> int:
     cursor = connection.execute(
         """
         INSERT INTO analytics_snapshots(
@@ -790,20 +918,61 @@ def save_snapshot(connection: sqlite3.Connection, analysis: dict[str, Any]) -> i
             json.dumps(analysis, ensure_ascii=False),
         ),
     )
+    snapshot_id = int(cursor.lastrowid)
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='analytics_snapshot_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                "INSERT OR REPLACE INTO analytics_snapshot_owners("
+                "analytics_snapshot_id,user_id) VALUES(?,?)",
+                (snapshot_id, int(user_id)),
+            )
     connection.commit()
-    return int(cursor.lastrowid)
+    return snapshot_id
 
 
-def snapshot_history(connection: sqlite3.Connection):
+def snapshot_history(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int | None = None,
+    limit: int = 100,
+):
+    safe_limit = max(1, min(500, int(limit or 100)))
     try:
+        if user_id is None:
+            return connection.execute(
+                """
+                SELECT id,created_at,portfolio_value_pln,portfolio_gain_pln,
+                       portfolio_score,confidence,position_count,analysis_json
+                FROM analytics_snapshots
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (safe_limit,),
+            ).fetchall()
+
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='analytics_snapshot_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is None:
+            return []
+
         return connection.execute(
             """
-            SELECT id,created_at,portfolio_value_pln,portfolio_gain_pln,
-                   portfolio_score,confidence,position_count,analysis_json
-            FROM analytics_snapshots
-            ORDER BY id DESC
-            LIMIT 100
-            """
+            SELECT s.id,s.created_at,s.portfolio_value_pln,s.portfolio_gain_pln,
+                   s.portfolio_score,s.confidence,s.position_count,s.analysis_json
+            FROM analytics_snapshots s
+            JOIN analytics_snapshot_owners o
+              ON o.analytics_snapshot_id=s.id
+             AND o.user_id=?
+            ORDER BY s.id DESC
+            LIMIT ?
+            """,
+            (int(user_id), safe_limit),
         ).fetchall()
     except sqlite3.OperationalError:
         return []
