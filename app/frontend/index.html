@@ -95,6 +95,7 @@
       <div class="portfolio-subview-switch" role="tablist" aria-label="Widok Portfolio">
         <button class="button button-secondary is-active" type="button" data-portfolio-subview="portfolio">Portfel</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="performance">Wyniki</button>
+        <button class="button button-secondary" type="button" data-portfolio-subview="simulator">Symulator</button>
       </div>
 
       <section class="portfolio-performance-panel" aria-label="Wyniki portfela">
@@ -205,6 +206,82 @@
               </tbody>
             </table>
           </div>
+        </section>
+      </section>
+
+      <section id="portfolio-simulator-panel" class="portfolio-simulator-panel" hidden aria-label="Symulator portfela">
+        <section class="section-heading compact-heading">
+          <div>
+            <p class="section-label">RC1.17.0a</p>
+            <h3>Symulator portfela</h3>
+            <p class="muted">Sprawdź wpływ planowanych operacji BUY / SELL na prywatny portfel. Symulacja niczego nie księguje i nie składa zleceń.</p>
+          </div>
+          <button id="portfolio-simulator-refresh" class="button button-secondary" type="button">Odśwież instrumenty</button>
+        </section>
+
+        <section class="card simulator-controls">
+          <div class="simulator-params">
+            <label><span>Gotówka początkowa PLN</span><input id="simulator-starting-cash" type="number" min="0" step="100" value="10000"></label>
+            <label><span>Maks. waga pozycji %</span><input id="simulator-max-weight" type="number" min="0.1" max="100" step="0.5" value="12"></label>
+          </div>
+          <div class="simulator-action-form">
+            <label><span>Instrument</span><select id="simulator-ticker"><option value="">Otwórz Symulator, aby załadować…</option></select></label>
+            <label><span>Typ</span><select id="simulator-side"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></label>
+            <label><span>Liczba akcji</span><input id="simulator-quantity" type="number" min="0.000001" step="1" value="1"></label>
+            <label><span>Cena</span><input id="simulator-price" type="number" min="0" step="0.01" placeholder="0 = bieżąca"></label>
+            <button id="simulator-add-action" class="button" type="button">Dodaj operację</button>
+          </div>
+          <p id="portfolio-simulator-message" class="operation-message" hidden></p>
+        </section>
+
+        <section class="card">
+          <div class="section-heading compact-heading">
+            <div><p class="section-label">Scenariusz</p><h3>Operacje</h3></div>
+            <div class="heading-actions">
+              <button id="simulator-clear-actions" class="button button-secondary" type="button">Wyczyść</button>
+              <button id="simulator-run" class="button" type="button">Symuluj</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="portfolio-table">
+              <thead><tr><th>#</th><th>Instrument</th><th>Typ</th><th class="numeric">Liczba</th><th class="numeric">Cena</th><th></th></tr></thead>
+              <tbody id="simulator-actions-body"><tr><td colspan="6" class="empty-state">Dodaj pierwszą operację do scenariusza.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="simulator-metrics-grid">
+          <article class="card"><p class="section-label">Wartość po operacjach</p><p id="simulator-total" class="summary-value">—</p></article>
+          <article class="card"><p class="section-label">Gotówka po operacjach</p><p id="simulator-cash-after" class="summary-value">—</p></article>
+          <article class="card"><p class="section-label">Wynik zrealizowany</p><p id="simulator-realized" class="summary-value">—</p></article>
+          <article class="card"><p class="section-label">TOP 3</p><p id="simulator-top3" class="summary-value">—</p></article>
+          <article class="card"><p class="section-label">TOP 5</p><p id="simulator-top5" class="summary-value">—</p></article>
+        </section>
+
+        <section class="card">
+          <p class="section-label">Portfel po symulacji</p>
+          <div class="table-wrap">
+            <table class="portfolio-table">
+              <thead><tr><th>Instrument</th><th class="numeric">Akcje</th><th class="numeric">Śr. cena</th><th class="numeric">Kurs</th><th class="numeric">Wartość PLN</th><th class="numeric">Zysk PLN</th><th class="numeric">Zwrot %</th><th class="numeric">Waga %</th></tr></thead>
+              <tbody id="simulator-positions-body"><tr><td colspan="8" class="empty-state">Uruchom symulację.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="simulator-bottom-grid">
+          <article class="card">
+            <p class="section-label">Test odporności</p>
+            <div class="table-wrap">
+              <table class="portfolio-table">
+                <thead><tr><th>Zmiana rynku</th><th class="numeric">Wartość portfela</th><th class="numeric">Zmiana PLN</th></tr></thead>
+                <tbody id="simulator-stress-body"><tr><td colspan="3" class="empty-state">Uruchom symulację.</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <p class="section-label">Ostrzeżenia</p>
+            <div id="simulator-warnings" class="simulator-warnings"><p class="muted">Uruchom symulację.</p></div>
+          </article>
         </section>
       </section>
 

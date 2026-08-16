@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 from app.backend.user_dashboard_scope_fix71 import restore_nonempty_user_context
+from app.backend.advisor_cash_reserve_scope import apply_user_cash_reserve_to_advisor
 
 
 _PRIVATE_NUMERIC_KEYS = {
@@ -181,6 +182,7 @@ def scope_dashboard_snapshot(
     *,
     portfolio: dict[str, Any],
     financial_health: dict[str, Any] | None = None,
+    cash_reserve_pct: float | None = None,
 ) -> dict[str, Any]:
     scoped = deepcopy(snapshot)
     positions = list(portfolio.get("positions") or [])
@@ -226,4 +228,9 @@ def scope_dashboard_snapshot(
         financial_health=financial_health,
     )
 
+    scoped = apply_user_cash_reserve_to_advisor(
+        scoped,
+        portfolio=portfolio,
+        reserve_pct=cash_reserve_pct,
+    )
     return scoped

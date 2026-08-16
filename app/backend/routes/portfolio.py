@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from app.backend.authorization import CurrentIdentity, authenticated_user, investment_writer, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import PortfolioResponse, PortfolioFinancialHealthResponse, CashReserveSettingResponse, CashReserveSettingUpdateRequest
+
+from app.services.portfolio_simulator import available_instruments, simulate as simulate_portfolio
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -103,3 +106,63 @@ def portfolio_performance_endpoint(
     identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
 ) -> dict:
     return api.portfolio_performance(user_id=int(identity.user["id"]))
+
+
+# RC1.17.0a — Web Portfolio Simulator Foundation.
+class PortfolioSimulatorActionRequest(BaseModel):
+    ticker: str = Field(min_length=1, max_length=32)
+    side: str = Field(pattern="^(BUY|SELL)$")
+    quantity: float = Field(gt=0)
+    price: float = Field(default=0.0, ge=0)
+
+
+class PortfolioSimulatorRunRequest(BaseModel):
+    actions: list[PortfolioSimulatorActionRequest] = Field(default_factory=list)
+    starting_cash_pln: float = Field(default=10000.0, ge=0)
+    max_position_pct: float = Field(default=12.0, gt=0, le=100)
+
+
+@router.get(
+    "/portfolio/simulator/instruments",
+    summary="Pobierz instrumenty do symulatora portfela",
+    description=(
+        "Zwraca katalog instrumentów dostępnych dla nieinwazyjnej symulacji portfela."
+    ),
+    operation_id="portfolio.simulator.instruments",
+)
+def portfolio_simulator_instruments(
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    return {"items": available_instruments(connection)}
+
+
+@router.post(
+    "/portfolio/simulator/run",
+    summary="Uruchom symulację portfela",
+    description=(
+        "Uruchamia nieinwazyjną symulację BUY/SELL na prywatnym portfelu "
+        "aktualnie zalogowanego użytkownika. Nie zapisuje zleceń ani transakcji."
+    ),
+    operation_id="portfolio.simulator.run",
+)
+def portfolio_simulator_run(
+    request: PortfolioSimulatorRunRequest,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+
+    return simulate_portfolio(
+        connection,
+        [item.model_dump() for item in request.actions],
+        starting_cash_pln=float(request.starting_cash_pln),
+        max_position_pct=float(request.max_position_pct),
+        user_id=int(identity.user["id"]),
+    )

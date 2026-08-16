@@ -23,7 +23,13 @@ function perfMetric(value, suffix = "", digits = 2) {
 
 class PortfolioPerformanceView {
   constructor(root = document) {
-    this.root = root; this.loaded = false; this.report = null; this.activeSection = "overview"; this.bind();
+    this.root = root;
+    this.loaded = false;
+    this.report = null;
+    this.activeSection = "overview";
+    this.simulatorView = null;
+    this.simulatorLoading = false;
+    this.bind();
   }
   element(id) { return this.root.querySelector(`#${id}`); }
   bind() {
@@ -38,11 +44,64 @@ class PortfolioPerformanceView {
   switchRoot(target) {
     const view = this.element("portfolio-view"); if (!view) return;
     const performance = target === "performance";
+    const simulator = target === "simulator";
+
     view.classList.toggle("show-performance", performance);
+
+    const simulatorPanel = this.element("portfolio-simulator-panel");
+    if (simulator) {
+      Array.from(view.children).forEach((child) => {
+        if (
+          child.classList.contains("portfolio-main-heading")
+          || child.classList.contains("portfolio-subview-switch")
+          || child.id === "portfolio-simulator-panel"
+        ) return;
+        child.dataset.simulatorPreviousHidden = child.hidden ? "1" : "0";
+        child.hidden = true;
+      });
+      if (simulatorPanel) simulatorPanel.hidden = false;
+      this.loadSimulator();
+    } else {
+      Array.from(view.children).forEach((child) => {
+        if (!("simulatorPreviousHidden" in child.dataset)) return;
+        child.hidden = child.dataset.simulatorPreviousHidden === "1";
+        delete child.dataset.simulatorPreviousHidden;
+      });
+      if (simulatorPanel) simulatorPanel.hidden = true;
+    }
+
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
-      button.classList.toggle("is-active", button.dataset.portfolioSubview === target);
+      button.classList.toggle(
+        "is-active",
+        button.dataset.portfolioSubview === target,
+      );
     });
+
     if (performance && !this.loaded) this.load();
+  }
+
+  async loadSimulator() {
+    if (this.simulatorView) {
+      await this.simulatorView.activate();
+      return;
+    }
+    if (this.simulatorLoading) return;
+
+    this.simulatorLoading = true;
+    const message = this.element("portfolio-simulator-message");
+    try {
+      const module = await import("./portfolio_simulator.js");
+      this.simulatorView = new module.PortfolioSimulatorView(this.root);
+      await this.simulatorView.activate();
+    } catch (error) {
+      if (message) {
+        message.hidden = false;
+        message.textContent = `Nie udało się uruchomić Symulatora: ${error?.message || error}`;
+        message.className = "operation-message simulator-message-error";
+      }
+    } finally {
+      this.simulatorLoading = false;
+    }
   }
   switchSection(section) {
     this.activeSection = section;

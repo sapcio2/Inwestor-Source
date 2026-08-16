@@ -731,6 +731,12 @@ class XTBImportPreviewResponse(StrictModel):
     ready: bool
 
 
+class XTBImportOwnershipResponse(StrictModel):
+    imports: int = 0
+    trades: int = 0
+    cash_operations: int = 0
+
+
 class XTBImportResultResponse(StrictModel):
     file: str
     trades: int
@@ -739,6 +745,9 @@ class XTBImportResultResponse(StrictModel):
     account_type: str
     source_rows: int
     warnings: list[str]
+    ownership: XTBImportOwnershipResponse = Field(
+        default_factory=XTBImportOwnershipResponse
+    )
 
 
 class MarketDataTargetResponse(StrictModel):

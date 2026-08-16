@@ -1848,6 +1848,7 @@ class InwestorAPI:
             snapshot,
             portfolio=self.portfolio_summary(user_id=user_id),
             financial_health=self.portfolio_financial_health(user_id=user_id),
+            cash_reserve_pct=(user_cash_reserve_pct(self.connection, user_id) if user_id is not None else cash_reserve_pct(self.connection)),
         )
 
         # The legacy global watchlist/calendar belongs to the administrator.
