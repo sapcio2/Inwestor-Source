@@ -23,7 +23,46 @@ def _safe(value: Any, default: float = 0.0) -> float:
         return default
 
 
-def build_daily_report(connection: sqlite3.Connection) -> dict[str, Any]:
+def _latest_purchase_plan(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+):
+    if user_id is None:
+        return connection.execute(
+            """
+            SELECT created_at,available_cash,reserve_pct,max_position_pct,plan_json
+            FROM purchase_plans
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+
+    owner_table = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='purchase_plan_owners' LIMIT 1"
+    ).fetchone()
+    if owner_table is None:
+        return None
+
+    return connection.execute(
+        """
+        SELECT p.created_at,p.available_cash,p.reserve_pct,
+               p.max_position_pct,p.plan_json
+        FROM purchase_plans p
+        JOIN purchase_plan_owners o
+          ON o.purchase_plan_id=p.id
+         AND o.user_id=?
+        ORDER BY p.id DESC
+        LIMIT 1
+        """,
+        (int(user_id),),
+    ).fetchone()
+
+
+def build_daily_report(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+) -> dict[str, Any]:
     now = datetime.now()
     positions = valued_positions(connection)
     total_value = sum(_safe(row["value_pln"]) for row in positions)
@@ -98,14 +137,10 @@ def build_daily_report(connection: sqlite3.Connection) -> dict[str, Any]:
         """
     ).fetchall()
 
-    latest_plan = connection.execute(
-        """
-        SELECT created_at,available_cash,reserve_pct,max_position_pct,plan_json
-        FROM purchase_plans
-        ORDER BY id DESC
-        LIMIT 1
-        """
-    ).fetchone()
+    latest_plan = _latest_purchase_plan(
+        connection,
+        user_id=user_id,
+    )
 
     risk = analyze_risk(connection)
 

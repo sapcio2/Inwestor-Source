@@ -301,7 +301,11 @@ def build_cash_plan(
     }
 
 
-def save_cash_plan(connection: sqlite3.Connection, plan: dict[str, Any]) -> int:
+def save_cash_plan(
+    connection: sqlite3.Connection,
+    plan: dict[str, Any],
+    user_id: int | None = None,
+) -> int:
     cursor = connection.execute(
         """
         INSERT INTO purchase_plans(
@@ -316,5 +320,20 @@ def save_cash_plan(connection: sqlite3.Connection, plan: dict[str, Any]) -> int:
             json.dumps(plan, ensure_ascii=False),
         ),
     )
+    plan_id = int(cursor.lastrowid)
+    if user_id is not None:
+        owner_table = connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='purchase_plan_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO purchase_plan_owners(
+                    purchase_plan_id,user_id
+                ) VALUES(?,?)
+                """,
+                (plan_id, int(user_id)),
+            )
     connection.commit()
-    return int(cursor.lastrowid)
+    return plan_id

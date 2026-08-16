@@ -49,9 +49,18 @@ def build_plan(conn,cash,reserve_pct,max_position_pct,include_near=False):
         "purchases":purchases
     }
 
-def save_plan(conn,plan,max_position_pct):
-    conn.execute("""
+def save_plan(conn,plan,max_position_pct,user_id=None):
+    cursor = conn.execute("""
         INSERT INTO purchase_plans(created_at,available_cash,reserve_pct,max_position_pct,plan_json)
         VALUES(?,?,?,?,?)
     """,(plan["created_at"],plan["cash"],plan["reserve_pct"],max_position_pct,json.dumps(plan,ensure_ascii=False)))
+    if user_id is not None:
+        owner_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='purchase_plan_owners' LIMIT 1"
+        ).fetchone()
+        if owner_table is not None:
+            conn.execute(
+                "INSERT OR REPLACE INTO purchase_plan_owners(purchase_plan_id,user_id) VALUES(?,?)",
+                (int(cursor.lastrowid), int(user_id)),
+            )
     conn.commit()
