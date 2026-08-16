@@ -1810,6 +1810,9 @@ class InwestorAPI:
     def auth_user_reset_password(self, user_id: int, *, new_password: str) -> dict[str, Any]:
         return self.identity.reset_password(user_id, new_password=new_password).to_dict()
 
+    def auth_user_delete(self, user_id: int) -> dict[str, Any]:
+        return self.identity.delete_user(user_id).to_dict()
+
     def auth_change_own_password(self, user_id: int, *, current_password: str,
                                  new_password: str) -> dict[str, Any]:
         return self.identity.change_own_password(

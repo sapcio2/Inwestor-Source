@@ -1,5 +1,6 @@
 import {
   createUser,
+  deleteUser,
   getUsers,
   resetUserPassword,
   setUserEnabled,
@@ -126,6 +127,21 @@ class UserManagementView {
     try {
       if (action === "enable") await setUserEnabled(userId, true);
       if (action === "disable") await setUserEnabled(userId, false);
+      if (action === "delete") {
+        if (Number(this.currentUser?.id) === userId) {
+          throw new Error("Nie można usunąć własnego konta administratora.");
+        }
+        const confirmed = window.confirm(
+          `Usunąć konto ${user.username}?\n\n`
+          + "Usunięte zostaną również prywatne dane należące wyłącznie do tego konta. "
+          + "Tej operacji nie można cofnąć.",
+        );
+        if (!confirmed) return;
+        await deleteUser(userId);
+        this.message(`Usunięto konto ${user.username}.`, "success");
+        await this.load();
+        return;
+      }
       if (action === "reset-password") {
         const password = window.prompt(
           `Nowe hasło dla ${user.username} (minimum 12 znaków):`,
@@ -181,7 +197,7 @@ class UserManagementView {
           </span>
         </td>
         <td>${user.must_change_password ? "Tak" : "Nie"}</td>
-        <td>${this.escape(user.last_login_at || "—")}</td>
+        <td class="user-last-login">${this.escape(this.formatLastLogin(user.last_login_at))}</td>
         <td class="user-actions">
           <button class="button button-secondary button-small"
             data-user-action="${user.enabled ? "disable" : "enable"}"
@@ -193,9 +209,45 @@ class UserManagementView {
             data-user-id="${Number(user.id)}" type="button">
             Reset hasła
           </button>
+          <button class="button button-danger button-small"
+            data-user-action="delete"
+            data-user-id="${Number(user.id)}" type="button"
+            ${Number(this.currentUser?.id) === Number(user.id) ? "disabled" : ""}>
+            Usuń
+          </button>
         </td>
       </tr>
     `).join("");
+  }
+
+  formatLastLogin(value) {
+    const raw = clean(value);
+    if (!raw) return "—";
+
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      return raw.replace("T", " ")
+        .replace(/(?:Z|[+-]\d{2}:\d{2})(?:\s+[A-Z]{2,5})?$/, "")
+        .replace(/\s+[A-Z]{2,5}$/, "");
+    }
+
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Warsaw",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    const parts = Object.fromEntries(
+      formatter.formatToParts(parsed)
+        .filter((part) => part.type !== "literal")
+        .map((part) => [part.type, part.value]),
+    );
+    return `${parts.year}-${parts.month}-${parts.day} `
+      + `${parts.hour}:${parts.minute}:${parts.second}`;
   }
 
   roleOptions(selected) {

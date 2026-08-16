@@ -109,6 +109,32 @@ def disable_user(user_id: int,
         raise AssertionError
     return UserMutationResponse(status="disabled", user=_user(result))
 
+@router.delete(
+    "/{user_id}",
+    response_model=UserMutationResponse,
+    summary="Usuń użytkownika",
+    description="Usuwa konto użytkownika i jego prywatne dane.",
+    response_description="Usunięte konto.",
+    operation_id="users.delete",
+)
+def delete_user(
+    user_id: int,
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> UserMutationResponse:
+    if user_id == int(identity.user["id"]):
+        raise HTTPException(
+            status_code=409,
+            detail="Administrator nie może usunąć własnego konta.",
+        )
+    try:
+        result = api.auth_user_delete(user_id)
+    except Exception as error:
+        _error(error)
+        raise AssertionError
+    return UserMutationResponse(status="deleted", user=_user(result))
+
+
 @router.post("/{user_id}/reset-password", response_model=UserMutationResponse,
     summary="Zresetuj hasło użytkownika",
     description="Ustawia nowe hasło, wymusza jego zmianę i unieważnia wszystkie sesje.",

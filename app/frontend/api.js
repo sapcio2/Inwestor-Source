@@ -96,6 +96,10 @@ function resetUserPassword(userId, newPassword) {
   });
 }
 
+export function deleteUser(userId) {
+  return requestJson(`/api/v1/users/${userId}`, { method: "DELETE" });
+}
+
 function getCurrentUser() {
   return requestJson("/api/v1/auth/me");
 }

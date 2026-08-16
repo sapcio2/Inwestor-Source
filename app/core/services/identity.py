@@ -185,6 +185,98 @@ class IdentityService:
             )
         self.connection.commit()
         return self.get_user(user_id)
+    def delete_user(self, user_id: int) -> UserIdentity:
+        current = self.get_user(user_id)
+        if (
+            current.role == UserRole.ADMIN.value
+            and current.enabled
+            and self._enabled_admin_count() <= 1
+        ):
+            raise IdentityError(
+                "Nie można usunąć ostatniego aktywnego administratora."
+            )
+
+        def table_exists(name: str) -> bool:
+            return self.connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type='table' AND name=? LIMIT 1",
+                (name,),
+            ).fetchone() is not None
+
+        ownership_tables = (
+            ("trade_owners", "trade_id", "trades"),
+            ("cash_operation_owners", "cash_operation_id", "cash_operations"),
+            ("pending_order_owners", "pending_order_id", "pending_orders"),
+            ("import_owners", "import_id", "imports"),
+            ("alert_owners", "alert_id", "alerts"),
+            ("calendar_event_owners", "calendar_event_id", "calendar_events"),
+            ("purchase_plan_owners", "purchase_plan_id", "purchase_plans"),
+            ("generated_report_owners", "generated_report_id", "generated_reports"),
+            ("portfolio_simulation_owners", "portfolio_simulation_id", "portfolio_simulations"),
+            ("decision_analysis_owners", "decision_analysis_id", "decision_analyses"),
+            ("analytics_snapshot_owners", "analytics_snapshot_id", "analytics_snapshots"),
+            ("scanner_run_owners", "scanner_run_id", "scanner_runs"),
+            ("decision_snapshot_history_owners", "snapshot_id", "decision_snapshot_history"),
+            ("decision_recheck_history_owners", "recheck_id", "decision_recheck_history"),
+        )
+
+        try:
+            for owner_table, owner_column, parent_table in ownership_tables:
+                if not table_exists(owner_table):
+                    continue
+                owned = self.connection.execute(
+                    f"SELECT {owner_column} FROM {owner_table} WHERE user_id=?",
+                    (int(user_id),),
+                ).fetchall()
+                self.connection.execute(
+                    f"DELETE FROM {owner_table} WHERE user_id=?",
+                    (int(user_id),),
+                )
+                if not table_exists(parent_table):
+                    continue
+                for row in owned:
+                    parent_id = int(row[0])
+                    still_owned = self.connection.execute(
+                        f"SELECT 1 FROM {owner_table} "
+                        f"WHERE {owner_column}=? LIMIT 1",
+                        (parent_id,),
+                    ).fetchone()
+                    if still_owned is None:
+                        self.connection.execute(
+                            f"DELETE FROM {parent_table} WHERE id=?",
+                            (parent_id,),
+                        )
+
+            tables = self.connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+            for table_row in tables:
+                table = str(table_row[0])
+                if table == "auth_users":
+                    continue
+                quoted = '"' + table.replace('"', '""') + '"'
+                for fk in self.connection.execute(
+                    f"PRAGMA foreign_key_list({quoted})"
+                ).fetchall():
+                    if str(fk[2]) == "auth_users":
+                        column = str(fk[3])
+                        qcol = '"' + column.replace('"', '""') + '"'
+                        self.connection.execute(
+                            f"DELETE FROM {quoted} WHERE {qcol}=?",
+                            (int(user_id),),
+                        )
+
+            self.connection.execute(
+                "DELETE FROM auth_users WHERE id=?",
+                (int(user_id),),
+            )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+
+        return current
+
     def create_session(self,user_id:int,*,duration_hours:int=DEFAULT_HOURS,client_name:str="",remote_address:str="",user_agent:str="")->CreatedSession:
         user=self.get_user(user_id)
         if not user.enabled: raise InvalidCredentialsError("Konto użytkownika jest wyłączone.")

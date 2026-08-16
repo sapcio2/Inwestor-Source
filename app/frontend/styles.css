@@ -4230,3 +4230,22 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* RC1.14.0a — Web Company Card / Price History Foundation */
 .company-card-controls{display:grid;gap:1rem}.company-card-form{display:grid;grid-template-columns:150px minmax(220px,1fr) auto;gap:.8rem;align-items:end}.company-card-form label{display:grid;gap:.35rem}.company-card-form label span{color:var(--muted);font-size:.86rem;font-weight:700}.company-card-form input,.company-card-form select{min-height:42px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);color:var(--text);padding:.65rem .75rem}.company-periods{display:flex;flex-wrap:wrap;gap:.5rem}.company-period.is-active{background:var(--accent);color:white;border-color:var(--accent)}.company-summary-grid,.company-technical-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0}.company-summary-grid>div,.company-technical-grid>div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1rem;display:grid;gap:.35rem}.company-summary-grid span,.company-technical-grid span{color:var(--muted);font-size:.85rem}.company-summary-grid strong,.company-technical-grid strong{font-size:1.05rem;overflow-wrap:anywhere}.company-chart-card{margin-top:1rem}.company-chart-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem}.company-price-chart{min-height:360px;overflow-x:auto}.company-price-svg{display:block;width:100%;min-width:760px;height:auto}.company-price-svg text{fill:var(--muted);font-size:12px}.company-grid{stroke:var(--border);stroke-width:1}.company-axis{stroke:var(--muted);stroke-width:1}.company-line{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}.company-line-close{stroke:var(--accent);stroke-width:2.5}.company-line-ema20{stroke:#f59e0b}.company-line-ema50{stroke:#22c55e}.company-line-ema200{stroke:#ef4444}.company-chart-legend{display:flex;flex-wrap:wrap;gap:1rem;color:var(--muted);margin-top:.5rem}.company-chart-legend span{display:inline-flex;align-items:center;gap:.4rem}.company-chart-legend i{width:18px;height:3px;border-radius:2px;display:inline-block}.legend-close{background:var(--accent)}.legend-ema20{background:#f59e0b}.legend-ema50{background:#22c55e}.legend-ema200{background:#ef4444}@media(max-width:850px){.company-card-form{grid-template-columns:1fr}.company-summary-grid,.company-technical-grid{grid-template-columns:1fr}}
+
+
+/* RC1.14.0n FIX5 — User delete + compact last login */
+.users-table .user-last-login {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.users-table .button-danger {
+  border-color: rgba(239, 68, 68, .42);
+  color: #fca5a5;
+}
+.users-table .button-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, .12);
+  border-color: rgba(239, 68, 68, .68);
+}
+.users-table .button-danger:disabled {
+  opacity: .28;
+  cursor: not-allowed;
+}
