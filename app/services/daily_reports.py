@@ -64,7 +64,7 @@ def build_daily_report(
     user_id: int | None = None,
 ) -> dict[str, Any]:
     now = datetime.now()
-    positions = valued_positions(connection)
+    positions = valued_positions(connection, user_id=user_id)
     total_value = sum(_safe(row["value_pln"]) for row in positions)
     total_gain = sum(_safe(row["unrealized_pln"]) for row in positions)
 
@@ -80,15 +80,28 @@ def build_daily_report(
         reverse=True,
     )
 
-    active_alerts = connection.execute(
-        """
-        SELECT priority,ticker,company_name,category,title,reason,status,last_seen
-        FROM alerts
-        WHERE status IN ('NOWY','POTWIERDZONY')
-        ORDER BY priority,last_seen DESC
-        LIMIT 50
-        """
-    ).fetchall()
+    if user_id is None:
+        active_alerts = connection.execute(
+            """
+            SELECT priority,ticker,company_name,category,title,reason,status,last_seen
+            FROM alerts
+            WHERE status IN ('NOWY','POTWIERDZONY')
+            ORDER BY priority,last_seen DESC
+            LIMIT 50
+            """
+        ).fetchall()
+    else:
+        active_alerts = connection.execute(
+            """
+            SELECT a.priority,a.ticker,a.company_name,a.category,a.title,a.reason,a.status,a.last_seen
+            FROM alerts a
+            JOIN alert_owners o ON o.alert_id=a.id AND o.user_id=?
+            WHERE a.status IN ('NOWY','POTWIERDZONY')
+            ORDER BY a.priority,a.last_seen DESC
+            LIMIT 50
+            """,
+            (int(user_id),),
+        ).fetchall()
 
     scanner_top = connection.execute(
         """
@@ -111,38 +124,93 @@ def build_daily_report(
         """
     ).fetchall()
 
-    upcoming = connection.execute(
-        """
-        SELECT ticker,company_name,event_type,event_date,status,notes
-        FROM calendar_events
-        WHERE event_date BETWEEN ? AND ?
-          AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
-        ORDER BY event_date,ticker
-        LIMIT 30
-        """,
-        (
-            date.today().isoformat(),
-            (date.today() + timedelta(days=30)).isoformat(),
-        ),
-    ).fetchall()
+    if user_id is None:
+        upcoming = connection.execute(
+            """
+            SELECT ticker,company_name,event_type,event_date,status,notes
+            FROM calendar_events
+            WHERE event_date BETWEEN ? AND ?
+              AND status NOT IN ('ZREALIZOWANE','ANULOWANE')
+            ORDER BY event_date,ticker
+            LIMIT 30
+            """,
+            (
+                date.today().isoformat(),
+                (date.today() + timedelta(days=30)).isoformat(),
+            ),
+        ).fetchall()
+    else:
+        upcoming = connection.execute(
+            """
+            SELECT e.ticker,e.company_name,e.event_type,e.event_date,e.status,e.notes
+            FROM calendar_events e
+            JOIN calendar_event_owners o ON o.calendar_event_id=e.id AND o.user_id=?
+            WHERE e.event_date BETWEEN ? AND ?
+              AND e.status NOT IN ('ZREALIZOWANE','ANULOWANE')
+            ORDER BY e.event_date,e.ticker
+            LIMIT 30
+            """,
+            (
+                int(user_id),
+                date.today().isoformat(),
+                (date.today() + timedelta(days=30)).isoformat(),
+            ),
+        ).fetchall()
 
-    dividends = connection.execute(
-        """
-        SELECT currency,
-               SUM(CASE WHEN operation_type='Dividend' THEN amount ELSE 0 END) gross,
-               SUM(CASE WHEN operation_type='Withholding tax' THEN amount ELSE 0 END) tax
-        FROM cash_operations
-        WHERE operation_type IN ('Dividend','Withholding tax')
-        GROUP BY currency
-        """
-    ).fetchall()
+    if user_id is None:
+        dividends = connection.execute(
+            """
+            SELECT currency,
+                   SUM(CASE WHEN operation_type='Dividend' THEN amount ELSE 0 END) gross,
+                   SUM(CASE WHEN operation_type='Withholding tax' THEN amount ELSE 0 END) tax
+            FROM cash_operations
+            WHERE operation_type IN ('Dividend','Withholding tax')
+            GROUP BY currency
+            """
+        ).fetchall()
+    else:
+        dividends = connection.execute(
+            """
+            SELECT c.currency,
+                   SUM(CASE WHEN c.operation_type='Dividend' THEN c.amount ELSE 0 END) gross,
+                   SUM(CASE WHEN c.operation_type='Withholding tax' THEN c.amount ELSE 0 END) tax
+            FROM cash_operations c
+            JOIN cash_operation_owners o ON o.cash_operation_id=c.id AND o.user_id=?
+            WHERE c.operation_type IN ('Dividend','Withholding tax')
+            GROUP BY c.currency
+            """,
+            (int(user_id),),
+        ).fetchall()
 
     latest_plan = _latest_purchase_plan(
         connection,
         user_id=user_id,
     )
 
-    risk = analyze_risk(connection)
+    if user_id is None:
+        risk = analyze_risk(connection)
+    else:
+        values = sorted((_safe(row["value_pln"]) for row in positions), reverse=True)
+        scoped_total = sum(values)
+        top3 = sum(values[:3]) / scoped_total * 100.0 if scoped_total > 0 else 0.0
+        top5 = sum(values[:5]) / scoped_total * 100.0 if scoped_total > 0 else 0.0
+        warnings = []
+        score = 100
+        if top3 > 60:
+            score -= 30
+            warnings.append("Wysoka koncentracja TOP 3.")
+        elif top3 > 45:
+            score -= 15
+            warnings.append("Podwyższona koncentracja TOP 3.")
+        if len(values) < 5 and scoped_total > 0:
+            score -= 10
+            warnings.append("Mała liczba pozycji w portfelu.")
+        risk = {
+            "score": max(0, min(100, score)),
+            "top3": top3,
+            "top5": top5,
+            "warnings": warnings,
+        }
 
     recommendations: list[str] = []
     critical = [row for row in active_alerts if int(row["priority"]) <= 2]

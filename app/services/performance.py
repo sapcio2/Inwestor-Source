@@ -29,8 +29,11 @@ def _float(value: Any, default: float = 0.0) -> float:
         return default
 
 
-def current_portfolio_snapshot(connection: sqlite3.Connection) -> dict[str, Any]:
-    positions = valued_positions(connection)
+def current_portfolio_snapshot(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    positions = valued_positions(connection, user_id=user_id)
     total_value = sum(_float(row["value_pln"]) for row in positions)
     total_gain = sum(_float(row["unrealized_pln"]) for row in positions)
 
@@ -118,14 +121,28 @@ def snapshot_frame(connection: sqlite3.Connection) -> pd.DataFrame:
     return frame[["value", "gain", "position_count"]]
 
 
-def _cash_flow_rows(connection: sqlite3.Connection):
+def _cash_flow_rows(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+):
+    if user_id is None:
+        return connection.execute(
+            """
+            SELECT operation_time,operation_type,amount,currency
+            FROM cash_operations
+            WHERE operation_type IN ('Deposit','Withdrawal')
+            ORDER BY operation_time
+            """
+        ).fetchall()
     return connection.execute(
         """
-        SELECT operation_time,operation_type,amount,currency
-        FROM cash_operations
-        WHERE operation_type IN ('Deposit','Withdrawal')
-        ORDER BY operation_time
-        """
+        SELECT c.operation_time,c.operation_type,c.amount,c.currency
+        FROM cash_operations c
+        JOIN cash_operation_owners o ON o.cash_operation_id=c.id AND o.user_id=?
+        WHERE c.operation_type IN ('Deposit','Withdrawal')
+        ORDER BY c.operation_time
+        """,
+        (int(user_id),),
     ).fetchall()
 
 
@@ -139,10 +156,13 @@ def _fx_map(connection: sqlite3.Connection) -> dict[str, float]:
     return rates
 
 
-def cash_flows_pln(connection: sqlite3.Connection) -> list[tuple[date, float]]:
+def cash_flows_pln(
+    connection: sqlite3.Connection,
+    user_id: int | None = None,
+) -> list[tuple[date, float]]:
     rates = _fx_map(connection)
     flows = []
-    for row in _cash_flow_rows(connection):
+    for row in _cash_flow_rows(connection, user_id=user_id):
         try:
             flow_date = datetime.fromisoformat(row["operation_time"]).date()
         except Exception:
@@ -204,11 +224,20 @@ def xirr(flows: list[tuple[date, float]]) -> float | None:
 def performance_metrics(
     connection: sqlite3.Connection,
     frame: pd.DataFrame | None = None,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
-    frame = frame if frame is not None else snapshot_frame(connection)
-    snapshot = current_portfolio_snapshot(connection)
+    if frame is None:
+        frame = (
+            snapshot_frame(connection)
+            if user_id is None
+            else pd.DataFrame(
+                columns=["value", "gain", "position_count"],
+                index=pd.DatetimeIndex([], name="date"),
+            )
+        )
+    snapshot = current_portfolio_snapshot(connection, user_id=user_id)
 
-    flows = cash_flows_pln(connection)
+    flows = cash_flows_pln(connection, user_id=user_id)
     if snapshot["total_value"] > 0:
         flows_for_xirr = list(flows) + [(date.today(), snapshot["total_value"])]
     else:
