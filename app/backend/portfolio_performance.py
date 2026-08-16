@@ -106,6 +106,50 @@ def build_portfolio_performance(connection, *, user_id: int) -> dict[str, Any]:
         for row in (metrics.get("monthly_returns") or [])
     ]
 
+    positive_months = sum(row["return_pct"] > 0 for row in monthly)
+    monthly_summary = {
+        "count": len(monthly),
+        "positive_count": positive_months,
+        "positive_rate_pct": (
+            float(positive_months / len(monthly) * 100) if monthly else None
+        ),
+        "average_return_pct": (
+            float(sum(row["return_pct"] for row in monthly) / len(monthly))
+            if monthly else None
+        ),
+        "latest_month": monthly[-1]["month"] if monthly else None,
+        "latest_return_pct": monthly[-1]["return_pct"] if monthly else None,
+    }
+
+    benchmark_rows = _benchmark_rows(comparison)
+    portfolio_returns = [
+        row["portfolio_return_pct"]
+        for row in benchmark_rows
+        if row.get("portfolio_return_pct") is not None
+    ]
+    best_benchmark = (
+        max(benchmark_rows, key=lambda row: row["return_pct"])
+        if benchmark_rows else None
+    )
+    differences = [
+        float(row["difference_pp"])
+        for row in benchmark_rows
+        if row.get("difference_pp") is not None
+    ]
+    benchmark_summary = {
+        "available_count": len(benchmark_rows),
+        "portfolio_return_pct": (
+            float(portfolio_returns[0]) if portfolio_returns else None
+        ),
+        "best_benchmark": (
+            str(best_benchmark["name"]) if best_benchmark is not None else None
+        ),
+        "best_benchmark_return_pct": (
+            float(best_benchmark["return_pct"]) if best_benchmark is not None else None
+        ),
+        "best_portfolio_advantage_pp": max(differences) if differences else None,
+    }
+
     return {
         "scope": "current-user",
         "history_is_private": True,
@@ -123,12 +167,14 @@ def build_portfolio_performance(connection, *, user_id: int) -> dict[str, Any]:
             "snapshot_count": int(metrics.get("snapshot_count") or 0),
         },
         "monthly_returns": monthly,
+        "monthly_summary": monthly_summary,
         "benchmarks": [
             {"name": str(name), "provider_ticker": str(symbol)}
             for name, symbol in BENCHMARKS.items()
         ],
         "history": _history_rows(frame),
         "comparison": _comparison_rows(comparison),
-        "benchmark_returns": _benchmark_rows(comparison),
+        "benchmark_returns": benchmark_rows,
+        "benchmark_summary": benchmark_summary,
         "decision_statistics": decision_stats,
     }

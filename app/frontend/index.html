@@ -134,6 +134,12 @@
         </section>
 
         <section class="card" data-performance-panel="monthly" hidden>
+          <div class="performance-decision-metrics" aria-label="Analityka miesięczna">
+            <div><span>Miesiące</span><strong id="portfolio-monthly-count">0</strong></div>
+            <div><span>Dodatnie miesiące</span><strong id="portfolio-monthly-positive">—</strong></div>
+            <div><span>Średni miesiąc</span><strong id="portfolio-monthly-average">—</strong></div>
+            <div><span>Ostatni miesiąc</span><strong id="portfolio-monthly-latest">—</strong></div>
+          </div>
           <div class="table-wrap">
             <table class="portfolio-table">
               <thead><tr><th>Miesiąc</th><th class="numeric">Zwrot %</th></tr></thead>
@@ -145,11 +151,17 @@
         </section>
 
         <section class="card" data-performance-panel="benchmarks" hidden>
+          <div class="performance-decision-metrics" aria-label="Analityka benchmarków">
+            <div><span>Dostępne benchmarki</span><strong id="portfolio-benchmark-count">0</strong></div>
+            <div><span>Zwrot portfela</span><strong id="portfolio-benchmark-portfolio-return">—</strong></div>
+            <div><span>Najlepszy benchmark</span><strong id="portfolio-benchmark-best">—</strong></div>
+            <div><span>Największa przewaga</span><strong id="portfolio-benchmark-advantage">—</strong></div>
+          </div>
           <div class="table-wrap">
             <table class="portfolio-table">
-              <thead><tr><th>Benchmark</th><th class="numeric">Zwrot %</th><th class="numeric">Różnica do portfela</th></tr></thead>
+              <thead><tr><th>Benchmark</th><th class="numeric">Portfel %</th><th class="numeric">Benchmark %</th><th class="numeric">Różnica</th></tr></thead>
               <tbody id="portfolio-performance-benchmarks-body">
-                <tr><td colspan="3" class="empty-state">Oczekiwanie na dane…</td></tr>
+                <tr><td colspan="4" class="empty-state">Oczekiwanie na dane…</td></tr>
               </tbody>
             </table>
           </div>

@@ -92,6 +92,22 @@ class PortfolioPerformanceView {
   renderMonthly() {
     const body = this.element("portfolio-performance-monthly-body"); if (!body) return;
     const rows = this.report?.monthly_returns || [];
+    const summary = this.report?.monthly_summary || {};
+
+    const values = {
+      "portfolio-monthly-count": String(summary.count ?? rows.length ?? 0),
+      "portfolio-monthly-positive": summary.positive_rate_pct == null
+        ? "—"
+        : `${Number(summary.positive_count || 0)} · ${perfMetric(summary.positive_rate_pct, "%", 1)}`,
+      "portfolio-monthly-average": perfMetric(summary.average_return_pct, "%"),
+      "portfolio-monthly-latest": summary.latest_month
+        ? `${perfEscape(summary.latest_month)} · ${perfMetric(summary.latest_return_pct, "%")}`
+        : "—",
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = this.element(id); if (node) node.innerHTML = value;
+    });
+
     if (!rows.length) {
       body.innerHTML = '<tr><td colspan="2" class="empty-state">Za mało prywatnej historii do wyniku miesięcznego.</td></tr>'; return;
     }
@@ -100,14 +116,29 @@ class PortfolioPerformanceView {
   renderBenchmarks() {
     const body = this.element("portfolio-performance-benchmarks-body"); if (!body) return;
     const rows = this.report?.benchmark_returns || [];
+    const summary = this.report?.benchmark_summary || {};
+
+    const bestLabel = summary.best_benchmark
+      ? `${perfEscape(summary.best_benchmark)} · ${perfMetric(summary.best_benchmark_return_pct, "%")}`
+      : "—";
+    const values = {
+      "portfolio-benchmark-count": String(summary.available_count ?? rows.length ?? 0),
+      "portfolio-benchmark-portfolio-return": perfMetric(summary.portfolio_return_pct, "%"),
+      "portfolio-benchmark-best": bestLabel,
+      "portfolio-benchmark-advantage": perfMetric(summary.best_portfolio_advantage_pp, " pp"),
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = this.element(id); if (node) node.innerHTML = value;
+    });
+
     if (!rows.length) {
       const catalog = (this.report?.benchmarks || []).map((item) => perfEscape(item.name)).join(", ");
-      body.innerHTML = `<tr><td colspan="3" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek i historii benchmarków. Benchmarki uzupełnia „Aktualizuj wszystko”. Dostępne: ${catalog || "brak"}.</td></tr>`; return;
+      body.innerHTML = `<tr><td colspan="4" class="empty-state">Porównanie wymaga co najmniej dwóch prywatnych migawek i historii benchmarków. Benchmarki uzupełnia „Aktualizuj wszystko”. Dostępne: ${catalog || "brak"}.</td></tr>`; return;
     }
     body.innerHTML = rows.map((row) => {
       const diff = row.difference_pp == null ? "—" : perfMetric(row.difference_pp, " pp");
       const verdict = row.outperformed === true ? " · portfel lepszy" : row.outperformed === false ? " · benchmark lepszy" : "";
-      return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td></tr>`;
+      return `<tr><td>${perfEscape(row.name)}</td><td class="numeric">${perfMetric(row.portfolio_return_pct, "%")}</td><td class="numeric">${perfMetric(row.return_pct, "%")}</td><td class="numeric">${diff}${perfEscape(verdict)}</td></tr>`;
     }).join("");
   }
   renderDecisions() {
