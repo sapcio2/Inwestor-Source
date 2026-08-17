@@ -42,6 +42,7 @@ const LEGACY_FRONTEND_VERSIONS = Object.freeze(["RC1.6.0d.1"]);
 const state = {
   version: "RC1.7.0g",
   loading: false,
+  refreshInFlight: false,
   user: null,
   dashboard: null,
   ordersData: null,
@@ -349,7 +350,8 @@ function render() {
 }
 
 async function loadDashboard() {
-  if (state.loading) return;
+  if (state.refreshInFlight) return;
+  state.refreshInFlight = true;
   state.loading = true;
   state.error = null;
   render();
@@ -365,20 +367,68 @@ async function loadDashboard() {
     ["decisionCenter", getDecisionCenter()],
     ["aiAdvisor", getAIAdvisor()],
   ];
-  const results = await Promise.allSettled(
-    requests.map(([, promise]) => promise),
+
+  // RC1.17.0c FIX3 — progressive dashboard loading.
+  // Każdy moduł aktualizuje ekran natychmiast po swojej odpowiedzi.
+  // Wolny Dashboard / Decision Center / AI Advisor nie może blokować
+  // szybkiego Portfela, Watchlisty, Zleceń ani Transakcji.
+  // RC1.17.0c FIX4 — core-ready loading.
+  // "Odświeżanie…" dotyczy tylko podstawowych danych potrzebnych do
+  // natychmiastowej pracy użytkownika. Wolniejszy Dashboard/AI może
+  // doładować się później, ale cały refresh pozostaje chroniony przed
+  // uruchomieniem drugiej nakładającej się serii requestów.
+  const coreRequestNames = new Set([
+    "ordersData",
+    "transactionsData",
+    "portfolio",
+  ]);
+  const completedCore = new Set();
+
+  const settledPromises = requests.map(([name, promise]) =>
+    Promise.resolve(promise)
+      .then((value) => {
+        state[name] = value;
+
+        if (coreRequestNames.has(name)) {
+          completedCore.add(name);
+          if (completedCore.size === coreRequestNames.size && state.loading) {
+            state.loading = false;
+          }
+        }
+
+        render();
+        return { name, status: "fulfilled", value };
+      })
+      .catch((reason) => {
+        if (coreRequestNames.has(name)) {
+          completedCore.add(name);
+          if (completedCore.size === coreRequestNames.size && state.loading) {
+            state.loading = false;
+          }
+          render();
+        }
+
+        return {
+          name,
+          status: "rejected",
+          reason,
+        };
+      }),
   );
 
-  results.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      state[requests[index][0]] = result.value;
-    }
-  });
+  const progressiveResults = await Promise.all(settledPromises);
 
-  const failures = results
-    .map((result, index) => ({ result, name: requests[index][0] }))
-    .filter(({ result }) => result.status === "rejected");
-  const successes = results.filter(
+  const failures = progressiveResults
+    .filter((result) => result.status === "rejected")
+    .map((result) => ({
+      result: {
+        status: "rejected",
+        reason: result.reason,
+      },
+      name: result.name,
+    }));
+
+  const successes = progressiveResults.filter(
     (result) => result.status === "fulfilled",
   ).length;
 
@@ -419,6 +469,7 @@ async function loadDashboard() {
   }
 
   state.loading = false;
+  state.refreshInFlight = false;
   render();
   portfolioFinancialHealthView.load();
   cashReserveSettingsView.load();

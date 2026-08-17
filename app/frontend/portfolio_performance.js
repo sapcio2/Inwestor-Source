@@ -276,7 +276,7 @@ class PortfolioPerformanceView {
       const points = rows.map((row, i) => { const v = Number(row[name]); return Number.isFinite(v) ? `${x(i).toFixed(1)},${y(v).toFixed(1)}` : null; }).filter(Boolean).join(" ");
       return `<polyline class="performance-comparison-line line-${idx}" data-series="${perfEscape(name)}" points="${points}" fill="none" stroke="currentColor" stroke-width="${name === "Portfel" ? 3.5 : 2}" vector-effect="non-scaling-stroke"></polyline>`;
     }).join("");
-    const legend = names.map((name, idx) => `<span class="performance-comparison-legend-item line-${idx}">${perfEscape(name)}</span>`).join("");
+    const legend = names.map((name, idx) => `<span class="performance-comparison-legend-item line-${idx}" data-series="${perfEscape(name)}">${perfEscape(name)}</span>`).join("");
     node.innerHTML = `<div class="performance-chart-title"><strong>Portfel vs benchmarki</strong><span class="muted">Wspólny start = 100</span></div><div class="performance-history-chart performance-comparison-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Porównanie portfela z benchmarkami"><line x1="${padX}" y1="${y(100).toFixed(1)}" x2="${width - padX}" y2="${y(100).toFixed(1)}" class="performance-baseline"></line>${lines}<text x="${padX}" y="${height - 7}" text-anchor="start">${perfEscape(rows[0].date)}</text><text x="${width - padX}" y="${height - 7}" text-anchor="end">${perfEscape(rows[rows.length - 1].date)}</text><text x="${padX}" y="18" text-anchor="start">${maxValue.toFixed(1)}</text><text x="${padX}" y="${height - padY - 5}" text-anchor="start">${minValue.toFixed(1)}</text></svg></div><div class="performance-comparison-legend">${legend}</div>`;
   }
   renderValueChart(node, rows) {

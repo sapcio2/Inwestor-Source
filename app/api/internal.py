@@ -502,9 +502,10 @@ class InwestorAPI:
         connection: sqlite3.Connection | None = None,
         *,
         initialize_schema: bool = True,
+        initialize_ownership: bool = True,
     ) -> None:
         self.connection = connection or connect()
-        if isinstance(self.connection, sqlite3.Connection):
+        if initialize_ownership and isinstance(self.connection, sqlite3.Connection):
             _ensure_multi_user_data_ownership(self.connection)
         if initialize_schema:
             init_schema(self.connection)

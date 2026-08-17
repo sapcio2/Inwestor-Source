@@ -46,7 +46,10 @@ class SQLiteStartupConcurrencyRC1130cFix1Tests(unittest.TestCase):
         with patch("app.backend.application.InwestorAPI") as api_cls:
             api_cls.return_value = Mock()
             factory()
-        api_cls.assert_called_once_with(initialize_schema=False)
+        api_cls.assert_called_once_with(
+            initialize_schema=False,
+            initialize_ownership=False,
+        )
 
 
 if __name__ == "__main__":

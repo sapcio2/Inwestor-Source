@@ -47,8 +47,9 @@ class FrontendStabilizationTests(unittest.TestCase):
             response = client.get("/static/app.js")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("results.forEach((result, index)", response.text)
-        self.assertIn("state[requests[index][0]] = result.value", response.text)
+        self.assertIn("const settledPromises = requests.map(([name, promise]) =>", response.text)
+        self.assertIn("state[name] = value;", response.text)
+        self.assertIn("const progressiveResults = await Promise.all(settledPromises);", response.text)
         self.assertIn("Część danych niedostępna", response.text)
         self.assertIn("successes > 0", response.text)
 

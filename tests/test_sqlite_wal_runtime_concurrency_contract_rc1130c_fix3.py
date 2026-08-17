@@ -23,7 +23,7 @@ class SQLiteWALRuntimeConcurrencyContractRC1130cFix3Tests(unittest.TestCase):
         application = (ROOT / "app/backend/application.py").read_text(encoding="utf-8")
         api = (ROOT / "app/api/internal.py").read_text(encoding="utf-8")
         self.assertIn("initialize_backend_schema()", application)
-        self.assertIn("InwestorAPI(initialize_schema=False)", application)
+        self.assertIn("InwestorAPI(initialize_schema=False, initialize_ownership=False)", application)
         self.assertIn("initialize_schema: bool = True", api)
 
 

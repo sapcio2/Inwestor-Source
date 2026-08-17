@@ -9,6 +9,7 @@ from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import PortfolioResponse, PortfolioFinancialHealthResponse, CashReserveSettingResponse, CashReserveSettingUpdateRequest
 
 from app.services.portfolio_simulator import available_instruments, simulate as simulate_portfolio
+from app.services.historical_prices import read_instrument_history, sync_instrument_history
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -120,6 +121,55 @@ def _portfolio_simulator_cash_reserve_pct(api: BackendAPI, *, user_id: int) -> f
     except (TypeError, ValueError, AttributeError):
         value = 0.0
     return max(0.0, min(90.0, value))
+
+# RC1.17.0c — Historical Price Data Foundation.
+@router.get(
+    "/portfolio/history/{ticker}",
+    summary="Pobierz dzienną historię ceny instrumentu",
+    description=(
+        "Zwraca zapisaną lokalnie historię cen instrumentu dla bieżącego użytkownika i wskazanego rynku."
+    ),
+)
+def portfolio_instrument_history(
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = "",
+    limit: int = 3000,
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    return read_instrument_history(
+        connection, ticker=ticker, market=market, limit=limit
+    )
+
+
+@router.post(
+    "/portfolio/history/{ticker}/sync",
+    summary="Uzupełnij historię ceny instrumentu",
+    description=(
+        "Synchronizuje lokalną historię cen instrumentu z dostawcą danych rynkowych i zwraca wynik synchronizacji."
+    ),
+)
+def portfolio_instrument_history_sync(
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = "",
+    period: str = "5y",
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    try:
+        return sync_instrument_history(
+            connection, ticker=ticker, market=market, period=period
+        )
+    except ValueError as exc:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 
 # RC1.17.0a — Web Portfolio Simulator Foundation.
 class PortfolioSimulatorActionRequest(BaseModel):

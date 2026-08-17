@@ -243,6 +243,54 @@ def _account_type_value(account_type):
     return getattr(account_type, "value", str(account_type))
 
 
+def _report_settlement_currency(path: Path) -> str:
+    """Waluta kwot pieniężnych raportu XTB wynikająca z nazwy pliku."""
+    name = Path(path).name.upper()
+    match = re.match(r"^(PLN|USD|EUR|GBP|CHF)(?:_|-)", name)
+    return match.group(1) if match else ""
+
+
+def _cash_operation_settlement_currency(path: Path, ticker_full: str) -> str:
+    """Waluta zaksięgowanej operacji gotówkowej, nie waluta instrumentu."""
+    report_currency = _report_settlement_currency(path)
+    if report_currency:
+        return report_currency
+
+    _, market_currency = infer_market_currency(ticker_full)
+    return market_currency or "PLN"
+
+
+def repair_cash_operation_settlement_currencies(conn) -> int:
+    """Idempotentnie koryguje legacy cash_operations na walutę raportu."""
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, source_file, currency
+            FROM cash_operations
+            WHERE COALESCE(source_file, '') <> ''
+            """
+        ).fetchall()
+    except Exception:
+        return 0
+
+    changed = 0
+    for row in rows:
+        row_id, source_file, current_currency = row[0], row[1], row[2]
+        report_currency = _report_settlement_currency(Path(str(source_file)))
+        if not report_currency:
+            continue
+        if str(current_currency or "").strip().upper() == report_currency:
+            continue
+
+        conn.execute(
+            "UPDATE cash_operations SET currency = ? WHERE id = ?",
+            (report_currency, row_id),
+        )
+        changed += 1
+
+    return changed
+
+
 def _trade_signature(
     account_number,
     account_type,
@@ -276,6 +324,7 @@ def _trade_signature(
 def import_file(conn, path: Path):
     account_number, account_type, rows = read_report(path)
     account_type_value = _account_type_value(account_type)
+    repair_cash_operation_settlement_currencies(conn)
     trades = 0
     cash = 0
 
@@ -431,7 +480,7 @@ def import_file(conn, path: Path):
         normalized_operation = operation_map.get(op)
 
         if normalized_operation and xtb_id:
-            _, currency = infer_market_currency(ticker_full)
+            currency = _cash_operation_settlement_currency(path, ticker_full)
 
             cur = conn.execute(
                 """

@@ -51,7 +51,7 @@ def initialize_backend_schema() -> None:
 
 def _runtime_api_factory(api_factory: APIFactory) -> APIFactory:
     if api_factory is InwestorAPI:
-        return lambda: InwestorAPI(initialize_schema=False)
+        return lambda: InwestorAPI(initialize_schema=False, initialize_ownership=False)
     return api_factory
 
 def create_app(*, settings: BackendSettings | None = None, api_factory: APIFactory = InwestorAPI, initialize_runtime: bool = True, event_bus_instance: EventBus = event_bus) -> FastAPI:

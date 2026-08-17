@@ -4740,3 +4740,23 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
     grid-template-columns: 1fr;
   }
 }
+
+/* RC1.17.0c — benchmark series colors */
+.performance-comparison-line[data-series="Portfel"],
+.performance-comparison-legend-item[data-series="Portfel"] { color: #5ee7ff; }
+.performance-comparison-line[data-series="WIG"],
+.performance-comparison-legend-item[data-series="WIG"] { color: #ffd166; }
+.performance-comparison-line[data-series="WIG20"],
+.performance-comparison-legend-item[data-series="WIG20"] { color: #7bd88f; }
+.performance-comparison-line[data-series="mWIG40"],
+.performance-comparison-legend-item[data-series="mWIG40"] { color: #c792ea; }
+.performance-comparison-line[data-series="sWIG80"],
+.performance-comparison-legend-item[data-series="sWIG80"] { color: #ff9f68; }
+.performance-comparison-line[data-series="S&P 500"],
+.performance-comparison-legend-item[data-series="S&P 500"] { color: #ff6b8a; }
+.performance-comparison-legend-item::before {
+  content: "●";
+  margin-right: .35rem;
+  color: currentColor;
+}
+.performance-comparison-legend-item[data-series="Portfel"] { font-weight: 800; }

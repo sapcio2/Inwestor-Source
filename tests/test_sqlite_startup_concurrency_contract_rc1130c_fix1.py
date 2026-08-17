@@ -20,7 +20,7 @@ class SQLiteStartupConcurrencyContractRC1130cFix1Tests(unittest.TestCase):
         application = (ROOT / "app/backend/application.py").read_text(encoding="utf-8")
         self.assertIn("initialize_schema: bool = True", api)
         self.assertIn("if initialize_schema:", api)
-        self.assertIn("InwestorAPI(initialize_schema=False)", application)
+        self.assertIn("InwestorAPI(initialize_schema=False, initialize_ownership=False)", application)
 
     def test_startup_worker_has_no_init_schema(self):
         startup = (ROOT / "app/backend/startup_automation.py").read_text(encoding="utf-8")
