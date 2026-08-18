@@ -331,6 +331,33 @@
           </div>
         </section>
 
+
+        <section class="card simulator-historical-card">
+          <div class="section-heading compact-heading">
+            <div>
+              <p class="section-label">RC1.17.0d · Historia zamiast prognozy</p>
+              <h3>Historyczny scenariusz utrzymania pozycji</h3>
+              <p class="muted">Sprawdź, jak kończyły się w przeszłości podobne okresy utrzymania wybranego instrumentu. Analiza korzysta wyłącznie z lokalnej historii cen.</p>
+            </div>
+            <div class="heading-actions simulator-historical-actions">
+              <label>
+                <span>Horyzont</span>
+                <select id="simulator-historical-horizon">
+                  <option value="3">3 mies.</option>
+                  <option value="6">6 mies.</option>
+                  <option value="12" selected>12 mies.</option>
+                  <option value="24">24 mies.</option>
+                </select>
+              </label>
+              <button id="simulator-historical-run" class="button" type="button">Analizuj historię</button>
+            </div>
+          </div>
+          <p class="muted simulator-historical-hint">Używany jest instrument i liczba akcji z formularza „Dodaj operację” powyżej. Nie musisz dodawać operacji BUY/SELL.</p>
+          <div id="simulator-historical-results" class="simulator-historical-results">
+            <p class="empty-state">Wybierz instrument i uruchom analizę historyczną.</p>
+          </div>
+        </section>
+
         <section class="simulator-bottom-grid">
           <article class="card">
             <p class="section-label">Test odporności</p>

@@ -10,6 +10,7 @@ from app.backend.schemas import PortfolioResponse, PortfolioFinancialHealthRespo
 
 from app.services.portfolio_simulator import available_instruments, simulate as simulate_portfolio
 from app.services.historical_prices import read_instrument_history, sync_instrument_history
+from app.services.historical_scenario_engine import analyze_historical_scenario
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -170,6 +171,40 @@ def portfolio_instrument_history_sync(
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
+# RC1.17.0d — Historical Scenario Simulator Foundation.
+@router.get(
+    "/portfolio/simulator/scenario-analysis/{ticker}",
+    summary="Analizuj historyczny scenariusz instrumentu",
+    description=(
+        "Analizuje lokalną historię ceny instrumentu w nakładających się "
+        "oknach kalendarzowych. Wynik jest statystyką historyczną, a nie "
+        "prognozą przyszłej ceny."
+    ),
+    operation_id="portfolio.simulator.scenario_analysis",
+)
+def portfolio_simulator_scenario_analysis(
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = "",
+    horizon_months: int = 12,
+    quantity: float = 1.0,
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    try:
+        return analyze_historical_scenario(
+            connection,
+            ticker=ticker,
+            market=market,
+            horizon_months=horizon_months,
+            quantity=quantity,
+        )
+    except ValueError as exc:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 # RC1.17.0a — Web Portfolio Simulator Foundation.
 class PortfolioSimulatorActionRequest(BaseModel):

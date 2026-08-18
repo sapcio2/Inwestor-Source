@@ -107,6 +107,10 @@ class PortfolioSimulatorView {
       this.setMessage("Wyczyszczono scenariusz.");
     });
     this.el("simulator-run")?.addEventListener("click", () => this.run());
+    this.el("simulator-historical-run")?.addEventListener(
+      "click",
+      () => this.runHistoricalScenario(),
+    );
 
     this.el("simulator-actions-body")?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-remove-simulator-action]");
@@ -627,3 +631,87 @@ class PortfolioSimulatorView {
 }
 
 export { PortfolioSimulatorView };
+
+PortfolioSimulatorView.prototype.runHistoricalScenario = async function() {
+  const ticker = String(this.el("simulator-ticker")?.value || "").trim().toUpperCase();
+  const quantity = Number(this.el("simulator-quantity")?.value || 1);
+  const horizon = Number(this.el("simulator-historical-horizon")?.value || 12);
+  const target = this.el("simulator-historical-results");
+
+  if (!target) return;
+  if (!ticker) {
+    target.innerHTML = '<p class="empty-state">Najpierw wybierz instrument.</p>';
+    return;
+  }
+  if (!(quantity > 0)) {
+    target.innerHTML = '<p class="empty-state">Liczba akcji musi być dodatnia.</p>';
+    return;
+  }
+
+  const instrument = this.instruments.find(
+    (item) => String(item?.ticker || "").toUpperCase() === ticker,
+  ) || {};
+  const market = String(instrument.market || "");
+  target.innerHTML = '<p class="empty-state">Liczenie historycznych okien…</p>';
+
+  try {
+    const params = new URLSearchParams({
+      market,
+      horizon_months: String(horizon),
+      quantity: String(quantity),
+    });
+    const result = await simRequest(
+      `/api/v1/portfolio/simulator/scenario-analysis/${encodeURIComponent(ticker)}?${params}`,
+    );
+
+    const stats = result?.return_stats || {};
+    const drawdown = result?.drawdown_stats || {};
+    const reference = result?.reference || {};
+    const scenarios = reference?.scenario_values_native || {};
+    const currency = simEscape(result?.currency || instrument.currency || "");
+    const ok = result?.status === "OK";
+
+    const pct = (value) => {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "—";
+      return `${n > 0 ? "+" : ""}${simNumber(n, 2)}%`;
+    };
+    const nativeValue = (value) => {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "—";
+      return `${simNumber(n, 2)} ${currency}`;
+    };
+
+    const best = result?.best_period || {};
+    const worst = result?.worst_period || {};
+
+    target.innerHTML = `
+      <div class="simulator-historical-status ${ok ? "is-ok" : "is-warning"}">
+        <strong>${ok ? "Dane wystarczające" : "Ograniczona historia"}</strong>
+        <span>${simNumber(result?.window_count || 0, 0)} pełnych okien · ${simEscape(result?.history_from || "—")} → ${simEscape(result?.history_to || "—")}</span>
+      </div>
+      ${result?.reason ? `<p class="simulator-historical-reason">${simEscape(result.reason)}</p>` : ""}
+      <div class="simulator-historical-metrics">
+        <div><span>Mediana wyniku</span><strong>${pct(stats.median_pct)}</strong></div>
+        <div><span>Słaby scenariusz P10</span><strong>${pct(stats.p10_pct)}</strong></div>
+        <div><span>Dobry scenariusz P90</span><strong>${pct(stats.p90_pct)}</strong></div>
+        <div><span>Dodatnie okresy</span><strong>${simNumber(stats.positive_windows_pct, 1)}%</strong></div>
+        <div><span>Najgorszy okres</span><strong>${pct(stats.worst_pct)}</strong></div>
+        <div><span>Najgorsze obsunięcie</span><strong>${pct(drawdown.worst_max_drawdown_pct)}</strong></div>
+      </div>
+      <div class="simulator-historical-scenarios">
+        <div><span>Dziś (${simNumber(reference.quantity || quantity, 2)} akcji)</span><strong>${nativeValue(reference.current_value_native)}</strong></div>
+        <div class="scenario-poor"><span>Historyczne P10 po ${simNumber(result?.horizon_months || horizon, 0)} mies.</span><strong>${nativeValue(scenarios.p10)}</strong></div>
+        <div class="scenario-typical"><span>Historyczna mediana</span><strong>${nativeValue(scenarios.median)}</strong></div>
+        <div class="scenario-good"><span>Historyczne P90</span><strong>${nativeValue(scenarios.p90)}</strong></div>
+      </div>
+      <div class="simulator-historical-periods">
+        <p><strong>Najlepszy okres:</strong> ${simEscape(best.start_date || "—")} → ${simEscape(best.end_date || "—")} (${pct(best.return_pct)})</p>
+        <p><strong>Najgorszy okres:</strong> ${simEscape(worst.start_date || "—")} → ${simEscape(worst.end_date || "—")} (${pct(worst.return_pct)}; max drawdown ${pct(worst.max_drawdown_pct)})</p>
+      </div>
+      <p class="muted simulator-historical-disclaimer">${simEscape(result?.disclaimer || "Statystyka historyczna, nie prognoza.")}</p>
+    `;
+  } catch (error) {
+    target.innerHTML = `<p class="empty-state">Nie udało się policzyć analizy: ${simEscape(error?.message || error)}</p>`;
+  }
+};
