@@ -733,9 +733,11 @@ def quality_issues(
     return connection.execute(sql, params).fetchall()
 
 # RC1.16.0c — public benchmark history is part of every canonical full-update.
+# RC1.17.0e — public instrument history is synchronized after the canonical run.
 def run_full_update(*args, **kwargs):
     result = _run_full_update_without_benchmarks(*args, **kwargs)
     connection = args[0] if args else kwargs.get("connection")
+
     benchmark_update = {
         "status": "skipped",
         "reason": "connection_not_resolved",
@@ -743,6 +745,16 @@ def run_full_update(*args, **kwargs):
         "saved": 0,
         "errors": [],
     }
+    historical_price_update = {
+        "status": "skipped",
+        "reason": "connection_not_resolved",
+        "targets": 0,
+        "synced": 0,
+        "skipped_current": 0,
+        "failed": 0,
+        "errors": [],
+    }
+
     if connection is not None:
         try:
             benchmark_update = update_benchmarks_incremental(connection)
@@ -753,7 +765,29 @@ def run_full_update(*args, **kwargs):
                 "saved": 0,
                 "errors": [str(exc)],
             }
+
+        try:
+            from app.services.historical_price_auto_sync import (
+                update_instrument_histories_incremental,
+            )
+            historical_price_update = update_instrument_histories_incremental(
+                connection
+            )
+        except Exception as exc:
+            # Instrument history is enrichment. One provider/service failure must
+            # not turn an otherwise successful canonical FULL run into FAILED.
+            historical_price_update = {
+                "status": "partial",
+                "targets": 0,
+                "synced": 0,
+                "skipped_current": 0,
+                "failed": 1,
+                "errors": [{"error": str(exc)}],
+            }
+
     if isinstance(result, dict):
         result = dict(result)
         result["benchmark_update"] = benchmark_update
+        result["historical_price_update"] = historical_price_update
     return result
+
