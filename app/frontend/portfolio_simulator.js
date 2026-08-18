@@ -684,6 +684,44 @@ PortfolioSimulatorView.prototype.runHistoricalScenario = async function() {
 
     const best = result?.best_period || {};
     const worst = result?.worst_period || {};
+    const interpretation = result?.interpretation || {};
+    const interpretationOk = interpretation?.status === "OK";
+    const interpretationHtml = interpretationOk ? `
+      <section class="simulator-historical-interpretation">
+        <div class="simulator-historical-interpretation-heading">
+          <div>
+            <span class="section-label">Interpretacja historii</span>
+            <strong>${simEscape(interpretation.headline || "Profil historyczny")}</strong>
+          </div>
+          <span class="simulator-history-profile">${simEscape(interpretation.profile || "")}</span>
+        </div>
+        <div class="simulator-history-classification">
+          <div data-history-potential="${simEscape(interpretation.potential_level || "")}">
+            <span>Potencjał historyczny</span>
+            <strong>${simEscape(interpretation.potential_label || "—")}</strong>
+          </div>
+          <div data-history-risk="${simEscape(interpretation.risk_level || "")}">
+            <span>Ryzyko historyczne</span>
+            <strong>${simEscape(interpretation.risk_label || "—")}</strong>
+          </div>
+          <div data-history-repeatability="${simEscape(interpretation.repeatability_level || "")}">
+            <span>Powtarzalność dodatnich okresów</span>
+            <strong>${simEscape(interpretation.repeatability_label || "—")}</strong>
+          </div>
+        </div>
+        <p class="simulator-history-summary">${simEscape(interpretation.summary || "")}</p>
+        ${
+          Array.isArray(interpretation.cautions) && interpretation.cautions.length
+            ? `<ul class="simulator-history-cautions">${
+                interpretation.cautions.map((item) => `<li>${simEscape(item)}</li>`).join("")
+              }</ul>`
+            : ""
+        }
+        <p class="muted simulator-history-disclaimer">${simEscape(
+          interpretation.disclaimer || "To interpretacja historii, nie prognoza.",
+        )}</p>
+      </section>
+    ` : "";
 
     target.innerHTML = `
       <div class="simulator-historical-status ${ok ? "is-ok" : "is-warning"}">
@@ -691,6 +729,7 @@ PortfolioSimulatorView.prototype.runHistoricalScenario = async function() {
         <span>${simNumber(result?.window_count || 0, 0)} pełnych okien · ${simEscape(result?.history_from || "—")} → ${simEscape(result?.history_to || "—")}</span>
       </div>
       ${result?.reason ? `<p class="simulator-historical-reason">${simEscape(result.reason)}</p>` : ""}
+      ${interpretationHtml}
       <div class="simulator-historical-metrics">
         <div><span>Mediana wyniku</span><strong>${pct(stats.median_pct)}</strong></div>
         <div><span>Słaby scenariusz P10</span><strong>${pct(stats.p10_pct)}</strong></div>

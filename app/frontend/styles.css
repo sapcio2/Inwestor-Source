@@ -4794,3 +4794,70 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .simulator-historical-periods { display: grid; gap: 4px; }
 .simulator-historical-periods p,
 .simulator-historical-disclaimer { margin: 0; }
+
+/* RC1.17.0f — Historical Scenario Interpretation */
+.simulator-historical-interpretation {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-color, #d8dee9);
+  border-radius: 12px;
+}
+.simulator-historical-interpretation-heading {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.simulator-historical-interpretation-heading > div {
+  display: grid;
+  gap: 4px;
+}
+.simulator-history-profile {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.09);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.simulator-history-classification {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+.simulator-history-classification > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  border: 1px solid var(--border-color, #d8dee9);
+  border-radius: 10px;
+}
+.simulator-history-classification span {
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+.simulator-history-classification [data-history-potential="VERY_HIGH"],
+.simulator-history-classification [data-history-potential="HIGH"],
+.simulator-history-classification [data-history-repeatability="HIGH"] {
+  background: rgba(34, 197, 94, 0.09);
+}
+.simulator-history-classification [data-history-risk="VERY_HIGH"] {
+  background: rgba(239, 68, 68, 0.10);
+}
+.simulator-history-classification [data-history-risk="HIGH"] {
+  background: rgba(245, 158, 11, 0.11);
+}
+.simulator-history-classification [data-history-risk="MODERATE"],
+.simulator-history-classification [data-history-potential="MODERATE"],
+.simulator-history-classification [data-history-repeatability="MODERATE"] {
+  background: rgba(59, 130, 246, 0.08);
+}
+.simulator-history-summary,
+.simulator-history-disclaimer {
+  margin: 0;
+}
+.simulator-history-cautions {
+  margin: 0;
+  padding-left: 20px;
+}

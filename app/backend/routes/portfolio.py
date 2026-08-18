@@ -11,6 +11,7 @@ from app.backend.schemas import PortfolioResponse, PortfolioFinancialHealthRespo
 from app.services.portfolio_simulator import available_instruments, simulate as simulate_portfolio
 from app.services.historical_prices import read_instrument_history, sync_instrument_history
 from app.services.historical_scenario_engine import analyze_historical_scenario
+from app.services.historical_scenario_interpreter import interpret_historical_scenario
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -195,13 +196,16 @@ def portfolio_simulator_scenario_analysis(
         from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
     try:
-        return analyze_historical_scenario(
+        result = analyze_historical_scenario(
             connection,
             ticker=ticker,
             market=market,
             horizon_months=horizon_months,
             quantity=quantity,
         )
+        result = dict(result)
+        result["interpretation"] = interpret_historical_scenario(result)
+        return result
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
