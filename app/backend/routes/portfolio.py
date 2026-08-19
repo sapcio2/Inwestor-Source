@@ -53,6 +53,26 @@ def portfolio_financial_health_endpoint(
 
 
 @router.get(
+    "/portfolio/capital-plan",
+    response_model=dict,
+    summary="Pobierz plan kapitału",
+    description=(
+        "Zwraca prywatny, tylko-do-odczytu plan wykorzystania gotówki "
+        "dla bieżącego użytkownika. Nie tworzy zleceń i nie zmienia decyzji."
+    ),
+    response_description="Analityczny plan kapitału bieżącego użytkownika.",
+    operation_id="portfolio.capital_plan",
+)
+def portfolio_capital_plan(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    return api.portfolio_capital_plan(
+        user_id=int(identity.user["id"]),
+    )
+
+
+@router.get(
     "/portfolio/cash-reserve",
     response_model=CashReserveSettingResponse,
     summary="Pobierz zapas gotówki",

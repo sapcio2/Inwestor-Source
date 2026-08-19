@@ -496,6 +496,8 @@ def _rc181f_aggregate_portfolio_position(api, market, ticker):
         "source": source,
     }
 
+from app.services.web_capital_plan import build_web_capital_plan
+
 class InwestorAPI:
     def __init__(
         self,
@@ -579,6 +581,20 @@ class InwestorAPI:
             "min_cash_reserve_pct": value,
             "deployable_pct": round(100.0 - value, 2),
         }
+
+    def portfolio_capital_plan(
+        self,
+        *,
+        user_id: int | None = None,
+    ) -> dict[str, Any]:
+        if user_id is None:
+            raise ValueError("capital plan requires current user")
+        portfolio = self.portfolio_summary(user_id=int(user_id))
+        return build_web_capital_plan(
+            self.connection,
+            user_id=int(user_id),
+            portfolio=portfolio,
+        )
 
     def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
         raw_positions = valued_positions(self.connection, user_id=user_id)
