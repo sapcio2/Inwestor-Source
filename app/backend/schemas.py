@@ -1616,6 +1616,8 @@ class DecisionHistoryTimelineResponse(StrictModel):
 
 
 class CompositeDecisionDetailsResponse(StrictModel):
+    historical_context: dict[str, Any] = {}
+
     data_quality_status: str = "UNKNOWN"
     data_quality_label: str = ""
     data_quality_reason: str = ""

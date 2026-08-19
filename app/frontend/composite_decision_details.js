@@ -1615,6 +1615,39 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
       <p class="decision-details__reason"><strong>Wycena:</strong> ${data.valuation_summary || "Brak podsumowania wyceny."}</p>
     ` : ""}
 
+    ${
+      data?.historical_context?.status === "OK" ? `
+      <section class="decision-details__historical-context" data-historical-context data-informational-only="true">
+        <div class="decision-details__historical-context-head">
+          <div>
+            <span>Kontekst historyczny · ${Number(data.historical_context.horizon_months || 12)} mies.</span>
+            <strong>${data.historical_context.headline || "Historyczny profil instrumentu"}</strong>
+          </div>
+          <span class="decision-details__historical-context-badge">INFORMACYJNIE</span>
+        </div>
+        <div class="decision-details__historical-context-grid">
+          <div><span>Potencjał historyczny</span><strong>${data.historical_context.potential_label || "—"}</strong></div>
+          <div><span>Ryzyko historyczne</span><strong>${data.historical_context.risk_label || "—"}</strong></div>
+          <div><span>Powtarzalność</span><strong>${data.historical_context.repeatability_label || "—"}</strong></div>
+          <div><span>Mediana</span><strong>${data.historical_context.median_pct == null ? "—" : `${Number(data.historical_context.median_pct).toFixed(1)}%`}</strong></div>
+          <div><span>Słaby scenariusz P10</span><strong>${data.historical_context.p10_pct == null ? "—" : `${Number(data.historical_context.p10_pct).toFixed(1)}%`}</strong></div>
+          <div><span>Najgorsze obsunięcie</span><strong>${data.historical_context.worst_drawdown_pct == null ? "—" : `${Number(data.historical_context.worst_drawdown_pct).toFixed(1)}%`}</strong></div>
+        </div>
+        <p>${data.historical_context.summary || ""}</p>
+        <small>${data.historical_context.notice || "Kontekst historyczny nie wpływa na aktualną decyzję ani Decision Confidence."}</small>
+      </section>
+      ` : data?.historical_context?.status === "INSUFFICIENT_HISTORY" ? `
+      <section class="decision-details__historical-context" data-historical-context data-informational-only="true">
+        <div class="decision-details__historical-context-head">
+          <div><span>Kontekst historyczny</span><strong>Niewystarczająca historia</strong></div>
+          <span class="decision-details__historical-context-badge">INFORMACYJNIE</span>
+        </div>
+        <p>${data.historical_context.reason || "Brak wystarczającej historii do stabilnej interpretacji."}</p>
+        <small>${data.historical_context.notice || ""}</small>
+      </section>
+      ` : ""
+    }
+
     <div class="decision-details__components">
       ${components.map((item) => `
         <article>

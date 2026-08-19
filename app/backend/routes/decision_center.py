@@ -11,6 +11,7 @@ from app.backend.decision_center import (
     find_decision,
 )
 from app.backend.dependencies import BackendAPI, get_backend_api
+from app.services.historical_decision_context import build_historical_decision_context
 from app.backend.schemas import (
     AttentionBriefResponse,
     DecisionCenterItemResponse,
@@ -143,9 +144,21 @@ def get_composite_action_details(
     identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> CompositeDecisionDetailsResponse:
-    return CompositeDecisionDetailsResponse.model_validate(
-        api.composite_rating_decision_details(market=market,ticker=ticker,user_id=int(identity.user["id"]))
+    details = api.composite_rating_decision_details(
+        market=market,
+        ticker=ticker,
+        user_id=int(identity.user["id"]),
     )
+    payload = dict(details)
+    connection = getattr(api, "connection", None)
+    if connection is not None:
+        payload["historical_context"] = build_historical_decision_context(
+            connection,
+            market=market,
+            ticker=ticker,
+            horizon_months=12,
+        )
+    return CompositeDecisionDetailsResponse.model_validate(payload)
 
 @router.get(
     "/composite-actions/{market}/{ticker}/history",

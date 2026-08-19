@@ -4861,3 +4861,15 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
   margin: 0;
   padding-left: 20px;
 }
+
+/* RC1.17.0g — Historical Evidence Context for Decision Center */
+.decision-details__historical-context { display:grid; gap:12px; padding:14px; margin:14px 0; border:1px solid var(--border-color,#d8dee9); border-radius:12px; }
+.decision-details__historical-context-head { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+.decision-details__historical-context-head > div { display:grid; gap:4px; }
+.decision-details__historical-context-head span,
+.decision-details__historical-context-grid span { font-size:.82rem; opacity:.75; }
+.decision-details__historical-context-badge { padding:5px 9px; border-radius:999px; font-weight:700; background:rgba(59,130,246,.09); }
+.decision-details__historical-context-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; }
+.decision-details__historical-context-grid > div { display:grid; gap:5px; padding:10px; border:1px solid var(--border-color,#d8dee9); border-radius:10px; }
+.decision-details__historical-context p,
+.decision-details__historical-context small { margin:0; }
