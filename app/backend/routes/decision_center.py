@@ -12,6 +12,7 @@ from app.backend.decision_center import (
 )
 from app.backend.dependencies import BackendAPI, get_backend_api
 from app.services.historical_decision_context import build_historical_decision_context
+from app.services.historical_decision_alignment import build_historical_decision_alignment
 from app.backend.schemas import (
     AttentionBriefResponse,
     DecisionCenterItemResponse,
@@ -152,12 +153,20 @@ def get_composite_action_details(
     payload = dict(details)
     connection = getattr(api, "connection", None)
     if connection is not None:
-        payload["historical_context"] = build_historical_decision_context(
+        historical_context = build_historical_decision_context(
             connection,
             market=market,
             ticker=ticker,
             horizon_months=12,
         )
+        historical_context = dict(historical_context)
+        historical_context["decision_alignment"] = (
+            build_historical_decision_alignment(
+                payload,
+                historical_context,
+            )
+        )
+        payload["historical_context"] = historical_context
     return CompositeDecisionDetailsResponse.model_validate(payload)
 
 @router.get(

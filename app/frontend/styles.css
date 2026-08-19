@@ -4873,3 +4873,35 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .decision-details__historical-context-grid > div { display:grid; gap:5px; padding:10px; border:1px solid var(--border-color,#d8dee9); border-radius:10px; }
 .decision-details__historical-context p,
 .decision-details__historical-context small { margin:0; }
+
+/* RC1.17.0h — Historical Decision Alignment */
+.decision-details__historical-alignment {
+  display: grid;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid var(--border-color, #d8dee9);
+  border-radius: 10px;
+}
+.decision-details__historical-alignment > div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.decision-details__historical-alignment span {
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+.decision-details__historical-alignment p,
+.decision-details__historical-alignment ul { margin: 0; }
+.decision-details__historical-alignment ul { padding-left: 20px; }
+.decision-details__historical-alignment[data-historical-alignment="SUPPORTS"] {
+  background: rgba(34, 197, 94, 0.09);
+}
+.decision-details__historical-alignment[data-historical-alignment="NEUTRAL"] {
+  background: rgba(59, 130, 246, 0.08);
+}
+.decision-details__historical-alignment[data-historical-alignment="WARNS"] {
+  background: rgba(245, 158, 11, 0.11);
+}

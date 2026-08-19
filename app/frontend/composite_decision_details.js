@@ -1625,6 +1625,24 @@ export function renderCompositeDecisionDetails(root, data, history = null) {
           </div>
           <span class="decision-details__historical-context-badge">INFORMACYJNIE</span>
         </div>
+        ${
+          data?.historical_context?.decision_alignment?.status === "OK" ? `
+          <div class="decision-details__historical-alignment"
+               data-historical-alignment="${data.historical_context.decision_alignment.alignment || "NEUTRAL"}">
+            <div>
+              <span>Zgodność z historią</span>
+              <strong>${data.historical_context.decision_alignment.label || "NEUTRALNA"}</strong>
+            </div>
+            <p>${data.historical_context.decision_alignment.summary || ""}</p>
+            ${
+              Array.isArray(data.historical_context.decision_alignment.reasons)
+              && data.historical_context.decision_alignment.reasons.length
+                ? `<ul>${data.historical_context.decision_alignment.reasons.map((reason) => `<li>${reason}</li>`).join("")}</ul>`
+                : ""
+            }
+          </div>
+          ` : ""
+        }
         <div class="decision-details__historical-context-grid">
           <div><span>Potencjał historyczny</span><strong>${data.historical_context.potential_label || "—"}</strong></div>
           <div><span>Ryzyko historyczne</span><strong>${data.historical_context.risk_label || "—"}</strong></div>
