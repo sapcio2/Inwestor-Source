@@ -9,6 +9,7 @@ import pandas as pd
 import yfinance as yf
 
 from app.services.calendar import save_event
+from app.services.gpw_calendar_provider import SOURCE as GPW_CALENDAR_SOURCE, fetch_gpw_financial_calendar
 from app.market.provider_tickers import resolve_provider_ticker
 
 
@@ -74,6 +75,7 @@ def tracked_tickers(connection: sqlite3.Connection) -> list[dict[str, str]]:
             {
                 "ticker": ticker,
                 "name": row["name"] or ticker,
+                "market": str(row["market"] or "").strip().upper(),
                 "provider_ticker": resolve_provider_ticker(
                     ticker=ticker,
                     ticker_full=row["ticker_full"] or "",
@@ -388,6 +390,98 @@ def refresh_ticker_events(
     }
 
 
+
+def _planned_report_event_for_ticker(connection: sqlite3.Connection, ticker: str):
+    return connection.execute(
+        """
+        SELECT * FROM calendar_events
+        WHERE UPPER(ticker)=UPPER(?)
+          AND event_type='RAPORT — WYNIKI'
+          AND status='PLANOWANE'
+          AND event_date>=?
+        ORDER BY event_date,id
+        LIMIT 1
+        """,
+        (ticker, date.today().isoformat()),
+    ).fetchone()
+
+
+def sync_gpw_financial_calendar(
+    connection: sqlite3.Connection,
+    tracked: list[dict[str, str]],
+    *,
+    calendar_rows: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    gpw_items = {
+        str(item.get("ticker") or "").strip().upper(): item
+        for item in tracked
+        if str(item.get("market") or "").strip().upper() == "GPW"
+        and str(item.get("ticker") or "").strip()
+    }
+    if not gpw_items:
+        return {
+            "source": GPW_CALENDAR_SOURCE,
+            "tracked_gpw": 0,
+            "provider_rows": 0,
+            "inserted": 0,
+            "exact_existing": 0,
+            "existing_planned": 0,
+            "errors": [],
+        }
+
+    rows = list(calendar_rows) if calendar_rows is not None else fetch_gpw_financial_calendar()
+    inserted = 0
+    exact_existing = 0
+    existing_planned = 0
+    errors = []
+
+    for row in rows:
+        ticker = str(row.get("ticker") or "").strip().upper()
+        if ticker not in gpw_items:
+            continue
+        event_date = str(row.get("event_date") or "").strip()
+        if not event_date or event_date < date.today().isoformat():
+            continue
+
+        if _existing_event(connection, ticker, "RAPORT — WYNIKI", event_date) is not None:
+            exact_existing += 1
+            continue
+
+        if _planned_report_event_for_ticker(connection, ticker) is not None:
+            existing_planned += 1
+            continue
+
+        item = gpw_items[ticker]
+        report_type = str(row.get("report_type") or "").strip()
+        try:
+            upsert_event(
+                connection,
+                ticker=ticker,
+                company_name=str(row.get("company_name") or item.get("name") or ticker),
+                event_type="RAPORT — WYNIKI",
+                event_date=event_date,
+                source=GPW_CALENDAR_SOURCE,
+                notes=(
+                    "Źródło: Strefa Inwestorów — kalendarz raportów GPW"
+                    + (f" ({report_type})" if report_type else "")
+                    + ". Fallback, gdy brak terminu raportu w bieżącym kalendarzu."
+                ),
+                reminder_days=7,
+            )
+            inserted += 1
+        except Exception as exc:
+            errors.append(f"{ticker}: {exc}")
+
+    return {
+        "source": GPW_CALENDAR_SOURCE,
+        "tracked_gpw": len(gpw_items),
+        "provider_rows": len(rows),
+        "inserted": inserted,
+        "exact_existing": exact_existing,
+        "existing_planned": existing_planned,
+        "errors": errors,
+    }
+
 def refresh_all_events(
     connection: sqlite3.Connection,
 ) -> dict[str, Any]:
@@ -395,14 +489,31 @@ def refresh_all_events(
     events = 0
     dividends = 0
     errors = []
+    tracked = tracked_tickers(connection)
 
-    for item in tracked_tickers(connection):
+    for item in tracked:
         result = refresh_ticker_events(connection, item)
         details.append(result)
         events += int(result["events"])
         dividends += int(result["dividends"])
         if result["error"]:
             errors.append(f"{result['ticker']}: {result['error']}")
+
+    gpw_calendar = {
+        "source": GPW_CALENDAR_SOURCE,
+        "tracked_gpw": 0,
+        "provider_rows": 0,
+        "inserted": 0,
+        "exact_existing": 0,
+        "existing_planned": 0,
+        "errors": [],
+    }
+    try:
+        gpw_calendar = sync_gpw_financial_calendar(connection, tracked)
+        events += int(gpw_calendar["inserted"])
+        errors.extend(f"GPW calendar: {message}" for message in gpw_calendar["errors"])
+    except Exception as exc:
+        errors.append(f"GPW calendar: {exc}")
 
     mark_past_events(connection)
     return {
@@ -411,6 +522,7 @@ def refresh_all_events(
         "dividends": dividends,
         "errors": errors,
         "details": details,
+        "gpw_calendar": gpw_calendar,
     }
 
 
