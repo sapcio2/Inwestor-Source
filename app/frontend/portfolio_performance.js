@@ -28,6 +28,8 @@ class PortfolioPerformanceView {
     this.report = null;
     this.activeSection = "overview";
     this.simulatorView = null;
+    this.capitalPlanView = null;
+    this.capitalPlanLoading = false;
     this.simulatorLoading = false;
     this.bind();
   }
@@ -45,39 +47,49 @@ class PortfolioPerformanceView {
     const view = this.element("portfolio-view"); if (!view) return;
     const performance = target === "performance";
     const simulator = target === "simulator";
-
+    const capitalPlan = target === "capital-plan";
     view.classList.toggle("show-performance", performance);
-
+    const specialPanels = new Set(["portfolio-simulator-panel", "portfolio-capital-plan-panel"]);
     const simulatorPanel = this.element("portfolio-simulator-panel");
-    if (simulator) {
+    const capitalPlanPanel = this.element("portfolio-capital-plan-panel");
+    const special = simulator || capitalPlan;
+    if (special) {
       Array.from(view.children).forEach((child) => {
-        if (
-          child.classList.contains("portfolio-main-heading")
-          || child.classList.contains("portfolio-subview-switch")
-          || child.id === "portfolio-simulator-panel"
-        ) return;
-        child.dataset.simulatorPreviousHidden = child.hidden ? "1" : "0";
+        if (child.classList.contains("portfolio-main-heading") || child.classList.contains("portfolio-subview-switch") || specialPanels.has(child.id)) return;
+        child.dataset.specialPreviousHidden = child.hidden ? "1" : "0";
         child.hidden = true;
       });
-      if (simulatorPanel) simulatorPanel.hidden = false;
-      this.loadSimulator();
+      if (simulatorPanel) simulatorPanel.hidden = !simulator;
+      if (capitalPlanPanel) capitalPlanPanel.hidden = !capitalPlan;
+      if (simulator) this.loadSimulator();
+      if (capitalPlan) this.loadCapitalPlan();
     } else {
       Array.from(view.children).forEach((child) => {
-        if (!("simulatorPreviousHidden" in child.dataset)) return;
-        child.hidden = child.dataset.simulatorPreviousHidden === "1";
-        delete child.dataset.simulatorPreviousHidden;
+        if (!("specialPreviousHidden" in child.dataset)) return;
+        child.hidden = child.dataset.specialPreviousHidden === "1";
+        delete child.dataset.specialPreviousHidden;
       });
       if (simulatorPanel) simulatorPanel.hidden = true;
+      if (capitalPlanPanel) capitalPlanPanel.hidden = true;
     }
-
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
-      button.classList.toggle(
-        "is-active",
-        button.dataset.portfolioSubview === target,
-      );
+      button.classList.toggle("is-active", button.dataset.portfolioSubview === target);
     });
-
     if (performance && !this.loaded) this.load();
+  }
+
+  async loadCapitalPlan() {
+    if (this.capitalPlanView) { await this.capitalPlanView.activate(); return; }
+    if (this.capitalPlanLoading) return;
+    this.capitalPlanLoading = true;
+    const message = this.element("capital-plan-message");
+    try {
+      const module = await import("./capital_plan.js");
+      this.capitalPlanView = new module.CapitalPlanView(this.root);
+      await this.capitalPlanView.activate();
+    } catch (error) {
+      if (message) { message.hidden = false; message.textContent = `Nie udało się uruchomić Planu kapitału: ${error?.message || error}`; message.className = "operation-message capital-plan-message-error"; }
+    } finally { this.capitalPlanLoading = false; }
   }
 
   async loadSimulator() {
