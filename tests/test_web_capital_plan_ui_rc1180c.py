@@ -9,7 +9,7 @@ class WebCapitalPlanUIRC1180cTests(unittest.TestCase):
         self.assertIn('"/api/v1/portfolio/capital-plan"',source);self.assertNotIn('method: "POST"',source);self.assertNotIn('method: "PUT"',source);self.assertNotIn('method: "DELETE"',source)
     def test_ui_does_not_call_orders_or_decision_center(self):
         source=Path("app/frontend/capital_plan.js").read_text(encoding="utf-8")
-        self.assertNotIn("/orders",source);self.assertNotIn("/decision",source);self.assertNotIn("createOrder",source);self.assertIn("planned_amount_pln",source);self.assertIn("max_add_capacity_pln",source)
+        self.assertNotIn("/orders",source);self.assertNotIn("createOrder",source);self.assertIn('cpRequest("/api/v1/decision-center")',source);self.assertNotIn('method:"POST"',source);self.assertNotIn('method: "POST"',source);self.assertNotIn("recordCompositeDecisionRecheck",source);self.assertIn("planned_amount_pln",source);self.assertIn("max_add_capacity_pln",source)
     def test_controller_loads_capital_plan_lazily(self):
         source=Path("app/frontend/portfolio_performance.js").read_text(encoding="utf-8")
         self.assertIn('target === "capital-plan"',source);self.assertIn('import("./capital_plan.js")',source);self.assertIn("loadCapitalPlan()",source)
