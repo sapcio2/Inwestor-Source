@@ -14,7 +14,7 @@ class CapitalPlanRemoveUnknownPortfolioFix3RC1180dTests(unittest.TestCase):
         block = html[max(0, pos - 1200):pos + 1200]
 
         self.assertNotIn(">Portfel</th>", block)
-        self.assertIn('colspan="10"', block)
+        self.assertIn('colspan="11"', block)
 
     def test_js_no_longer_uses_portfolio_policy(self):
         js = Path("app/frontend/capital_plan.js").read_text(encoding="utf-8")

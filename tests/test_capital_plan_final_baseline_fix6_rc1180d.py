@@ -25,7 +25,7 @@ class CapitalPlanFinalBaselineFix6RC1180dTests(unittest.TestCase):
         self.assertIn(">Decyzja</th>", block)
         self.assertIn(">Pewność</th>", block)
         self.assertNotIn(">Portfel</th>", block)
-        self.assertIn('colspan="10"', block)
+        self.assertIn('colspan="11"', block)
 
         self.assertIn('cpRequest("/api/v1/decision-center")', js)
         self.assertIn("decision?.recommendation", js)

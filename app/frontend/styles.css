@@ -4918,3 +4918,20 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .capital-plan-decision--neutral { color: var(--muted, #9eabd0); }
 .capital-plan-decision--negative { color: var(--negative, #ff7a90); }
 #capital-plan-decision-notice { margin-top:5px; }
+
+
+/* RC1.18.0e — Capital Plan Decision Qualification */
+.capital-plan-qualification {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: .72rem;
+  font-weight: 700;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.capital-plan-qualification--positive { color: var(--positive, #7ed7a6); }
+.capital-plan-qualification--neutral { color: var(--muted, #9eabd0); }
+.capital-plan-qualification--negative { color: var(--negative, #ff7a90); }
+.capital-plan-qualification--muted { color: var(--muted, #9eabd0); opacity: .8; }

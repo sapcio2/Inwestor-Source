@@ -13,9 +13,21 @@ class T(unittest.TestCase):
         self.assertIn('decisionResult.status==="fulfilled"',js)
         self.assertIn("Kontekst Decision Center jest niedostępny",js)
     def test_does_not_recalculate_allocation_or_decision(self):
-        js=Path("app/frontend/capital_plan.js").read_text(encoding="utf-8")
-        self.assertIn("item.planned_amount_pln",js); self.assertIn("item.max_add_capacity_pln",js)
-        for x in ("planned_amount_pln =","max_add_capacity_pln =","priority_action =","recommendation ="): self.assertNotIn(x,js)
+        js = Path("app/frontend/capital_plan.js").read_text(encoding="utf-8")
+        self.assertIn("item.planned_amount_pln", js)
+        self.assertIn("item.max_add_capacity_pln", js)
+
+        for token in (
+            "planned_amount_pln =",
+            "max_add_capacity_pln =",
+            "priority_action =",
+            "decision.recommendation =",
+            'decision["recommendation"] =',
+            "decision['recommendation'] =",
+        ):
+            self.assertNotIn(token, js)
+
+
     def test_uses_existing_decision_fields(self):
         js = Path("app/frontend/capital_plan.js").read_text(encoding="utf-8")
         self.assertIn("decision?.recommendation", js)

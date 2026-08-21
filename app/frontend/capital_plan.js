@@ -48,6 +48,49 @@ function cpDecisionFor(map,position){
   const market=String(position?.market||"").trim().toUpperCase();
   return map.get(cpDecisionKey(market,ticker))||map.get(cpDecisionKey("",ticker))||null;
 }
+
+function cpDecisionQualification(decision, position) {
+  const recommendation = String(decision?.recommendation || "").trim().toUpperCase();
+  const confidence = Number(decision?.confidence);
+  const capacity = Number(position?.max_add_capacity_pln);
+  const decisionReady = decision?.decision_ready;
+  const hardRisk = decision?.hard_financial_risk === true;
+  const evidence = String(decision?.evidence_quality || "").trim().toUpperCase();
+
+  if (!decision || !recommendation) {
+    return {code:"UNAVAILABLE", label:"BRAK KWALIFIKACJI", reason:"Brak aktualnej decyzji Decision Center."};
+  }
+  if (!Number.isFinite(capacity) || capacity <= 0) {
+    return {code:"NO_ADD", label:"NIE ZWIĘKSZAJ", reason:"Brak wolnej pojemności pozycji."};
+  }
+  if (hardRisk || ["SELL","REDUCE","AVOID"].includes(recommendation)) {
+    return {code:"NO_ADD", label:"NIE ZWIĘKSZAJ", reason:hardRisk ? "Decision Center sygnalizuje twarde ryzyko finansowe." : `Decyzja ${recommendation} nie uzasadnia zwiększania pozycji.`};
+  }
+  if (["HOLD","WATCH","WAIT"].includes(recommendation)) {
+    return {code:"WATCH", label:"OBSERWUJ", reason:`Decyzja ${recommendation} nie jest sygnałem zwiększenia pozycji.`};
+  }
+  if (recommendation === "BUY") {
+    if (decisionReady === false) {
+      return {code:"WATCH", label:"OBSERWUJ", reason:"Sygnał KUP nie jest jeszcze oznaczony jako decision-ready."};
+    }
+    if (["INSUFFICIENT","LOW"].includes(evidence)) {
+      return {code:"WATCH", label:"OBSERWUJ", reason:`Jakość evidence (${evidence}) jest zbyt niska do kwalifikacji zwiększenia.`};
+    }
+    if (Number.isFinite(confidence) && confidence >= 70) {
+      return {code:"CONSIDER_ADD", label:"ROZWAŻ ZWIĘKSZENIE", reason:`KUP z pewnością ${confidence.toFixed(0)}% i dodatnią wolną pojemnością.`};
+    }
+    return {code:"WATCH", label:"OBSERWUJ", reason:Number.isFinite(confidence) ? `KUP, ale pewność ${confidence.toFixed(0)}% jest poniżej progu 70%.` : "KUP bez wiarygodnej wartości pewności."};
+  }
+  return {code:"UNAVAILABLE", label:"BRAK KWALIFIKACJI", reason:`Nieobsługiwana decyzja: ${recommendation}.`};
+}
+
+function cpQualificationClass(code) {
+  const normalized = String(code || "").toUpperCase();
+  if (normalized === "CONSIDER_ADD") return "capital-plan-qualification capital-plan-qualification--positive";
+  if (normalized === "NO_ADD") return "capital-plan-qualification capital-plan-qualification--negative";
+  if (normalized === "WATCH") return "capital-plan-qualification capital-plan-qualification--neutral";
+  return "capital-plan-qualification capital-plan-qualification--muted";
+}
 class CapitalPlanView {
   constructor(root=document){
     this.root=root; this.loading=false; this.loaded=false; this.report=null;
@@ -103,12 +146,13 @@ class CapitalPlanView {
     if(warnings){warnings.innerHTML=warningItems.map(x=>`<li>${cpEscape(x)}</li>`).join("");warnings.hidden=!warningItems.length;}
     const body=this.el("capital-plan-positions-body");if(!body)return;
     const positions=Array.isArray(data.positions)?data.positions:[];
-    if(!positions.length){body.innerHTML='<tr><td colspan="10" class="empty-state">Brak pozycji do analizy.</td></tr>';return;}
+    if(!positions.length){body.innerHTML='<tr><td colspan="11" class="empty-state">Brak pozycji do analizy.</td></tr>';return;}
     const decisionMap=cpDecisionMap(this.decisionReport);
     body.innerHTML=positions.map(item=>{
       const decision=cpDecisionFor(decisionMap,item);
       const recommendation=String(decision?.recommendation||"").toUpperCase();
       const confidence=decision&&Number.isFinite(Number(decision.confidence))?`${Number(decision.confidence).toFixed(0)}%`:"—";
+      const qualification=cpDecisionQualification(decision,item);
       return `<tr>
         <td><strong>${cpEscape(item.ticker)}</strong><small>${cpEscape(item.name||item.market||"")}</small></td>
         <td>${cpEscape(item.account_type||"—")}<small>${cpEscape(item.account_number||"")}</small></td>
@@ -119,9 +163,10 @@ class CapitalPlanView {
         <td class="numeric"><strong>${cpMoney(item.planned_amount_pln)}</strong></td>
         <td><span class="${cpDecisionClass(recommendation)}">${cpEscape(cpRecommendationLabel(recommendation))}</span></td>
         <td class="numeric">${cpEscape(confidence)}</td>
+        <td><span class="${cpQualificationClass(qualification.code)}" title="${cpEscape(qualification.reason)}">${cpEscape(qualification.label)}</span></td>
         <td><span class="${cpStatusClass(item.status)}">${cpEscape(item.status||"—")}</span></td>
       </tr>`;
     }).join("");
   }
 }
-export {CapitalPlanView,cpEscape,cpMoney,cpPercent,cpDecisionMap,cpDecisionFor};
+export {CapitalPlanView,cpEscape,cpMoney,cpPercent,cpDecisionMap,cpDecisionFor,cpDecisionQualification,cpQualificationClass};
