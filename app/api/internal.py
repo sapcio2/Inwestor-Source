@@ -498,6 +498,73 @@ def _rc181f_aggregate_portfolio_position(api, market, ticker):
 
 from app.services.web_capital_plan import build_web_capital_plan
 
+def _rc1180f_enrich_decision_items_with_composite_guard(api, snapshot):
+    """Targeted read-only Composite priority enrichment after user scoping."""
+    if not isinstance(snapshot, dict):
+        return snapshot
+
+    items = snapshot.get("decision_items")
+    if not isinstance(items, list):
+        items = snapshot.get("decisions")
+    if not isinstance(items, list) or not items:
+        return snapshot
+
+    targets = []
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        market = str(item.get("market") or "").strip().upper()
+        ticker = str(item.get("ticker") or "").strip().upper()
+        if not ticker:
+            continue
+        key = (market, ticker)
+        if key in seen:
+            continue
+        seen.add(key)
+        targets.append({"market": market or "GPW", "ticker": ticker})
+
+    if not targets:
+        return snapshot
+
+    try:
+        payload = prioritize_composite_rating_universe(
+            api.connection,
+            targets,
+            limit=max(1, len(targets)),
+            min_coverage_pct=0.0,
+        )
+    except Exception:
+        return snapshot
+
+    priority_by_key = {
+        (
+            str(row.get("market") or "").strip().upper(),
+            str(row.get("ticker") or "").strip().upper(),
+        ): row
+        for row in payload.get("items", [])
+        if isinstance(row, dict)
+    }
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        market = str(item.get("market") or "").strip().upper()
+        ticker = str(item.get("ticker") or "").strip().upper()
+        if not ticker:
+            continue
+        priority = priority_by_key.get((market or "GPW", ticker), {})
+        composite_guard_action = str(priority.get("priority_action") or "").strip().upper()
+        if composite_guard_action:
+            item["priority_action"] = composite_guard_action
+        if "hard_financial_risk" in priority:
+            item["hard_financial_risk"] = bool(priority.get("hard_financial_risk"))
+        elif "hard_financial_risk" in item:
+            item["hard_financial_risk"] = bool(item.get("hard_financial_risk"))
+
+    return snapshot
+
+
 class InwestorAPI:
     def __init__(
         self,
@@ -1884,6 +1951,7 @@ class InwestorAPI:
         if role == "ADMIN":
             scoped["events"] = snapshot.get("events") or []
 
+        scoped = _rc1180f_enrich_decision_items_with_composite_guard(self, scoped)
         return scoped
 
     def active_alerts(self, *, user_id: int | None = None) -> list[dict[str, Any]]:

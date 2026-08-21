@@ -151,6 +151,59 @@ def _investment_action(item: Any) -> str:
     return _recommendation(item)
 
 
+def _hard_financial_risk_guard(item: Any) -> dict[str, Any]:
+    hard_risk = bool(_read(item, "hard_financial_risk", default=False))
+    priority_action = _text(_read(item, "priority_action", default="")).upper()
+    blocked = hard_risk or priority_action == "AVOID"
+    return {
+        "blocked": blocked,
+        "hard_financial_risk": hard_risk,
+        "priority_action": priority_action,
+        "reason": (
+            "Twarde ryzyko finansowe / Composite AVOID wymaga przeglądu "
+            "i blokuje zwiększanie ekspozycji." if blocked else ""
+        ),
+    }
+
+
+def _apply_hard_financial_risk_guard(
+    *,
+    recommendation: str,
+    investment_action: str,
+    risk: str,
+    final_guidance: str,
+    guard: dict[str, Any],
+) -> dict[str, str]:
+    if not guard.get("blocked"):
+        return {
+            "recommendation": recommendation,
+            "investment_action": investment_action,
+            "risk": risk,
+            "final_guidance": final_guidance,
+        }
+
+    safe_recommendation = recommendation
+    safe_action = investment_action
+    safe_guidance = final_guidance
+
+    if recommendation == "BUY":
+        safe_recommendation = "HOLD"
+    if investment_action == "BUY":
+        safe_action = "HOLD"
+    if recommendation == "BUY" or investment_action == "BUY":
+        safe_guidance = "NIE DOKUPUJ — WYMAGANA ANALIZA RYZYKA FINANSOWEGO"
+
+    safe_risk = risk
+    if risk in ("LOW", "UNKNOWN", ""):
+        safe_risk = "HIGH"
+
+    return {
+        "recommendation": safe_recommendation,
+        "investment_action": safe_action,
+        "risk": safe_risk,
+        "final_guidance": safe_guidance,
+    }
+
 def _portfolio_policy(item: Any) -> dict[str, Any]:
     current_weight = _optional_float(
         _read(
@@ -632,6 +685,16 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
         investment_action,
         portfolio_policy["portfolio_action"],
     )
+    recommendation = _recommendation(item)
+    risk = _risk(_read(item, "risk", default="UNKNOWN"))
+    financial_guard = _hard_financial_risk_guard(item)
+    guarded = _apply_hard_financial_risk_guard(
+        recommendation=recommendation,
+        investment_action=investment_action,
+        risk=risk,
+        final_guidance=final_guidance,
+        guard=financial_guard,
+    )
 
     return {
         "ticker": _text(_read(item, "ticker", default="")).upper(),
@@ -639,14 +702,14 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
             _read(item, "name", "company_name", default="")
         ),
         "market": _text(_read(item, "market", default="")).upper(),
-        "recommendation": _recommendation(item),
-        "investment_action": investment_action,
+        "recommendation": guarded["recommendation"],
+        "investment_action": guarded["investment_action"],
         "portfolio_constraint": portfolio_policy["portfolio_constraint"],
         "portfolio_action": portfolio_policy["portfolio_action"],
         "current_weight_pct": portfolio_policy["current_weight_pct"],
         "max_weight_pct": portfolio_policy["max_weight_pct"],
         "portfolio_constraint_reason": portfolio_policy["portfolio_constraint_reason"],
-        "final_guidance": final_guidance,
+        "final_guidance": guarded["final_guidance"],
         "event_days": event_context["event_days"],
         "event_type": event_context["event_type"],
         "event_context": event_context["event_context"],
@@ -655,7 +718,7 @@ def _normalize_item(item: Any, priority: int) -> dict[str, Any]:
             0,
             min(100, _int(_read(item, "confidence", default=0))),
         ),
-        "risk": _risk(_read(item, "risk", default="UNKNOWN")),
+        "risk": guarded["risk"],
         "priority": priority,
         "current_price": current_price,
         "fair_value": fair_value,
