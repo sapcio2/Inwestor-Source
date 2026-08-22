@@ -34,8 +34,8 @@ class FinancialHealthWebRC170h4c5Tests(unittest.TestCase):
     def test_existing_frontend_version_is_preserved(self):
         app=Path("app/frontend/app.js").read_text()
         html=Path("app/frontend/index.html").read_text()
-        self.assertIn('version: "RC1.7.0g"',app)
-        self.assertIn("RC1.7.0g",html)
+        self.assertIn('version: "5.0 RC1"',app)
+        self.assertIn("5.0 RC1",html)
 
 
 if __name__=="__main__":

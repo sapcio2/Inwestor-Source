@@ -45,8 +45,8 @@ class ReleaseBuilderTests(unittest.TestCase):
             result = ReleaseBuilder(self._project(Path(tmp))).build(require_clean_repository=False)
             with tarfile.open(result.archive_path, "r:gz") as archive:
                 names = set(archive.getnames())
-            self.assertIn("Inwestor_4_Release/release_info.json", names)
-            self.assertIn("Inwestor_4_Release/main.py", names)
+            self.assertIn("Inwestor_5_Release/release_info.json", names)
+            self.assertIn("Inwestor_5_Release/main.py", names)
 
     @patch.object(ReleaseBuilder, "_source_commit", return_value="abc123")
     def test_build_excludes_python_cache(self, _commit_mock):

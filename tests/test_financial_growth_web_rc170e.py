@@ -8,10 +8,10 @@ class FinancialGrowthWebRC170eTests(unittest.TestCase):
         app = Path("app/frontend/app.js").read_text()
         api = Path("app/frontend/api.js").read_text()
         module = Path("app/frontend/financial_statements.js").read_text()
-        self.assertIn("RC1.7.0g", html)
+        self.assertIn("5.0 RC1", html)
         self.assertIn("Growth Analysis", html)
         self.assertIn("financial-growth-body", html)
-        self.assertIn('version: "RC1.7.0g"', app)
+        self.assertIn('version: "5.0 RC1"', app)
         self.assertIn("/financial-growth/", api)
         self.assertIn("renderGrowth", module)
 

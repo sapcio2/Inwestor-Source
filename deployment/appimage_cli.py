@@ -23,7 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--appdir",
         type=Path,
         default=Path(
-            "dist/Inwestor_4.AppDir"
+            "dist/Inwestor_5.AppDir"
         ),
     )
     parser.add_argument(

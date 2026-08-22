@@ -54,7 +54,7 @@ class ReleaseBuilder:
         built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         python_version = platform.python_version()
 
-        stage = self.dist_directory / "Inwestor_4_Release"
+        stage = self.dist_directory / "Inwestor_5_Release"
         if stage.exists():
             shutil.rmtree(stage)
         self.dist_directory.mkdir(parents=True, exist_ok=True)
@@ -73,7 +73,7 @@ class ReleaseBuilder:
         self._make_scripts_executable(stage)
 
         safe_version = version.strip().replace(" ", "_").replace("/", "-")
-        archive_path = self.dist_directory / f"Inwestor_4_{safe_version}_linux.tar.gz"
+        archive_path = self.dist_directory / f"Inwestor_5_{safe_version}_linux.tar.gz"
         if archive_path.exists():
             archive_path.unlink()
         with tarfile.open(archive_path, "w:gz") as archive:

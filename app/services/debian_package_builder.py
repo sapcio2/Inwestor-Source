@@ -239,7 +239,7 @@ class DebianPackageBuilder:
         deb_path = (
             self.output_dir.parent
             / (
-                "Inwestor_4_"
+                "Inwestor_5_"
                 f"{safe_display_version}_"
                 f"{package.architecture}.deb"
             )
@@ -486,7 +486,7 @@ class DebianPackageBuilder:
     ) -> None:
         readme = doc_dir / "README.Debian"
         readme.write_text(
-            "Inwestor 4.0\n"
+            "Inwestor 5.0\n"
             "============\n\n"
             "Pakiet zawiera kompletny AppDir "
             "z osadzonym Pythonem i Tcl/Tk.\n"
@@ -573,7 +573,7 @@ class DebianPackageBuilder:
             f"Depends: {cls.DEPENDS}\n"
             f"Installed-Size: {installed_size_kib}\n"
             f"Maintainer: {cls.MAINTAINER}\n"
-            "Description: Inwestor 4.0\n"
+            "Description: Inwestor 5.0\n"
             " Aplikacja do zarządzania "
             "portfelem inwestycyjnym.\n",
             encoding="utf-8",

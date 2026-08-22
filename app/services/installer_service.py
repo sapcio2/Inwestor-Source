@@ -751,7 +751,7 @@ class InstallerService:
     def install_desktop_integration(
         self,
         *,
-        application_name: str = "Inwestor 4.0 RC1",
+        application_name: str = "Inwestor 5.0 RC1",
     ) -> DesktopIntegrationResult:
         application_dir = self.paths.application_dir
 

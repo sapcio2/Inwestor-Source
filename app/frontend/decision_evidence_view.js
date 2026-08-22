@@ -61,7 +61,7 @@ export function renderDecisionEvidence(root, data) {
   section.innerHTML = `
     <div class="decision-evidence__header">
       <div>
-        <div class="eyebrow">RC1.8.1c</div>
+        <div class="eyebrow">5.0 RC1</div>
         <h3>Decision Evidence</h3>
         <p>
           Jawne przesłanki stojące za analizą. Evidence nie nadpisuje

@@ -9,7 +9,7 @@ class MarketDataWebTests(unittest.TestCase):
     def test_view_contains_refresh_scopes_and_status(self):
         html = (FRONTEND / "index.html").read_text(encoding="utf-8")
         for marker in (
-            "RC1.5.0b",
+            "5.0 RC1",
             "market-data-view",
             'data-market-refresh="ALL"',
             'data-market-refresh="GPW"',
@@ -23,7 +23,7 @@ class MarketDataWebTests(unittest.TestCase):
         app = (FRONTEND / "app.js").read_text(encoding="utf-8")
         api = (FRONTEND / "api.js").read_text(encoding="utf-8")
         module = (FRONTEND / "market_data.js").read_text(encoding="utf-8")
-        self.assertIn('version: "RC1.7.0g"', app)
+        self.assertIn('version: "5.0 RC1"', app)
         self.assertIn("MarketDataView", app)
         self.assertIn("getMarketDataStatus", api)
         self.assertIn("refreshMarketData", api)

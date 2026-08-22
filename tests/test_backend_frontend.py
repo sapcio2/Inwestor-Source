@@ -35,7 +35,7 @@ class BackendFrontendTests(unittest.TestCase):
             response.text,
         )
         self.assertIn("AI Decision Center", response.text)
-        self.assertIn("RC1.4.0a", response.text)
+        self.assertIn("5.0 RC1", response.text)
         self.assertIn(
             'src="/static/app.js"',
             response.text,

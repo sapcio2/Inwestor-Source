@@ -1,7 +1,7 @@
 {
   "format": "inwestor-release",
   "format_version": 1,
-  "application": "Inwestor 4.0",
+  "application": "Inwestor 5.0",
   "version_source": "app/config.py",
   "entrypoint": "main.py",
   "launcher": "start_release.sh",

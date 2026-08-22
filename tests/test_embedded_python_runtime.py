@@ -7,7 +7,7 @@ import unittest
 
 class EmbeddedPythonRuntimeTests(unittest.TestCase):
     def test_built_appdir_uses_embedded_stdlib(self):
-        appdir = Path("dist/Inwestor_4.AppDir").resolve()
+        appdir = Path("dist/Inwestor_5.AppDir").resolve()
 
         if not appdir.is_dir():
             self.skipTest("Brak zbudowanego AppDir.")

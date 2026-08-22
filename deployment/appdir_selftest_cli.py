@@ -14,14 +14,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Wykonuje self-test AppDir "
-            "Inwestora 4.0."
+            "Inwestora 5.0."
         )
     )
     parser.add_argument(
         "--appdir",
         type=Path,
         default=Path(
-            "dist/Inwestor_4.AppDir"
+            "dist/Inwestor_5.AppDir"
         ),
     )
     parser.add_argument(

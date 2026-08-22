@@ -7,9 +7,9 @@ class FinancialStatementsRealProviderWebRC170cTests(unittest.TestCase):
         html = Path("app/frontend/index.html").read_text()
         app = Path("app/frontend/app.js").read_text()
         module = Path("app/frontend/financial_statements.js").read_text()
-        self.assertIn("RC1.7.0g", html)
+        self.assertIn("5.0 RC1", html)
         self.assertIn("Yahoo Finance", html)
-        self.assertIn('version: "RC1.7.0g"', app)
+        self.assertIn('version: "5.0 RC1"', app)
         self.assertIn("data-fs-import-one", module)
         self.assertIn("importOne(market, ticker", module)
 

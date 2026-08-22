@@ -67,7 +67,7 @@ class AppDirBuilder:
         version = str(info["version"])
         architecture = self._architecture()
 
-        appdir = self.output_dir / "Inwestor_4.AppDir"
+        appdir = self.output_dir / "Inwestor_5.AppDir"
 
         if appdir.exists():
             shutil.rmtree(appdir)

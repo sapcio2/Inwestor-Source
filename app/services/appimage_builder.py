@@ -140,7 +140,7 @@ class AppImageBuilder:
             .replace("/", "_")
         )
         artifact_name = (
-            f"Inwestor_4_{safe_version}_"
+            f"Inwestor_5_{safe_version}_"
             f"{architecture}.AppImage"
         )
 
@@ -218,7 +218,7 @@ class AppImageBuilder:
         ] = "1"
         environment[
             "APPIMAGETOOL_APP_NAME"
-        ] = "Inwestor 4"
+        ] = "Inwestor 5"
 
         completed = subprocess.run(
             [

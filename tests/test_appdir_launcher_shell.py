@@ -10,7 +10,7 @@ class AppDirLauncherShellTests(
         self,
     ):
         launcher = Path(
-            "dist/Inwestor_4.AppDir/usr/bin/inwestor"
+            "dist/Inwestor_5.AppDir/usr/bin/inwestor"
         )
 
         if not launcher.is_file():

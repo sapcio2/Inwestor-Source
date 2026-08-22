@@ -56,7 +56,7 @@ class BackendHealthTests(
                 "service": (
                     "inwestor-backend"
                 ),
-                "version": "5.0 RC0.6",
+                "version": "5.0 RC1",
                 "database": "OK",
                 "schema_version": 405,
                 "plugins": 7,

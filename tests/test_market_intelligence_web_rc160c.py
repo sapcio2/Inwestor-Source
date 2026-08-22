@@ -13,7 +13,7 @@ class MarketIntelligenceWebTests(unittest.TestCase):
         # RC1.7.0g supersedes the original RC1.6.0c foundation while keeping
         # its functionality in the unified Fundamentals + Fair Value view.
         for token in (
-            "RC1.7.0g",
+            "5.0 RC1",
             "market-intelligence-view",
             "mi-refresh-all",
             "mi-items-body",

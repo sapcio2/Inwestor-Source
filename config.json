@@ -1,6 +1,6 @@
 {
   "app_name": "INWESTOR",
-  "version": "4.0 RC1",
+  "version": "5.0 RC1",
   "base_currency": "PLN",
   "ticker_overrides": {
     "GOOGC.US": "GOOGL",

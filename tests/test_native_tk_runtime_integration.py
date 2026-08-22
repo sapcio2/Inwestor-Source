@@ -12,7 +12,7 @@ class NativeTkRuntimeIntegrationTests(
         self,
     ):
         appdir = Path(
-            "dist/Inwestor_4.AppDir"
+            "dist/Inwestor_5.AppDir"
         ).resolve()
 
         if not appdir.is_dir():

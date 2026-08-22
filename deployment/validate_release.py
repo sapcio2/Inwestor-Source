@@ -93,7 +93,7 @@ def main() -> int:
     root = (
         Path(sys.argv[1])
         if len(sys.argv) > 1
-        else Path("dist/Inwestor_4_Release")
+        else Path("dist/Inwestor_5_Release")
     )
 
     errors = validate_release(root)

@@ -5,7 +5,7 @@ import json
 import os
 
 APP_NAME = "inwestor"
-VERSION = "4.0 RC1"
+VERSION = "5.0 RC1"
 
 PROGRAM_DIR = Path(__file__).resolve().parents[1]
 

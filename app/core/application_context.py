@@ -1,6 +1,6 @@
 """
 Application Context
-Inwestor 4.0 RC1
+Inwestor 5.0 RC1
 
 Centralne miejsce przechowywania obiektów aplikacji.
 """
@@ -32,7 +32,7 @@ class ApplicationContext:
     capital_engine: Optional[object] = None
     events_engine: Optional[object] = None
 
-    version: str = "4.0 RC1"
+    version: str = "5.0 RC1"
 
 
 # Jedna globalna instancja dla całej aplikacji.

@@ -105,7 +105,7 @@ function fairValueAuditCardsRC181j(proposal, models = []) {
     <section class="fv-audit-section" aria-label="Audyt Fair Value">
       <div class="fv-audit-heading">
         <div>
-          <p class="section-label">RC1.8.1J</p>
+          <p class="section-label">5.0 RC1</p>
           <h4>Dlaczego takie Fair Value?</h4>
         </div>
         <span class="muted">Kalibracja · guardy · źródła · confidence</span>

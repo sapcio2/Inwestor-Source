@@ -21,7 +21,7 @@ class BackendOpenApiTests(unittest.TestCase):
     def test_info_metadata(self):
         info = self.schema["info"]
         self.assertEqual(info["title"], "Inwestor 5.0 API")
-        self.assertEqual(info["version"], "5.0 RC0.6")
+        self.assertEqual(info["version"], "5.0 RC1")
         self.assertIn("Backend webowy", info["description"])
         self.assertIn("contact", info)
         self.assertIn("license", info)

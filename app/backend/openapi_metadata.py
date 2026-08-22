@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-API_VERSION = "5.0 RC0.6"
+API_VERSION = "5.0 RC1"
 API_TITLE = "Inwestor 5.0 API"
 API_DESCRIPTION = """
 Backend webowy Inwestora 5.0.

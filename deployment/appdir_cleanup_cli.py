@@ -13,7 +13,7 @@ from app.services.appdir_cleanup import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Czyści AppDir Inwestora 4.0 "
+            "Czyści AppDir Inwestora 5.0 "
             "ze zbędnych artefaktów."
         )
     )
@@ -21,7 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--appdir",
         type=Path,
         default=Path(
-            "dist/Inwestor_4.AppDir"
+            "dist/Inwestor_5.AppDir"
         ),
     )
     parser.add_argument(

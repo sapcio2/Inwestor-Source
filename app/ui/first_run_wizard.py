@@ -24,7 +24,7 @@ class FirstRunWizard(tk.Toplevel):
         self.completed = False
         self.summary = discovery_summary()
 
-        self.title("Inwestor 2.2 — pierwsze uruchomienie")
+        self.title("Inwestor 5.0 RC1 — pierwsze uruchomienie")
         self.geometry("760x560")
         self.resizable(False, False)
         self.protocol("WM_DELETE_WINDOW", self.finish_empty)
@@ -45,7 +45,7 @@ class FirstRunWizard(tk.Toplevel):
         ttk.Label(
             content,
             text=(
-                "Wybierz, skąd Inwestor 2.2 ma pobrać dane. "
+                "Wybierz, skąd Inwestor 5.0 RC1 ma pobrać dane. "
                 "Kreator bezpiecznie rozpoznaje pustą bazę utworzoną podczas instalacji."
             ),
             wraplength=700,

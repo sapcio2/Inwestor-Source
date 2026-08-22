@@ -13,14 +13,14 @@ from app.services.appdir_builder import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Buduje AppDir dla Inwestora 4.0."
+            "Buduje AppDir dla Inwestora 5.0."
         )
     )
     parser.add_argument(
         "--release-dir",
         type=Path,
         default=Path(
-            "dist/Inwestor_4_Release"
+            "dist/Inwestor_5_Release"
         ),
     )
     parser.add_argument(

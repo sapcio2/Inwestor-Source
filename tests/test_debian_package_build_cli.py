@@ -63,7 +63,7 @@ class DebianPackageBuildCliTests(
 
         self.assertEqual(code, 0)
         self.assertIn(
-            "Inwestor_4.AppDir",
+            "Inwestor_5.AppDir",
             str(
                 builder_class.call_args.args[0]
             ),

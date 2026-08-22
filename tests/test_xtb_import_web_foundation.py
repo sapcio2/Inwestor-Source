@@ -10,7 +10,7 @@ class XTBImportWebFoundationTests(unittest.TestCase):
     def test_frontend_contains_xtb_import_view(self):
         html = (ROOT / "app/frontend/index.html").read_text()
         self.assertIn('id="xtb-import-view"', html)
-        self.assertIn("RC1.5.0a", html)
+        self.assertIn("5.0 RC1", html)
         self.assertIn('id="xtb-file-input"', html)
         self.assertIn('id="xtb-import-button"', html)
 

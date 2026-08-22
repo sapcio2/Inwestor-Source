@@ -82,7 +82,7 @@ class BackendApplicationTests(unittest.TestCase):
             initialize_runtime=False,
         )
         self.assertEqual(app.title, "Inwestor 5.0 API")
-        self.assertEqual(app.version, "5.0 RC0.6")
+        self.assertEqual(app.version, "5.0 RC1")
 
     def test_routes_are_registered(self):
         app = create_app(

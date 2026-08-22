@@ -1365,7 +1365,7 @@ class MainWindow(tk.Tk):
 
     def show_diagnostics(self):
         window = tk.Toplevel(self)
-        window.title("Diagnostyka Inwestora 1.4.1")
+        window.title("Diagnostyka Inwestora 5.0 RC1")
         window.geometry("820x520")
 
         info = tk.Text(window, wrap="word")

@@ -13,7 +13,7 @@ class FairValueWebTests(unittest.TestCase):
         # unified Market Intelligence view.  The old standalone table is no
         # longer a public UI contract.
         for token in (
-            "RC1.7.0g",
+            "5.0 RC1",
             "market-intelligence-view",
             "mi-items-body",
             "mi-fv-missing",

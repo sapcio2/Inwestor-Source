@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class WatchlistWebAdvancedTests(unittest.TestCase):
     def test_editor_and_advanced_columns_are_present(self):
         html = (ROOT / "app/frontend/index.html").read_text()
-        for value in ("RC1.6.0b", "watchlist-editor", "watchlist-edit-buy2", "watchlist-edit-buy3", "watchlist-edit-stop-loss", "watchlist-edit-take-profit", "data-watchlist-sort=\"buy2\""):
+        for value in ("5.0 RC1", "watchlist-editor", "watchlist-edit-buy2", "watchlist-edit-buy3", "watchlist-edit-stop-loss", "watchlist-edit-take-profit", "data-watchlist-sort=\"buy2\""):
             self.assertIn(value, html)
 
     def test_frontend_uses_patch_endpoint(self):

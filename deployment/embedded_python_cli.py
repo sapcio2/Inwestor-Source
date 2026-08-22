@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--appdir",
         type=Path,
-        default=Path("dist/Inwestor_4.AppDir"),
+        default=Path("dist/Inwestor_5.AppDir"),
     )
     parser.add_argument("--stdlib", type=Path)
     parser.add_argument("--libpython", type=Path)
