@@ -12,4 +12,4 @@ mkdir -p \
   "${HOME}/.config/inwestor" \
   "${HOME}/.local/state/inwestor/logs"
 
-exec .venv/bin/python main.py
+exec .venv/bin/python -m app.startup_launcher

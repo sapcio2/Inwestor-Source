@@ -374,7 +374,7 @@ class AppDirBuilder:
             '"$MPLCONFIGDIR"\n'
             'cd "$APP_ROOT"\n'
             'exec "$APPDIR/usr/bin/python3" '
-            '"$APP_ROOT/main.py" "$@"\n',
+            '-m app.startup_launcher "$@"\n',
             encoding="utf-8",
         )
         path.chmod(0o755)

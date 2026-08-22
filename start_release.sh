@@ -13,4 +13,4 @@ fi
 mkdir -p     "${HOME}/.local/share/inwestor"     "${HOME}/.config/inwestor"     "${HOME}/.local/state/inwestor/logs"
 
 cd "$APP_DIR"
-exec "$VENV_DIR/bin/python" main.py
+exec "$VENV_DIR/bin/python" -m app.startup_launcher

@@ -24,6 +24,7 @@
     "README.md",
     "docs/RC1.34_BACKUP_MIGRATION.md",
     "deployment/build_release_cli.py",
+    "deployment/backend_cli.py",
     "deployment/installer_cli.py",
     "deployment/debian_package_cli.py",
     "deployment/offline_bundle_cli.py",
