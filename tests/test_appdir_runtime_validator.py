@@ -55,8 +55,7 @@ class AppDirRuntimeValidatorTests(
             "# ~/.config/inwestor\n"
             "# ~/.local/state/inwestor\n"
             "exec \"$APPDIR/usr/bin/python3\" "
-            "\"$APPDIR/usr/lib/inwestor/"
-            "application/main.py\"\n",
+            "-m app.startup_launcher\n",
             encoding="utf-8",
         )
         launcher.chmod(0o755)

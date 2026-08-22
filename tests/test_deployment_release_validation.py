@@ -21,19 +21,31 @@ class DeploymentReleaseValidationTests(
         )
         (release / "data").mkdir()
         (release / "desktop").mkdir()
+        (release / "deployment").mkdir()
 
         files = {
             "desktop/inwestor.svg": "<svg/>",
             "config.json": "{}",
             "main.py": "print('ok')\n",
             "requirements.txt": "",
-            "start_release.sh": "#!/bin/sh\n",
+            "start_release.sh": (
+                "#!/bin/sh\n"
+                "exec python -m app.startup_launcher\n"
+            ),
             "install_release.sh": "#!/bin/sh\n",
+            "app/startup_launcher.py": (
+                "def main():\n"
+                "    return 0\n"
+            ),
+            "deployment/backend_cli.py": (
+                "def main():\n"
+                "    return 0\n"
+            ),
             "release_info.json": json.dumps(
                 {
                     "format": "inwestor-release",
                     "format_version": 1,
-                    "version": "4.0 RC1",
+                    "version": "5.0 RC1",
                     "source_commit": "abc",
                 }
             ),

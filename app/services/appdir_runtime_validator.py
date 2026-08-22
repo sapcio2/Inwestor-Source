@@ -235,7 +235,7 @@ class AppDirRuntimeValidator:
                 expected = (
                     "PYTHONPATH",
                     "MPLCONFIGDIR",
-                    "main.py",
+                    "-m app.startup_launcher",
                     "usr/bin/python3",
                 )
                 missing = [

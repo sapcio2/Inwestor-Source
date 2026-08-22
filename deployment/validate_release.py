@@ -8,6 +8,7 @@ import sys
 
 REQUIRED_PATHS = (
     "app",
+    "app/startup_launcher.py",
     "data",
     "desktop/inwestor.svg",
     "config.json",
@@ -15,6 +16,7 @@ REQUIRED_PATHS = (
     "requirements.txt",
     "start_release.sh",
     "install_release.sh",
+    "deployment/backend_cli.py",
     "release_info.json",
 )
 
@@ -84,6 +86,39 @@ def validate_release(root: Path) -> list[str]:
         except SyntaxError as exc:
             errors.append(
                 f"Błąd składni main.py: {exc}"
+            )
+
+    startup_path = root / "app/startup_launcher.py"
+    if startup_path.exists():
+        try:
+            ast.parse(
+                startup_path.read_text(encoding="utf-8")
+            )
+        except SyntaxError as exc:
+            errors.append(
+                f"Błąd składni app/startup_launcher.py: {exc}"
+            )
+
+    backend_cli_path = root / "deployment/backend_cli.py"
+    if backend_cli_path.exists():
+        try:
+            ast.parse(
+                backend_cli_path.read_text(encoding="utf-8")
+            )
+        except SyntaxError as exc:
+            errors.append(
+                f"Błąd składni deployment/backend_cli.py: {exc}"
+            )
+
+    start_release_path = root / "start_release.sh"
+    if start_release_path.exists():
+        launcher_text = start_release_path.read_text(
+            encoding="utf-8"
+        )
+        if "-m app.startup_launcher" not in launcher_text:
+            errors.append(
+                "start_release.sh nie używa "
+                "kanonicznego app.startup_launcher"
             )
 
     return errors
