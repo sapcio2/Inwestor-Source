@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 from app.config import ensure_user_directories
+from app.ui.first_admin_bootstrap import ensure_first_admin
 from app.plugins.registry import register_builtin_plugins
 from app.ui.main_window import run_app
 
@@ -114,6 +115,10 @@ def _stop_backend(process: subprocess.Popen[Any] | None, log_handle: Any | None)
 
 def main() -> int:
     ensure_user_directories()
+
+    if not ensure_first_admin():
+        print("Pierwsza konfiguracja administratora została anulowana.")
+        return 0
 
     backend_process: subprocess.Popen[Any] | None = None
     backend_log = None
