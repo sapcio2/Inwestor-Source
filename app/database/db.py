@@ -437,22 +437,5 @@ def init_schema(conn):
             (key, value)
         )
 
-    if conn.execute("SELECT COUNT(*) FROM watchlist").fetchone()[0] == 0:
-        samples = [
-            ("ALE","Allegro","GPW","PLN",39,38,36,35.4,45,10,""),
-            ("1AT","Atal","GPW","PLN",60,57,54,51.5,72,10,""),
-            ("GPP","Grupa Pracuj","GPW","PLN",43,41,39,37,52,12,""),
-            ("MSFT","Microsoft","USA","USD",None,None,None,None,None,8,""),
-            ("GOOGL","Alphabet","USA","USD",None,None,None,None,None,8,""),
-            ("NVDA","NVIDIA","USA","USD",None,None,None,None,None,6,""),
-            ("AMZN","Amazon","USA","USD",None,None,None,None,None,8,""),
-        ]
-        conn.executemany("""
-            INSERT INTO watchlist(
-                ticker,name,market,currency,buy1,buy2,buy3,
-                stop_loss,take_profit,target_weight,notes
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
-        """, samples)
-
     conn.commit()
     migrate(conn)
