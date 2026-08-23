@@ -1932,7 +1932,13 @@
     
 
 
-</main>
+
+      <section id="profile-backup-panel" class="card profile-backup-panel" aria-label="Backup i przywracanie profilu">
+        <div class="section-heading compact-heading"><div><p class="section-label">Administracja</p><h3>Backup / Restore</h3><p class="muted">Pełny profil Inwestora w istniejącym formacie .inv. Operacje są dostępne wyłącznie dla administratora.</p></div></div>
+        <div class="profile-backup-actions"><button id="profile-backup-export" class="button" type="button">Pobierz backup .inv</button><label class="profile-backup-file-label"><span>Backup do sprawdzenia / przywrócenia</span><input id="profile-backup-file" type="file" accept=".inv,application/octet-stream"></label><button id="profile-backup-inspect" class="button button-secondary" type="button">Sprawdź backup</button><button id="profile-backup-restore" class="button" type="button" disabled>Przywróć backup</button></div>
+        <p id="profile-backup-inspection" class="muted">Wybierz plik .inv i sprawdź jego zgodność.</p><p id="profile-backup-message" class="muted" role="status"></p>
+      </section>
+    </main>
 
     <footer><span>Inwestor 5.0</span><span id="frontend-version">5.0 RC1</span></footer>
   </div>
@@ -1940,5 +1946,6 @@
   <script type="module" src="/static/app.js"></script>
   <script type="module" src="/static/session_identity_guard.js"></script>
   <script type="module" src="/static/portfolio_performance.js"></script>
+  <script type="module" src="/static/profile_backup.js"></script>
 </body>
 </html>

@@ -4935,3 +4935,10 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .capital-plan-qualification--neutral { color: var(--muted, #9eabd0); }
 .capital-plan-qualification--negative { color: var(--negative, #ff7a90); }
 .capital-plan-qualification--muted { color: var(--muted, #9eabd0); opacity: .8; }
+
+/* S7f — Web Backup / Restore */
+.profile-backup-panel { margin-top: 1rem; }
+.profile-backup-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.profile-backup-file-label { display: grid; gap: .35rem; min-width: min(100%, 24rem); }
+.profile-backup-file-label input { max-width: 100%; }
+.profile-backup-panel .negative { color: var(--negative, #b42318); }

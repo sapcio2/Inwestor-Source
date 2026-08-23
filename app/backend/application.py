@@ -23,6 +23,7 @@ from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
 from app.backend.routes.users import router as users_router
 from app.backend.routes.websocket import router as websocket_router
+from app.backend.routes.profile_backup import router as profile_backup_router
 from app.backend.routes.xtb_import import router as xtb_import_router
 from app.backend.routes.market_data import router as market_data_router
 from app.backend.routes.automation import router as automation_router
@@ -126,6 +127,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(fair_value_router)
     application.include_router(scanner_router)
     application.include_router(company_card_router)
+    application.include_router(profile_backup_router)
     application.include_router(websocket_router)
     application.include_router(frontend_router)
     return application
