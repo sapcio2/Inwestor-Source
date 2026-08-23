@@ -9,6 +9,11 @@ import shutil
 import subprocess
 from typing import Any
 
+from app.services.systemd_backend_service import (
+    SystemdBackendServiceConfig,
+    render_systemd_backend_service,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class DebianPackageResult:
@@ -146,6 +151,7 @@ class DebianPackageBuilder:
             package_root
             / "usr/share/doc/inwestor"
         )
+        systemd_dir = package_root / "lib/systemd/system"
 
         for directory in (
             debian_dir,
@@ -154,6 +160,7 @@ class DebianPackageBuilder:
             applications_dir,
             icons_dir,
             doc_dir,
+            systemd_dir,
         ):
             directory.mkdir(
                 parents=True,
@@ -178,6 +185,7 @@ class DebianPackageBuilder:
             doc_dir,
             display_version=display_version,
         )
+        self._write_systemd_service(systemd_dir)
         self._write_maintainer_scripts(
             debian_dir
         )
@@ -496,6 +504,15 @@ class DebianPackageBuilder:
             encoding="utf-8",
         )
 
+    @staticmethod
+    def _write_systemd_service(systemd_dir: Path) -> None:
+        path = systemd_dir / "inwestor-backend.service"
+        path.write_text(
+            render_systemd_backend_service(SystemdBackendServiceConfig()),
+            encoding="utf-8",
+        )
+        path.chmod(0o644)
+
     @classmethod
     def _write_maintainer_scripts(
         cls,
@@ -522,11 +539,20 @@ class DebianPackageBuilder:
                 "  gtk-update-icon-cache -f -t "
                 "/usr/share/icons/hicolor || true\n"
                 "fi\n"
+                "if command -v systemctl >/dev/null 2>&1; then\n"
+                "  systemctl daemon-reload || true\n"
+                "  systemctl enable inwestor-backend.service || true\n"
+                "  systemctl restart inwestor-backend.service || true\n"
+                "fi\n"
                 "exit 0\n"
             ),
             "prerm": (
                 "#!/bin/sh\n"
                 "set -e\n"
+                "if command -v systemctl >/dev/null 2>&1; then\n"
+                "  systemctl stop inwestor-backend.service || true\n"
+                "  systemctl disable inwestor-backend.service || true\n"
+                "fi\n"
                 "exit 0\n"
             ),
             "postrm": (
@@ -543,6 +569,9 @@ class DebianPackageBuilder:
                 ">/dev/null 2>&1; then\n"
                 "  gtk-update-icon-cache -f -t "
                 "/usr/share/icons/hicolor || true\n"
+                "fi\n"
+                "if command -v systemctl >/dev/null 2>&1; then\n"
+                "  systemctl daemon-reload || true\n"
                 "fi\n"
                 "exit 0\n"
             ),
@@ -626,6 +655,7 @@ class DebianPackageBuilder:
             root
             / "usr/share/applications/"
             "inwestor.desktop",
+            root / "lib/systemd/system/inwestor-backend.service",
         )
 
         missing = [
@@ -688,6 +718,7 @@ class DebianPackageBuilder:
             "usr/lib/inwestor/"
             "native_tk_runtime.json",
             "./usr/bin/inwestor",
+            "./lib/systemd/system/inwestor-backend.service",
         )
 
         for item in required:
