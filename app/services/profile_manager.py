@@ -797,6 +797,111 @@ def _migrate_staged_database(
     }
 
 
+def _validate_live_database_connection(
+    connection: sqlite3.Connection,
+) -> None:
+    integrity = connection.execute(
+        "PRAGMA integrity_check"
+    ).fetchone()[0]
+
+    if str(integrity).lower() != "ok":
+        raise ValueError(
+            "Przywrócona baza nie przeszła kontroli integralności."
+        )
+
+    foreign_key_errors = connection.execute(
+        "PRAGMA foreign_key_check"
+    ).fetchall()
+
+    if foreign_key_errors:
+        raise ValueError(
+            "Przywrócona baza zawiera błędy kluczy obcych."
+        )
+
+    row = connection.execute(
+        "SELECT COALESCE(MAX(version), 0) "
+        "FROM schema_migrations"
+    ).fetchone()
+    schema_version = int(row[0] or 0)
+
+    if schema_version != TARGET_SCHEMA_VERSION:
+        raise ValueError(
+            "Przywrócona baza ma nieprawidłową wersję schematu."
+        )
+
+
+def _backup_into_open_database(
+    source: Path,
+    destination_connection: sqlite3.Connection,
+) -> None:
+    source_connection = sqlite3.connect(
+        f"file:{source}?mode=ro",
+        uri=True,
+        timeout=30.0,
+    )
+    try:
+        source_connection.backup(destination_connection)
+        destination_connection.commit()
+    finally:
+        source_connection.close()
+
+
+def _restore_live_database(
+    staged: Path,
+    destination: Path,
+    rollback: Path,
+) -> None:
+    # Live restore uses SQLite Backup API instead of renaming DB_PATH.
+    if not destination.exists():
+        raise FileNotFoundError(
+            "Aktywna baza nie istnieje dla live restore."
+        )
+
+    if rollback.exists():
+        rollback.unlink()
+
+    _create_database_snapshot(destination, rollback)
+
+    connection = sqlite3.connect(
+        destination,
+        timeout=30.0,
+        check_same_thread=False,
+    )
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout = 30000")
+
+    try:
+        _backup_into_open_database(staged, connection)
+        _validate_live_database_connection(connection)
+    except Exception as restore_error:
+        rollback_error = None
+
+        try:
+            _backup_into_open_database(rollback, connection)
+            _validate_live_database_connection(connection)
+        except Exception as exc:
+            rollback_error = exc
+        finally:
+            connection.close()
+
+        if rollback_error is not None:
+            raise ValueError(
+                "Restore aktywnej bazy SQLite nie powiódł się, "
+                "a rollback bazy również zakończył się błędem: "
+                f"{rollback_error}"
+            ) from restore_error
+
+        if isinstance(restore_error, ValueError):
+            raise restore_error
+
+        raise ValueError(
+            "Restore aktywnej bazy SQLite nie powiódł się. "
+            "Poprzednia baza została przywrócona."
+        ) from restore_error
+
+    connection.close()
+
+
 def _prepare_staged_file(
     source: Path,
     destination: Path,
@@ -969,9 +1074,42 @@ def import_profile(
                 rollback_paths.append(rollback)
                 prepared.append((name, staged, destination, rollback))
 
+            database_item = None
+
             for name, staged, destination, rollback in prepared:
-                _swap_staged_path(staged, destination, rollback)
+                if name == "database":
+                    database_item = (
+                        name,
+                        staged,
+                        destination,
+                        rollback,
+                    )
+                    continue
+
+                _swap_staged_path(
+                    staged,
+                    destination,
+                    rollback,
+                )
                 swapped.append((destination, rollback))
+                imported.append(name)
+
+            if database_item is not None:
+                name, staged, destination, rollback = database_item
+
+                if destination.exists():
+                    _restore_live_database(
+                        staged,
+                        destination,
+                        rollback,
+                    )
+                else:
+                    _swap_staged_path(
+                        staged,
+                        destination,
+                        rollback,
+                    )
+
                 imported.append(name)
 
     except Exception:
