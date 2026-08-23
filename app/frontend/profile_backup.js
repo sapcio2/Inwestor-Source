@@ -47,18 +47,71 @@ async function inspectBackup() {
   } catch (error) { message(`Błąd: ${error.message}`, true); }
 }
 
+const RESTORE_TIMEOUT_MS = 45000;
+
+function reloadForRestoredProfile(text) {
+  message(text);
+  window.setTimeout(() => {
+    window.location.reload();
+  }, 350);
+}
+
 async function restoreBackup() {
   const file = selectedFile();
   if (!file) return message("Najpierw wybierz plik .inv.", true);
   const ok = window.confirm("Przywrócić ten backup? Aktualne dane zostaną zastąpione. Przed operacją Inwestor utworzy backup bezpieczeństwa.");
   if (!ok) return;
+
+  const button = document.getElementById("profile-backup-restore");
+  if (button) button.disabled = true;
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(
+    () => controller.abort(),
+    RESTORE_TIMEOUT_MS,
+  );
+
   message("Przywracanie backupu… nie zamykaj strony.");
+
   try {
-    const response = await api("/api/v1/profile-backup/restore", {method: "POST", headers: {"Content-Type": "application/octet-stream", "X-Inwestor-Restore-Confirm": "RESTORE"}, body: file});
+    const response = await api("/api/v1/profile-backup/restore", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Inwestor-Restore-Confirm": "RESTORE",
+      },
+      body: file,
+      signal: controller.signal,
+    });
+
+    window.clearTimeout(timeoutId);
+
     const data = await response.json();
-    document.getElementById("profile-backup-restore").disabled = true;
-    message(data.message || "Backup przywrócony.");
-  } catch (error) { message(`Błąd przywracania: ${error.message}`, true); }
+    reloadForRestoredProfile(
+      data.message ||
+      "Backup został przywrócony. Zaloguj się ponownie do przywróconego profilu.",
+    );
+  } catch (error) {
+    window.clearTimeout(timeoutId);
+
+    const detail = String(error?.message || "");
+    const sessionChanged =
+      error?.name === "AbortError" ||
+      detail.includes("HTTP 401") ||
+      detail.includes("HTTP 403") ||
+      detail.includes("Brak aktywnej sesji");
+
+    if (sessionChanged) {
+      reloadForRestoredProfile(
+        "Profil został zmieniony podczas przywracania. " +
+        "Odświeżam ekran logowania — zaloguj się do przywróconego profilu.",
+      );
+      return;
+    }
+
+    if (button) button.disabled = false;
+    message(`Błąd przywracania: ${detail || "nieznany błąd"}`, true);
+  }
 }
 
 function init() {

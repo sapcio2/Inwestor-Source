@@ -122,5 +122,11 @@ async def restore_uploaded_profile(
         "imported": list(result.get("imported", [])),
         "preimport_backup": str(result.get("preimport_backup") or ""),
         "migration": result.get("migration", {}),
-        "message": "Backup został przywrócony. Odśwież stronę i zaloguj się ponownie, jeśli sesja wygasła.",
+        "session_relogin_required": True,
+        "reload_after_restore": True,
+        "message": (
+            "Backup został przywrócony. Bieżąca sesja należy do "
+            "poprzedniego profilu. Zaloguj się ponownie do "
+            "przywróconego profilu."
+        ),
     }
