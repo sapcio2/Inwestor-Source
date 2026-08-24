@@ -97,6 +97,7 @@
         <button class="button button-secondary" type="button" data-portfolio-subview="performance">Wyniki</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="capital-plan">Plan kapitału</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="simulator">Symulator</button>
+        <button class="button button-secondary" type="button" data-portfolio-subview="order-book">Arkusz</button>
       </div>
 
       <section class="portfolio-performance-panel" aria-label="Wyniki portfela">
@@ -393,6 +394,12 @@
         </section>
       </section>
 
+
+      <section id="portfolio-order-book-panel" class="portfolio-order-book-panel" hidden aria-label="Arkusz zleceń">
+        <section class="section-heading compact-heading"><div><p class="section-label">5.0 RC1 · PODGLĄD</p><h3>Arkusz zleceń — 5 poziomów BID/ASK</h3><p class="muted">Widok wyłącznie informacyjny. Dane z GraGieldowa.pl / Notoria są opóźnione i nie wpływają na ceny, decyzje, skaner, zlecenia ani automatyzację Inwestora.</p></div><button id="order-book-refresh-all" class="button button-secondary" type="button">Odśwież wszystkie</button></section>
+        <section class="card order-book-controls"><div class="order-book-add-row"><label><span>Ticker GPW</span><input id="order-book-ticker" type="text" maxlength="15" placeholder="np. OPM"></label><button id="order-book-add" class="button" type="button">Dodaj</button></div><p class="muted">Prywatna lista kilku wybranych spółek. Pobieranie następuje tylko po otwarciu Arkusza lub ręcznym odświeżeniu.</p></section>
+        <div id="order-book-items" class="order-book-items"><div class="card"><p class="empty-state">Otwórz Arkusz, aby załadować dane.</p></div></div>
+      </section>
 
       <section class="portfolio-summary-grid" aria-label="Podsumowanie portfela">
         <article class="card summary-card">
@@ -1944,6 +1951,7 @@
   </div>
   <script type="module" src="/static/company_card.js"></script>
   <script type="module" src="/static/app.js"></script>
+  <script type="module" src="/static/order_book.js"></script>
   <script type="module" src="/static/session_identity_guard.js"></script>
   <script type="module" src="/static/portfolio_performance.js"></script>
   <script type="module" src="/static/profile_backup.js"></script>

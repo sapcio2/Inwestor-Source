@@ -1268,6 +1268,10 @@ def migrate(connection: sqlite3.Connection) -> int:
     # zgodny z pustymi/minimalnymi bazami i schema_version=407.
     _ensure_multi_user_data_ownership(connection)
 
+    # S8a: private list for informational Order Book Viewer.
+    connection.execute("CREATE TABLE IF NOT EXISTS order_book_watch(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,market TEXT NOT NULL DEFAULT 'GPW',ticker TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,UNIQUE(user_id,market,ticker))")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_order_book_watch_user ON order_book_watch(user_id,market,ticker)")
+
     # RC1.6.0f Fix3: niezależne universum Market Intelligence.
     # Utworzenie tabeli nie może zależeć od obecności tabeli instruments,
     # ponieważ migrate() obsługuje również puste i minimalne bazy testowe.

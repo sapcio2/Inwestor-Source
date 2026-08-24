@@ -21,6 +21,7 @@ from app.backend.routes.orders import router as orders_router
 from app.backend.routes.transactions import router as transactions_router
 from app.backend.routes.portfolio import router as portfolio_router
 from app.backend.routes.watchlist import router as watchlist_router
+from app.backend.routes.order_book import router as order_book_router
 from app.backend.routes.users import router as users_router
 from app.backend.routes.websocket import router as websocket_router
 from app.backend.routes.profile_backup import router as profile_backup_router
@@ -114,6 +115,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     application.include_router(users_router)
     application.include_router(portfolio_router)
     application.include_router(watchlist_router)
+    application.include_router(order_book_router)
     application.include_router(dashboard_router)
     application.include_router(decision_center_router)
     application.include_router(ai_advisor_router)

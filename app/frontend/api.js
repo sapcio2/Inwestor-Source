@@ -100,6 +100,12 @@ export function deleteUser(userId) {
   return requestJson(`/api/v1/users/${userId}`, { method: "DELETE" });
 }
 
+function getOrderBookList() { return requestJson("/api/v1/order-book"); }
+function addOrderBookTicker(ticker) { return requestJson("/api/v1/order-book", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticker})}); }
+function deleteOrderBookTicker(ticker) { return requestJson(`/api/v1/order-book/${encodeURIComponent(ticker)}`, {method:"DELETE"}); }
+function getOrderBookSnapshot(ticker) { return requestJson(`/api/v1/order-book/${encodeURIComponent(ticker)}/snapshot`); }
+function refreshOrderBooks() { return requestJson("/api/v1/order-book/refresh", {method:"POST"}); }
+
 function getCurrentUser() {
   return requestJson("/api/v1/auth/me");
 }
@@ -401,6 +407,11 @@ export { getCompositeRating, getFinancialHealth, getFinancialGrowthSummary, getF
   getUsers,
   createUser,
   errorDetail,
+  getOrderBookList,
+  addOrderBookTicker,
+  deleteOrderBookTicker,
+  getOrderBookSnapshot,
+  refreshOrderBooks,
   getCurrentUser,
   getOrders,
   createOrder,
