@@ -4,6 +4,7 @@ import { getCompositeRatingPriorities } from "./api.js";
 import { renderCompositeRatingPriorities, renderCompositeRatingPrioritiesError } from "./composite_rating_priorities.js";
 import { UserManagementView } from "./users.js";
 import { AuthView } from "./auth.js";
+import { ensureWebFirstAdmin } from "./first_admin_web.js";
 import { getCompositeRating, getCashReserveSetting, saveCashReserveSetting, getCompositeRatingRanking, getPortfolioFinancialHealth, getFinancialHealth, getAIAdvisor, getCurrentUser, getFinancialGrowthSummary, getFinancialGrowthHistory, getFinancialGrowthUniverse, getFinancialRatiosLatest, getFinancialRatiosHistory, getFinancialRatiosUniverse, getFinancialStatementsStatus, getFinancialStatements, getFinancialStatementImportStatus, getFinancialStatementImportHistory, importFinancialStatementsOne, importFinancialStatementsUniverse, importFinancialStatementsCoverageBatch, getMarketIntelligenceStatus, getFundamentals, refreshFundamental, refreshAllFundamentals, getMarketIntelligenceUniverse, addMarketIntelligenceUniverse, updateMarketIntelligenceUniverse, deleteMarketIntelligenceUniverse, importMarketIntelligenceUniverse, getMarketIntelligenceGroups, calculateComparableValuation, calculateDCF, getFairValueProposals, createFairValueProposal, createFairValueBatch, reviewFairValueProposal, getFairValueHistory, getMarketDataStatus, getMarketDataQuotes, refreshMarketData, getScannerProfiles, getScannerResults, runScanner, getDecisionCenter, getOrders, getPortfolio, getTransactions, getWatchlist, getWatchlistFilters,
   updateWatchlistLevels, getWebDashboardSummary, getDashboardEvents, importXTBFile, previewXTBImport,
   getAutomationStatus, runAutomationFullUpdate, login, logout } from "./api.js";
@@ -781,6 +782,7 @@ function initCompositeDecisionDetails() {
 async function bootstrap() {
   setStatus("Sprawdzanie sesji…", "pending");
   try {
+    await ensureWebFirstAdmin();
     const user = await getCurrentUser();
     state.user = user;
     authView.setUser(user);

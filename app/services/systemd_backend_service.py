@@ -10,7 +10,7 @@ _USER_RE = re.compile(r"^[a-z_][a-z0-9_-]*[$]?$")
 
 @dataclass(frozen=True, slots=True)
 class SystemdBackendServiceConfig:
-    user: str = "sapcio2"
+    user: str = "inwestor"
     home: Path | None = None
     port: int = 8000
     appdir: Path = Path("/opt/inwestor/AppDir")
@@ -19,6 +19,8 @@ class SystemdBackendServiceConfig:
     def resolved_home(self) -> Path:
         if self.home is not None:
             return Path(self.home)
+        if self.user == "inwestor":
+            return Path("/var/lib/inwestor")
         return Path("/home") / self.user
 
     def validate(self) -> None:

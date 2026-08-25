@@ -14,7 +14,7 @@ class S7bDebSystemdBackendIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             r=self.build(tmp); root=r.package_root
             unit=(root/'lib/systemd/system/inwestor-backend.service').read_text()
-            self.assertIn('User=sapcio2',unit); self.assertIn('--lan --port 8000',unit); self.assertIn('WantedBy=multi-user.target',unit)
+            self.assertIn('User=inwestor',unit); self.assertIn('--lan --port 8000',unit); self.assertIn('WantedBy=multi-user.target',unit)
             post=(root/'DEBIAN/postinst').read_text(); self.assertIn('systemctl enable inwestor-backend.service',post); self.assertIn('systemctl restart inwestor-backend.service',post)
             pre=(root/'DEBIAN/prerm').read_text(); self.assertIn('systemctl stop inwestor-backend.service',pre); self.assertIn('systemctl disable inwestor-backend.service',pre)
             self.assertIn('systemctl daemon-reload',(root/'DEBIAN/postrm').read_text())

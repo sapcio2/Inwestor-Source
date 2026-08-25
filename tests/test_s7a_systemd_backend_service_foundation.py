@@ -13,11 +13,11 @@ from deployment.systemd_backend_cli import main
 
 
 class S7aSystemdBackendServiceFoundationTests(unittest.TestCase):
-    def test_default_service_targets_sapcio2_and_lan_backend(self):
+    def test_default_service_targets_inwestor_and_lan_backend(self):
         text = render_systemd_backend_service()
 
-        self.assertIn("User=sapcio2", text)
-        self.assertIn("Environment=HOME=/home/sapcio2", text)
+        self.assertIn("User=inwestor", text)
+        self.assertIn("Environment=HOME=/var/lib/inwestor", text)
         self.assertIn(
             "WorkingDirectory=/opt/inwestor/AppDir/usr/lib/inwestor/application",
             text,

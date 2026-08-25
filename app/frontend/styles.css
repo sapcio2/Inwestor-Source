@@ -4945,3 +4945,9 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* S8a Order Book Viewer */
 #portfolio-view.order-book-mode > :not(.portfolio-main-heading):not(.portfolio-subview-switch):not(#portfolio-order-book-panel){display:none!important}.portfolio-order-book-panel{margin-top:1rem}.order-book-controls{margin-bottom:1rem}.order-book-add-row{display:flex;gap:.75rem;align-items:end;flex-wrap:wrap}.order-book-items{display:grid;gap:1rem}.order-book-card-head{display:flex;justify-content:space-between;gap:1rem}.order-book-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:1rem 0}.order-book-kpis>div{border:1px solid var(--border,#2b395d);border-radius:10px;padding:.75rem}@media(max-width:850px){.order-book-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* S9b — Web First Admin */
+.first-admin-dialog { max-width: 520px; }
+.first-admin-dialog form { display: grid; gap: 14px; }
+.first-admin-dialog label { display: grid; gap: 6px; }
+.first-admin-dialog small { opacity: .75; }

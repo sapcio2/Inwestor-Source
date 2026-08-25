@@ -63,6 +63,10 @@ def get_current_identity(
     if not settings.auth_required:
         return _test_identity()
 
+    # Runtime respects the configured cookie name. APIKeyCookie remains
+    # in the signature for OpenAPI compatibility only.
+    token = request.cookies.get(settings.auth_cookie_name)
+
     if not token:
         raise _unauthorized("Brak aktywnej sesji.")
 

@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--user",
-        default="sapcio2",
+        default="inwestor",
         help="Użytkownik Debiana uruchamiający backend.",
     )
     parser.add_argument(

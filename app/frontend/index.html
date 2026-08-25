@@ -8,6 +8,22 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <div id="first-admin-overlay" class="auth-overlay" hidden>
+    <section class="auth-dialog first-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="first-admin-title">
+      <p class="eyebrow">INWESTOR 5.0 · PIERWSZE URUCHOMIENIE</p>
+      <h2 id="first-admin-title">Utwórz pierwszego administratora</h2>
+      <p class="muted">To konto będzie administratorem aplikacji Inwestor. Nie jest to konto systemowe Debiana.</p>
+      <form id="first-admin-form">
+        <label><span>Nazwa użytkownika</span><input id="first-admin-username" type="text" autocomplete="username" minlength="3" maxlength="64" required></label>
+        <label><span>Nazwa wyświetlana</span><input id="first-admin-display-name" type="text" maxlength="120"></label>
+        <label><span>Hasło</span><input id="first-admin-password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required><small>Minimum 12 znaków.</small></label>
+        <label><span>Powtórz hasło</span><input id="first-admin-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+        <p id="first-admin-error" class="auth-error" role="alert" hidden></p>
+        <button id="first-admin-submit" class="button auth-submit" type="submit">Utwórz administratora</button>
+      </form>
+    </section>
+  </div>
+
   <div id="auth-overlay" class="auth-overlay" hidden>
     <section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
       <p class="eyebrow">INWESTOR 5.0</p>
