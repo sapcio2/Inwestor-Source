@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import secrets
+from datetime import datetime, timezone
+
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
@@ -2117,6 +2121,66 @@ class InwestorAPI:
     def auth_resolve(self, token: str) -> dict[str, Any]:
         session, user = self.identity.resolve_session(token)
         return {"session": session.to_dict(), "user": user.to_dict()}
+
+    @staticmethod
+    def _auth_api_token_hash(token: str) -> str:
+        return hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+
+    def auth_api_token_create(self, user_id: int, *, name: str = "Home Assistant") -> dict[str, Any]:
+        user = self.identity.get_user(int(user_id))
+        if not bool(user.enabled):
+            raise ValueError("Konto użytkownika jest wyłączone.")
+        clean_name = str(name or "").strip() or "API token"
+        raw_token = "inv_" + secrets.token_urlsafe(32)
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        cur = self.connection.execute(
+            """INSERT INTO auth_api_tokens(user_id,name,token_hash,created_at,last_used_at,expires_at,revoked_at) VALUES(?,?,?,?,?,'','')""",
+            (int(user_id), clean_name, self._auth_api_token_hash(raw_token), now, ""),
+        )
+        self.connection.commit()
+        return {"token": raw_token, "item": self.auth_api_token_get(user_id, cur.lastrowid)}
+
+    def auth_api_token_get(self, user_id: int, token_id: int) -> dict[str, Any]:
+        row = self.connection.execute(
+            """SELECT id,user_id,name,created_at,last_used_at,expires_at,revoked_at FROM auth_api_tokens WHERE id=? AND user_id=?""",
+            (int(token_id), int(user_id)),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Nie znaleziono tokenu API.")
+        item=dict(row); item["revoked"]=bool(item.get("revoked_at")); return item
+
+    def auth_api_tokens(self, user_id: int) -> list[dict[str, Any]]:
+        rows=self.connection.execute(
+            """SELECT id,user_id,name,created_at,last_used_at,expires_at,revoked_at FROM auth_api_tokens WHERE user_id=? ORDER BY id DESC""",
+            (int(user_id),),
+        ).fetchall()
+        items=[]
+        for row in rows:
+            item=dict(row); item["revoked"]=bool(item.get("revoked_at")); items.append(item)
+        return items
+
+    def auth_api_token_revoke(self, user_id: int, token_id: int) -> dict[str, Any]:
+        self.auth_api_token_get(user_id, token_id)
+        now=datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.connection.execute(
+            "UPDATE auth_api_tokens SET revoked_at=CASE WHEN revoked_at='' THEN ? ELSE revoked_at END WHERE id=? AND user_id=?",
+            (now,int(token_id),int(user_id)),
+        )
+        self.connection.commit(); return self.auth_api_token_get(user_id,token_id)
+
+    def auth_resolve_api_token(self, token: str) -> dict[str, Any]:
+        from app.core.services.identity import InvalidCredentialsError
+        row=self.connection.execute(
+            """SELECT t.id AS token_id,t.user_id,t.name,t.revoked_at,u.enabled AS user_enabled FROM auth_api_tokens t JOIN auth_users u ON u.id=t.user_id WHERE t.token_hash=?""",
+            (self._auth_api_token_hash(token),),
+        ).fetchone()
+        if row is None or row["revoked_at"] or not bool(row["user_enabled"]):
+            raise InvalidCredentialsError("Token API jest nieprawidłowy lub został unieważniony.")
+        now=datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.connection.execute("UPDATE auth_api_tokens SET last_used_at=? WHERE id=?",(now,int(row["token_id"])))
+        self.connection.commit()
+        return {"session":{"id":0,"api_token":True,"token_id":int(row["token_id"]),"client_name":str(row["name"] or "API token")},"user":self.identity.get_user(int(row["user_id"])).to_dict()}
+
 
     def auth_logout(self, token: str) -> dict[str, Any]:
         return self.identity.revoke_token(token).to_dict()

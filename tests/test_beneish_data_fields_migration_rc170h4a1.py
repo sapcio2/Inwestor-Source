@@ -17,7 +17,7 @@ class BeneishDataFieldsMigrationRC170h4a1Tests(unittest.TestCase):
     def test_fresh_database_has_all_fields(self):
         c = sqlite3.connect(":memory:")
         try:
-            self.assertEqual(migrate(c), 407)
+            self.assertEqual(migrate(c), 408)
             columns = {row[1] for row in c.execute("PRAGMA table_info(financial_statements)")}
             for field in FIELDS:
                 self.assertIn(field, columns)
@@ -27,8 +27,8 @@ class BeneishDataFieldsMigrationRC170h4a1Tests(unittest.TestCase):
     def test_migration_is_idempotent(self):
         c = sqlite3.connect(":memory:")
         try:
-            self.assertEqual(migrate(c), 407)
-            self.assertEqual(migrate(c), 407)
+            self.assertEqual(migrate(c), 408)
+            self.assertEqual(migrate(c), 408)
             columns = [row[1] for row in c.execute("PRAGMA table_info(financial_statements)")]
             for field in FIELDS:
                 self.assertEqual(columns.count(field), 1)

@@ -6,6 +6,11 @@ from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.schemas import (
     AuthLoginRequest,
     AuthLoginResponse,
+    AuthApiTokenCreateRequest,
+    AuthApiTokenResponse,
+    AuthApiTokenCreateResponse,
+    AuthApiTokenListResponse,
+    AuthApiTokenMutationResponse,
     AuthLogoutAllResponse,
     AuthLogoutResponse,
     OwnPasswordChangeRequest,
@@ -304,3 +309,42 @@ def change_password(
     settings = request.app.state.settings
     response.delete_cookie(key=settings.auth_cookie_name, path="/")
     return PasswordChangedResponse(status="password_changed")
+
+
+@router.get(
+    "/api-tokens",
+    response_model=AuthApiTokenListResponse,
+    summary="Pobierz własne tokeny API",
+    description="Zwraca metadane tokenów API bieżącego użytkownika. Sekret tokenu nie jest zwracany.",
+    response_description="Lista tokenów API bieżącego użytkownika.",
+    operation_id="auth.api_tokens.list",
+)
+def list_api_tokens(identity: Annotated[CurrentIdentity, Depends(get_current_identity)], api: Annotated[BackendAPI, Depends(get_backend_api)]) -> AuthApiTokenListResponse:
+    items=[AuthApiTokenResponse(**item) for item in api.auth_api_tokens(int(identity.user["id"]))]
+    return AuthApiTokenListResponse(total=len(items),items=items)
+
+@router.post(
+    "/api-tokens",
+    response_model=AuthApiTokenCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Utwórz własny token API",
+    description="Tworzy długowieczny Bearer token bieżącego użytkownika. Pełny sekret jest zwracany tylko przy utworzeniu.",
+    response_description="Nowy token API i jego metadane.",
+    operation_id="auth.api_tokens.create",
+)
+def create_api_token(body: AuthApiTokenCreateRequest, identity: Annotated[CurrentIdentity, Depends(get_current_identity)], api: Annotated[BackendAPI, Depends(get_backend_api)]) -> AuthApiTokenCreateResponse:
+    result=api.auth_api_token_create(int(identity.user["id"]),name=body.name)
+    return AuthApiTokenCreateResponse(status="created",token=result["token"],item=AuthApiTokenResponse(**result["item"]))
+
+@router.delete(
+    "/api-tokens/{token_id}",
+    response_model=AuthApiTokenMutationResponse,
+    summary="Unieważnij własny token API",
+    description="Unieważnia wskazany token API należący do bieżącego użytkownika.",
+    response_description="Metadane unieważnionego tokenu API.",
+    operation_id="auth.api_tokens.revoke",
+)
+def revoke_api_token(token_id: int, identity: Annotated[CurrentIdentity, Depends(get_current_identity)], api: Annotated[BackendAPI, Depends(get_backend_api)]) -> AuthApiTokenMutationResponse:
+    item=api.auth_api_token_revoke(int(identity.user["id"]),token_id)
+    return AuthApiTokenMutationResponse(status="revoked",item=AuthApiTokenResponse(**item))
+

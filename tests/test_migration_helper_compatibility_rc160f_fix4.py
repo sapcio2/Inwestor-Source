@@ -8,7 +8,7 @@ class MigrationHelperCompatibilityRC160fFix4Tests(unittest.TestCase):
     def test_migrate_accepts_default_tuple_rows(self):
         connection = sqlite3.connect(":memory:")
         try:
-            self.assertEqual(migrate(connection), 407)
+            self.assertEqual(migrate(connection), 408)
         finally:
             connection.close()
 
@@ -16,7 +16,7 @@ class MigrationHelperCompatibilityRC160fFix4Tests(unittest.TestCase):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
         try:
-            self.assertEqual(migrate(connection), 407)
+            self.assertEqual(migrate(connection), 408)
         finally:
             connection.close()
 
@@ -29,7 +29,7 @@ class MigrationHelperCompatibilityRC160fFix4Tests(unittest.TestCase):
                 INSERT INTO instruments(ticker) VALUES (' aaa ');
                 """
             )
-            self.assertEqual(migrate(connection), 407)
+            self.assertEqual(migrate(connection), 408)
             row = connection.execute(
                 "SELECT market,ticker,source FROM market_intelligence_universe"
             ).fetchone()

@@ -59,7 +59,7 @@ def create_legacy_watchlist(connection: sqlite3.Connection) -> None:
 
 class WatchlistMultiMarketMigrationTests(unittest.TestCase):
     def test_target_version(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION, 407)
+        self.assertEqual(TARGET_SCHEMA_VERSION, 408)
 
     def test_fresh_schema_accepts_same_ticker_on_two_markets(self):
         connection = sqlite3.connect(":memory:")
@@ -158,7 +158,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
         )
         connection.commit()
 
-        self.assertEqual(migrate(connection), 407)
+        self.assertEqual(migrate(connection), 408)
 
         row = connection.execute(
             """
@@ -202,7 +202,7 @@ class WatchlistMultiMarketMigrationTests(unittest.TestCase):
         create_required_settings_tables(connection)
         connection.commit()
 
-        self.assertEqual(migrate(connection), 407)
+        self.assertEqual(migrate(connection), 408)
 
         table = connection.execute(
             """

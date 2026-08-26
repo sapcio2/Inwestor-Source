@@ -7,7 +7,7 @@ from app.database.migrations import TARGET_SCHEMA_VERSION, migrate
 
 class IdentityMigrationTests(unittest.TestCase):
     def test_target_schema_version(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION, 407)
+        self.assertEqual(TARGET_SCHEMA_VERSION, 408)
 
     def test_fresh_schema_contains_auth_tables(self):
         connection = sqlite3.connect(":memory:")
@@ -28,11 +28,15 @@ class IdentityMigrationTests(unittest.TestCase):
         connection.row_factory = sqlite3.Row
         self.addCleanup(connection.close)
         init_schema(connection)
-        connection.execute("DELETE FROM schema_migrations WHERE version = 407")
+        # HA4 adds migration 408. Rebuild the fixture as a true pre-407
+        # database so migrate() must execute both 407 (users/sessions)
+        # and 408 (API tokens).
+        connection.execute("DELETE FROM schema_migrations WHERE version >= 407")
+        connection.execute("DROP TABLE auth_api_tokens")
         connection.execute("DROP TABLE auth_sessions")
         connection.execute("DROP TABLE auth_users")
         connection.commit()
-        self.assertEqual(migrate(connection), 407)
+        self.assertEqual(migrate(connection), 408)
         tables = {
             row["name"]
             for row in connection.execute(
@@ -41,6 +45,7 @@ class IdentityMigrationTests(unittest.TestCase):
         }
         self.assertIn("auth_users", tables)
         self.assertIn("auth_sessions", tables)
+        self.assertIn("auth_api_tokens", tables)
 
     def test_role_constraint_is_enforced(self):
         connection = sqlite3.connect(":memory:")

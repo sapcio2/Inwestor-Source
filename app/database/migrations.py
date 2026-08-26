@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 407
+TARGET_SCHEMA_VERSION = 408
 
 
 def _table_exists(connection: sqlite3.Connection, table: str) -> bool:
@@ -907,7 +907,29 @@ def migrate(connection: sqlite3.Connection) -> int:
             CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires
             ON auth_sessions(expires_at);
             """
-        )
+        ),
+
+        408: (
+            "HA4: długowieczne tokeny API",
+            """
+            CREATE TABLE IF NOT EXISTS auth_api_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                token_hash TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL,
+                last_used_at TEXT NOT NULL DEFAULT '',
+                expires_at TEXT NOT NULL DEFAULT '',
+                revoked_at TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_auth_api_tokens_user_active
+            ON auth_api_tokens(user_id, revoked_at, id);
+            CREATE INDEX IF NOT EXISTS idx_auth_api_tokens_hash
+            ON auth_api_tokens(token_hash);
+            """
+        ),
+
     }
 
     for version in sorted(migrations):

@@ -80,7 +80,7 @@ class S7pLiveSqliteRestoreTests(unittest.TestCase):
             ")"
         )
         connection.execute(
-            "INSERT INTO schema_migrations VALUES(407, '', '')"
+            "INSERT INTO schema_migrations VALUES(408, '', '')"
         )
         connection.execute("CREATE TABLE marker(value TEXT)")
         connection.execute(
@@ -113,7 +113,7 @@ class S7pLiveSqliteRestoreTests(unittest.TestCase):
             "app_version": "5.0 RC1",
             "created_at": "2026-08-23T12:00:00",
             "profile_id": "s7p-live-restore",
-            "database_schema_version": 407,
+            "database_schema_version": 408,
             "includes": {
                 "database": True,
                 "config": False,
@@ -186,7 +186,7 @@ class S7pLiveSqliteRestoreTests(unittest.TestCase):
                 check.close()
 
             self.assertEqual(str(integrity).lower(), "ok")
-            self.assertEqual(schema, 407)
+            self.assertEqual(schema, 408)
         finally:
             live.close()
 

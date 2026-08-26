@@ -644,6 +644,33 @@ class AuthLogoutResponse(StrictModel):
     status: Literal["logged_out"]
 
 
+class AuthApiTokenCreateRequest(StrictModel):
+    name: str = Field(default="Home Assistant", min_length=1, max_length=120)
+
+class AuthApiTokenResponse(StrictModel):
+    id: int
+    user_id: int
+    name: str
+    created_at: str
+    last_used_at: str
+    expires_at: str
+    revoked_at: str
+    revoked: bool
+
+class AuthApiTokenCreateResponse(StrictModel):
+    status: Literal["created"]
+    token: str
+    item: AuthApiTokenResponse
+
+class AuthApiTokenListResponse(StrictModel):
+    total: int
+    items: list[AuthApiTokenResponse]
+
+class AuthApiTokenMutationResponse(StrictModel):
+    status: Literal["revoked"]
+    item: AuthApiTokenResponse
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int

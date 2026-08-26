@@ -41,7 +41,7 @@ class ProfileMigrationExecutorTests(unittest.TestCase):
         self.config_path = self.config_dir / "config.json"
         self.scanner_path = self.data_dir / "scanner_universe.csv"
 
-        self._create_database(self.db_path, 407, "OLD")
+        self._create_database(self.db_path, 408, "OLD")
 
         self.patchers = [
             patch.object(profile_manager, "USER_DATA_DIR", self.data_dir),
@@ -175,15 +175,15 @@ class ProfileMigrationExecutorTests(unittest.TestCase):
             source = self._profile(Path(tmp), database_version=405)
             result = profile_manager.import_profile(source)
 
-        self.assertEqual(self._schema_version(self.db_path), 407)
+        self.assertEqual(self._schema_version(self.db_path), 408)
         self.assertEqual(self._marker(self.db_path), "NEW")
         self.assertTrue(result["migration"]["executed"])
         self.assertEqual(result["migration"]["schema_before"], 405)
-        self.assertEqual(result["migration"]["schema_after"], 407)
+        self.assertEqual(result["migration"]["schema_after"], 408)
 
     def test_current_database_skips_migration(self):
         with tempfile.TemporaryDirectory() as tmp:
-            source = self._profile(Path(tmp), database_version=407)
+            source = self._profile(Path(tmp), database_version=408)
             result = profile_manager.import_profile(source)
 
         self.assertFalse(result["migration"]["executed"])
@@ -191,11 +191,11 @@ class ProfileMigrationExecutorTests(unittest.TestCase):
 
     def test_newer_database_is_rejected_before_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            source = self._profile(Path(tmp), database_version=408)
+            source = self._profile(Path(tmp), database_version=409)
             with self.assertRaisesRegex(ValueError, "nowszą wersję"):
                 profile_manager.import_profile(source)
 
-        self.assertEqual(self._schema_version(self.db_path), 407)
+        self.assertEqual(self._schema_version(self.db_path), 408)
         self.assertEqual(self._marker(self.db_path), "OLD")
 
     def test_manifest_database_version_mismatch_is_rejected(self):
@@ -225,7 +225,7 @@ class ProfileMigrationExecutorTests(unittest.TestCase):
                 ):
                     profile_manager.import_profile(source)
 
-        self.assertEqual(self._schema_version(self.db_path), 407)
+        self.assertEqual(self._schema_version(self.db_path), 408)
         self.assertEqual(self._marker(self.db_path), "OLD")
 
 

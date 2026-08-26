@@ -107,6 +107,24 @@ def init_schema(conn):
     CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires
     ON auth_sessions(expires_at);
 
+    CREATE TABLE IF NOT EXISTS auth_api_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT NOT NULL DEFAULT '',
+        expires_at TEXT NOT NULL DEFAULT '',
+        revoked_at TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_auth_api_tokens_user_active
+    ON auth_api_tokens(user_id, revoked_at, id);
+
+    CREATE INDEX IF NOT EXISTS idx_auth_api_tokens_hash
+    ON auth_api_tokens(token_hash);
+
     CREATE TABLE IF NOT EXISTS pending_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         created_at TEXT NOT NULL,

@@ -66,13 +66,13 @@ class MultiUserDataOwnershipFoundationRC1140bTests(unittest.TestCase):
         )
         return conn
 
-    def test_target_schema_remains_407_for_profile_compatibility(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION, 407)
+    def test_target_schema_is_408_after_ha4(self):
+        self.assertEqual(TARGET_SCHEMA_VERSION, 408)
 
     def test_foundation_backfills_existing_rows_to_admin(self):
         conn = self.make_connection()
         try:
-            self.assertEqual(migrate(conn), 407)
+            self.assertEqual(migrate(conn), 408)
             for table in ("investment_accounts","trade_owners","cash_operation_owners","pending_order_owners","import_owners"):
                 self.assertIsNotNone(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
             self.assertEqual(conn.execute("SELECT user_id FROM trade_owners WHERE trade_id=1").fetchone()[0], 1)
@@ -96,7 +96,7 @@ class MultiUserDataOwnershipFoundationRC1140bTests(unittest.TestCase):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
         try:
-            self.assertEqual(migrate(conn), 407)
+            self.assertEqual(migrate(conn), 408)
             self.assertIsNotNone(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='investment_accounts'").fetchone())
         finally:
             conn.close()
@@ -117,7 +117,7 @@ class MultiUserDataOwnershipFoundationRC1140bTests(unittest.TestCase):
             """
         )
         try:
-            self.assertEqual(migrate(conn), 407)
+            self.assertEqual(migrate(conn), 408)
             self.assertIsNotNone(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='investment_accounts'").fetchone())
             self.assertIsNone(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trade_owners'").fetchone())
         finally:

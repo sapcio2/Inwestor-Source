@@ -20,7 +20,7 @@ class S1a(unittest.TestCase):
         self.assertIn("Inwestor 4.0:",Path("app/database/migrations.py").read_text())
     def test_schema_untouched(self):
         self.assertEqual(json.loads(Path("config.json").read_text())["schema_version"],310)
-        self.assertIn("TARGET_SCHEMA_VERSION = 407",Path("app/database/migrations.py").read_text())
+        self.assertIn("TARGET_SCHEMA_VERSION = 408",Path("app/database/migrations.py").read_text())
     def test_visible_legacy_titles_removed(self):
         self.assertNotIn("Inwestor 2.2 — pierwsze uruchomienie",Path("app/ui/first_run_wizard.py").read_text())
         self.assertNotIn("Diagnostyka Inwestora 1.4.1",Path("app/ui/main_window.py").read_text())
