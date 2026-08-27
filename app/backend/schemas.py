@@ -705,6 +705,24 @@ class HomeAssistantPortfolioResponse(StrictModel):
     summary: HomeAssistantPortfolioSummary
 
 
+class HomeAssistantSensorItem(StrictModel):
+    key: str
+    name: str
+    value: float | int
+    unit: str
+    precision: int
+
+
+class HomeAssistantSensorsResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA5c"]
+    read_only: Literal[True]
+    reader_user_id: int
+    source_user_id: int
+    sensors: list[HomeAssistantSensorItem]
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int

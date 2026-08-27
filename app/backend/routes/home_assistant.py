@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.backend.authorization import CurrentIdentity, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
-from app.backend.schemas import HomeAssistantPortfolioResponse, HomeAssistantStatusResponse
+from app.backend.schemas import (
+    HomeAssistantPortfolioResponse,
+    HomeAssistantSensorItem,
+    HomeAssistantSensorsResponse,
+    HomeAssistantStatusResponse,
+)
 from app.core.services.identity import UserRole
 
 
@@ -98,4 +103,61 @@ def home_assistant_portfolio(
         reader_user_id=reader_user_id,
         source_user_id=int(source_user_id),
         summary=summary,
+    )
+
+
+def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
+    """Map internal aggregates to the stable HA5c sensor contract."""
+    definitions = (
+        ("portfolio_value", "Wartość portfela", "value_pln", "PLN", 2),
+        ("net_worth", "Wartość netto", "net_worth_pln", "PLN", 2),
+        ("cash_available", "Dostępna gotówka", "available_cash_pln", "PLN", 2),
+        ("gain", "Wynik portfela", "gain_pln", "PLN", 2),
+        ("gain_pct", "Wynik portfela procentowo", "gain_pct", "%", 2),
+        ("position_count", "Liczba pozycji", "position_count", "count", 0),
+    )
+    items: list[HomeAssistantSensorItem] = []
+    for key, name, source_key, unit, precision in definitions:
+        raw = summary.get(source_key, 0)
+        value: float | int = int(raw or 0) if precision == 0 else round(float(raw or 0.0), precision)
+        items.append(HomeAssistantSensorItem(
+            key=key, name=name, value=value, unit=unit, precision=precision
+        ))
+    return items
+
+
+@router.get(
+    "/sensors",
+    response_model=HomeAssistantSensorsResponse,
+    summary="Pobierz stabilny zestaw sensorów portfela dla Home Assistant",
+    description=(
+        "HA5c mapuje bezpieczne agregaty HA5b na mały, stabilny kontrakt sensorów. "
+        "Endpoint jest wyłącznie read-only, wymaga Bearer API tokenu użytkownika "
+        "READONLY oraz aktywnego grantu danych. Nie zwraca tickerów, pozycji, "
+        "rachunków ani transakcji."
+    ),
+    response_description="Stabilne sensory portfela przeznaczone dla Home Assistant.",
+    operation_id="home_assistant.sensors",
+)
+def home_assistant_sensors(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantSensorsResponse:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+    portfolio = api.portfolio_summary(user_id=int(source_user_id))
+    summary = dict(portfolio.get("summary") or {})
+    return HomeAssistantSensorsResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA5c",
+        read_only=True,
+        reader_user_id=reader_user_id,
+        source_user_id=int(source_user_id),
+        sensors=_ha_sensor_items(summary),
     )

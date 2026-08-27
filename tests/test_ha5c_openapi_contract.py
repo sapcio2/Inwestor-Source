@@ -1,0 +1,20 @@
+from __future__ import annotations
+import unittest
+from app.backend.application import create_app
+from app.backend.config import BackendSettings
+class FakeAPI:
+    def close(self): pass
+class HA5cOpenAPIContractTests(unittest.TestCase):
+    def setUp(self):
+        self.schema=create_app(settings=BackendSettings(),api_factory=FakeAPI,initialize_runtime=False).openapi()
+    def test_sensors_is_documented_readonly_get(self):
+        op=self.schema["paths"]["/api/v1/home-assistant/sensors"]["get"]
+        self.assertEqual(op["operationId"],"home_assistant.sensors")
+        self.assertEqual(op["tags"],["Home Assistant"])
+        self.assertTrue(op["summary"]); self.assertTrue(op["description"])
+    def test_namespace_is_exactly_three_get_endpoints(self):
+        paths={p:m for p,m in self.schema["paths"].items() if p.startswith("/api/v1/home-assistant")}
+        self.assertEqual(set(paths),{"/api/v1/home-assistant/status","/api/v1/home-assistant/portfolio","/api/v1/home-assistant/sensors"})
+        for p,m in paths.items():
+            self.assertEqual({x for x in m if not x.startswith("x-")},{"get"},p)
+if __name__=="__main__": unittest.main()
