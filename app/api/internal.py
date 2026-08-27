@@ -667,6 +667,85 @@ class InwestorAPI:
             portfolio=portfolio,
         )
 
+    def home_assistant_data_grant_get(self, reader_user_id: int) -> dict[str, Any] | None:
+        row = self.connection.execute(
+            """
+            SELECT
+                g.reader_user_id,
+                g.source_user_id,
+                g.created_at,
+                r.username AS reader_username,
+                r.role AS reader_role,
+                r.enabled AS reader_enabled,
+                s.username AS source_username,
+                s.enabled AS source_enabled
+            FROM home_assistant_data_grants g
+            JOIN auth_users r ON r.id = g.reader_user_id
+            JOIN auth_users s ON s.id = g.source_user_id
+            WHERE g.reader_user_id = ?
+            """,
+            (int(reader_user_id),),
+        ).fetchone()
+        if row is None:
+            return None
+        return dict(row)
+
+    def home_assistant_data_grant_set(
+        self,
+        *,
+        reader_user_id: int,
+        source_user_id: int,
+    ) -> dict[str, Any]:
+        reader_id = int(reader_user_id)
+        source_id = int(source_user_id)
+        if reader_id == source_id:
+            raise ValueError("Home Assistant reader i source user muszą być różni.")
+
+        reader = self.connection.execute(
+            "SELECT id,username,role,enabled FROM auth_users WHERE id=?",
+            (reader_id,),
+        ).fetchone()
+        source = self.connection.execute(
+            "SELECT id,username,role,enabled FROM auth_users WHERE id=?",
+            (source_id,),
+        ).fetchone()
+        if reader is None:
+            raise ValueError("Nie znaleziono użytkownika Home Assistant.")
+        if source is None:
+            raise ValueError("Nie znaleziono użytkownika źródłowego.")
+        if str(reader["role"]) != "READONLY" or not bool(reader["enabled"]):
+            raise ValueError("Reader Home Assistant musi być aktywnym użytkownikiem READONLY.")
+        if not bool(source["enabled"]):
+            raise ValueError("Użytkownik źródłowy musi być aktywny.")
+
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.connection.execute(
+            """
+            INSERT INTO home_assistant_data_grants(reader_user_id,source_user_id,created_at)
+            VALUES(?,?,?)
+            ON CONFLICT(reader_user_id) DO UPDATE SET
+                source_user_id=excluded.source_user_id,
+                created_at=excluded.created_at
+            """,
+            (reader_id, source_id, now),
+        )
+        self.connection.commit()
+        result = self.home_assistant_data_grant_get(reader_id)
+        if result is None:
+            raise RuntimeError("Nie udało się zapisać grantu Home Assistant.")
+        return result
+
+    def home_assistant_source_user_id(self, reader_user_id: int) -> int | None:
+        grant = self.home_assistant_data_grant_get(int(reader_user_id))
+        if grant is None:
+            return None
+        if not bool(grant["reader_enabled"]) or str(grant["reader_role"]) != "READONLY":
+            return None
+        if not bool(grant["source_enabled"]):
+            return None
+        return int(grant["source_user_id"])
+
     def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
         raw_positions = valued_positions(self.connection, user_id=user_id)
         cash = cash_summary(self.connection, user_id=user_id)

@@ -19,20 +19,27 @@ class HA5aOpenAPIContractTests(unittest.TestCase):
             initialize_runtime=False,
         ).openapi()
 
-    def test_namespace_contains_status_only(self):
+    def test_namespace_contains_status_and_readonly_extensions(self):
         paths = {
             path: methods
             for path, methods in self.schema["paths"].items()
             if path.startswith("/api/v1/home-assistant")
         }
-        self.assertEqual(
-            set(paths),
-            {"/api/v1/home-assistant/status"},
-        )
-        self.assertEqual(
-            {method for method in paths["/api/v1/home-assistant/status"] if not method.startswith("x-")},
-            {"get"},
-        )
+
+        self.assertIn("/api/v1/home-assistant/status", paths)
+        self.assertIn("/api/v1/home-assistant/portfolio", paths)
+
+        for path, methods in paths.items():
+            visible_methods = {
+                method
+                for method in methods
+                if not method.startswith("x-")
+            }
+            self.assertEqual(
+                visible_methods,
+                {"get"},
+                f"{path} must remain read-only",
+            )
 
     def test_namespace_has_no_write_methods(self):
         for path, methods in self.schema["paths"].items():
@@ -41,10 +48,16 @@ class HA5aOpenAPIContractTests(unittest.TestCase):
             for method in ("post", "put", "patch", "delete"):
                 self.assertNotIn(method, methods)
 
-    def test_private_portfolio_is_not_exposed_by_ha5a(self):
-        self.assertNotIn("/api/v1/home-assistant/portfolio", self.schema["paths"])
+    def test_status_contract_remains_stable(self):
         operation = self.schema["paths"]["/api/v1/home-assistant/status"]["get"]
         self.assertEqual(operation["operationId"], "home_assistant.status")
+        self.assertEqual(operation["tags"], ["Home Assistant"])
+        self.assertTrue(operation["summary"])
+        self.assertTrue(operation["description"])
+
+    def test_portfolio_extension_is_documented_readonly_get(self):
+        operation = self.schema["paths"]["/api/v1/home-assistant/portfolio"]["get"]
+        self.assertEqual(operation["operationId"], "home_assistant.portfolio")
         self.assertEqual(operation["tags"], ["Home Assistant"])
         self.assertTrue(operation["summary"])
         self.assertTrue(operation["description"])

@@ -5,7 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.backend.authorization import CurrentIdentity, get_current_identity
-from app.backend.schemas import HomeAssistantStatusResponse
+from app.backend.dependencies import BackendAPI, get_backend_api
+from app.backend.schemas import HomeAssistantPortfolioResponse, HomeAssistantStatusResponse
 from app.core.services.identity import UserRole
 
 
@@ -60,4 +61,41 @@ def home_assistant_status(
         username=str(identity.user["username"]),
         role="READONLY",
         capabilities=["status"],
+    )
+
+
+@router.get(
+    "/portfolio",
+    response_model=HomeAssistantPortfolioResponse,
+    summary="Pobierz agregowane metryki portfela dla Home Assistant",
+    description=(
+        "HA5b zwraca wyłącznie agregowane metryki portfela użytkownika źródłowego "
+        "jawnie przypisanego do konta Home Assistant. Nie zwraca pozycji, tickerów, "
+        "rachunków, transakcji ani innych rekordów szczegółowych."
+    ),
+    response_description="Agregowane, read-only metryki portfela.",
+    operation_id="home_assistant.portfolio",
+)
+def home_assistant_portfolio(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantPortfolioResponse:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    portfolio = api.portfolio_summary(user_id=int(source_user_id))
+    summary = dict(portfolio.get("summary") or {})
+    return HomeAssistantPortfolioResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA5b",
+        read_only=True,
+        reader_user_id=reader_user_id,
+        source_user_id=int(source_user_id),
+        summary=summary,
     )

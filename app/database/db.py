@@ -125,6 +125,18 @@ def init_schema(conn):
     CREATE INDEX IF NOT EXISTS idx_auth_api_tokens_hash
     ON auth_api_tokens(token_hash);
 
+    CREATE TABLE IF NOT EXISTS home_assistant_data_grants (
+        reader_user_id INTEGER PRIMARY KEY,
+        source_user_id INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(reader_user_id) REFERENCES auth_users(id) ON DELETE CASCADE,
+        FOREIGN KEY(source_user_id) REFERENCES auth_users(id) ON DELETE CASCADE,
+        CHECK(reader_user_id <> source_user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_home_assistant_data_grants_source
+    ON home_assistant_data_grants(source_user_id);
+
     CREATE TABLE IF NOT EXISTS pending_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         created_at TEXT NOT NULL,

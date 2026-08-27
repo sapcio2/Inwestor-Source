@@ -684,6 +684,27 @@ class HomeAssistantStatusResponse(StrictModel):
     capabilities: list[str]
 
 
+class HomeAssistantPortfolioSummary(StrictModel):
+    position_count: int
+    value_pln: float
+    gain_pln: float
+    gain_pct: float
+    total_cash_pln: float
+    reserved_cash_pln: float
+    available_cash_pln: float
+    net_worth_pln: float
+
+
+class HomeAssistantPortfolioResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA5b"]
+    read_only: Literal[True]
+    reader_user_id: int
+    source_user_id: int
+    summary: HomeAssistantPortfolioSummary
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int
