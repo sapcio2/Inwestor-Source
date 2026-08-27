@@ -671,6 +671,19 @@ class AuthApiTokenMutationResponse(StrictModel):
     item: AuthApiTokenResponse
 
 
+class HomeAssistantStatusResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA5a"]
+    read_only: Literal[True]
+    private_data_exposed: Literal[False]
+    authentication: Literal["bearer_api_token"]
+    user_id: int
+    username: str
+    role: Literal["READONLY"]
+    capabilities: list[str]
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int

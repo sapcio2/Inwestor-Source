@@ -12,6 +12,7 @@ from app.api.internal import InwestorAPI
 from app.backend.config import BackendSettings
 from app.backend.openapi_metadata import API_DESCRIPTION, OPENAPI_SERVERS, OPENAPI_TAGS, SWAGGER_UI_PARAMETERS
 from app.backend.routes.auth import router as auth_router
+from app.backend.routes.home_assistant import router as home_assistant_router
 from app.backend.routes.first_admin import router as first_admin_router
 from app.backend.routes.dashboard import router as dashboard_router
 from app.backend.routes.ai_advisor import router as ai_advisor_router
@@ -113,6 +114,7 @@ def create_app(*, settings: BackendSettings | None = None, api_factory: APIFacto
     )
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(home_assistant_router)
     application.include_router(first_admin_router)
     application.include_router(users_router)
     application.include_router(portfolio_router)
