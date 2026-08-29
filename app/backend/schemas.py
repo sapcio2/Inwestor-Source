@@ -723,6 +723,18 @@ class HomeAssistantSensorsResponse(StrictModel):
     sensors: list[HomeAssistantSensorItem]
 
 
+class HomeAssistantHealthResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA6b"]
+    read_only: Literal[True]
+    backend: Literal["online"]
+    database: str
+    version: str
+    schema_version: int
+    plugins: int
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int

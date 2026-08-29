@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.backend.authorization import CurrentIdentity, get_current_identity
 from app.backend.dependencies import BackendAPI, get_backend_api
+from app.backend.openapi_metadata import API_VERSION
 from app.backend.schemas import (
+    HomeAssistantHealthResponse,
     HomeAssistantPortfolioResponse,
     HomeAssistantSensorItem,
     HomeAssistantSensorsResponse,
@@ -160,4 +162,36 @@ def home_assistant_sensors(
         reader_user_id=reader_user_id,
         source_user_id=int(source_user_id),
         sensors=_ha_sensor_items(summary),
+    )
+
+
+@router.get(
+    "/health",
+    response_model=HomeAssistantHealthResponse,
+    summary="Sprawdź techniczny stan Inwestora dla Home Assistant",
+    description=(
+        "HA6b udostępnia wyłącznie bezpieczny stan techniczny backendu Inwestora. "
+        "Endpoint wymaga Bearer API tokenu dedykowanego użytkownika READONLY. "
+        "Nie zwraca pozycji, tickerów, rachunków, transakcji ani innych prywatnych "
+        "danych inwestycyjnych."
+    ),
+    response_description="Techniczny stan backendu Inwestora dla Home Assistant.",
+    operation_id="home_assistant.health",
+)
+def home_assistant_health(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantHealthResponse:
+    del identity
+    report = dict(api.health() or {})
+    return HomeAssistantHealthResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA6b",
+        read_only=True,
+        backend="online",
+        database=str(report.get("database", "UNKNOWN")),
+        version=API_VERSION,
+        schema_version=int(report.get("schema_version", 0)),
+        plugins=int(report.get("plugins", 0)),
     )

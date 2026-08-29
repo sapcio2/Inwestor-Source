@@ -14,7 +14,15 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
         self.assertTrue(op["summary"]); self.assertTrue(op["description"])
     def test_namespace_is_exactly_three_get_endpoints(self):
         paths={p:m for p,m in self.schema["paths"].items() if p.startswith("/api/v1/home-assistant")}
-        self.assertEqual(set(paths),{"/api/v1/home-assistant/status","/api/v1/home-assistant/portfolio","/api/v1/home-assistant/sensors"})
+        self.assertEqual(
+            set(paths),
+            {
+                "/api/v1/home-assistant/status",
+                "/api/v1/home-assistant/portfolio",
+                "/api/v1/home-assistant/sensors",
+                "/api/v1/home-assistant/health",
+            },
+        )
         for p,m in paths.items():
             self.assertEqual({x for x in m if not x.startswith("x-")},{"get"},p)
 if __name__=="__main__": unittest.main()
