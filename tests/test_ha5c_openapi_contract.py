@@ -21,6 +21,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/portfolio",
                 "/api/v1/home-assistant/sensors",
                 "/api/v1/home-assistant/health",
+                "/api/v1/home-assistant/freshness",
             },
         )
         for p,m in paths.items():

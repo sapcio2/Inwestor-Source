@@ -843,6 +843,38 @@ class InwestorAPI:
     def automation_settings(self) -> dict[str, Any]:
         return automation_settings(self.connection)
 
+    def home_assistant_freshness(self) -> dict[str, Any]:
+        """Latest successful FULL and scheduled quote updates for HA."""
+        full = self.connection.execute(
+            """
+            SELECT status,finished_at FROM automation_runs
+            WHERE UPPER(status)='SUCCESS' AND UPPER(mode)='FULL'
+              AND COALESCE(finished_at,'')<>''
+            ORDER BY id DESC LIMIT 1
+            """
+        ).fetchone()
+        quotes = self.connection.execute(
+            """
+            SELECT status,finished_at,scope,updated,targets FROM scheduled_quote_runs
+            WHERE UPPER(status)='SUCCESS' AND COALESCE(finished_at,'')<>''
+            ORDER BY id DESC LIMIT 1
+            """
+        ).fetchone()
+        return {
+            "full_update": {
+                "status": str(full[0]) if full is not None else "UNKNOWN",
+                "finished_at": str(full[1]) if full is not None else "",
+                "scope": "FULL", "updated": 0, "targets": 0,
+            },
+            "quotes": {
+                "status": str(quotes[0]) if quotes is not None else "UNKNOWN",
+                "finished_at": str(quotes[1]) if quotes is not None else "",
+                "scope": str(quotes[2]) if quotes is not None else "",
+                "updated": int(quotes[3] or 0) if quotes is not None else 0,
+                "targets": int(quotes[4] or 0) if quotes is not None else 0,
+            },
+        }
+
     def automation_recent_runs(self, *, limit: int = 20) -> dict[str, Any]:
         return automation_recent_runs(self.connection, limit=limit)
 

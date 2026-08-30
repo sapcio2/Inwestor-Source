@@ -9,6 +9,8 @@ from app.backend.dependencies import BackendAPI, get_backend_api
 from app.backend.openapi_metadata import API_VERSION
 from app.backend.schemas import (
     HomeAssistantHealthResponse,
+    HomeAssistantFreshnessResponse,
+    HomeAssistantFreshnessSource,
     HomeAssistantPortfolioResponse,
     HomeAssistantSensorItem,
     HomeAssistantSensorsResponse,
@@ -194,4 +196,40 @@ def home_assistant_health(
         version=API_VERSION,
         schema_version=int(report.get("schema_version", 0)),
         plugins=int(report.get("plugins", 0)),
+    )
+
+@router.get(
+    "/freshness",
+    response_model=HomeAssistantFreshnessResponse,
+    summary="Pobierz czasy ostatnich aktualizacji dla Home Assistant",
+    description=(
+        "HA6c zwraca wyłącznie metadane ostatniego udanego FULL update i "
+        "harmonogramowego odświeżenia notowań. Nie zwraca tickerów, pozycji, "
+        "rachunków ani transakcji i nie narzuca progów STALE."
+    ),
+    response_description="Metadane ostatnich udanych aktualizacji.",
+    operation_id="home_assistant.freshness",
+)
+def home_assistant_freshness(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantFreshnessResponse:
+    del identity
+    report = dict(api.home_assistant_freshness() or {})
+    full = dict(report.get("full_update") or {})
+    quotes = dict(report.get("quotes") or {})
+    return HomeAssistantFreshnessResponse(
+        status="ok", service="inwestor-home-assistant", foundation="HA6c", read_only=True,
+        full_update=HomeAssistantFreshnessSource(
+            status=str(full.get("status") or "UNKNOWN"),
+            finished_at=str(full.get("finished_at") or ""),
+            scope=str(full.get("scope") or "FULL"),
+            updated=int(full.get("updated") or 0), targets=int(full.get("targets") or 0),
+        ),
+        quotes=HomeAssistantFreshnessSource(
+            status=str(quotes.get("status") or "UNKNOWN"),
+            finished_at=str(quotes.get("finished_at") or ""),
+            scope=str(quotes.get("scope") or ""),
+            updated=int(quotes.get("updated") or 0), targets=int(quotes.get("targets") or 0),
+        ),
     )

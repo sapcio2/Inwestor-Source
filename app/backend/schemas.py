@@ -735,6 +735,23 @@ class HomeAssistantHealthResponse(StrictModel):
     plugins: int
 
 
+class HomeAssistantFreshnessSource(StrictModel):
+    status: str
+    finished_at: str
+    scope: str = ""
+    updated: int = 0
+    targets: int = 0
+
+
+class HomeAssistantFreshnessResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA6c"]
+    read_only: Literal[True]
+    full_update: HomeAssistantFreshnessSource
+    quotes: HomeAssistantFreshnessSource
+
+
 class AuthSessionResponse(StrictModel):
     id: int
     user_id: int
