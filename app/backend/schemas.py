@@ -741,15 +741,18 @@ class HomeAssistantFreshnessSource(StrictModel):
     scope: str = ""
     updated: int = 0
     targets: int = 0
+    failed: int = 0
 
 
 class HomeAssistantFreshnessResponse(StrictModel):
     status: Literal["ok"]
     service: Literal["inwestor-home-assistant"]
-    foundation: Literal["HA6c"]
+    foundation: Literal["HA6d"]
     read_only: Literal[True]
     full_update: HomeAssistantFreshnessSource
     quotes: HomeAssistantFreshnessSource
+    gpw: HomeAssistantFreshnessSource
+    usa: HomeAssistantFreshnessSource
 
 
 class AuthSessionResponse(StrictModel):

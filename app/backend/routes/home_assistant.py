@@ -216,20 +216,25 @@ def home_assistant_freshness(
 ) -> HomeAssistantFreshnessResponse:
     del identity
     report = dict(api.home_assistant_freshness() or {})
-    full = dict(report.get("full_update") or {})
-    quotes = dict(report.get("quotes") or {})
+
+    def source(name: str, *, default_scope: str = "") -> HomeAssistantFreshnessSource:
+        item = dict(report.get(name) or {})
+        return HomeAssistantFreshnessSource(
+            status=str(item.get("status") or "UNKNOWN"),
+            finished_at=str(item.get("finished_at") or ""),
+            scope=str(item.get("scope") or default_scope),
+            updated=int(item.get("updated") or 0),
+            targets=int(item.get("targets") or 0),
+            failed=int(item.get("failed") or 0),
+        )
+
     return HomeAssistantFreshnessResponse(
-        status="ok", service="inwestor-home-assistant", foundation="HA6c", read_only=True,
-        full_update=HomeAssistantFreshnessSource(
-            status=str(full.get("status") or "UNKNOWN"),
-            finished_at=str(full.get("finished_at") or ""),
-            scope=str(full.get("scope") or "FULL"),
-            updated=int(full.get("updated") or 0), targets=int(full.get("targets") or 0),
-        ),
-        quotes=HomeAssistantFreshnessSource(
-            status=str(quotes.get("status") or "UNKNOWN"),
-            finished_at=str(quotes.get("finished_at") or ""),
-            scope=str(quotes.get("scope") or ""),
-            updated=int(quotes.get("updated") or 0), targets=int(quotes.get("targets") or 0),
-        ),
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA6d",
+        read_only=True,
+        full_update=source("full_update", default_scope="FULL"),
+        quotes=source("quotes"),
+        gpw=source("gpw", default_scope="GPW"),
+        usa=source("usa", default_scope="USA"),
     )

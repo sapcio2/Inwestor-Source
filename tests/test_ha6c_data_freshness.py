@@ -32,7 +32,7 @@ class HA6cDataFreshnessTests(unittest.TestCase):
         with TestClient(self.app) as c:
             r=c.get('/api/v1/home-assistant/freshness',headers={'Authorization':'Bearer valid'})
         self.assertEqual(r.status_code,200,r.text)
-        d=r.json(); self.assertEqual(d['foundation'],'HA6c'); self.assertTrue(d['read_only'])
+        d=r.json(); self.assertEqual(d['foundation'],'HA6d'); self.assertTrue(d['read_only'])
         self.assertEqual(d['full_update']['status'],'SUCCESS')
         self.assertEqual(d['full_update']['finished_at'],'2026-08-28T18:51:51')
         self.assertEqual(d['quotes']['scope'],'GPW'); self.assertEqual(d['quotes']['updated'],15)

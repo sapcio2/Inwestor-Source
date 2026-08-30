@@ -844,7 +844,7 @@ class InwestorAPI:
         return automation_settings(self.connection)
 
     def home_assistant_freshness(self) -> dict[str, Any]:
-        """Latest successful FULL and scheduled quote updates for HA."""
+        """Latest completed FULL and market quote updates for Home Assistant."""
         full = self.connection.execute(
             """
             SELECT status,finished_at FROM automation_runs
@@ -853,26 +853,46 @@ class InwestorAPI:
             ORDER BY id DESC LIMIT 1
             """
         ).fetchone()
-        quotes = self.connection.execute(
-            """
-            SELECT status,finished_at,scope,updated,targets FROM scheduled_quote_runs
-            WHERE UPPER(status)='SUCCESS' AND COALESCE(finished_at,'')<>''
-            ORDER BY id DESC LIMIT 1
-            """
-        ).fetchone()
+
+        def latest_quotes(scope: str | None = None):
+            params: tuple[Any, ...] = ()
+            scope_filter = ""
+            if scope is not None:
+                scope_filter = " AND UPPER(scope)=?"
+                params = (str(scope).upper(),)
+            return self.connection.execute(
+                """
+                SELECT status,finished_at,scope,updated,targets,failed_count
+                FROM scheduled_quote_runs
+                WHERE UPPER(status) IN ('SUCCESS','PARTIAL')
+                  AND COALESCE(finished_at,'')<>''
+                """ + scope_filter + " ORDER BY id DESC LIMIT 1",
+                params,
+            ).fetchone()
+
+        def quote_source(row, *, default_scope: str = "") -> dict[str, Any]:
+            return {
+                "status": str(row[0]) if row is not None else "UNKNOWN",
+                "finished_at": str(row[1]) if row is not None else "",
+                "scope": str(row[2]) if row is not None else default_scope,
+                "updated": int(row[3] or 0) if row is not None else 0,
+                "targets": int(row[4] or 0) if row is not None else 0,
+                "failed": int(row[5] or 0) if row is not None else 0,
+            }
+
+        quotes = latest_quotes()
+        gpw = latest_quotes("GPW")
+        usa = latest_quotes("USA")
         return {
             "full_update": {
                 "status": str(full[0]) if full is not None else "UNKNOWN",
                 "finished_at": str(full[1]) if full is not None else "",
-                "scope": "FULL", "updated": 0, "targets": 0,
+                "scope": "FULL", "updated": 0, "targets": 0, "failed": 0,
             },
-            "quotes": {
-                "status": str(quotes[0]) if quotes is not None else "UNKNOWN",
-                "finished_at": str(quotes[1]) if quotes is not None else "",
-                "scope": str(quotes[2]) if quotes is not None else "",
-                "updated": int(quotes[3] or 0) if quotes is not None else 0,
-                "targets": int(quotes[4] or 0) if quotes is not None else 0,
-            },
+            # Pole legacy pozostaje dla kompatybilnosci HA6c.
+            "quotes": quote_source(quotes),
+            "gpw": quote_source(gpw, default_scope="GPW"),
+            "usa": quote_source(usa, default_scope="USA"),
         }
 
     def automation_recent_runs(self, *, limit: int = 20) -> dict[str, Any]:
