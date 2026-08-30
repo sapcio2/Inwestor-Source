@@ -712,6 +712,32 @@ class HomeAssistantPortfolioResponse(StrictModel):
     summary: HomeAssistantPortfolioSummary
 
 
+class HomeAssistantPositionItem(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    currency: str
+    shares: float
+    average_price: float
+    current_price: float
+    value_pln: float
+    unrealized_pln: float
+    return_pct: float
+    position_weight_pct: float
+    sector: str
+    quote_time: str
+
+
+class HomeAssistantPositionsResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA7b"]
+    read_only: Literal[True]
+    reader_user_id: int
+    source_user_id: int
+    positions: list[HomeAssistantPositionItem]
+
+
 class HomeAssistantSensorItem(StrictModel):
     key: str
     name: str

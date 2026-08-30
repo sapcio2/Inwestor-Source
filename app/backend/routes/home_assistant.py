@@ -12,6 +12,8 @@ from app.backend.schemas import (
     HomeAssistantFreshnessResponse,
     HomeAssistantFreshnessSource,
     HomeAssistantPortfolioResponse,
+    HomeAssistantPositionItem,
+    HomeAssistantPositionsResponse,
     HomeAssistantSensorItem,
     HomeAssistantSensorsResponse,
     HomeAssistantStatusResponse,
@@ -109,6 +111,116 @@ def home_assistant_portfolio(
         summary=summary,
     )
 
+
+
+@router.get(
+    "/positions",
+    response_model=HomeAssistantPositionsResponse,
+    summary="Pobierz aktywne pozycje portfela dla Home Assistant",
+    description=(
+        "HA7b udostępnia kontrolowany, read-only widok aktywnych pozycji użytkownika "
+        "źródłowego jawnie przypisanego do konta Home Assistant. Endpoint zwraca "
+        "ticker, nazwę, rynek, walutę, ilość, ceny, wartość i wynik pozycji, ale nie "
+        "zwraca numerów rachunków, historii transakcji, wpłat, zleceń ani innych "
+        "danych operacyjnych."
+    ),
+    response_description="Kontrolowany widok aktywnych pozycji portfela.",
+    operation_id="home_assistant.positions",
+)
+def home_assistant_positions(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantPositionsResponse:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    portfolio = api.portfolio_summary(user_id=int(source_user_id))
+    source_positions = list(portfolio.get("positions") or [])
+
+    grouped: dict[tuple[str, str], dict] = {}
+
+    for item in source_positions:
+        ticker = str(item.get("ticker_full") or item.get("ticker") or "").strip()
+        market = str(item.get("market") or "").strip()
+        if not ticker:
+            continue
+
+        key = (market.upper(), ticker.upper())
+        shares = float(item.get("shares") or 0.0)
+        average_price = float(item.get("average_price") or 0.0)
+        current_price = float(item.get("current_price") or 0.0)
+        value_pln = float(item.get("value_pln") or 0.0)
+        unrealized_pln = float(item.get("unrealized_pln") or 0.0)
+        weight = float(item.get("position_weight_pct") or 0.0)
+        quote_time = str(item.get("quote_time") or "")
+
+        row = grouped.get(key)
+        if row is None:
+            grouped[key] = {
+                "ticker": ticker,
+                "name": str(item.get("name") or ""),
+                "market": market,
+                "currency": str(item.get("currency") or ""),
+                "shares": shares,
+                "cost_sum": shares * average_price,
+                "current_price": current_price,
+                "value_pln": value_pln,
+                "unrealized_pln": unrealized_pln,
+                "position_weight_pct": weight,
+                "sector": str(item.get("sector") or ""),
+                "quote_time": quote_time,
+            }
+            continue
+
+        row["shares"] += shares
+        row["cost_sum"] += shares * average_price
+        row["value_pln"] += value_pln
+        row["unrealized_pln"] += unrealized_pln
+        row["position_weight_pct"] += weight
+        if quote_time and (not row["quote_time"] or quote_time > row["quote_time"]):
+            row["quote_time"] = quote_time
+            row["current_price"] = current_price
+
+    positions = []
+    for row in grouped.values():
+        shares = float(row["shares"])
+        average_price = float(row["cost_sum"]) / shares if shares else 0.0
+        invested_cost = float(row["value_pln"]) - float(row["unrealized_pln"])
+        return_pct = (float(row["unrealized_pln"]) / invested_cost * 100.0) if invested_cost else 0.0
+        positions.append(
+            HomeAssistantPositionItem(
+                ticker=str(row["ticker"]),
+                name=str(row["name"]),
+                market=str(row["market"]),
+                currency=str(row["currency"]),
+                shares=shares,
+                average_price=average_price,
+                current_price=float(row["current_price"]),
+                value_pln=float(row["value_pln"]),
+                unrealized_pln=float(row["unrealized_pln"]),
+                return_pct=return_pct,
+                position_weight_pct=float(row["position_weight_pct"]),
+                sector=str(row["sector"]),
+                quote_time=str(row["quote_time"]),
+            )
+        )
+
+    positions.sort(key=lambda item: (item.market.upper(), -item.value_pln, item.ticker.upper()))
+
+    return HomeAssistantPositionsResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA7b",
+        read_only=True,
+        reader_user_id=reader_user_id,
+        source_user_id=int(source_user_id),
+        positions=positions,
+    )
 
 def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
     """Map internal aggregates to the stable HA5c sensor contract."""

@@ -23,7 +23,7 @@ class HA6bOpenAPIContractTests(unittest.TestCase):
         self.assertTrue(operation["summary"])
         self.assertTrue(operation["description"])
 
-    def test_namespace_is_exactly_five_get_endpoints(self):
+    def test_namespace_includes_positions_and_only_get_endpoints(self):
         paths = {
             p: m
             for p, m in self.schema["paths"].items()
@@ -37,6 +37,7 @@ class HA6bOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/sensors",
                 "/api/v1/home-assistant/health",
                 "/api/v1/home-assistant/freshness",
+                "/api/v1/home-assistant/positions",
             },
         )
         for path, methods in paths.items():

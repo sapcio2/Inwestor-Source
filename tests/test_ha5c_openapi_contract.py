@@ -12,7 +12,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
         self.assertEqual(op["operationId"],"home_assistant.sensors")
         self.assertEqual(op["tags"],["Home Assistant"])
         self.assertTrue(op["summary"]); self.assertTrue(op["description"])
-    def test_namespace_is_exactly_three_get_endpoints(self):
+    def test_namespace_includes_positions_and_only_get_endpoints(self):
         paths={p:m for p,m in self.schema["paths"].items() if p.startswith("/api/v1/home-assistant")}
         self.assertEqual(
             set(paths),
@@ -22,6 +22,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/sensors",
                 "/api/v1/home-assistant/health",
                 "/api/v1/home-assistant/freshness",
+                "/api/v1/home-assistant/positions",
             },
         )
         for p,m in paths.items():
