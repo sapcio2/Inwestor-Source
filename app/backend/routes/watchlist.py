@@ -19,6 +19,7 @@ from app.data.watchlist_groups import get_group_names
 from app.backend.schemas import (
     WatchlistFiltersResponse,
     WatchlistItemResponse,
+    WatchlistCreateRequest,
     WatchlistLevelsUpdateRequest,
     WatchlistResponse,
 )
@@ -244,6 +245,42 @@ def list_watchlist(
     return WatchlistResponse(
         total=len(ordered),
         items=ordered,
+    )
+
+
+@router.post(
+    "",
+    response_model=WatchlistItemResponse,
+    summary="Dodaj pojedynczy instrument do Watchlisty",
+    description=(
+        "Dodaje instrument do Watchlisty bieżącego użytkownika. "
+        "Operacja jest idempotentna i nie modyfikuje prywatnych ustawień innych użytkowników."
+    ),
+    response_description="Dodany instrument Watchlisty.",
+    operation_id="watchlist.add_item",
+    dependencies=[Depends(investment_writer)],
+)
+def add_watchlist_item(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    request: WatchlistCreateRequest,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> WatchlistItemResponse:
+    try:
+        item = _call_user_scoped(
+            api, "watchlist_add_item", identity,
+            ticker=request.ticker,
+            market=request.market,
+            name=request.name,
+            currency=request.currency,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    if item is None:
+        raise HTTPException(status_code=500, detail="Nie udało się dodać instrumentu do Watchlisty.")
+
+    return WatchlistItemResponse(
+        **_enrich(item, _fundamentals_sector_map(api))
     )
 
 

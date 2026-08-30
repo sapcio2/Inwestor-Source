@@ -38,6 +38,8 @@ class WatchlistView {
       this.render();
     }));
     this.el("watchlist-clear-filters")?.addEventListener("click", () => this.clearFilters());
+    this.el("watchlist-add-form")?.addEventListener("submit", (event) => this.addItem(event));
+    this.el("watchlist-add-button")?.addEventListener("click", (event) => this.addItem(event));
     this.el("watchlist-import-group-button")?.addEventListener("click", () => this.importGroup());
     this.loadImportGroups();
     this.el("watchlist-group-chips")?.addEventListener("click", (event) => {
@@ -72,6 +74,51 @@ class WatchlistView {
       select.innerHTML = '<option value="">Wybierz grupę...</option>' +
         groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join("");
     } catch (_) {}
+  }
+
+  async addItem(event) {
+    event.preventDefault();
+    const tickerInput = this.el("watchlist-add-ticker");
+    const marketInput = this.el("watchlist-add-market");
+    const nameInput = this.el("watchlist-add-name");
+    const message = this.el("watchlist-import-message");
+    const ticker = String(tickerInput?.value || "").trim().toUpperCase();
+    const market = String(marketInput?.value || "GPW").trim().toUpperCase();
+    const name = String(nameInput?.value || "").trim();
+    if (!ticker) return;
+
+    if (message) {
+      message.hidden = false;
+      message.textContent = `Dodawanie ${market}:${ticker}…`;
+    }
+
+    try {
+      const response = await fetch("/api/v1/watchlist", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticker, market, name, currency: "" }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload?.detail || `HTTP ${response.status}`);
+      }
+      if (tickerInput) tickerInput.value = "";
+      if (nameInput) nameInput.value = "";
+      const index = this.items.findIndex(
+        (item) => String(item.market || "").toUpperCase() === market
+          && String(item.ticker || "").toUpperCase() === ticker
+      );
+      if (index >= 0) this.items[index] = payload;
+      else this.items.push(payload);
+      this.render();
+      if (message) message.textContent = `Dodano ${market}:${ticker}.`;
+    } catch (error) {
+      if (message) {
+        message.hidden = false;
+        message.textContent = `Nie udało się dodać ${market}:${ticker}: ${error.message || error}`;
+      }
+    }
   }
 
   async importGroup() {

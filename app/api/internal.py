@@ -1324,6 +1324,109 @@ class InwestorAPI:
             result.append(item)
         return result
 
+    def watchlist_add_item(
+        self,
+        *,
+        ticker: str,
+        market: str,
+        name: str = "",
+        currency: str = "",
+        user_id: int | None = None,
+    ) -> dict[str, Any] | None:
+        if user_id is None:
+            raise ValueError("Brak użytkownika dla operacji Watchlisty.")
+        if not self._has_user_watchlist_settings():
+            raise RuntimeError("Baza nie zawiera tabeli user_watchlist_settings.")
+
+        selected_ticker = str(ticker or "").strip().upper()
+        selected_market = str(market or "").strip().upper()
+        selected_name = str(name or "").strip() or selected_ticker
+        selected_currency = str(currency or "").strip().upper()
+
+        if not selected_ticker:
+            raise ValueError("Ticker nie może być pusty.")
+        if not selected_market:
+            raise ValueError("Rynek nie może być pusty.")
+        if not selected_currency:
+            selected_currency = {
+                "GPW": "PLN",
+                "USA": "USD",
+                "XETRA": "EUR",
+            }.get(selected_market, "PLN")
+
+        row = self.connection.execute(
+            """
+            SELECT *
+            FROM watchlist
+            WHERE UPPER(market)=? AND UPPER(ticker)=?
+            LIMIT 1
+            """,
+            (selected_market, selected_ticker),
+        ).fetchone()
+
+        if row is None:
+            self.connection.execute(
+                """
+                INSERT INTO watchlist(
+                    ticker, name, market, currency, enabled, group_name
+                ) VALUES(?,?,?,?,1,'')
+                """,
+                (selected_ticker, selected_name, selected_market, selected_currency),
+            )
+            row = self.connection.execute(
+                """
+                SELECT *
+                FROM watchlist
+                WHERE UPPER(market)=? AND UPPER(ticker)=?
+                LIMIT 1
+                """,
+                (selected_market, selected_ticker),
+            ).fetchone()
+
+        if row is None:
+            raise RuntimeError(
+                f"Nie udało się utworzyć pozycji {selected_market}:{selected_ticker}."
+            )
+
+        watchlist_id = int(row["id"])
+        self.connection.execute(
+            """
+            INSERT OR IGNORE INTO user_watchlist_settings(
+                user_id, watchlist_id, enabled, group_name,
+                buy1, buy2, buy3, fair_value, fair_value_source,
+                stop_loss, take_profit, target_weight, notes
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,
+            (
+                int(user_id),
+                watchlist_id,
+                1,
+                "",
+                None, None, None, None, "",
+                None, None, None, "",
+            ),
+        )
+        self.connection.execute(
+            """
+            UPDATE user_watchlist_settings
+            SET enabled=1
+            WHERE user_id=? AND watchlist_id=?
+            """,
+            (int(user_id), watchlist_id),
+        )
+        self.connection.commit()
+        event_bus.publish(
+            "watchlist.item_added",
+            user_id=int(user_id),
+            market=selected_market,
+            ticker=selected_ticker,
+        )
+        return self.watchlist_item(
+            market=selected_market,
+            ticker=selected_ticker,
+            user_id=int(user_id),
+        )
+
     def watchlist_item(
         self,
         *,

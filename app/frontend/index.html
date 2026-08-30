@@ -626,6 +626,16 @@
             <p class="muted">Nowoczesny przegląd grup, notowań, sygnałów i wycen z filtrowaniem na żywo.</p>
           </div>
           <div class="heading-actions">
+            <form id="watchlist-add-form" class="watchlist-add-form">
+              <select id="watchlist-add-market" aria-label="Rynek">
+                <option value="GPW">GPW</option>
+                <option value="USA">USA</option>
+                <option value="XETRA">XETRA</option>
+              </select>
+              <input id="watchlist-add-ticker" type="text" required placeholder="Ticker, np. ATG" autocomplete="off">
+              <input id="watchlist-add-name" type="text" placeholder="Nazwa, np. ATM" autocomplete="off">
+              <button id="watchlist-add-button" class="button" type="button">Dodaj spółkę</button>
+            </form>
             <select id="watchlist-import-group" aria-label="Grupa do importu">
               <option value="">Wybierz grupę...</option>
             </select>

@@ -121,6 +121,13 @@ class WatchlistItemResponse(StrictModel):
     quote_status: str = ""
 
 
+class WatchlistCreateRequest(StrictModel):
+    ticker: str
+    market: str
+    name: str = ""
+    currency: str = ""
+
+
 class WatchlistLevelsUpdateRequest(StrictModel):
     buy1: float | None = None
     buy2: float | None = None
