@@ -47,7 +47,11 @@ def _normalize_yahoo_provider_ticker(
         # Legacy/Stooq-style symbols such as NVDA.US are invalid in Yahoo.
         if provider.endswith(".US"):
             provider = provider[:-3]
-        return provider or ticker
+        resolved = provider or ticker
+        # XTB/Inwestor uses GOOGC for Alphabet class C; Yahoo Finance uses GOOG.
+        if resolved == "GOOGC":
+            return "GOOG"
+        return resolved
 
     if market == "GPW":
         base = provider or ticker

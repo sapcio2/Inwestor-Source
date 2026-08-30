@@ -350,3 +350,193 @@ def home_assistant_freshness(
         gpw=source("gpw", default_scope="GPW"),
         usa=source("usa", default_scope="USA"),
     )
+
+# HA7e — Home Assistant Price History Foundation.
+_HA_HISTORY_PERIOD_DAYS = {
+    "1w": 7,
+    "1m": 31,
+    "3m": 93,
+    "6m": 186,
+    "1y": 366,
+    "3y": 3 * 366,
+    "5y": 5 * 366,
+    "max": None,
+}
+
+
+def _ha_history_normalize(value) -> str:
+    return str(value or "").strip().upper()
+
+
+def _ha_history_find_portfolio_instrument(source_positions, *, ticker: str, market: str = "") -> dict:
+    requested_ticker = _ha_history_normalize(ticker)
+    requested_market = _ha_history_normalize(market)
+
+    for item in list(source_positions or []):
+        if not isinstance(item, dict):
+            continue
+        item_market = _ha_history_normalize(item.get("market"))
+        if requested_market and item_market != requested_market:
+            continue
+
+        aliases = {
+            _ha_history_normalize(item.get("ticker")),
+            _ha_history_normalize(item.get("ticker_full")),
+        }
+        aliases.discard("")
+        if requested_ticker not in aliases:
+            continue
+
+        canonical_ticker = _ha_history_normalize(item.get("ticker")) or requested_ticker
+        display_ticker = _ha_history_normalize(item.get("ticker_full")) or canonical_ticker
+        return {
+            "ticker": canonical_ticker,
+            "display_ticker": display_ticker,
+            "market": item_market or requested_market,
+            "name": str(item.get("name") or display_ticker or canonical_ticker),
+            "currency": str(item.get("currency") or "").strip().upper(),
+        }
+
+    from fastapi import HTTPException
+    raise HTTPException(
+        status_code=404,
+        detail="Instrument is not available in the shared Home Assistant portfolio.",
+    )
+
+
+def _ha_history_read_local(connection, *, market: str, ticker: str, period: str) -> dict:
+    from datetime import date, timedelta
+
+    selected_period = str(period or "1y").strip().lower()
+    if selected_period not in _HA_HISTORY_PERIOD_DAYS:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=422,
+            detail="period must be one of: 1w, 1m, 3m, 6m, 1y, 3y, 5y, max",
+        )
+
+    table_exists = connection.execute(
+        "SELECT 1 FROM sqlite_master "
+        "WHERE type='table' AND name='instrument_price_history' LIMIT 1"
+    ).fetchone()
+    if table_exists is None:
+        return {
+            "period": selected_period,
+            "source": "LOCAL_INSTRUMENT_PRICE_HISTORY",
+            "count_total": 0,
+            "count": 0,
+            "items": [],
+        }
+
+    rows = connection.execute(
+        """
+        SELECT price_date, close_price
+        FROM instrument_price_history
+        WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)
+        ORDER BY price_date ASC
+        """,
+        (market, ticker),
+    ).fetchall()
+
+    parsed = []
+    for row in rows:
+        raw_date = str(row[0] or "").strip()
+        try:
+            close = float(row[1])
+        except (TypeError, ValueError):
+            continue
+        if not raw_date or close <= 0:
+            continue
+        try:
+            day = date.fromisoformat(raw_date[:10])
+        except ValueError:
+            continue
+        parsed.append((day, {"date": day.isoformat(), "close": close}))
+
+    if not parsed:
+        return {
+            "period": selected_period,
+            "source": "LOCAL_INSTRUMENT_PRICE_HISTORY",
+            "count_total": 0,
+            "count": 0,
+            "items": [],
+        }
+
+    total = len(parsed)
+    days = _HA_HISTORY_PERIOD_DAYS[selected_period]
+    if days is not None:
+        latest_day = parsed[-1][0]
+        cutoff = latest_day - timedelta(days=days)
+        parsed = [entry for entry in parsed if entry[0] >= cutoff]
+
+    items = [entry[1] for entry in parsed]
+
+    # Keep the response comfortably small for Lovelace/browser_mod while
+    # preserving the first and last point. Daily 5y is normally already below
+    # this cap; MAX histories are sampled only when necessary.
+    max_points = 2000
+    if len(items) > max_points:
+        stride = max(1, (len(items) - 1) // (max_points - 1))
+        sampled = items[::stride]
+        if sampled[-1] != items[-1]:
+            sampled.append(items[-1])
+        items = sampled[:max_points - 1] + [items[-1]] if len(sampled) > max_points else sampled
+
+    return {
+        "period": selected_period,
+        "source": "LOCAL_INSTRUMENT_PRICE_HISTORY",
+        "count_total": total,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/history/{ticker}",
+    summary="Pobierz lokalną historię kursu instrumentu dla Home Assistant",
+    description=(
+        "Zwraca wyłącznie lokalną dzienną historię ceny instrumentu należącego "
+        "do portfela udostępnionego czytnikowi Home Assistant. Endpoint jest "
+        "READONLY i nie uruchamia synchronizacji danych rynkowych."
+    ),
+)
+def home_assistant_price_history(
+    ticker: str,
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    market: str = "",
+    period: str = "1y",
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    portfolio = api.portfolio_summary(user_id=int(source_user_id))
+    instrument = _ha_history_find_portfolio_instrument(
+        list(portfolio.get("positions") or []),
+        ticker=ticker,
+        market=market,
+    )
+
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Database connection unavailable.")
+
+    history = _ha_history_read_local(
+        connection,
+        market=instrument["market"],
+        ticker=instrument["ticker"],
+        period=period,
+    )
+    return {
+        "status": "ok",
+        "service": "inwestor-home-assistant",
+        "foundation": "HA7e",
+        "read_only": True,
+        "reader_user_id": reader_user_id,
+        "source_user_id": int(source_user_id),
+        "market": instrument["market"],
+        "ticker": instrument["display_ticker"],
+        "name": instrument["name"],
+        "currency": instrument["currency"],
+        **history,
+    }
