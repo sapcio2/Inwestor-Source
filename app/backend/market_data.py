@@ -131,6 +131,47 @@ def list_market_quotes(connection) -> dict[str, Any]:
         "items": items,
     }
 
+def _record_market_refresh_run(connection, payload: dict[str, Any]) -> None:
+    """Persist completed real market refreshes, manual or scheduled."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS market_refresh_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            scope TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT NOT NULL,
+            status TEXT NOT NULL,
+            targets INTEGER DEFAULT 0,
+            updated INTEGER DEFAULT 0,
+            failed_count INTEGER DEFAULT 0,
+            duration_ms INTEGER DEFAULT 0,
+            error TEXT DEFAULT ''
+        )
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO market_refresh_runs(
+            scope, started_at, finished_at, status,
+            targets, updated, failed_count, duration_ms, error
+        )
+        VALUES(?,?,?,?,?,?,?,?,?)
+        """,
+        (
+            str(payload.get("scope") or "ALL"),
+            str(payload.get("started_at") or ""),
+            str(payload.get("finished_at") or ""),
+            str(payload.get("status") or "UNKNOWN"),
+            int(payload.get("targets", 0) or 0),
+            int(payload.get("updated", 0) or 0),
+            int(payload.get("failed_count", 0) or 0),
+            int(payload.get("duration_ms", 0) or 0),
+            str(payload.get("error") or ""),
+        ),
+    )
+    connection.commit()
+
+
 def refresh_market_data(connection, *, scope: str = "ALL") -> dict[str, Any]:
     selected_scope = normalize_scope(scope)
     started_at = datetime.now().isoformat(timespec="seconds")
@@ -143,7 +184,7 @@ def refresh_market_data(connection, *, scope: str = "ALL") -> dict[str, Any]:
 
     finished_at = datetime.now().isoformat(timespec="seconds")
     failed = list(result.get("failed", []))
-    return {
+    payload = {
         "scope": selected_scope,
         "started_at": started_at,
         "finished_at": finished_at,
@@ -153,4 +194,8 @@ def refresh_market_data(connection, *, scope: str = "ALL") -> dict[str, Any]:
         "failed_count": len(failed),
         "failed": failed,
         "manual_snapshots": int(result.get("manual_snapshots", 0)),
+        "status": "PARTIAL" if failed else "SUCCESS",
+        "error": "",
     }
+    _record_market_refresh_run(connection, payload)
+    return payload

@@ -860,6 +860,28 @@ class InwestorAPI:
             if scope is not None:
                 scope_filter = " AND UPPER(scope)=?"
                 params = (str(scope).upper(),)
+
+            canonical_exists = self.connection.execute(
+                """
+                SELECT 1 FROM sqlite_master
+                WHERE type='table' AND name='market_refresh_runs'
+                """
+            ).fetchone()
+            if canonical_exists is not None:
+                row = self.connection.execute(
+                    """
+                    SELECT status,finished_at,scope,updated,targets,failed_count
+                    FROM market_refresh_runs
+                    WHERE UPPER(status) IN ('SUCCESS','PARTIAL')
+                      AND COALESCE(finished_at,'')<>''
+                    """ + scope_filter + " ORDER BY id DESC LIMIT 1",
+                    params,
+                ).fetchone()
+                if row is not None:
+                    return row
+
+            # Compatibility fallback for historical scheduler-only data
+            # created before HA6e.1 introduced canonical real-refresh history.
             return self.connection.execute(
                 """
                 SELECT status,finished_at,scope,updated,targets,failed_count
