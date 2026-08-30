@@ -896,6 +896,8 @@ class MarketDataRefreshResponse(StrictModel):
     failed_count: int
     failed: list[str]
     manual_snapshots: int
+    status: str = ""
+    error: str = ""
 
 class ScannerProfileResponse(StrictModel):
     name: str

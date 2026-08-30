@@ -2433,8 +2433,19 @@ class InwestorAPI:
         if row is None or row["revoked_at"] or not bool(row["user_enabled"]):
             raise InvalidCredentialsError("Token API jest nieprawidłowy lub został unieważniony.")
         now=datetime.now(timezone.utc).isoformat(timespec="seconds")
-        self.connection.execute("UPDATE auth_api_tokens SET last_used_at=? WHERE id=?",(now,int(row["token_id"])))
-        self.connection.commit()
+        try:
+            self.connection.execute(
+                "UPDATE auth_api_tokens SET last_used_at=? WHERE id=?",
+                (now,int(row["token_id"])),
+            )
+            self.connection.commit()
+        except Exception as exc:
+            if exc.__class__.__name__ != "OperationalError" or "database is locked" not in str(exc).lower():
+                raise
+            try:
+                self.connection.rollback()
+            except Exception:
+                pass
         return {"session":{"id":0,"api_token":True,"token_id":int(row["token_id"]),"client_name":str(row["name"] or "API token")},"user":self.identity.get_user(int(row["user_id"])).to_dict()}
 
 
