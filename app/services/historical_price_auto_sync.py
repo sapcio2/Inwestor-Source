@@ -86,67 +86,38 @@ def historical_price_targets(connection: sqlite3.Connection) -> list[dict[str, A
             if "PORTFOLIO" not in item["sources"]:
                 item["sources"].append("PORTFOLIO")
 
-    # RC1.17.0e FIX1/FIX2:
-    # Outside active portfolios synchronize only WIG20 and mWIG40.
-    # Group metadata is schema-dependent, so detect available columns first.
+    # HA7k — every enabled private Watchlist membership is a history target.
+    # History itself is public market data; ownership is used only to decide
+    # whether a ticker is needed. No user IDs or private Watchlist fields leave
+    # this function.
     if (
         _table_exists(connection, "watchlist")
         and _table_exists(connection, "user_watchlist_settings")
     ):
-        watchlist_columns = _table_columns(connection, "watchlist")
-        settings_columns = _table_columns(
-            connection, "user_watchlist_settings"
-        )
-
-        group_expr = None
-        if "group_name" in settings_columns and "group_name" in watchlist_columns:
-            group_expr = """
-                UPPER(
-                    TRIM(
-                        COALESCE(
-                            NULLIF(TRIM(COALESCE(s.group_name,'')), ''),
-                            COALESCE(w.group_name,'')
-                        )
-                    )
-                )
+        rows = connection.execute(
             """
-        elif "group_name" in settings_columns:
-            group_expr = "UPPER(TRIM(COALESCE(s.group_name,'')))"
-        elif "group_name" in watchlist_columns:
-            group_expr = "UPPER(TRIM(COALESCE(w.group_name,'')))"
+            SELECT DISTINCT
+                UPPER(TRIM(w.market)) AS market,
+                UPPER(TRIM(w.ticker)) AS ticker
+            FROM watchlist w
+            JOIN user_watchlist_settings s ON s.watchlist_id=w.id
+            WHERE COALESCE(s.enabled,0)=1
+              AND UPPER(TRIM(COALESCE(w.market,''))) IN ('GPW','USA')
+              AND TRIM(COALESCE(w.ticker,''))<>''
+            """
+        ).fetchall()
 
-        # A legacy/minimal schema without group metadata cannot safely tell
-        # WIG20/mWIG40 from a broad imported catalogue. Do not fall back to
-        # every Watchlist row; active portfolio targets still remain.
-        if group_expr is not None:
-            rows = connection.execute(
-                f"""
-                SELECT DISTINCT
-                    UPPER(TRIM(w.market)) AS market,
-                    UPPER(TRIM(w.ticker)) AS ticker,
-                    {group_expr} AS effective_group
-                FROM watchlist w
-                JOIN user_watchlist_settings s ON s.watchlist_id=w.id
-                WHERE COALESCE(s.enabled,0)=1
-                  AND UPPER(TRIM(COALESCE(w.market,'')))='GPW'
-                  AND TRIM(COALESCE(w.ticker,''))<>''
-                  AND {group_expr} IN ('WIG20','MWIG40')
-                """
-            ).fetchall()
-
-            for row in rows:
-                market, ticker = _normal(row[0]), _normal(row[1])
-                group_name = _normal(row[2])
-                if not market or not ticker:
-                    continue
-                key = (market, ticker)
-                item = targets.setdefault(
-                    key,
-                    {"market": market, "ticker": ticker, "sources": []},
-                )
-                source = f"INDEX:{group_name}"
-                if source not in item["sources"]:
-                    item["sources"].append(source)
+        for row in rows:
+            market, ticker = _normal(row[0]), _normal(row[1])
+            if not market or not ticker:
+                continue
+            key = (market, ticker)
+            item = targets.setdefault(
+                key,
+                {"market": market, "ticker": ticker, "sources": []},
+            )
+            if "WATCHLIST" not in item["sources"]:
+                item["sources"].append("WATCHLIST")
 
     result = list(targets.values())
     for item in result:

@@ -14,6 +14,8 @@ from app.backend.schemas import (
     HomeAssistantPortfolioResponse,
     HomeAssistantPositionItem,
     HomeAssistantPositionsResponse,
+    HomeAssistantWatchlistItem,
+    HomeAssistantWatchlistResponse,
     HomeAssistantSensorItem,
     HomeAssistantSensorsResponse,
     HomeAssistantStatusResponse,
@@ -222,6 +224,66 @@ def home_assistant_positions(
         positions=positions,
     )
 
+@router.get(
+    "/watchlist",
+    response_model=HomeAssistantWatchlistResponse,
+    summary="Pobierz aktywną Watchlistę dla Home Assistant",
+    description=(
+        "HA7k udostępnia kontrolowany, read-only widok aktywnej Watchlisty użytkownika "
+        "źródłowego przypisanego do konta Home Assistant. Endpoint zwraca wyłącznie "
+        "publiczne dane identyfikacyjne i rynkowe instrumentu; nie ujawnia poziomów "
+        "zakupu, fair value, stop loss, take profit, target weight ani notatek."
+    ),
+    response_description="Bezpieczny widok aktywnej Watchlisty.",
+    operation_id="home_assistant.watchlist",
+)
+def home_assistant_watchlist(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantWatchlistResponse:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    source_items = list(
+        api.watchlist_items(enabled_only=True, user_id=int(source_user_id)) or []
+    )
+    items: list[HomeAssistantWatchlistItem] = []
+    for item in source_items:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get("ticker") or "").strip()
+        market = str(item.get("market") or "").strip()
+        if not ticker or not market:
+            continue
+        items.append(
+            HomeAssistantWatchlistItem(
+                ticker=ticker,
+                name=str(item.get("name") or ""),
+                market=market,
+                currency=str(item.get("currency") or ""),
+                current_price=float(item.get("current_price") or 0.0),
+                sector=str(item.get("sector") or ""),
+                quote_time=str(item.get("quote_time") or ""),
+            )
+        )
+
+    items.sort(key=lambda item: (item.market.upper(), item.ticker.upper()))
+    return HomeAssistantWatchlistResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA7k",
+        read_only=True,
+        reader_user_id=reader_user_id,
+        source_user_id=int(source_user_id),
+        items=items,
+    )
+
+
 def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
     """Map internal aggregates to the stable HA5c sensor contract."""
     definitions = (
@@ -404,6 +466,46 @@ def _ha_history_find_portfolio_instrument(source_positions, *, ticker: str, mark
     )
 
 
+def _ha_history_find_watchlist_instrument(source_items, *, ticker: str, market: str = "") -> dict:
+    requested_ticker = _ha_history_normalize(ticker)
+    requested_market = _ha_history_normalize(market)
+
+    for item in list(source_items or []):
+        if not isinstance(item, dict):
+            continue
+        item_market = _ha_history_normalize(item.get("market"))
+        if requested_market and item_market != requested_market:
+            continue
+        item_ticker = _ha_history_normalize(item.get("ticker"))
+        aliases = {item_ticker}
+        if item_market == "GPW" and item_ticker and not item_ticker.endswith(".PL"):
+            aliases.add(f"{item_ticker}.PL")
+        if item_market == "USA" and item_ticker and not item_ticker.endswith(".US"):
+            aliases.add(f"{item_ticker}.US")
+        aliases.discard("")
+        if requested_ticker not in aliases:
+            continue
+
+        canonical_ticker = item_ticker or requested_ticker
+        display_ticker = canonical_ticker
+        if item_market == "GPW" and canonical_ticker and not canonical_ticker.endswith(".PL"):
+            display_ticker = f"{canonical_ticker}.PL"
+        elif item_market == "USA" and canonical_ticker and not canonical_ticker.endswith(".US"):
+            display_ticker = f"{canonical_ticker}.US"
+        return {
+            "ticker": canonical_ticker,
+            "display_ticker": display_ticker,
+            "market": item_market or requested_market,
+            "name": str(item.get("name") or display_ticker or canonical_ticker),
+            "currency": str(item.get("currency") or "").strip().upper(),
+        }
+
+    raise HTTPException(
+        status_code=404,
+        detail="Instrument is not available in the shared Home Assistant portfolio or watchlist.",
+    )
+
+
 def _ha_history_read_local(connection, *, market: str, ticker: str, period: str) -> dict:
     from datetime import date, timedelta
 
@@ -496,7 +598,7 @@ def _ha_history_read_local(connection, *, market: str, ticker: str, period: str)
     summary="Pobierz lokalną historię kursu instrumentu dla Home Assistant",
     description=(
         "Zwraca wyłącznie lokalną dzienną historię ceny instrumentu należącego "
-        "do portfela udostępnionego czytnikowi Home Assistant. Endpoint jest "
+        "do portfela lub aktywnej Watchlisty udostępnionej czytnikowi Home Assistant. Endpoint jest "
         "READONLY i nie uruchamia synchronizacji danych rynkowych."
     ),
 )
@@ -510,15 +612,23 @@ def home_assistant_price_history(
     reader_user_id = int(identity.user["id"])
     source_user_id = api.home_assistant_source_user_id(reader_user_id)
     portfolio = api.portfolio_summary(user_id=int(source_user_id))
-    instrument = _ha_history_find_portfolio_instrument(
-        list(portfolio.get("positions") or []),
-        ticker=ticker,
-        market=market,
-    )
+    try:
+        instrument = _ha_history_find_portfolio_instrument(
+            list(portfolio.get("positions") or []),
+            ticker=ticker,
+            market=market,
+        )
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        instrument = _ha_history_find_watchlist_instrument(
+            api.watchlist_items(enabled_only=True, user_id=int(source_user_id)),
+            ticker=ticker,
+            market=market,
+        )
 
     connection = getattr(api, "connection", None)
     if connection is None:
-        from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Database connection unavailable.")
 
     history = _ha_history_read_local(

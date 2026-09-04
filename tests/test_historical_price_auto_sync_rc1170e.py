@@ -92,7 +92,7 @@ class HistoricalPriceAutoSyncRC1170eTests(unittest.TestCase):
         targets = historical_price_targets(self.db)
         self.assertEqual(
             [(x["market"], x["ticker"], x["sources"]) for x in targets],
-            [("GPW", "PZU", ["INDEX:WIG20", "PORTFOLIO"])],
+            [("GPW", "PZU", ["PORTFOLIO", "WATCHLIST"])],
         )
 
     def test_new_target_uses_5y_and_existing_target_uses_1y(self):

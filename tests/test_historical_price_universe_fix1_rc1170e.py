@@ -81,7 +81,7 @@ class HistoricalPriceUniverseFix1RC1170eTests(unittest.TestCase):
         targets = historical_price_targets(self.db)
         self.assertEqual(
             [(x['market'], x['ticker'], x['sources']) for x in targets],
-            [('GPW', 'DNP', ['INDEX:MWIG40']), ('GPW', 'PZU', ['INDEX:WIG20'])],
+            [('GPW', 'DNP', ['WATCHLIST']), ('GPW', 'PZU', ['WATCHLIST'])],
         )
 
     def test_other_groups_and_disabled_rows_are_excluded(self):
@@ -94,14 +94,20 @@ class HistoricalPriceUniverseFix1RC1170eTests(unittest.TestCase):
             [(1, 10, 1, 'sWIG80'), (1, 11, 1, 'S&P500'), (1, 12, 0, 'WIG20')],
         )
         self.db.commit()
-        self.assertEqual(historical_price_targets(self.db), [])
+        self.assertEqual(
+            historical_price_targets(self.db),
+            [
+                {'market': 'GPW', 'ticker': 'PZU', 'sources': ['WATCHLIST']},
+                {'market': 'USA', 'ticker': 'NVDA', 'sources': ['WATCHLIST']},
+            ],
+        )
 
     def test_empty_private_group_falls_back_to_catalogue_group(self):
         self.db.execute("INSERT INTO watchlist(id,ticker,market,group_name) VALUES(10,'PZU','GPW','WIG20')")
         self.db.execute("INSERT INTO user_watchlist_settings(user_id,watchlist_id,enabled,group_name) VALUES(1,10,1,'')")
         self.db.commit()
         targets = historical_price_targets(self.db)
-        self.assertEqual(targets[0]['sources'], ['INDEX:WIG20'])
+        self.assertEqual(targets[0]['sources'], ['WATCHLIST'])
 
 
 if __name__ == '__main__':

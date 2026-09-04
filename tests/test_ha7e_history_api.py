@@ -38,6 +38,9 @@ class _FakeApi:
         }
 
 
+    def watchlist_items(self, *, enabled_only=True, user_id=None):
+        return []
+
 class HA7eHistoryApiTests(unittest.TestCase):
     def setUp(self):
         self.connection = sqlite3.connect(":memory:")

@@ -712,6 +712,26 @@ class HomeAssistantPortfolioResponse(StrictModel):
     summary: HomeAssistantPortfolioSummary
 
 
+class HomeAssistantWatchlistItem(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    currency: str
+    current_price: float
+    sector: str
+    quote_time: str
+
+
+class HomeAssistantWatchlistResponse(StrictModel):
+    status: str
+    service: str
+    foundation: str
+    read_only: bool
+    reader_user_id: int
+    source_user_id: int
+    items: list[HomeAssistantWatchlistItem]
+
+
 class HomeAssistantPositionItem(StrictModel):
     ticker: str
     name: str

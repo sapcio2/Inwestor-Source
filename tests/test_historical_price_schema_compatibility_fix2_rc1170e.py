@@ -48,7 +48,10 @@ class HistoricalPriceSchemaCompatibilityFix2RC1170eTests(unittest.TestCase):
             conn.execute("INSERT INTO watchlist VALUES(1,'PZU','GPW')")
             conn.execute("INSERT INTO user_watchlist_settings VALUES(1,1,1)")
             conn.commit()
-            self.assertEqual(historical_price_targets(conn), [])
+            self.assertEqual(
+                historical_price_targets(conn),
+                [{'market': 'GPW', 'ticker': 'PZU', 'sources': ['WATCHLIST']}],
+            )
         finally:
             conn.close()
 
