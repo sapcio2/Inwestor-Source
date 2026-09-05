@@ -227,14 +227,14 @@ def home_assistant_positions(
 @router.get(
     "/watchlist",
     response_model=HomeAssistantWatchlistResponse,
-    summary="Pobierz aktywną Watchlistę dla Home Assistant",
+    summary="Pobierz Ulubione dla Home Assistant",
     description=(
-        "HA7k udostępnia kontrolowany, read-only widok aktywnej Watchlisty użytkownika "
+        "HA7n udostępnia kontrolowany, read-only widok grupy Ulubione użytkownika "
         "źródłowego przypisanego do konta Home Assistant. Endpoint zwraca wyłącznie "
         "publiczne dane identyfikacyjne i rynkowe instrumentu; nie ujawnia poziomów "
         "zakupu, fair value, stop loss, take profit, target weight ani notatek."
     ),
-    response_description="Bezpieczny widok aktywnej Watchlisty.",
+    response_description="Bezpieczny widok grupy Ulubione.",
     operation_id="home_assistant.watchlist",
 )
 def home_assistant_watchlist(
@@ -250,7 +250,7 @@ def home_assistant_watchlist(
         )
 
     source_items = list(
-        api.watchlist_items(enabled_only=True, user_id=int(source_user_id)) or []
+        _ha_favorite_watchlist_items(api, int(source_user_id))
     )
     items: list[HomeAssistantWatchlistItem] = []
     for item in source_items:
@@ -466,6 +466,19 @@ def _ha_history_find_portfolio_instrument(source_positions, *, ticker: str, mark
     )
 
 
+
+def _ha_favorite_watchlist_items(api: BackendAPI, source_user_id: int) -> list[dict]:
+    """Return only enabled Watchlist items assigned to the HA favorites group."""
+    items = list(
+        api.watchlist_items(enabled_only=True, user_id=int(source_user_id)) or []
+    )
+    return [
+        item
+        for item in items
+        if isinstance(item, dict)
+        and str(item.get("group_name") or "").strip().casefold() == "ulubione"
+    ]
+
 def _ha_history_find_watchlist_instrument(source_items, *, ticker: str, market: str = "") -> dict:
     requested_ticker = _ha_history_normalize(ticker)
     requested_market = _ha_history_normalize(market)
@@ -622,7 +635,7 @@ def home_assistant_price_history(
         if exc.status_code != 404:
             raise
         instrument = _ha_history_find_watchlist_instrument(
-            api.watchlist_items(enabled_only=True, user_id=int(source_user_id)),
+            _ha_favorite_watchlist_items(api, int(source_user_id)),
             ticker=ticker,
             market=market,
         )
