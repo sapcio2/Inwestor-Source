@@ -20,6 +20,7 @@ class WatchlistView {
     this.sortDirection = "desc";
     this.updateLevels = null;
     this.editingItem = null;
+    this.userGroups = [];
     this.bind();
     this.setupHorizontalScroll();
   }
@@ -41,7 +42,13 @@ class WatchlistView {
     this.el("watchlist-add-form")?.addEventListener("submit", (event) => this.addItem(event));
     this.el("watchlist-add-button")?.addEventListener("click", (event) => this.addItem(event));
     this.el("watchlist-import-group-button")?.addEventListener("click", () => this.importGroup());
+    this.el("watchlist-user-group-create")?.addEventListener("click", () => this.createUserGroup());
+    this.el("watchlist-user-group-rename-button")?.addEventListener("click", () => this.renameUserGroup());
+    this.el("watchlist-user-group-delete")?.addEventListener("click", () => this.deleteUserGroup());
+    this.el("watchlist-user-group-assign")?.addEventListener("click", () => this.assignUserGroup(false));
+    this.el("watchlist-user-group-unassign")?.addEventListener("click", () => this.assignUserGroup(true));
     this.loadImportGroups();
+    this.loadUserGroups();
     this.el("watchlist-group-chips")?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-watchlist-group]");
       if (!button) return;
@@ -75,6 +82,114 @@ class WatchlistView {
         groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join("");
     } catch (_) {}
   }
+
+  // HA7m BEGIN user groups
+  userGroupMessage(message, isError = false) {
+    const target = this.el("watchlist-user-group-message");
+    if (!target) return;
+    target.hidden = false;
+    target.textContent = message;
+    target.classList.toggle("negative", Boolean(isError));
+  }
+
+  renderUserGroups() {
+    const groups = Array.isArray(this.userGroups) ? this.userGroups : [];
+    const manage = this.el("watchlist-user-group-select");
+    const assign = this.el("watchlist-user-group-assign-select");
+    const currentManage = manage?.value || "";
+    const currentAssign = assign?.value || "";
+    const options = groups.map((group) => `<option value="${esc(group.name)}">${esc(group.name)} (${Number(group.instruments || 0)})</option>`).join("");
+    if (manage) {
+      manage.innerHTML = '<option value="">Wybierz grupę...</option>' + options;
+      if ([...manage.options].some((option) => option.value === currentManage)) manage.value = currentManage;
+    }
+    if (assign) {
+      assign.innerHTML = '<option value="">Bez grupy</option>' + groups.map((group) => `<option value="${esc(group.name)}">${esc(group.name)}</option>`).join("");
+      if ([...assign.options].some((option) => option.value === currentAssign)) assign.value = currentAssign;
+    }
+  }
+
+  async loadUserGroups() {
+    try {
+      const response = await fetch("/api/v1/watchlist/user-groups", { credentials: "same-origin" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = await response.json();
+      this.userGroups = Array.isArray(body?.groups) ? body.groups : [];
+      this.renderUserGroups();
+    } catch (error) {
+      this.userGroupMessage(`Nie udało się pobrać własnych grup: ${error.message || error}`, true);
+    }
+  }
+
+  async createUserGroup() {
+    const input = this.el("watchlist-user-group-new");
+    const name = String(input?.value || "").trim();
+    if (!name) return this.userGroupMessage("Podaj nazwę nowej grupy.", true);
+    try {
+      const response = await fetch("/api/v1/watchlist/user-groups", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      if (input) input.value = "";
+      this.userGroupMessage(`Utworzono grupę ${body.name}.`);
+      await this.loadUserGroups();
+    } catch (error) { this.userGroupMessage(error.message || String(error), true); }
+  }
+
+  async renameUserGroup() {
+    const selected = String(this.el("watchlist-user-group-select")?.value || "").trim();
+    const name = String(this.el("watchlist-user-group-rename")?.value || "").trim();
+    if (!selected || !name) return this.userGroupMessage("Wybierz grupę i podaj nową nazwę.", true);
+    try {
+      const response = await fetch(`/api/v1/watchlist/user-groups/${encodeURIComponent(selected)}`, {
+        method: "PATCH", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      this.userGroupMessage(`Zmieniono nazwę ${selected} → ${body.name}.`);
+      window.location.reload();
+    } catch (error) { this.userGroupMessage(error.message || String(error), true); }
+  }
+
+  async deleteUserGroup() {
+    const selected = String(this.el("watchlist-user-group-select")?.value || "").trim();
+    if (!selected) return this.userGroupMessage("Wybierz grupę do usunięcia.", true);
+    try {
+      const response = await fetch(`/api/v1/watchlist/user-groups/${encodeURIComponent(selected)}`, {
+        method: "DELETE", credentials: "same-origin",
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      this.userGroupMessage(`Usunięto grupę ${selected}.`);
+      await this.loadUserGroups();
+    } catch (error) { this.userGroupMessage(error.message || String(error), true); }
+  }
+
+  async assignUserGroup(clearGroup = false) {
+    const market = String(this.el("watchlist-user-group-market")?.value || "GPW").trim().toUpperCase();
+    const tickerInput = this.el("watchlist-user-group-ticker");
+    const ticker = String(tickerInput?.value || "").trim().toUpperCase();
+    const groupName = clearGroup ? "" : String(this.el("watchlist-user-group-assign-select")?.value || "").trim();
+    if (!ticker) return this.userGroupMessage("Podaj ticker instrumentu.", true);
+    if (!clearGroup && !groupName) return this.userGroupMessage("Wybierz grupę docelową.", true);
+    try {
+      const response = await fetch(`/api/v1/watchlist/${encodeURIComponent(market)}/${encodeURIComponent(ticker)}/group`, {
+        method: "PUT", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ group_name: groupName }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      this.userGroupMessage(clearGroup ? `Usunięto ${market}:${ticker} z grupy.` : `Przypisano ${market}:${ticker} do ${groupName}.`);
+      window.location.reload();
+    } catch (error) { this.userGroupMessage(error.message || String(error), true); }
+  }
+  // HA7m END user groups
 
   async addItem(event) {
     event.preventDefault();

@@ -644,6 +644,29 @@
           </div>
         </section>
         <p id="watchlist-import-message" class="operation-message" hidden></p>
+        <!-- HA7m-user-groups -->
+        <section class="card watchlist-user-groups" aria-label="Moje grupy Watchlisty">
+          <div class="watchlist-user-groups-head">
+            <div><p class="section-label">Moje grupy</p><h3>Własne grupy Watchlisty</h3></div>
+            <span class="muted">Puste grupy są dozwolone. Docelowo „Ulubione” zasili Home Assistant.</span>
+          </div>
+          <div class="watchlist-user-groups-grid">
+            <label>Nowa grupa<input id="watchlist-user-group-new" type="text" placeholder="np. Ulubione" maxlength="80"></label>
+            <button id="watchlist-user-group-create" class="button" type="button">Utwórz grupę</button>
+            <label>Grupa<select id="watchlist-user-group-select"><option value="">Wybierz grupę...</option></select></label>
+            <label>Nowa nazwa<input id="watchlist-user-group-rename" type="text" placeholder="Nowa nazwa" maxlength="80"></label>
+            <button id="watchlist-user-group-rename-button" class="button button-secondary" type="button">Zmień nazwę</button>
+            <button id="watchlist-user-group-delete" class="button button-secondary" type="button">Usuń pustą grupę</button>
+          </div>
+          <div class="watchlist-user-groups-grid watchlist-user-groups-assign">
+            <label>Rynek<select id="watchlist-user-group-market"><option value="GPW">GPW</option><option value="USA">USA</option><option value="XETRA">XETRA</option></select></label>
+            <label>Ticker<input id="watchlist-user-group-ticker" type="text" placeholder="np. 11B" autocomplete="off"></label>
+            <label>Przypisz do<select id="watchlist-user-group-assign-select"><option value="">Bez grupy</option></select></label>
+            <button id="watchlist-user-group-assign" class="button" type="button">Przypisz</button>
+            <button id="watchlist-user-group-unassign" class="button button-secondary" type="button">Usuń z grupy</button>
+          </div>
+          <p id="watchlist-user-group-message" class="operation-message" hidden></p>
+        </section>
 
         <section class="watchlist-summary-grid" aria-label="Podsumowanie watchlisty">
           <article class="card summary-card">
