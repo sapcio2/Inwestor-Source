@@ -4973,3 +4973,60 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* HA7m User Watchlist Groups */
 .watchlist-user-groups{margin:16px 0;padding:16px}.watchlist-user-groups-head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap}.watchlist-user-groups-head h3{margin:.2rem 0}.watchlist-user-groups-grid{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:10px;align-items:end;margin-top:12px}.watchlist-user-groups-grid label{display:grid;gap:5px;color:var(--muted);font-size:.88rem}.watchlist-user-groups-grid input,.watchlist-user-groups-grid select{min-height:40px}.watchlist-user-groups-assign{grid-template-columns:140px 1fr 1fr auto auto}@media(max-width:1000px){.watchlist-user-groups-grid,.watchlist-user-groups-assign{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.watchlist-user-groups-grid,.watchlist-user-groups-assign{grid-template-columns:1fr}.watchlist-user-groups-grid .button{width:100%}}
+
+
+/* WEB_WATCHLIST_CHART_POPUP_FOUNDATION */
+.watchlist-table tbody tr td:nth-child(1),
+.watchlist-table tbody tr td:nth-child(2) { cursor: pointer; }
+.watchlist-table tbody tr td:nth-child(1):hover strong,
+.watchlist-table tbody tr td:nth-child(2):hover { color: var(--accent); }
+
+.watchlist-chart-popup-card {
+  width: min(1180px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+.watchlist-chart-popup-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .65rem;
+  margin-bottom: 1rem;
+}
+.watchlist-chart-popup-summary > div {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.watchlist-chart-popup-summary span { color: var(--muted); font-size: .78rem; }
+.watchlist-chart-popup-summary strong { overflow-wrap: anywhere; }
+.watchlist-chart-popup-period-row {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  flex-wrap: wrap;
+  margin: .4rem 0 .8rem;
+}
+.watchlist-chart-popup-chart,
+.watchlist-chart-popup-technical {
+  margin-top: 1rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 900px) {
+  .watchlist-chart-popup-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .watchlist-chart-popup-summary { grid-template-columns: 1fr; }
+}
+/* WEB_WATCHLIST_CHART_POPUP_FOUNDATION_END */
+
+
+/* WEB_WATCHLIST_CHART_POPUP_FIX1_BACKGROUND */
+/* FIX1: wyłącznie ciemne tło karty popupu. */
+.watchlist-chart-popup-card {
+  background: #0f1830;
+}
+/* WEB_WATCHLIST_CHART_POPUP_FIX1_BACKGROUND_END */

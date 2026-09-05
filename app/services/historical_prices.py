@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS instrument_price_history (
     ticker TEXT NOT NULL,
     provider_ticker TEXT NOT NULL,
     price_date TEXT NOT NULL,
+    open_price REAL,
+    high_price REAL,
+    low_price REAL,
     close_price REAL NOT NULL,
     currency TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT 'YAHOO_FINANCE',
@@ -24,6 +27,16 @@ ON instrument_price_history(ticker, price_date)
 
 def ensure_price_history_table(connection: sqlite3.Connection) -> None:
     connection.execute(TABLE_SQL)
+    columns = {
+        str(row[1]).strip().lower()
+        for row in connection.execute("PRAGMA table_info(instrument_price_history)")
+    }
+    # WEB_WATCHLIST_CHART_POPUP_FIX3_OHLC_SCHEMA
+    for column in ("open_price", "high_price", "low_price"):
+        if column not in columns:
+            connection.execute(
+                f"ALTER TABLE instrument_price_history ADD COLUMN {column} REAL"
+            )
     connection.execute(INDEX_SQL)
     connection.commit()
 
@@ -173,8 +186,18 @@ def _fetch_yahoo_daily(provider_ticker: str, period: str = "5y") -> list[dict[st
             continue
         if close_value != close_value or close_value <= 0:
             continue
+        def _price(name: str):
+            try:
+                value = float(row.get(name))
+            except (TypeError, ValueError):
+                return None
+            return value if value == value and value > 0 else None
+
         rows.append({
             "price_date": str(getattr(index, "date", lambda: index)()),
+            "open_price": _price("Open"),
+            "high_price": _price("High"),
+            "low_price": _price("Low"),
             "close_price": close_value,
         })
     return rows
@@ -194,20 +217,35 @@ def save_daily_history(
             continue
         if not price_date or close_price <= 0:
             continue
+        def _optional_price(name: str):
+            try:
+                value = float(row.get(name))
+            except (TypeError, ValueError):
+                return None
+            return value if value == value and value > 0 else None
+
+        open_price = _optional_price("open_price")
+        high_price = _optional_price("high_price")
+        low_price = _optional_price("low_price")
         connection.execute("""
             INSERT INTO instrument_price_history(
-              market,ticker,provider_ticker,price_date,close_price,currency,source,updated_at
-            ) VALUES(?,?,?,?,?,?,?,?)
+              market,ticker,provider_ticker,price_date,
+              open_price,high_price,low_price,close_price,
+              currency,source,updated_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(market,ticker,price_date) DO UPDATE SET
               provider_ticker=excluded.provider_ticker,
+              open_price=COALESCE(excluded.open_price,instrument_price_history.open_price),
+              high_price=COALESCE(excluded.high_price,instrument_price_history.high_price),
+              low_price=COALESCE(excluded.low_price,instrument_price_history.low_price),
               close_price=excluded.close_price,
               currency=excluded.currency,
               source=excluded.source,
               updated_at=excluded.updated_at
         """, (
             _market(market), _text(ticker).upper(), _text(provider_ticker),
-            price_date, close_price, _text(currency).upper(),
-            _text(source) or "YAHOO_FINANCE", now
+            price_date, open_price, high_price, low_price, close_price,
+            _text(currency).upper(), _text(source) or "YAHOO_FINANCE", now
         ))
         saved += 1
     connection.commit()

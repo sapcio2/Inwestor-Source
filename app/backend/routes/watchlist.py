@@ -585,3 +585,262 @@ def get_watchlist_item(
     return WatchlistItemResponse(
         **_enrich(item, _fundamentals_sector_map(api))
     )
+
+# WEB_WATCHLIST_CHART_POPUP_FIX2_LOCAL_HISTORY
+def _watchlist_popup_history_key(value: str) -> str:
+    return str(value or "").strip().upper()
+
+
+def _watchlist_popup_canonical_ticker(ticker: str, market: str) -> str:
+    value = _watchlist_popup_history_key(ticker)
+    market_value = _watchlist_popup_history_key(market)
+    if market_value == "GPW" and value.endswith(".PL"):
+        value = value[:-3]
+    elif market_value == "USA" and value.endswith(".US"):
+        value = value[:-3]
+    return value
+
+
+def _watchlist_popup_period_days(period: str) -> int | None:
+    value = str(period or "6m").strip().lower()
+    aliases = {
+        "1t": 7, "1w": 7, "1wk": 7, "5d": 7, "7d": 7,
+        "1m": 31, "1mo": 31, "1mon": 31,
+        "3m": 93, "3mo": 93,
+        "6m": 186, "6mo": 186,
+        "1r": 366, "1y": 366, "1yr": 366,
+        "3r": 1096, "3y": 1096, "3yr": 1096,
+        "5r": 1827, "5y": 1827, "5yr": 1827,
+        "max": None,
+    }
+    if value not in aliases:
+        raise HTTPException(status_code=422, detail=f"Nieobsługiwany zakres historii: {period}")
+    return aliases[value]
+
+
+def _watchlist_popup_ema(values: list[float], span: int) -> list[float | None]:
+    if not values:
+        return []
+    alpha = 2.0 / (span + 1.0)
+    result: list[float | None] = []
+    current: float | None = None
+    for value in values:
+        current = float(value) if current is None else (float(value) * alpha + current * (1.0 - alpha))
+        result.append(current)
+    return result
+
+
+def _watchlist_popup_rsi(values: list[float], period: int = 14) -> float | None:
+    if len(values) <= period:
+        return None
+    deltas = [values[index] - values[index - 1] for index in range(1, len(values))]
+    gains = [max(delta, 0.0) for delta in deltas[-period:]]
+    losses = [max(-delta, 0.0) for delta in deltas[-period:]]
+    avg_gain = sum(gains) / period
+    avg_loss = sum(losses) / period
+    if avg_loss == 0:
+        return 100.0 if avg_gain > 0 else 50.0
+    rs = avg_gain / avg_loss
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+@router.get(
+    "/price-history/{market}/{ticker}",
+    summary="Lokalna historia kursu instrumentu z Watchlisty",
+    description=(
+        "Zwraca lokalną historię instrument_price_history wyłącznie dla instrumentu "
+        "należącego do aktywnej Watchlisty bieżącego użytkownika."
+    ),
+    operation_id="watchlist.price_history",
+)
+def watchlist_price_history(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    market: str,
+    ticker: str,
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    period: str = Query(default="6m"),
+) -> dict:
+    requested_market = _watchlist_popup_history_key(market)
+    requested_ticker = _watchlist_popup_canonical_ticker(ticker, requested_market)
+
+    source_items = _call_user_scoped(
+        api, "watchlist_items", identity,
+        enabled_only=True,
+    )
+    instrument = None
+    for item in source_items:
+        item_market = _watchlist_popup_history_key(item.get("market"))
+        item_ticker = _watchlist_popup_canonical_ticker(item.get("ticker"), item_market)
+        item_full = _watchlist_popup_canonical_ticker(item.get("ticker_full"), item_market)
+        if item_market == requested_market and requested_ticker in {item_ticker, item_full}:
+            instrument = item
+            break
+
+    if instrument is None:
+        raise HTTPException(status_code=404, detail=f"Instrument {ticker} nie należy do aktywnej Watchlisty.")
+
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        raise HTTPException(status_code=500, detail="Brak połączenia z bazą danych.")
+
+    canonical_ticker = _watchlist_popup_canonical_ticker(
+        instrument.get("ticker") or requested_ticker,
+        requested_market,
+    )
+    aliases = {canonical_ticker, requested_ticker}
+    if requested_market == "GPW":
+        aliases.add(f"{canonical_ticker}.PL")
+    elif requested_market == "USA":
+        aliases.add(f"{canonical_ticker}.US")
+    aliases = {alias for alias in aliases if alias}
+
+    placeholders = ",".join("?" for _ in aliases)
+    # WEB_WATCHLIST_CHART_POPUP_FIX3_TECHNICAL_ENGINE
+    sql = (
+        "SELECT market, ticker, provider_ticker, price_date, "
+        "open_price, high_price, low_price, close_price, currency, source "
+        "FROM instrument_price_history "
+        "WHERE UPPER(market) = ? AND UPPER(ticker) IN (" + placeholders + ") "
+        "ORDER BY price_date ASC"
+    )
+    rows = connection.execute(
+        sql,
+        [requested_market, *sorted(alias.upper() for alias in aliases)],
+    ).fetchall()
+
+    if not rows:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Brak lokalnej historii kursu dla {requested_market}:{canonical_ticker}.",
+        )
+
+    normalized = []
+    for row in rows:
+        if hasattr(row, "keys"):
+            normalized.append(dict(row))
+        else:
+            normalized.append({
+                "market": row[0], "ticker": row[1], "provider_ticker": row[2],
+                "price_date": row[3], "open_price": row[4], "high_price": row[5],
+                "low_price": row[6], "close_price": row[7], "currency": row[8],
+                "source": row[9],
+            })
+
+    days = _watchlist_popup_period_days(period)
+    if days is not None:
+        from datetime import date, timedelta
+        latest = date.fromisoformat(str(normalized[-1]["price_date"])[:10])
+        cutoff = latest - timedelta(days=days)
+        normalized = [
+            row for row in normalized
+            if date.fromisoformat(str(row["price_date"])[:10]) >= cutoff
+        ]
+
+    closes = [float(row["close_price"]) for row in normalized]
+    if not closes:
+        raise HTTPException(status_code=404, detail="Brak punktów historii w wybranym zakresie.")
+
+    ema20 = _watchlist_popup_ema(closes, 20)
+    ema50 = _watchlist_popup_ema(closes, 50)
+    ema200 = _watchlist_popup_ema(closes, 200)
+    ema12 = _watchlist_popup_ema(closes, 12)
+    ema26 = _watchlist_popup_ema(closes, 26)
+
+    points = []
+    for index, row in enumerate(normalized):
+        points.append({
+            "date": str(row["price_date"])[:10],
+            "close": closes[index],
+            "ema20": ema20[index],
+            "ema50": ema50[index],
+            "ema200": ema200[index],
+        })
+
+    start_price = closes[0]
+    current_price = closes[-1]
+    change_pct = ((current_price / start_price) - 1.0) * 100.0 if start_price else 0.0
+    rsi = _watchlist_popup_rsi(closes)
+    macd = (ema12[-1] - ema26[-1]) if ema12 and ema26 else None
+
+    trend = "BOCZNY"
+    if ema20 and ema50:
+        if ema20[-1] > ema50[-1] * 1.01:
+            trend = "WZROSTOWY"
+        elif ema20[-1] < ema50[-1] * 0.99:
+            trend = "SPADKOWY"
+
+    atr = None
+    supports: list[float] = []
+    resistances: list[float] = []
+    complete_ohlc = [
+        row for row in normalized
+        if row.get("high_price") is not None and row.get("low_price") is not None
+    ]
+    if len(complete_ohlc) >= 12:
+        try:
+            import pandas as pd
+            from app.market.technical import add_indicators, summary as technical_summary
+
+            frame = pd.DataFrame(
+                {
+                    "Open": [
+                        float(row.get("open_price") or row["close_price"])
+                        for row in complete_ohlc
+                    ],
+                    "High": [float(row["high_price"]) for row in complete_ohlc],
+                    "Low": [float(row["low_price"]) for row in complete_ohlc],
+                    "Close": [float(row["close_price"]) for row in complete_ohlc],
+                },
+                index=pd.to_datetime(
+                    [str(row["price_date"])[:10] for row in complete_ohlc]
+                ),
+            )
+            frame = add_indicators(frame)
+            info = technical_summary(frame)
+            trend = str(info.get("trend") or trend)
+            rsi = float(info["rsi"]) if info.get("rsi") is not None else rsi
+            macd = float(info["macd"]) if info.get("macd") is not None else macd
+            atr_value = info.get("atr")
+            atr = float(atr_value) if atr_value is not None else None
+            supports = [
+                float(value) for value in (info.get("supports") or [])
+                if value is not None
+            ]
+            resistances = [
+                float(value) for value in (info.get("resistances") or [])
+                if value is not None
+            ]
+        except Exception:
+            atr = None
+            supports = []
+            resistances = []
+
+    return {
+        "market": requested_market,
+        "ticker": canonical_ticker,
+        "name": instrument.get("name") or canonical_ticker,
+        "currency": normalized[-1].get("currency") or instrument.get("currency") or "",
+        "period": str(period or "6m"),
+        "source": "LOCAL_INSTRUMENT_PRICE_HISTORY",
+        "points": points,
+        "statistics": {
+            "start_price": start_price,
+            "current_price": current_price,
+            "change_pct": change_pct,
+            "minimum": min(closes),
+            "maximum": max(closes),
+            "observations": len(closes),
+        },
+        "technical": {
+            "trend": trend,
+            "ema20": ema20[-1] if ema20 else None,
+            "ema50": ema50[-1] if ema50 else None,
+            "ema200": ema200[-1] if ema200 else None,
+            "rsi": rsi,
+            "macd": macd,
+            "atr": atr,
+            "supports": supports,
+            "resistances": resistances,
+        },
+    }
+# WEB_WATCHLIST_CHART_POPUP_FIX2_LOCAL_HISTORY_END
