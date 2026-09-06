@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 import sqlite3
 from typing import Any
 
@@ -47,6 +47,70 @@ def _owned_tickers(
         if row[0]
     }
 
+
+def _financial_statement_summary(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    event_date: str,
+) -> dict[str, Any] | None:
+    try:
+        event_day = datetime.strptime(str(event_date), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+    year = event_day.year
+    month = event_day.month
+
+    if month <= 3:
+        expected_period_end = f"{year - 1:04d}-12-31"
+    elif month <= 6:
+        expected_period_end = f"{year:04d}-03-31"
+    elif month <= 9:
+        expected_period_end = f"{year:04d}-06-30"
+    else:
+        expected_period_end = f"{year:04d}-09-30"
+
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            market,
+            ticker,
+            period_end,
+            period_type,
+            fiscal_year,
+            fiscal_quarter,
+            currency,
+            revenue,
+            ebitda,
+            ebit,
+            net_income,
+            eps,
+            operating_cash_flow,
+            free_cash_flow,
+            source,
+            reported_at
+        FROM financial_statements
+        WHERE UPPER(TRIM(ticker)) = ?
+          AND period_end = ?
+          AND COALESCE(NULLIF(SUBSTR(reported_at, 1, 10), ''), period_end) <= ?
+        ORDER BY
+            CASE WHEN period_type = 'QUARTERLY' THEN 0 ELSE 1 END,
+            id DESC
+        LIMIT 1
+        """,
+        (
+            str(ticker or "").strip().upper(),
+            expected_period_end,
+            str(event_date),
+        ),
+    ).fetchone()
+
+    if row is None:
+        return None
+
+    return dict(row)
 
 def build_report_center(
     connection: sqlite3.Connection,
@@ -129,6 +193,12 @@ def build_report_center(
         item["mine"] = bool(
             item["in_portfolio"] or item["in_watchlist"]
         )
+        item["financial_statement"] = None
+        if str(item.get("event_date") or "") < today:
+            item["financial_statement"] = _financial_statement_summary(
+                connection, ticker=ticker, event_date=str(item.get("event_date") or "")
+            )
+        item["has_financial_statement"] = bool(item["financial_statement"])
 
         items.append(item)
 
@@ -179,6 +249,8 @@ def build_report_center(
                 "in_portfolio": True,
                 "in_watchlist": ticker in watchlist,
                 "mine": True,
+                "financial_statement": None,
+                "has_financial_statement": False,
             }
         )
 
@@ -194,6 +266,7 @@ def build_report_center(
         "as_of": today,
         "count": len(items),
         "missing_date_count": sum(bool(item.get("missing_date")) for item in items),
+        "results_available_count": sum(bool(item.get("has_financial_statement")) for item in items),
         "upcoming_count": sum(
             str(item.get("event_date") or "") >= today
             for item in items

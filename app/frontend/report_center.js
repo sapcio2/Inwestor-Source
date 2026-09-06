@@ -183,6 +183,7 @@ class ReportCenterView {
     const status =
       item.status ||
       (item.missing_date ? "BRAK TERMINU" : "PLANOWANE");
+    const statement = item.financial_statement || null;
 
     return `
       <tr
@@ -232,6 +233,8 @@ class ReportCenterView {
               <strong>Informacja źródłowa</strong>
               <p>${esc(notes)}</p>
             </div>
+
+            ${statement ? this.renderFinancialStatement(statement) : (!item.missing_date && daysUntil(item.event_date) < 0 ? `<div class="report-center-result-empty"><strong>Wyniki finansowe</strong><p>Brak powiązanego sprawozdania finansowego w bazie Inwestora.</p></div>` : "")}
 
             ${
               item.missing_date
@@ -297,6 +300,15 @@ class ReportCenterView {
         in_watchlist: Boolean(item.in_watchlist),
         mine: Boolean(item.mine),
         missing_date: Boolean(item.missing_date),
+        financial_statement:
+          item.financial_statement &&
+          typeof item.financial_statement === "object"
+            ? item.financial_statement
+            : null,
+        has_financial_statement: Boolean(
+          item.has_financial_statement ||
+          item.financial_statement,
+        ),
       }))
       .filter(
         (item) =>
@@ -480,6 +492,19 @@ class ReportCenterView {
         node.textContent = value;
       }
     }
+  }
+
+  financialValue(value, currency = "") {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+    return new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(n) + (currency ? ` ${currency}` : "");
+  }
+
+  renderFinancialStatement(statement) {
+    const c = statement.currency || "";
+    const period = statement.period_type === "ANNUAL" ? `Roczny ${statement.fiscal_year || ""}` : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
+    return `<section class="report-center-result-card"><p class="section-label">Wyniki finansowe w bazie</p><h5>${esc(period.trim())}</h5><p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło: <strong>${esc(sourceLabel(statement.source))}</strong></p><dl class="report-center-result-grid"><div><dt>Przychody</dt><dd>${esc(this.financialValue(statement.revenue,c))}</dd></div><div><dt>EBITDA</dt><dd>${esc(this.financialValue(statement.ebitda,c))}</dd></div><div><dt>EBIT</dt><dd>${esc(this.financialValue(statement.ebit,c))}</dd></div><div><dt>Zysk netto</dt><dd>${esc(this.financialValue(statement.net_income,c))}</dd></div><div><dt>EPS</dt><dd>${esc(this.financialValue(statement.eps,c))}</dd></div><div><dt>FCF</dt><dd>${esc(this.financialValue(statement.free_cash_flow,c))}</dd></div></dl></section>`;
   }
 
   renderTable() {
