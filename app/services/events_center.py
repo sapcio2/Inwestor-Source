@@ -10,6 +10,7 @@ import yfinance as yf
 
 from app.services.calendar import save_event
 from app.services.gpw_calendar_provider import SOURCE as GPW_CALENDAR_SOURCE, fetch_gpw_financial_calendar
+from app.services.gpw_dividend_provider import SOURCE as GPW_DIVIDEND_SOURCE, fetch_gpw_dividend_calendar
 from app.market.provider_tickers import resolve_provider_ticker
 
 
@@ -406,6 +407,72 @@ def _planned_report_event_for_ticker(connection: sqlite3.Connection, ticker: str
     ).fetchone()
 
 
+def sync_gpw_dividend_calendar(
+    connection: sqlite3.Connection,
+    tracked: list[dict[str, str]],
+    *,
+    dividend_rows: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    gpw_items = {
+        str(item.get("ticker") or "").strip().upper(): item
+        for item in tracked
+        if str(item.get("market") or "").strip().upper() == "GPW"
+        and str(item.get("ticker") or "").strip()
+    }
+    result = {
+        "source": GPW_DIVIDEND_SOURCE,
+        "tracked_gpw": len(gpw_items),
+        "provider_rows": 0,
+        "matched": 0,
+        "events": 0,
+        "errors": [],
+    }
+    if not gpw_items:
+        return result
+
+    rows = list(dividend_rows) if dividend_rows is not None else fetch_gpw_dividend_calendar()
+    result["provider_rows"] = len(rows)
+    today = date.today().isoformat()
+    for row in rows:
+        ticker = str(row.get("ticker") or "").strip().upper()
+        if ticker not in gpw_items:
+            continue
+        last_buy_with_right = str(row.get("last_buy_with_right") or "").strip()
+        payment_date = str(row.get("payment_date") or "").strip()
+        amount_per_share = row.get("amount_per_share")
+        status = str(row.get("status") or "").strip()
+        company_name = str(gpw_items[ticker].get("name") or row.get("company_name") or ticker)
+        result["matched"] += 1
+        note = (
+            f"Źródło: Bankier — kalendarz dywidend GPW. Status: {status or 'brak'}. "
+            "Dzień dywidendy źródła oznacza ostatni dzień z prawem do nabycia dywidendy; "
+            "Inwestor nie wylicza ex-date przez odejmowanie/dodawanie dni kalendarzowych."
+        )
+        try:
+            if last_buy_with_right and last_buy_with_right >= today:
+                upsert_event(
+                    connection, ticker=ticker, company_name=company_name,
+                    event_type="DYWIDENDA — PRAWO", event_date=last_buy_with_right,
+                    payment_date=payment_date, amount_per_share=amount_per_share,
+                    currency=str(row.get("currency") or "PLN"),
+                    source=GPW_DIVIDEND_SOURCE, notes=note, reminder_days=7,
+                )
+                result["events"] += 1
+            if payment_date and payment_date >= today:
+                upsert_event(
+                    connection, ticker=ticker, company_name=company_name,
+                    event_type="DYWIDENDA — WYPŁATA", event_date=payment_date,
+                    payment_date=payment_date, amount_per_share=amount_per_share,
+                    currency=str(row.get("currency") or "PLN"),
+                    source=GPW_DIVIDEND_SOURCE, notes=note, reminder_days=7,
+                )
+                result["events"] += 1
+        except Exception as exc:
+            result["errors"].append(f"{ticker}: {exc}")
+    connection.commit()
+    return result
+
+
 def sync_gpw_financial_calendar(
     connection: sqlite3.Connection,
     tracked: list[dict[str, str]],
@@ -515,6 +582,21 @@ def refresh_all_events(
     except Exception as exc:
         errors.append(f"GPW calendar: {exc}")
 
+    gpw_dividends = {
+        "source": GPW_DIVIDEND_SOURCE,
+        "tracked_gpw": 0,
+        "provider_rows": 0,
+        "matched": 0,
+        "events": 0,
+        "errors": [],
+    }
+    try:
+        gpw_dividends = sync_gpw_dividend_calendar(connection, tracked)
+        events += int(gpw_dividends["events"])
+        errors.extend(f"GPW dividends: {message}" for message in gpw_dividends["errors"])
+    except Exception as exc:
+        errors.append(f"GPW dividends: {exc}")
+
     mark_past_events(connection)
     return {
         "tickers": len(details),
@@ -523,6 +605,7 @@ def refresh_all_events(
         "errors": errors,
         "details": details,
         "gpw_calendar": gpw_calendar,
+        "gpw_dividends": gpw_dividends,
     }
 
 
