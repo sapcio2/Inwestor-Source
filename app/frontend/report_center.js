@@ -105,6 +105,7 @@ class ReportCenterView {
     this.filter = "upcoming";
     this.scope = "all";
     this.horizon = "all";
+    this.expandedReportKey = null;
 
     this.bind();
   }
@@ -143,6 +144,108 @@ class ReportCenterView {
       this.horizon = String(event.target.value || "all");
       this.render();
     });
+
+    this.el("report-center-body")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-report-center-details]");
+      if (!button) return;
+
+      this.toggleDetails(button.dataset.reportCenterDetails || "");
+    });
+  }
+
+  reportKey(item) {
+    if (item?.id !== null && item?.id !== undefined && String(item.id) !== "") {
+      return String(item.id);
+    }
+
+    return [
+      String(item?.ticker || ""),
+      String(item?.event_date || ""),
+      String(item?.source || ""),
+      String(item?.event_type || ""),
+    ].join("::");
+  }
+
+  toggleDetails(key) {
+    const normalized = String(key || "");
+    this.expandedReportKey =
+      this.expandedReportKey === normalized
+        ? null
+        : normalized;
+
+    this.renderTable();
+  }
+
+  renderDetailsRow(item, urgency) {
+    const key = this.reportKey(item);
+    const source = sourceLabel(item.source);
+    const notes = item.notes || "Brak dodatkowej informacji.";
+    const status =
+      item.status ||
+      (item.missing_date ? "BRAK TERMINU" : "PLANOWANE");
+
+    return `
+      <tr
+        class="report-center-details-row"
+        data-report-center-details-row="${esc(key)}"
+      >
+        <td colspan="8">
+          <article class="report-center-details-card" aria-label="Szczegóły raportu ${esc(item.ticker)}">
+            <div class="report-center-details-head">
+              <div>
+                <p class="section-label">Szczegóły raportu</p>
+                <h4>${esc(item.ticker)} · ${esc(item.company_name || item.ticker)}</h4>
+              </div>
+              <span class="report-center-urgency ${urgency.cls}">
+                ${esc(urgency.label)}
+              </span>
+            </div>
+
+            <dl class="report-center-details-grid">
+              <div>
+                <dt>Termin</dt>
+                <dd>${esc(fmtDate(item.event_date))}</dd>
+              </div>
+              <div>
+                <dt>Typ raportu</dt>
+                <dd>${esc(reportKind(item))}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>${esc(status)}</dd>
+              </div>
+              <div>
+                <dt>Kontekst</dt>
+                <dd>${esc(contextLabel(item))}</dd>
+              </div>
+              <div>
+                <dt>Źródło terminu</dt>
+                <dd>${esc(source)}</dd>
+              </div>
+              <div>
+                <dt>Ticker</dt>
+                <dd>${esc(item.ticker)}</dd>
+              </div>
+            </dl>
+
+            <div class="report-center-details-note">
+              <strong>Informacja źródłowa</strong>
+              <p>${esc(notes)}</p>
+            </div>
+
+            ${
+              item.missing_date
+                ? `
+                  <p class="report-center-details-caveat">
+                    Inwestor nie posiada potwierdzonego terminu kolejnego raportu tej spółki.
+                  </p>
+                `
+                : ""
+            }
+          </article>
+        </td>
+      </tr>
+    `;
   }
 
   message(text = "", kind = "neutral") {
@@ -438,8 +541,11 @@ class ReportCenterView {
             }
           : urgencyLabel(d);
 
-        return `
-          <tr>
+        const key = this.reportKey(item);
+        const expanded = this.expandedReportKey === key;
+
+        const row = `
+          <tr class="report-center-report-row" data-report-center-row="${esc(key)}">
             <td>
               ${fmtDate(item.event_date)}
               <small>${esc(distance)}</small>
@@ -470,11 +576,25 @@ class ReportCenterView {
             <td>${esc(
               sourceLabel(item.source),
             )}</td>
-            <td>${esc(
-              item.notes || "—",
-            )}</td>
+            <td>
+              <div class="report-center-info-cell">
+                <span>${esc(item.notes || "—")}</span>
+                <button
+                  class="link-button report-center-details-toggle"
+                  type="button"
+                  data-report-center-details="${esc(key)}"
+                  aria-expanded="${expanded ? "true" : "false"}"
+                >
+                  ${expanded ? "Ukryj szczegóły" : "Szczegóły"}
+                </button>
+              </div>
+            </td>
           </tr>
         `;
+
+        return expanded
+          ? row + this.renderDetailsRow(item, urgency)
+          : row;
       })
       .join("");
   }
