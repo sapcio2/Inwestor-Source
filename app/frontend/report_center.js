@@ -7,7 +7,7 @@ const esc = (value) => String(value ?? "")
 
 const fmtDate = (value) => {
   const text = String(value || "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "—";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "Brak terminu";
   const [year, month, day] = text.split("-");
   return `${day}.${month}.${year}`;
 };
@@ -73,6 +73,29 @@ const contextLabel = (item) => {
   return "Kalendarz";
 };
 
+
+const urgencyLabel = (days) => {
+  if (days == null) {
+    return { label: "—", cls: "" };
+  }
+  if (days < 0) {
+    return { label: "Po terminie", cls: "report-center-urgency-past" };
+  }
+  if (days === 0) {
+    return { label: "Dzisiaj", cls: "report-center-urgency-now" };
+  }
+  if (days <= 3) {
+    return { label: "Pilne", cls: "report-center-urgency-now" };
+  }
+  if (days <= 7) {
+    return { label: "Ten tydzień", cls: "report-center-urgency-week" };
+  }
+  if (days <= 30) {
+    return { label: "Do 30 dni", cls: "report-center-urgency-month" };
+  }
+  return { label: "Później", cls: "" };
+};
+
 class ReportCenterView {
   constructor(root = document) {
     this.root = root;
@@ -80,6 +103,8 @@ class ReportCenterView {
     this.loading = false;
     this.items = [];
     this.filter = "upcoming";
+    this.scope = "all";
+    this.horizon = "all";
 
     this.bind();
   }
@@ -104,6 +129,20 @@ class ReportCenterView {
           this.render();
         });
       });
+
+    this.root
+      .querySelectorAll("[data-report-center-scope]")
+      .forEach((button) => {
+        button.addEventListener("click", () => {
+          this.scope = button.dataset.reportCenterScope || "all";
+          this.render();
+        });
+      });
+
+    this.el("report-center-horizon")?.addEventListener("change", (event) => {
+      this.horizon = String(event.target.value || "all");
+      this.render();
+    });
   }
 
   message(text = "", kind = "neutral") {
@@ -154,14 +193,19 @@ class ReportCenterView {
         in_portfolio: Boolean(item.in_portfolio),
         in_watchlist: Boolean(item.in_watchlist),
         mine: Boolean(item.mine),
+        missing_date: Boolean(item.missing_date),
       }))
       .filter(
         (item) =>
           item.ticker &&
-          item.event_date,
+          (
+            item.event_date ||
+            item.missing_date
+          ),
       )
       .sort(
         (a, b) =>
+          Number(a.missing_date) - Number(b.missing_date) ||
           a.event_date.localeCompare(b.event_date) ||
           a.ticker.localeCompare(b.ticker, "pl"),
       );
@@ -231,23 +275,43 @@ class ReportCenterView {
       .toISOString()
       .slice(0, 10);
 
+    let rows;
+
     if (this.filter === "past") {
-      return this.items
+      rows = this.items
         .filter(
           (item) =>
+            !item.missing_date &&
             item.event_date < today,
         )
         .reverse();
+    } else if (this.filter === "all") {
+      rows = [...this.items];
+    } else {
+      rows = this.items.filter(
+        (item) =>
+          item.missing_date ||
+          item.event_date >= today,
+      );
     }
 
-    if (this.filter === "all") {
-      return [...this.items];
+    if (this.scope === "mine") {
+      rows = rows.filter((item) => item.mine);
+    } else if (this.scope === "portfolio") {
+      rows = rows.filter((item) => item.in_portfolio);
+    } else if (this.scope === "watchlist") {
+      rows = rows.filter((item) => item.in_watchlist);
     }
 
-    return this.items.filter(
-      (item) =>
-        item.event_date >= today,
-    );
+    if (this.horizon !== "all" && this.filter !== "past") {
+      const limit = Number(this.horizon);
+      rows = rows.filter((item) => {
+        const d = daysUntil(item.event_date);
+        return d != null && d >= 0 && d <= limit;
+      });
+    }
+
+    return rows;
   }
 
   renderSummary() {
@@ -260,7 +324,19 @@ class ReportCenterView {
         item.event_date >= today,
     );
 
-    const next = future[0];
+    const mine = future.filter((item) => item.mine);
+
+    const next = mine[0] || future[0];
+
+    const week = mine.filter((item) => {
+      const d = daysUntil(item.event_date);
+      return d != null && d >= 0 && d <= 7;
+    });
+
+    const month = mine.filter((item) => {
+      const d = daysUntil(item.event_date);
+      return d != null && d >= 0 && d <= 30;
+    });
 
     const gpw = future.filter(
       (item) =>
@@ -277,6 +353,12 @@ class ReportCenterView {
     const values = {
       "report-center-upcoming-count":
         String(future.length),
+      "report-center-my-count":
+        String(mine.length),
+      "report-center-week-count":
+        String(week.length),
+      "report-center-month-count":
+        String(month.length),
       "report-center-next-date":
         next
           ? fmtDate(next.event_date)
@@ -306,9 +388,14 @@ class ReportCenterView {
 
     const rows = this.filteredItems();
 
+    const visible = this.el("report-center-visible-count");
+    if (visible) {
+      visible.textContent = `${rows.length} / ${this.items.length}`;
+    }
+
     if (!rows.length) {
       body.innerHTML =
-        '<tr><td colspan="7" class="empty-state">Brak raportów dla wybranego filtra.</td></tr>';
+        '<tr><td colspan="8" class="empty-state">Brak raportów dla wybranego filtra.</td></tr>';
       return;
     }
 
@@ -340,6 +427,17 @@ class ReportCenterView {
             ? "report-center-badge report-center-badge-soon"
             : "report-center-badge";
 
+        if (item.missing_date) {
+          distance = "termin nieznany";
+        }
+
+        const urgency = item.missing_date
+          ? {
+              label: "Brak terminu",
+              cls: "report-center-urgency-missing",
+            }
+          : urgencyLabel(d);
+
         return `
           <tr>
             <td>
@@ -355,6 +453,7 @@ class ReportCenterView {
             </td>
             <td>${esc(reportKind(item))}</td>
             <td>${esc(contextLabel(item))}</td>
+            <td><span class="report-center-urgency ${urgency.cls}">${esc(urgency.label)}</span></td>
             <td>
               <span class="${badgeClass}">
                 ${esc(
@@ -390,6 +489,28 @@ class ReportCenterView {
           "is-active",
           button.dataset.reportCenterFilter ===
             this.filter,
+        );
+        button.setAttribute(
+          "aria-pressed",
+          button.dataset.reportCenterFilter === this.filter
+            ? "true"
+            : "false",
+        );
+      });
+
+    this.root
+      .querySelectorAll("[data-report-center-scope]")
+      .forEach((button) => {
+        button.classList.toggle(
+          "is-active",
+          button.dataset.reportCenterScope ===
+            this.scope,
+        );
+        button.setAttribute(
+          "aria-pressed",
+          button.dataset.reportCenterScope === this.scope
+            ? "true"
+            : "false",
         );
       });
 

@@ -5033,6 +5033,7 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 
 /* Dividend Center 1 — Web Foundation */
 .portfolio-dividend-center-panel { display:grid; gap:18px; }
+.portfolio-dividend-center-panel[hidden] { display:none; }
 .dividend-center-metrics-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
 .dividend-center-tabs { display:flex; flex-wrap:wrap; gap:8px; }
 .dividend-center-table { min-width:980px; }
@@ -5054,3 +5055,29 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .report-center-message-success { color:var(--positive,#7ed7a6); }
 @media (max-width:1180px) { .report-center-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:680px) { .report-center-metrics-grid { grid-template-columns:1fr; } }
+
+/* Report Center RC1.0b */
+.report-center-controls { display:grid; gap:10px; margin-top:10px; }
+.report-center-horizon-label { display:flex; align-items:center; gap:8px; width:max-content; color:var(--muted,#9eabd0); }
+.report-center-horizon-label select { min-width:130px; }
+.report-center-urgency { display:inline-flex; align-items:center; border:1px solid currentColor; border-radius:999px; padding:4px 8px; font-size:.72rem; font-weight:800; }
+.report-center-urgency-now { color:var(--negative,#ff7a90); }
+.report-center-urgency-week { color:var(--accent,#7c8cff); }
+.report-center-urgency-month { color:var(--positive,#7ed7a6); }
+.report-center-urgency-past { color:var(--muted,#9eabd0); }
+
+/* Report Center RC1.0b FIX3B — unknown report date */
+.report-center-urgency-missing { color:var(--warning,#f0b35a); }
+
+/* Report Center RC1.0b FIX4 — active filter/scope state */
+.report-center-tabs .button.is-active {
+  border-color: var(--accent, #7c8cff);
+  box-shadow: 0 0 0 1px var(--accent, #7c8cff) inset;
+  font-weight: 800;
+}
+
+.report-center-tabs .button[aria-pressed="true"] {
+  border-color: var(--accent, #7c8cff);
+  box-shadow: 0 0 0 1px var(--accent, #7c8cff) inset;
+  font-weight: 800;
+}

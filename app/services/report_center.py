@@ -52,26 +52,46 @@ def build_report_center(
     connection: sqlite3.Connection,
     *,
     user_id: int,
+    watchlist_tickers: set[str] | None = None,
 ) -> dict[str, Any]:
     """Build read-only Report Center data for the authenticated user."""
 
     today = date.today().isoformat()
 
-    portfolio = _owned_tickers(
-        connection,
-        user_id=user_id,
-        table="trades",
-        owner_table="trade_owners",
-        owner_fk="trade_id",
-    )
-    watchlist = _owned_tickers(
-        connection,
-        user_id=user_id,
-        table="watchlist",
-        owner_table="watchlist_owners",
-        owner_fk="watchlist_id",
-        enabled_clause="AND COALESCE(x.enabled,1)=1",
-    )
+    portfolio: set[str] = set()
+
+    if _table_exists(connection, "trades") and _table_exists(connection, "trade_owners"):
+        rows = connection.execute(
+            """
+            SELECT UPPER(TRIM(t.ticker)) AS ticker
+            FROM trades t
+            JOIN trade_owners o
+              ON o.trade_id=t.id
+             AND o.user_id=?
+            WHERE COALESCE(TRIM(t.ticker),'')<>''
+            GROUP BY UPPER(TRIM(t.ticker))
+            HAVING SUM(
+                CASE
+                    WHEN UPPER(COALESCE(t.side,''))='BUY' THEN COALESCE(t.quantity,0)
+                    WHEN UPPER(COALESCE(t.side,''))='SELL' THEN -COALESCE(t.quantity,0)
+                    ELSE 0
+                END
+            ) > 0.0000001
+            """,
+            (int(user_id),),
+        ).fetchall()
+
+        portfolio = {
+            str(row[0]).strip().upper()
+            for row in rows
+            if row[0]
+        }
+
+    watchlist = {
+        str(ticker).strip().upper()
+        for ticker in (watchlist_tickers or set())
+        if str(ticker or "").strip()
+    }
 
     if not _table_exists(connection, "calendar_event_owners"):
         rows = []
@@ -112,9 +132,68 @@ def build_report_center(
 
         items.append(item)
 
+    report_tickers = {
+        str(item.get("ticker") or "").strip().upper()
+        for item in items
+        if str(item.get("ticker") or "").strip()
+    }
+
+    missing_portfolio = sorted(portfolio - report_tickers)
+
+    for ticker in missing_portfolio:
+        company_name = ticker
+
+        if _table_exists(connection, "calendar_events") and _table_exists(connection, "calendar_event_owners"):
+            company_row = connection.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(e.company_name),''), e.ticker)
+                FROM calendar_events e
+                JOIN calendar_event_owners o
+                  ON o.calendar_event_id=e.id
+                 AND o.user_id=?
+                WHERE UPPER(TRIM(e.ticker))=?
+                ORDER BY
+                    CASE WHEN COALESCE(TRIM(e.company_name),'')<>'' THEN 0 ELSE 1 END,
+                    e.event_date DESC,
+                    e.id DESC
+                LIMIT 1
+                """,
+                (int(user_id), ticker),
+            ).fetchone()
+
+            if company_row and company_row[0]:
+                company_name = str(company_row[0]).strip()
+
+        items.append(
+            {
+                "id": f"missing-report:{ticker}",
+                "ticker": ticker,
+                "company_name": company_name,
+                "event_type": "RAPORT — BRAK TERMINU",
+                "event_date": "",
+                "status": "BRAK TERMINU",
+                "source": "",
+                "notes": "Brak terminu raportu w aktualnym kalendarzu.",
+                "report_type": "Brak terminu raportu",
+                "missing_date": True,
+                "in_portfolio": True,
+                "in_watchlist": ticker in watchlist,
+                "mine": True,
+            }
+        )
+
+    items.sort(
+        key=lambda item: (
+            bool(item.get("missing_date")),
+            str(item.get("event_date") or "9999-12-31"),
+            str(item.get("ticker") or ""),
+        )
+    )
+
     return {
         "as_of": today,
         "count": len(items),
+        "missing_date_count": sum(bool(item.get("missing_date")) for item in items),
         "upcoming_count": sum(
             str(item.get("event_date") or "") >= today
             for item in items

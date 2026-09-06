@@ -135,7 +135,32 @@ def portfolio_reports_calendar(
     if connection is None:
         from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
-    return build_report_center(connection, user_id=int(identity.user["id"]))
+    user_id = int(identity.user["id"])
+
+    try:
+        watchlist_items = api.watchlist_items(
+            user_id=user_id,
+            enabled_only=True,
+        )
+    except TypeError as exc:
+        if "user_id" not in str(exc):
+            raise
+        watchlist_items = api.watchlist_items(
+            enabled_only=True,
+        )
+
+    watchlist_tickers = {
+        str(item.get("ticker") or "").strip().upper()
+        for item in watchlist_items
+        if bool(item.get("enabled", True))
+        and str(item.get("ticker") or "").strip()
+    }
+
+    return build_report_center(
+        connection,
+        user_id=user_id,
+        watchlist_tickers=watchlist_tickers,
+    )
 
 
 # Dividend Center 4 — source-labelled market dividend history.

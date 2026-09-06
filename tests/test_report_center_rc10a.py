@@ -51,7 +51,8 @@ class ReportCenterRC10aTests(unittest.TestCase):
         self.assertIn("JOIN calendar_event_owners", self.service)
         self.assertIn("o.user_id=?", self.service)
         self.assertIn("trade_owners", self.service)
-        self.assertIn("watchlist_owners", self.service)
+        self.assertIn("watchlist_tickers", self.service)
+        self.assertNotIn('owner_table="watchlist_owners"', self.service)
 
     def test_frontend_uses_private_context(self):
         self.assertNotIn("/api/v1/dashboard/events", self.report)
@@ -78,9 +79,11 @@ class ReportCenterRC10aTests(unittest.TestCase):
                 calendar_event_id INTEGER PRIMARY KEY,
                 user_id INTEGER NOT NULL
             );
-            CREATE TABLE trades (
+            CREATE TABLE trades(
                 id INTEGER PRIMARY KEY,
-                ticker TEXT
+                ticker TEXT NOT NULL,
+                side TEXT NOT NULL DEFAULT 'BUY',
+                quantity REAL NOT NULL DEFAULT 1
             );
             CREATE TABLE trade_owners (
                 trade_id INTEGER PRIMARY KEY,
@@ -105,7 +108,7 @@ class ReportCenterRC10aTests(unittest.TestCase):
         )
         c.execute("INSERT INTO calendar_event_owners VALUES(1,1)")
         c.execute("INSERT INTO calendar_event_owners VALUES(2,2)")
-        c.execute("INSERT INTO trades VALUES(1,'PZU')")
+        c.execute("INSERT INTO trades(id,ticker) VALUES(1,'PZU')")
         c.execute("INSERT INTO trade_owners VALUES(1,1)")
         c.commit()
 
