@@ -114,6 +114,7 @@
         <button class="button button-secondary" type="button" data-portfolio-subview="capital-plan">Plan kapitału</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="simulator">Symulator</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="order-book">Arkusz</button>
+        <button class="button button-secondary" type="button" data-portfolio-subview="dividends">Dywidendy</button>
       </div>
 
       <section class="portfolio-performance-panel" aria-label="Wyniki portfela">
@@ -408,6 +409,17 @@
             <div id="simulator-warnings" class="simulator-warnings"><p class="muted">Uruchom symulację.</p></div>
           </article>
         </section>
+      </section>
+
+
+      <section id="portfolio-dividend-center-panel" class="portfolio-dividend-center-panel" hidden aria-label="Centrum Dywidend">
+        <section class="section-heading compact-heading"><div><p class="section-label">5.0 RC1 · DIVIDEND CENTER</p><h3>Centrum Dywidend</h3><p class="muted">Rzeczywiste wypłaty z XTB, podział ZWYKŁY / IKE i bezpieczny podgląd terminów dostępnych już w Portfolio API.</p></div><div class="heading-actions"><select id="dividend-center-account-filter" aria-label="Rachunek dywidend"><option value="">Wszystkie rachunki</option></select><button id="dividend-center-refresh" class="button button-secondary" type="button">Odśwież</button></div></section>
+        <p id="dividend-center-message" class="operation-message" hidden></p>
+        <section class="dividend-center-metrics-grid"><article class="card"><p class="section-label">Netto w tym roku · PLN</p><p id="dividend-center-year-net" class="summary-value">—</p><p class="muted">Rzeczywiście zaksięgowane</p></article><article class="card"><p class="section-label">Netto łącznie · PLN</p><p id="dividend-center-total-net" class="summary-value">—</p><p class="muted">Historia XTB</p></article><article class="card"><p class="section-label">Wypłaty</p><p id="dividend-center-payments" class="summary-value">—</p></article><article class="card"><p class="section-label">Spółki</p><p id="dividend-center-companies" class="summary-value">—</p></article><article class="card"><p class="section-label">Rachunki</p><p id="dividend-center-accounts" class="summary-value">—</p><p class="muted">ZWYKŁY / IKE</p></article></section>
+        <div class="dividend-center-tabs" role="tablist"><button class="button button-secondary is-active" type="button" data-dividend-center-mode="upcoming">Nadchodzące</button><button class="button button-secondary" type="button" data-dividend-center-mode="payments">Historia wypłat</button><button class="button button-secondary" type="button" data-dividend-center-mode="companies">Historia spółek</button></div>
+        <section class="card" data-dividend-center-panel="upcoming"><div class="section-heading compact-heading"><div><p class="section-label">Terminy</p><h3>Nadchodzące dywidendy</h3><p class="muted">Pokazujemy wyłącznie daty już obecne w Portfolio API. Brak danych nie jest zastępowany zgadywaniem.</p></div></div><div class="table-wrap"><table class="portfolio-table dividend-center-table"><thead><tr><th>Spółka</th><th>Rachunek</th><th class="numeric">Akcje</th><th class="numeric">Stopa</th><th>Bez dywidendy</th><th>Wypłata</th><th>Status</th></tr></thead><tbody id="dividend-center-upcoming-body"><tr><td colspan="7" class="empty-state">Otwórz Dywidendy, aby pobrać dane.</td></tr></tbody></table></div></section>
+        <section class="card" data-dividend-center-panel="payments" hidden><div class="section-heading compact-heading"><div><p class="section-label">XTB</p><h3>Historia rzeczywistych wypłat</h3><p class="muted">Dividend + odpowiadający Withholding tax dla bieżącego użytkownika.</p></div></div><div class="table-wrap"><table class="portfolio-table dividend-center-table dividend-center-payments-table"><thead><tr><th>Data</th><th>Ticker</th><th>Spółka</th><th>Rachunek</th><th class="numeric">Akcje est.</th><th class="numeric">Dyw./akcję</th><th class="numeric">Brutto</th><th class="numeric">Podatek</th><th class="numeric">Netto</th><th>Waluta</th></tr></thead><tbody id="dividend-center-payments-body"><tr><td colspan="10" class="empty-state">Otwórz Dywidendy, aby pobrać dane.</td></tr></tbody></table></div></section>
+        <section class="card" data-dividend-center-panel="companies" hidden><div class="section-heading compact-heading"><div><p class="section-label">Historia</p><h3>Spółki dywidendowe</h3><p class="muted">Podsumowanie na podstawie rzeczywistych wypłat XTB. Zewnętrzna historia per akcję zostanie dołączona w kolejnym etapie.</p></div></div><div class="table-wrap"><table class="portfolio-table dividend-center-table"><thead><tr><th>Ticker</th><th>Spółka</th><th>Rachunki</th><th class="numeric">Wypłaty</th><th>Ostatnia wypłata</th><th class="numeric">Netto PLN</th></tr></thead><tbody id="dividend-center-companies-body"><tr><td colspan="6" class="empty-state">Otwórz Dywidendy, aby pobrać dane.</td></tr></tbody></table></div></section>
       </section>
 
 

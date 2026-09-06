@@ -29,8 +29,10 @@ class PortfolioPerformanceView {
     this.activeSection = "overview";
     this.simulatorView = null;
     this.capitalPlanView = null;
+    this.dividendCenterView = null;
     this.capitalPlanLoading = false;
     this.simulatorLoading = false;
+    this.dividendCenterLoading = false;
     this.bind();
   }
   element(id) { return this.root.querySelector(`#${id}`); }
@@ -48,11 +50,13 @@ class PortfolioPerformanceView {
     const performance = target === "performance";
     const simulator = target === "simulator";
     const capitalPlan = target === "capital-plan";
+    const dividends = target === "dividends";
     view.classList.toggle("show-performance", performance);
-    const specialPanels = new Set(["portfolio-simulator-panel", "portfolio-capital-plan-panel"]);
+    const specialPanels = new Set(["portfolio-simulator-panel", "portfolio-capital-plan-panel", "portfolio-dividend-center-panel"]);
     const simulatorPanel = this.element("portfolio-simulator-panel");
     const capitalPlanPanel = this.element("portfolio-capital-plan-panel");
-    const special = simulator || capitalPlan;
+    const dividendCenterPanel = this.element("portfolio-dividend-center-panel");
+    const special = simulator || capitalPlan || dividends;
     if (special) {
       Array.from(view.children).forEach((child) => {
         if (child.classList.contains("portfolio-main-heading") || child.classList.contains("portfolio-subview-switch") || specialPanels.has(child.id)) return;
@@ -61,8 +65,10 @@ class PortfolioPerformanceView {
       });
       if (simulatorPanel) simulatorPanel.hidden = !simulator;
       if (capitalPlanPanel) capitalPlanPanel.hidden = !capitalPlan;
+      if (dividendCenterPanel) dividendCenterPanel.hidden = !dividends;
       if (simulator) this.loadSimulator();
       if (capitalPlan) this.loadCapitalPlan();
+      if (dividends) this.loadDividendCenter();
     } else {
       Array.from(view.children).forEach((child) => {
         if (!("specialPreviousHidden" in child.dataset)) return;
@@ -71,11 +77,26 @@ class PortfolioPerformanceView {
       });
       if (simulatorPanel) simulatorPanel.hidden = true;
       if (capitalPlanPanel) capitalPlanPanel.hidden = true;
+      if (dividendCenterPanel) dividendCenterPanel.hidden = true;
     }
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.portfolioSubview === target);
     });
     if (performance && !this.loaded) this.load();
+  }
+
+  async loadDividendCenter() {
+    if (this.dividendCenterView) { await this.dividendCenterView.activate(); return; }
+    if (this.dividendCenterLoading) return;
+    this.dividendCenterLoading = true;
+    const message = this.element("dividend-center-message");
+    try {
+      const module = await import("./dividend_center.js");
+      this.dividendCenterView = new module.DividendCenterView(this.root);
+      await this.dividendCenterView.activate();
+    } catch (error) {
+      if (message) { message.hidden = false; message.textContent = `Nie udało się uruchomić Centrum Dywidend: ${error?.message || error}`; message.className = "operation-message dividend-center-message-error"; }
+    } finally { this.dividendCenterLoading = false; }
   }
 
   async loadCapitalPlan() {
