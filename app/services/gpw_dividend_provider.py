@@ -10,6 +10,17 @@ import re
 DEFAULT_GPW_DIVIDEND_URL = "https://www.bankier.pl/gielda/dywidendy"
 SOURCE = "BANKIER"
 
+# Bankier uses company/profile slugs in links, which are not always the
+# canonical GPW ticker used by Inwestor/XTB. Keep explicit aliases for
+# confirmed mismatches so provider rows join correctly with portfolio data.
+BANKIER_TICKER_ALIASES = {
+    "ESOTIQ": "EAH",
+}
+
+def _canonical_ticker(value: str) -> str:
+    ticker = str(value or "").strip().upper()
+    return BANKIER_TICKER_ALIASES.get(ticker, ticker)
+
 
 class _TableParser(HTMLParser):
     def __init__(self) -> None:
@@ -179,6 +190,7 @@ def parse_gpw_dividend_html(html_text: str) -> list[dict[str, Any]]:
         if len(row) <= required:
             continue
         ticker, company_name = _ticker_and_name(row[columns["company"]])
+        ticker = _canonical_ticker(ticker)
         last_buy = _date(row[columns["last_buy"]])
         amount = _amount(row[columns["amount"]])
         payment = _date(row[columns["payment"]]) if "payment" in columns and len(row) > columns["payment"] else ""

@@ -426,23 +426,22 @@ def sync_gpw_dividend_calendar(
         "matched": 0,
         "events": 0,
         "errors": [],
+        "all_gpw": True,
     }
-    if not gpw_items:
-        return result
-
     rows = list(dividend_rows) if dividend_rows is not None else fetch_gpw_dividend_calendar()
     result["provider_rows"] = len(rows)
     today = date.today().isoformat()
     for row in rows:
         ticker = str(row.get("ticker") or "").strip().upper()
-        if ticker not in gpw_items:
+        if not ticker:
             continue
         last_buy_with_right = str(row.get("last_buy_with_right") or "").strip()
         payment_date = str(row.get("payment_date") or "").strip()
         amount_per_share = row.get("amount_per_share")
         status = str(row.get("status") or "").strip()
-        company_name = str(gpw_items[ticker].get("name") or row.get("company_name") or ticker)
-        result["matched"] += 1
+        company_name = str(gpw_items.get(ticker, {}).get("name") or row.get("company_name") or ticker)
+        if ticker in gpw_items:
+            result["matched"] += 1
         note = (
             f"Źródło: Bankier — kalendarz dywidend GPW. Status: {status or 'brak'}. "
             "Dzień dywidendy źródła oznacza ostatni dzień z prawem do nabycia dywidendy; "

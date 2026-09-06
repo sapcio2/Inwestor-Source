@@ -12,6 +12,7 @@ from app.services.portfolio_simulator import available_instruments, simulate as 
 from app.services.historical_prices import read_instrument_history, sync_instrument_history
 from app.services.historical_scenario_engine import analyze_historical_scenario
 from app.services.historical_scenario_interpreter import interpret_historical_scenario
+from app.services.dividend_forecast import build_dividend_forecast
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -113,6 +114,24 @@ def cash_reserve_setting_update(
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+# Dividend Center 3 — current-user dividend forecast.
+@router.get(
+    "/portfolio/dividends/forecast", response_model=dict,
+    summary="Pobierz prognozę dywidend portfela",
+    operation_id="portfolio.dividends.forecast",
+    description="Zwraca kalendarz przyszłych dywidend GPW z kontekstem pozycji bieżącego użytkownika.",
+)
+def portfolio_dividend_forecast(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    return build_dividend_forecast(connection, user_id=int(identity.user["id"]))
+
 
 @router.get(
     "/portfolio/performance",

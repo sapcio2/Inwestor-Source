@@ -16,6 +16,6 @@ class DividendCenter1WebFoundationTests(unittest.TestCase):
   for v in ('upcoming','payments','companies'): self.assertIn(f'data-dividend-center-mode="{v}"',self.index); self.assertIn(f'data-dividend-center-panel="{v}"',self.index)
  def test_xtb_fields(self):
   for f in ('gross','tax','net','rate_per_share','shares_estimated'): self.assertIn(f'i.{f}',self.js)
- def test_no_guess(self): self.assertIn('Brak pewnych przyszłych terminów',self.js)
+ def test_no_guess(self): self.assertIn('Brak potwierdzonych przyszłych dywidend GPW',self.js)
  def test_css(self): self.assertIn('Dividend Center 1 — Web Foundation',self.css)
 if __name__=='__main__': unittest.main()
