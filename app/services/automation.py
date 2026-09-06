@@ -785,8 +785,46 @@ def run_full_update(*args, **kwargs):
                 "errors": [{"error": str(exc)}],
             }
 
+    financial_statements_incremental = {
+        "status": "skipped",
+        "reason": "connection_not_resolved",
+        "eligible_targets": 0,
+        "processed": 0,
+        "successful": 0,
+        "failed": 0,
+        "saved_count": 0,
+        "items": [],
+    }
+    if connection is not None:
+        try:
+            from app.backend.financial_statement_provider import (
+                get_default_financial_statement_provider,
+            )
+            from app.backend.financial_statements import (
+                refresh_financial_statements_incremental,
+            )
+            financial_statements_incremental = refresh_financial_statements_incremental(
+                connection,
+                provider=get_default_financial_statement_provider(),
+                lookback_days=21,
+                limit=50,
+                skip_recent_hours=20,
+            )
+        except Exception as exc:
+            financial_statements_incremental = {
+                "status": "partial",
+                "eligible_targets": 0,
+                "processed": 0,
+                "successful": 0,
+                "failed": 1,
+                "saved_count": 0,
+                "items": [],
+                "errors": [str(exc)],
+            }
+
     if isinstance(result, dict):
         result = dict(result)
+        result["financial_statements_incremental"] = financial_statements_incremental
         result["benchmark_update"] = benchmark_update
         result["historical_price_update"] = historical_price_update
     return result

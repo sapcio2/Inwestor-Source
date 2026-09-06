@@ -687,6 +687,175 @@ def import_financial_statements_coverage(
         "items": items,
     }
 
+
+
+def refresh_financial_statements_incremental(
+    connection: sqlite3.Connection,
+    *,
+    provider: Any,
+    lookback_days: int = 21,
+    limit: int = 50,
+    skip_recent_hours: int = 20,
+) -> dict[str, Any]:
+    # Refresh statements for companies with a recent confirmed report event.
+    # Coverage answers "does the company have enough history?", while this
+    # incremental refresh asks "did a new report appear after the latest known
+    # statement?". Only confirmed historical calendar events are considered.
+    lookback_days = max(1, min(int(lookback_days or 21), 90))
+    limit = max(1, min(int(limit or 50), 200))
+    skip_recent_hours = max(0, min(int(skip_recent_hours or 0), 24 * 7))
+
+    if not _table_exists(connection, "calendar_events"):
+        return {
+            "status": "skipped",
+            "reason": "calendar_events_missing",
+            "eligible_targets": 0,
+            "processed": 0,
+            "successful": 0,
+            "failed": 0,
+            "saved_count": 0,
+            "items": [],
+        }
+
+    if not _table_exists(connection, "market_intelligence_universe"):
+        return {
+            "status": "skipped",
+            "reason": "market_intelligence_universe_missing",
+            "eligible_targets": 0,
+            "processed": 0,
+            "successful": 0,
+            "failed": 0,
+            "saved_count": 0,
+            "items": [],
+        }
+
+    calendar_columns = {
+        str(row[1]) for row in connection.execute("PRAGMA table_info(calendar_events)")
+    }
+    required_calendar = {"ticker", "event_date", "event_type"}
+    if not required_calendar.issubset(calendar_columns):
+        return {
+            "status": "skipped",
+            "reason": "calendar_events_contract_missing",
+            "eligible_targets": 0,
+            "processed": 0,
+            "successful": 0,
+            "failed": 0,
+            "saved_count": 0,
+            "items": [],
+        }
+
+    recent_select = "NULL AS last_ok"
+    recent_join = ""
+    if _table_exists(connection, "financial_statement_sync_history"):
+        recent_select = "sync.last_ok AS last_ok"
+        recent_join = r"""
+        LEFT JOIN (
+            SELECT UPPER(market) AS market,
+                   UPPER(ticker) AS ticker,
+                   MAX(finished_at) AS last_ok
+            FROM financial_statement_sync_history
+            WHERE status='OK'
+            GROUP BY UPPER(market), UPPER(ticker)
+        ) sync
+          ON sync.market=UPPER(u.market)
+         AND sync.ticker=UPPER(u.ticker)
+        """
+
+    rows = connection.execute(
+        f"""
+        WITH recent_reports AS (
+            SELECT
+                UPPER(TRIM(ticker)) AS ticker,
+                MAX(event_date) AS event_date
+            FROM calendar_events
+            WHERE COALESCE(TRIM(ticker),'')<>''
+              AND COALESCE(TRIM(event_date),'')<>''
+              AND UPPER(COALESCE(event_type,'')) LIKE '%RAPORT%'
+              AND date(event_date) <= date('now')
+              AND date(event_date) >= date('now', ?)
+            GROUP BY UPPER(TRIM(ticker))
+        )
+        SELECT
+            UPPER(COALESCE(u.market,'')) AS market,
+            UPPER(COALESCE(u.ticker,'')) AS ticker,
+            COALESCE(u.name,'') AS name,
+            COALESCE(u.provider_ticker,'') AS provider_ticker,
+            COALESCE(u.currency,'') AS currency,
+            recent_reports.event_date AS event_date,
+            {recent_select}
+        FROM recent_reports
+        JOIN market_intelligence_universe u
+          ON UPPER(TRIM(u.ticker))=recent_reports.ticker
+         AND COALESCE(u.enabled,1)=1
+        {recent_join}
+        WHERE TRIM(COALESCE(u.market,''))<>''
+          AND TRIM(COALESCE(u.ticker,''))<>''
+        ORDER BY
+            recent_reports.event_date DESC,
+            COALESCE(u.favorite,0) DESC,
+            u.market,
+            u.ticker
+        """,
+        (f"-{lookback_days} days",),
+    ).fetchall()
+
+    columns = (
+        "market", "ticker", "name", "provider_ticker", "currency",
+        "event_date", "last_ok",
+    )
+    normalized = [
+        dict(row) if isinstance(row, sqlite3.Row) else dict(zip(columns, row))
+        for row in rows
+    ]
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=skip_recent_hours)
+
+    def is_recent(value: Any) -> bool:
+        if skip_recent_hours <= 0 or not value:
+            return False
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc) >= cutoff
+        except (TypeError, ValueError):
+            return False
+
+    pending = [row for row in normalized if not is_recent(row.get("last_ok"))]
+    batch = pending[:limit]
+
+    items: list[dict[str, Any]] = []
+    for row in batch:
+        items.append(
+            import_financial_statements_for_target(
+                connection,
+                provider=provider,
+                market=row["market"],
+                ticker=row["ticker"],
+                name=row["name"],
+                provider_ticker=row["provider_ticker"],
+                currency=row["currency"],
+            )
+        )
+
+    successful = sum(1 for item in items if item.get("status") == "OK")
+    failed = sum(1 for item in items if item.get("status") == "ERROR")
+    saved_count = sum(int(item.get("saved_count") or 0) for item in items)
+
+    return {
+        "status": "ok" if failed == 0 else "partial",
+        "lookback_days": lookback_days,
+        "eligible_targets": len(normalized),
+        "recently_checked": len(normalized) - len(pending),
+        "pending_targets": max(0, len(pending) - len(batch)),
+        "processed": len(items),
+        "successful": successful,
+        "failed": failed,
+        "saved_count": saved_count,
+        "items": items,
+    }
+
 def import_financial_statements_universe(
     connection: sqlite3.Connection,
     *,
