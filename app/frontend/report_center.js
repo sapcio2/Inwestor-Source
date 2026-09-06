@@ -501,10 +501,77 @@ class ReportCenterView {
     return new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(n) + (currency ? ` ${currency}` : "");
   }
 
-  renderFinancialStatement(statement) {
+  comparisonValue(value, label) {
+    if (value === null || value === undefined || value === "") {
+      return `<span class="report-center-change is-missing">${esc(label)} —</span>`;
+    }
+
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      return `<span class="report-center-change is-missing">${esc(label)} —</span>`;
+    }
+
+    const cls = n > 0 ? "is-positive" : n < 0 ? "is-negative" : "is-neutral";
+    const formatted = new Intl.NumberFormat("pl-PL", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(n);
+
+    return `<span class="report-center-change ${cls}">${esc(label)} ${esc(`${n > 0 ? "+" : ""}${formatted}%`)}</span>`;
+  }
+
+  marginValue(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+    return `${new Intl.NumberFormat("pl-PL", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(n)}%`;
+  }
+
+  renderFinancialMetric(label, field, statement) {
     const c = statement.currency || "";
-    const period = statement.period_type === "ANNUAL" ? `Roczny ${statement.fiscal_year || ""}` : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
-    return `<section class="report-center-result-card"><p class="section-label">Wyniki finansowe w bazie</p><h5>${esc(period.trim())}</h5><p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło: <strong>${esc(sourceLabel(statement.source))}</strong></p><dl class="report-center-result-grid"><div><dt>Przychody</dt><dd>${esc(this.financialValue(statement.revenue,c))}</dd></div><div><dt>EBITDA</dt><dd>${esc(this.financialValue(statement.ebitda,c))}</dd></div><div><dt>EBIT</dt><dd>${esc(this.financialValue(statement.ebit,c))}</dd></div><div><dt>Zysk netto</dt><dd>${esc(this.financialValue(statement.net_income,c))}</dd></div><div><dt>EPS</dt><dd>${esc(this.financialValue(statement.eps,c))}</dd></div><div><dt>FCF</dt><dd>${esc(this.financialValue(statement.free_cash_flow,c))}</dd></div></dl></section>`;
+    const metric = statement.comparison?.metrics?.[field] || {};
+    return `<div class="report-center-result-metric">
+      <dt>${esc(label)}</dt>
+      <dd>${esc(this.financialValue(statement[field], c))}</dd>
+      <div class="report-center-result-changes">
+        ${this.comparisonValue(metric.yoy_pct, "r/r")}
+        ${this.comparisonValue(metric.qoq_pct, "k/k")}
+      </div>
+    </div>`;
+  }
+
+  renderFinancialStatement(statement) {
+    const period = statement.period_type === "ANNUAL"
+      ? `Roczny ${statement.fiscal_year || ""}`
+      : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
+    const comparison = statement.comparison || {};
+    const margins = comparison.margins || {};
+
+    return `<section class="report-center-result-card">
+      <p class="section-label">Wyniki finansowe w bazie</p>
+      <h5>${esc(period.trim())}</h5>
+      <p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło: <strong>${esc(sourceLabel(statement.source))}</strong></p>
+      <dl class="report-center-result-grid">
+        ${this.renderFinancialMetric("Przychody", "revenue", statement)}
+        ${this.renderFinancialMetric("EBITDA", "ebitda", statement)}
+        ${this.renderFinancialMetric("EBIT", "ebit", statement)}
+        ${this.renderFinancialMetric("Zysk netto", "net_income", statement)}
+        ${this.renderFinancialMetric("EPS", "eps", statement)}
+        ${this.renderFinancialMetric("FCF", "free_cash_flow", statement)}
+      </dl>
+      <div class="report-center-margin-strip">
+        <span><small>Marża EBITDA</small><strong>${esc(this.marginValue(margins.ebitda_pct))}</strong></span>
+        <span><small>Marża EBIT</small><strong>${esc(this.marginValue(margins.ebit_pct))}</strong></span>
+        <span><small>Marża netto</small><strong>${esc(this.marginValue(margins.net_income_pct))}</strong></span>
+      </div>
+      <p class="report-center-comparison-note">
+        r/r: ${esc(comparison.yoy_period_end ? fmtDate(comparison.yoy_period_end) : "brak okresu porównawczego")}
+        · k/k: ${esc(comparison.previous_period_end ? fmtDate(comparison.previous_period_end) : "brak okresu porównawczego")}
+      </p>
+    </section>`;
   }
 
   renderTable() {

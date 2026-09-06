@@ -110,7 +110,178 @@ def _financial_statement_summary(
     if row is None:
         return None
 
-    return dict(row)
+    statement = dict(row)
+    statement["comparison"] = _financial_statement_comparison(
+        connection,
+        statement=statement,
+    )
+    return statement
+
+
+def _pct_change(current: Any, previous: Any) -> float | None:
+    try:
+        current_value = float(current)
+        previous_value = float(previous)
+    except (TypeError, ValueError):
+        return None
+
+    if previous_value == 0:
+        return None
+
+    return ((current_value - previous_value) / abs(previous_value)) * 100.0
+
+
+def _statement_margin(statement: dict[str, Any], field: str) -> float | None:
+    try:
+        revenue = float(statement.get("revenue"))
+        value = float(statement.get(field))
+    except (TypeError, ValueError):
+        return None
+
+    if revenue == 0:
+        return None
+
+    return value / revenue * 100.0
+
+
+def _quarter_end_offset(period_end: str, offset_quarters: int) -> str | None:
+    try:
+        current = datetime.strptime(str(period_end), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+    if current.month not in (3, 6, 9, 12):
+        return None
+
+    quarter_index = current.year * 4 + ((current.month - 1) // 3)
+    target_index = quarter_index + int(offset_quarters)
+    target_year, target_quarter_index = divmod(target_index, 4)
+    target_month = (target_quarter_index + 1) * 3
+    target_day = 31 if target_month in (3, 12) else 30
+
+    return f"{target_year:04d}-{target_month:02d}-{target_day:02d}"
+
+
+def _financial_statement_for_period(
+    connection: sqlite3.Connection,
+    *,
+    market: str,
+    ticker: str,
+    period_end: str,
+    period_type: str,
+) -> dict[str, Any] | None:
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            market,
+            ticker,
+            period_end,
+            period_type,
+            fiscal_year,
+            fiscal_quarter,
+            currency,
+            revenue,
+            ebitda,
+            ebit,
+            net_income,
+            eps,
+            operating_cash_flow,
+            free_cash_flow,
+            source,
+            reported_at
+        FROM financial_statements
+        WHERE UPPER(TRIM(market)) = ?
+          AND UPPER(TRIM(ticker)) = ?
+          AND period_end = ?
+          AND period_type = ?
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (
+            str(market or "").strip().upper(),
+            str(ticker or "").strip().upper(),
+            str(period_end or ""),
+            str(period_type or "").strip().upper(),
+        ),
+    ).fetchone()
+
+    return dict(row) if row is not None else None
+
+
+def _financial_statement_comparison(
+    connection: sqlite3.Connection,
+    *,
+    statement: dict[str, Any],
+) -> dict[str, Any]:
+    period_type = str(statement.get("period_type") or "").strip().upper()
+    period_end = str(statement.get("period_end") or "")
+    market = str(statement.get("market") or "").strip().upper()
+    ticker = str(statement.get("ticker") or "").strip().upper()
+
+    previous_period_end: str | None = None
+    yoy_period_end: str | None = None
+
+    if period_type == "QUARTERLY":
+        previous_period_end = _quarter_end_offset(period_end, -1)
+        yoy_period_end = _quarter_end_offset(period_end, -4)
+    elif period_type == "ANNUAL":
+        yoy_period_end = _quarter_end_offset(period_end, -4)
+
+    previous = (
+        _financial_statement_for_period(
+            connection,
+            market=market,
+            ticker=ticker,
+            period_end=previous_period_end,
+            period_type=period_type,
+        )
+        if previous_period_end
+        else None
+    )
+    yoy = (
+        _financial_statement_for_period(
+            connection,
+            market=market,
+            ticker=ticker,
+            period_end=yoy_period_end,
+            period_type=period_type,
+        )
+        if yoy_period_end
+        else None
+    )
+
+    metrics: dict[str, dict[str, float | None]] = {}
+    for field in (
+        "revenue",
+        "ebitda",
+        "ebit",
+        "net_income",
+        "eps",
+        "free_cash_flow",
+    ):
+        metrics[field] = {
+            "qoq_pct": _pct_change(
+                statement.get(field),
+                previous.get(field) if previous else None,
+            ),
+            "yoy_pct": _pct_change(
+                statement.get(field),
+                yoy.get(field) if yoy else None,
+            ),
+        }
+
+    return {
+        "previous_period_end": previous.get("period_end") if previous else None,
+        "yoy_period_end": yoy.get("period_end") if yoy else None,
+        "metrics": metrics,
+        "margins": {
+            "ebitda_pct": _statement_margin(statement, "ebitda"),
+            "ebit_pct": _statement_margin(statement, "ebit"),
+            "net_income_pct": _statement_margin(statement, "net_income"),
+        },
+    }
+
 
 def build_report_center(
     connection: sqlite3.Connection,
