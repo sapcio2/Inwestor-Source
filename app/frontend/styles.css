@@ -5200,3 +5200,15 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .dashboard-report-row span{color:var(--muted,#9eabd0);font-size:.78rem}
 .dashboard-report-result>p>strong{color:var(--success,#65d49a)}
 @media(max-width:900px){.dashboard-report-widget-body{grid-template-columns:1fr}.dashboard-report-widget-head{display:grid}.dashboard-report-row>p{text-align:left}}
+
+/* RC1.3b — report notifications Web */
+.dashboard-report-notifications{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dashboard-report-notifications[hidden]{display:none}
+.dashboard-report-notification{display:grid;gap:3px;padding:10px 12px;border:1px solid rgba(148,163,184,.28);border-radius:10px;background:rgba(15,23,42,.28)}
+.dashboard-report-notification>span{font-size:.68rem;font-weight:900;letter-spacing:.08em;color:var(--muted,#9eabd0)}
+.dashboard-report-notification>strong{font-size:.92rem}
+.dashboard-report-notification>small{color:var(--muted,#9eabd0)}
+.dashboard-report-notification-upcoming{border-color:rgba(245,158,11,.45)}
+.dashboard-report-notification-results{border-color:rgba(52,211,153,.45)}
+.dashboard-report-notification-results>span{color:var(--success,#65d49a)}
+@media(max-width:900px){.dashboard-report-notifications{grid-template-columns:1fr}}

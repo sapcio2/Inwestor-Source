@@ -303,18 +303,70 @@ function dashboardReportDistance(days) {
   return "";
 }
 
+function renderDashboardReportNotifications(mine) {
+  const container = el("dashboard-report-notifications");
+  if (!container) return;
+
+  const notifications = [];
+  const rows = Array.isArray(mine) ? mine : [];
+
+  const upcoming = rows
+    .filter((item) => {
+      if (item?.missing_date) return false;
+      const days = dashboardReportDays(item?.event_date);
+      return days !== null && days >= 0 && days <= 3;
+    })
+    .sort((a, b) => String(a.event_date || "").localeCompare(String(b.event_date || "")));
+
+  const freshResults = rows
+    .filter((item) => {
+      if (!item?.has_financial_statement || item?.missing_date) return false;
+      const days = dashboardReportDays(item?.event_date);
+      return days !== null && days < 0 && days >= -30;
+    })
+    .sort((a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")));
+
+  for (const item of upcoming.slice(0, 3)) {
+    const days = dashboardReportDays(item.event_date);
+    const when = dashboardReportDistance(days) || item.event_date || "Brak terminu";
+    notifications.push(`<article class="dashboard-report-notification dashboard-report-notification-upcoming">
+      <span>RAPORT</span>
+      <strong>${dashboardReportEsc(item.ticker || "—")} — ${dashboardReportEsc(when)}</strong>
+      <small>Potwierdzony termin publikacji.</small>
+    </article>`);
+  }
+
+  for (const item of freshResults.slice(0, 3)) {
+    const period = item?.financial_statement?.period_end || "";
+    notifications.push(`<article class="dashboard-report-notification dashboard-report-notification-results">
+      <span>NOWE WYNIKI</span>
+      <strong>${dashboardReportEsc(item.ticker || "—")} — wyniki dostępne</strong>
+      <small>${dashboardReportEsc(period ? `Okres ${period}` : "Sprawdź Centrum Raportów")}</small>
+    </article>`);
+  }
+
+  container.innerHTML = notifications.join("");
+  container.hidden = notifications.length === 0;
+}
+
 function renderDashboardReports() {
   const container = el("dashboard-report-widget-body");
   if (!container) return;
 
   const payload = state.dashboardReports;
   if (!payload || !Array.isArray(payload.items)) {
+    const notifications = el("dashboard-report-notifications");
+    if (notifications) {
+      notifications.innerHTML = "";
+      notifications.hidden = true;
+    }
     container.innerHTML = '<p class="muted">Ładowanie raportów…</p>';
     return;
   }
 
   const today = new Date().toISOString().slice(0, 10);
   const mine = payload.items.filter((item) => Boolean(item?.mine));
+  renderDashboardReportNotifications(mine);
 
   const upcoming = mine
     .filter((item) => !item?.missing_date && String(item?.event_date || "") >= today)

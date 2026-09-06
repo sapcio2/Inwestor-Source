@@ -21,6 +21,7 @@ from app.backend.schemas import (
     HomeAssistantStatusResponse,
 )
 from app.core.services.identity import UserRole
+from app.services.report_center import build_report_center
 
 
 router = APIRouter(
@@ -339,6 +340,125 @@ def home_assistant_sensors(
         source_user_id=int(source_user_id),
         sensors=_ha_sensor_items(summary),
     )
+
+
+def _ha_report_notifications(api: BackendAPI, source_user_id: int) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        raise HTTPException(status_code=503, detail="Database connection unavailable.")
+
+    watchlist_items = list(
+        api.watchlist_items(enabled_only=True, user_id=int(source_user_id)) or []
+    )
+    watchlist_tickers = {
+        str(item.get("ticker") or "").strip().upper()
+        for item in watchlist_items
+        if isinstance(item, dict) and str(item.get("ticker") or "").strip()
+    }
+
+    report = build_report_center(
+        connection,
+        user_id=int(source_user_id),
+        watchlist_tickers=watchlist_tickers,
+    )
+
+    from datetime import date
+
+    today = date.today()
+    items = []
+    for item in list(report.get("items") or []):
+        if not isinstance(item, dict) or not bool(item.get("mine")):
+            continue
+        if bool(item.get("missing_date")):
+            continue
+
+        raw_date = str(item.get("event_date") or "")[:10]
+        try:
+            event_day = date.fromisoformat(raw_date)
+        except ValueError:
+            continue
+
+        days = (event_day - today).days
+        ticker = str(item.get("ticker") or "")
+        company_name = str(item.get("company_name") or ticker)
+
+        if 0 <= days <= 3:
+            items.append({
+                "kind": "UPCOMING_REPORT",
+                "ticker": ticker,
+                "company_name": company_name,
+                "event_date": raw_date,
+                "days": days,
+                "period_end": "",
+                "message": (
+                    f"{ticker} publikuje raport dzisiaj."
+                    if days == 0
+                    else f"{ticker} publikuje raport za {days} dni."
+                ),
+            })
+
+        if bool(item.get("has_financial_statement")) and -30 <= days < 0:
+            statement = item.get("financial_statement")
+            period_end = (
+                str(statement.get("period_end") or "")
+                if isinstance(statement, dict)
+                else ""
+            )
+            items.append({
+                "kind": "RESULTS_AVAILABLE",
+                "ticker": ticker,
+                "company_name": company_name,
+                "event_date": raw_date,
+                "days": days,
+                "period_end": period_end,
+                "message": f"{ticker} — nowe wyniki są dostępne.",
+            })
+
+    items.sort(
+        key=lambda item: (
+            0 if item["kind"] == "UPCOMING_REPORT" else 1,
+            abs(int(item["days"])),
+            str(item["ticker"]).upper(),
+        )
+    )
+    return {
+        "status": "ok",
+        "service": "inwestor-home-assistant",
+        "foundation": "RC1.3b",
+        "read_only": True,
+        "source_user_id": int(source_user_id),
+        "count": len(items[:10]),
+        "items": items[:10],
+    }
+
+
+@router.get(
+    "/report-notifications",
+    response_model=dict,
+    summary="Pobierz powiadomienia o raportach dla Home Assistant",
+    description=(
+        "RC1.3b zwraca wyłącznie potwierdzone terminy raportów z najbliższych "
+        "3 dni oraz faktycznie dostępne wyniki z ostatnich 30 dni dla użytkownika "
+        "źródłowego jawnie udostępnionego czytnikowi Home Assistant. Endpoint "
+        "jest read-only i nie przewiduje ani nie estymuje dat publikacji."
+    ),
+    response_description="Powiadomienia o potwierdzonych raportach i dostępnych wynikach.",
+    operation_id="home_assistant.report_notifications",
+)
+def home_assistant_report_notifications(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+    payload = _ha_report_notifications(api, int(source_user_id))
+    payload["reader_user_id"] = reader_user_id
+    return payload
 
 
 @router.get(
