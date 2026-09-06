@@ -139,9 +139,17 @@ def _history_state(
             COUNT(*) AS row_count,
             MIN(price_date) AS first_date,
             MAX(price_date) AS last_date,
-            MAX(updated_at) AS last_sync
+            MAX(updated_at) AS last_sync,
+            SUM(
+                CASE
+                    WHEN open_price IS NOT NULL
+                     AND high_price IS NOT NULL
+                     AND low_price IS NOT NULL
+                    THEN 1 ELSE 0
+                END
+            ) AS ohlc_row_count
         FROM instrument_price_history
-        WHERE UPPER(market)=? AND UPPER(ticker)=?
+        WHERE market=? AND ticker=?
         """,
         (_normal(market), _normal(ticker)),
     ).fetchone()
@@ -151,18 +159,29 @@ def _history_state(
             "first_date": "",
             "last_date": "",
             "last_sync": "",
+            "ohlc_row_count": 0,
         }
     return {
         "row_count": int(row[0] or 0),
         "first_date": str(row[1] or ""),
         "last_date": str(row[2] or ""),
         "last_sync": str(row[3] or ""),
+        "ohlc_row_count": int(row[4] or 0),
     }
 
 
 def _synced_today(last_sync: str, now: datetime) -> bool:
     value = str(last_sync or "").strip()
     return bool(value) and value[:10] == now.date().isoformat()
+
+
+def _needs_ohlc_enrichment(state: dict[str, Any]) -> bool:
+    # Existing close-only history needs one normal 1y refresh. That already
+    # covers more than the 120 recent sessions used for ATR/support/resistance.
+    return (
+        int(state.get("row_count") or 0) > 0
+        and int(state.get("ohlc_row_count") or 0) == 0
+    )
 
 
 def update_instrument_histories_incremental(
@@ -192,6 +211,7 @@ def update_instrument_histories_incremental(
         "failed": 0,
         "initial_5y": 0,
         "incremental_1y": 0,
+        "ohlc_enrichment_1y": 0,
         "fetched_rows": 0,
         "upserted_rows": 0,
         "new_rows": 0,
@@ -203,7 +223,15 @@ def update_instrument_histories_incremental(
         ticker = target["ticker"]
         before = _history_state(connection, market=market, ticker=ticker)
 
-        if before["row_count"] > 0 and _synced_today(before["last_sync"], current):
+        needs_ohlc = _needs_ohlc_enrichment(before)
+
+        # A legacy close-only sync done earlier today must not postpone OHLC
+        # enrichment until tomorrow. Once OHLC exists, preserve same-day skip.
+        if (
+            before["row_count"] > 0
+            and not needs_ohlc
+            and _synced_today(before["last_sync"], current)
+        ):
             summary["skipped_current"] += 1
             continue
 
@@ -212,6 +240,8 @@ def update_instrument_histories_incremental(
             summary["initial_5y"] += 1
         else:
             summary["incremental_1y"] += 1
+            if needs_ohlc:
+                summary["ohlc_enrichment_1y"] += 1
 
         try:
             result = sync_instrument_history(

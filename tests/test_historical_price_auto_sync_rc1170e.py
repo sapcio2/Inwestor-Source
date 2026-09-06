@@ -163,38 +163,63 @@ class HistoricalPriceAutoSyncRC1170eTests(unittest.TestCase):
         self.assertEqual(second["incremental_1y"], 1)
 
     def test_same_day_history_is_skipped_without_provider_call(self):
-        self.db.execute(
-            "INSERT INTO watchlist(id,ticker,market,group_name) "
-            "VALUES(10,'PZU','GPW','WIG20')"
-        )
-        self.db.execute(
-            "INSERT INTO user_watchlist_settings("
-            "user_id,watchlist_id,enabled,group_name"
-            ") VALUES(1,10,1,'WIG20')"
-        )
-        ensure_price_history_table(self.db)
-        self.db.execute(
-            """
-            INSERT INTO instrument_price_history(
-                market,ticker,provider_ticker,price_date,close_price,currency,
-                source,updated_at
-            ) VALUES('GPW','PZU','PZU.WA','2026-08-17',100,'PLN','TEST',
-                     '2026-08-18T01:00:00+00:00')
-            """
-        )
-        self.db.commit()
+        # Complete OHLC history synced today still skips the provider.
+        # Close-only history is intentionally refreshed once for OHLC enrichment.
+        import sqlite3
 
-        with patch(
-            "app.services.historical_price_auto_sync.sync_instrument_history"
-        ) as sync:
-            result = update_instrument_histories_incremental(
-                self.db,
-                now=datetime(2026, 8, 18, 14, tzinfo=timezone.utc),
+        now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+        connection = sqlite3.connect(":memory:")
+        try:
+            connection.execute(
+                "CREATE TABLE instrument_price_history ("
+                "market TEXT NOT NULL,"
+                "ticker TEXT NOT NULL,"
+                "provider_ticker TEXT NOT NULL,"
+                "price_date TEXT NOT NULL,"
+                "open_price REAL,"
+                "high_price REAL,"
+                "low_price REAL,"
+                "close_price REAL NOT NULL,"
+                "currency TEXT NOT NULL DEFAULT '',"
+                "source TEXT NOT NULL DEFAULT 'YAHOO_FINANCE',"
+                "updated_at TEXT NOT NULL,"
+                "PRIMARY KEY (market,ticker,price_date)"
+                ")"
             )
+            connection.execute(
+                "INSERT INTO instrument_price_history("
+                "market,ticker,provider_ticker,price_date,"
+                "open_price,high_price,low_price,close_price,"
+                "currency,source,updated_at"
+                ") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    "GPW", "PZU", "PZU.WA", "2026-01-14",
+                    50.0, 52.0, 49.0, 51.0,
+                    "PLN", "YAHOO_FINANCE", now.isoformat(timespec="seconds"),
+                ),
+            )
+            connection.commit()
 
-        sync.assert_not_called()
-        self.assertEqual(result["skipped_current"], 1)
-        self.assertEqual(result["synced"], 0)
+            with patch(
+                "app.services.historical_price_auto_sync.historical_price_targets",
+                return_value=[
+                    {"market": "GPW", "ticker": "PZU", "sources": ["PORTFOLIO"]}
+                ],
+            ), patch(
+                "app.services.historical_price_auto_sync.sync_instrument_history"
+            ) as sync:
+                result = update_instrument_histories_incremental(
+                    connection,
+                    now=now,
+                )
+
+            sync.assert_not_called()
+            self.assertEqual(result["targets"], 1)
+            self.assertEqual(result["synced"], 0)
+            self.assertEqual(result["skipped_current"], 1)
+            self.assertEqual(result["failed"], 0)
+        finally:
+            connection.close()
 
     def test_one_failed_ticker_does_not_stop_next_target(self):
         self.db.executemany(
