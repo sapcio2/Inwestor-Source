@@ -115,6 +115,7 @@
         <button class="button button-secondary" type="button" data-portfolio-subview="simulator">Symulator</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="order-book">Arkusz</button>
         <button class="button button-secondary" type="button" data-portfolio-subview="dividends">Dywidendy</button>
+        <button class="button button-secondary" type="button" data-portfolio-subview="reports">Raporty</button>
       </div>
 
       <section class="portfolio-performance-panel" aria-label="Wyniki portfela">
@@ -422,6 +423,14 @@
         <section class="card" data-dividend-center-panel="companies" hidden><div class="section-heading compact-heading"><div><p class="section-label">Weryfikacja / historia</p><h3>Historia rynkowa dywidend</h3><p class="muted">Historia dywidend GPW z Bankier oraz danych rynkowych YFinance, z osobnym kontekstem rzeczywistych wypłat XTB. Dla Bankier data rynkowa oznacza ostatni dzień z prawem do nabycia dywidendy; nie jest nazywana ex-date. Kliknij spółkę, aby rozwinąć historię rok po roku.</p></div></div><div class="table-wrap"><table class="portfolio-table dividend-center-table"><thead><tr><th>Spółka</th><th class="numeric">Historia</th><th>Ostatnia data rynkowa</th><th class="numeric">Dyw./akcję</th><th>Źródło</th><th>Rachunki XTB</th><th class="numeric">Wypłaty XTB</th><th>Ostatnia wypłata</th><th class="numeric">Netto PLN</th><th>Weryfikacja</th></tr></thead><tbody id="dividend-center-companies-body"><tr><td colspan="10" class="empty-state">Otwórz Dywidendy, aby pobrać dane.</td></tr></tbody></table></div></section>
       </section>
 
+
+      <section id="portfolio-report-center-panel" class="portfolio-report-center-panel" hidden aria-label="Centrum Raportów">
+        <section class="section-heading compact-heading"><div><p class="section-label">5.0 RC1 · REPORT CENTER</p><h3>Centrum Raportów</h3><p class="muted">Nadchodzące publikacje wyników z istniejącego kalendarza Inwestora. Moje spółki są oznaczane kontekstem Portfela i Watchlisty.</p></div><button id="report-center-refresh" class="button button-secondary" type="button">Odśwież</button></section>
+        <p id="report-center-message" class="operation-message" hidden></p>
+        <section class="report-center-metrics-grid"><article class="card"><p class="section-label">Nadchodzące</p><p id="report-center-upcoming-count" class="summary-value">—</p></article><article class="card"><p class="section-label">Najbliższy termin</p><p id="report-center-next-date" class="summary-value small-summary-value">—</p></article><article class="card"><p class="section-label">Najbliższa spółka</p><p id="report-center-next-ticker" class="summary-value">—</p></article><article class="card"><p class="section-label">GPW · Strefa Inwestorów</p><p id="report-center-gpw-count" class="summary-value">—</p></article><article class="card"><p class="section-label">Yahoo Finance</p><p id="report-center-yf-count" class="summary-value">—</p></article></section>
+        <div class="report-center-tabs" role="tablist"><button class="button button-secondary is-active" type="button" data-report-center-filter="upcoming">Nadchodzące</button><button class="button button-secondary" type="button" data-report-center-filter="past">Po terminie</button><button class="button button-secondary" type="button" data-report-center-filter="all">Wszystkie</button></div>
+        <section class="card"><div class="table-wrap"><table class="portfolio-table report-center-table"><thead><tr><th>Data</th><th>Spółka</th><th>Typ raportu</th><th>Kontekst</th><th>Status</th><th>Źródło</th><th>Informacja</th></tr></thead><tbody id="report-center-body"><tr><td colspan="7" class="empty-state">Otwórz Raporty, aby pobrać dane.</td></tr></tbody></table></div></section>
+      </section>
 
       <section id="portfolio-order-book-panel" class="portfolio-order-book-panel" hidden aria-label="Arkusz zleceń">
         <section class="section-heading compact-heading"><div><p class="section-label">5.0 RC1 · PODGLĄD</p><h3>Arkusz zleceń — 5 poziomów BID/ASK</h3><p class="muted">Widok wyłącznie informacyjny. Dane z GraGieldowa.pl / Notoria są opóźnione i nie wpływają na ceny, decyzje, skaner, zlecenia ani automatyzację Inwestora.</p></div><button id="order-book-refresh-all" class="button button-secondary" type="button">Odśwież wszystkie</button></section>

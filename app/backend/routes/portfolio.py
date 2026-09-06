@@ -14,6 +14,7 @@ from app.services.historical_scenario_engine import analyze_historical_scenario
 from app.services.historical_scenario_interpreter import interpret_historical_scenario
 from app.services.dividend_forecast import build_dividend_forecast
 from app.services.dividend_history import build_dividend_market_history
+from app.services.report_center import build_report_center
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -115,6 +116,27 @@ def cash_reserve_setting_update(
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+# Report Center 1 — upcoming reports for current user context.
+@router.get(
+    "/portfolio/reports/calendar", response_model=dict,
+    summary="Pobierz kalendarz raportów",
+    operation_id="portfolio.reports.calendar",
+    description=(
+        "Zwraca nadchodzące publikacje wyników z istniejącego kalendarza Inwestora "
+        "oraz prywatny kontekst Portfela i Watchlisty bieżącego użytkownika."
+    ),
+)
+def portfolio_reports_calendar(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    return build_report_center(connection, user_id=int(identity.user["id"]))
+
 
 # Dividend Center 4 — source-labelled market dividend history.
 @router.get(

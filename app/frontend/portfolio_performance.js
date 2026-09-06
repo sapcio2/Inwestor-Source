@@ -30,9 +30,11 @@ class PortfolioPerformanceView {
     this.simulatorView = null;
     this.capitalPlanView = null;
     this.dividendCenterView = null;
+    this.reportCenterView = null;
     this.capitalPlanLoading = false;
     this.simulatorLoading = false;
     this.dividendCenterLoading = false;
+    this.reportCenterLoading = false;
     this.bind();
   }
   element(id) { return this.root.querySelector(`#${id}`); }
@@ -51,12 +53,14 @@ class PortfolioPerformanceView {
     const simulator = target === "simulator";
     const capitalPlan = target === "capital-plan";
     const dividends = target === "dividends";
+    const reports = target === "reports";
     view.classList.toggle("show-performance", performance);
-    const specialPanels = new Set(["portfolio-simulator-panel", "portfolio-capital-plan-panel", "portfolio-dividend-center-panel"]);
+    const specialPanels = new Set(["portfolio-simulator-panel", "portfolio-capital-plan-panel", "portfolio-dividend-center-panel", "portfolio-report-center-panel"]);
     const simulatorPanel = this.element("portfolio-simulator-panel");
     const capitalPlanPanel = this.element("portfolio-capital-plan-panel");
     const dividendCenterPanel = this.element("portfolio-dividend-center-panel");
-    const special = simulator || capitalPlan || dividends;
+    const reportCenterPanel = this.element("portfolio-report-center-panel");
+    const special = simulator || capitalPlan || dividends || reports;
     if (special) {
       Array.from(view.children).forEach((child) => {
         if (child.classList.contains("portfolio-main-heading") || child.classList.contains("portfolio-subview-switch") || specialPanels.has(child.id)) return;
@@ -66,9 +70,11 @@ class PortfolioPerformanceView {
       if (simulatorPanel) simulatorPanel.hidden = !simulator;
       if (capitalPlanPanel) capitalPlanPanel.hidden = !capitalPlan;
       if (dividendCenterPanel) dividendCenterPanel.hidden = !dividends;
+      if (reportCenterPanel) reportCenterPanel.hidden = !reports;
       if (simulator) this.loadSimulator();
       if (capitalPlan) this.loadCapitalPlan();
       if (dividends) this.loadDividendCenter();
+      if (reports) this.loadReportCenter();
     } else {
       Array.from(view.children).forEach((child) => {
         if (!("specialPreviousHidden" in child.dataset)) return;
@@ -78,11 +84,35 @@ class PortfolioPerformanceView {
       if (simulatorPanel) simulatorPanel.hidden = true;
       if (capitalPlanPanel) capitalPlanPanel.hidden = true;
       if (dividendCenterPanel) dividendCenterPanel.hidden = true;
+      if (reportCenterPanel) reportCenterPanel.hidden = true;
     }
     this.root.querySelectorAll("[data-portfolio-subview]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.portfolioSubview === target);
     });
     if (performance && !this.loaded) this.load();
+  }
+
+  async loadReportCenter() {
+    if (this.reportCenterView) {
+      await this.reportCenterView.activate();
+      return;
+    }
+    if (this.reportCenterLoading) return;
+    this.reportCenterLoading = true;
+    const message = this.element("report-center-message");
+    try {
+      const module = await import("./report_center.js");
+      this.reportCenterView = new module.ReportCenterView(this.root);
+      await this.reportCenterView.activate();
+    } catch (error) {
+      if (message) {
+        message.hidden = false;
+        message.textContent = `Nie udało się uruchomić Centrum Raportów: ${error?.message || error}`;
+        message.className = "operation-message report-center-message-error";
+      }
+    } finally {
+      this.reportCenterLoading = false;
+    }
   }
 
   async loadDividendCenter() {

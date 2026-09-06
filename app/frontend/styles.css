@@ -5040,3 +5040,17 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .dividend-status-badge { display:inline-flex; padding:4px 8px; border:1px solid currentColor; border-radius:999px; font-size:.68rem; font-weight:800; }
 @media (max-width:1180px){.dividend-center-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:680px){.dividend-center-metrics-grid{grid-template-columns:1fr;}}
+
+/* Report Center RC1.0a */
+.portfolio-report-center-panel { display:grid; gap:18px; margin-top:1rem; }
+.portfolio-report-center-panel[hidden] { display:none; }
+.report-center-metrics-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
+.report-center-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.report-center-table { min-width:1180px; }
+.report-center-table td:nth-child(6) { min-width:320px; white-space:normal; }
+.report-center-badge { display:inline-flex; align-items:center; border:1px solid currentColor; border-radius:999px; padding:4px 8px; color:var(--muted,#9eabd0); font-size:.75rem; font-weight:700; }
+.report-center-badge-soon { color:var(--accent,#7c8cff); }
+.report-center-message-error { color:var(--negative,#ff7a90); }
+.report-center-message-success { color:var(--positive,#7ed7a6); }
+@media (max-width:1180px) { .report-center-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:680px) { .report-center-metrics-grid { grid-template-columns:1fr; } }
