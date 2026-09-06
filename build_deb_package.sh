@@ -6,8 +6,10 @@ source .venv/bin/activate
 
 echo "===== BUILD DEBIAN APPDIR PACKAGE ====="
 
-if [[ ! -d dist/Inwestor_4.AppDir ]]; then
-    echo "Brak AppDir."
+APPDIR="dist/Inwestor_5.AppDir"
+
+if [[ ! -d "$APPDIR" ]]; then
+    echo "Brak AppDir: $APPDIR"
     echo "Uruchamiam ./build_appdir.sh"
     ./build_appdir.sh
 fi
@@ -23,5 +25,5 @@ echo "===== FINAL APPDIR CLEANUP ====="
 
 exec python -m \
     deployment.debian_package_cli \
-    --appdir dist/Inwestor_4.AppDir \
+    --appdir "$APPDIR" \
     "$@"
