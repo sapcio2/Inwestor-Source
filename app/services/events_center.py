@@ -11,6 +11,7 @@ import yfinance as yf
 from app.services.calendar import save_event
 from app.services.gpw_calendar_provider import SOURCE as GPW_CALENDAR_SOURCE, fetch_gpw_financial_calendar
 from app.services.gpw_dividend_provider import SOURCE as GPW_DIVIDEND_SOURCE, fetch_gpw_dividend_calendar
+from app.services.gpw_dividend_history import maintenance_years, sync_gpw_dividend_history
 from app.market.provider_tickers import resolve_provider_ticker
 
 
@@ -596,6 +597,14 @@ def refresh_all_events(
     except Exception as exc:
         errors.append(f"GPW dividends: {exc}")
 
+
+    gpw_dividend_history = {"source": "BANKIER", "years": [], "provider_rows": 0, "stored": 0, "errors": []}
+    try:
+        gpw_dividend_history = sync_gpw_dividend_history(connection, years=maintenance_years())
+        errors.extend(f"GPW dividend history: {message}" for message in gpw_dividend_history["errors"])
+    except Exception as exc:
+        errors.append(f"GPW dividend history: {exc}")
+
     mark_past_events(connection)
     return {
         "tickers": len(details),
@@ -605,6 +614,7 @@ def refresh_all_events(
         "details": details,
         "gpw_calendar": gpw_calendar,
         "gpw_dividends": gpw_dividends,
+        "gpw_dividend_history": gpw_dividend_history,
     }
 
 

@@ -13,6 +13,7 @@ from app.services.historical_prices import read_instrument_history, sync_instrum
 from app.services.historical_scenario_engine import analyze_historical_scenario
 from app.services.historical_scenario_interpreter import interpret_historical_scenario
 from app.services.dividend_forecast import build_dividend_forecast
+from app.services.dividend_history import build_dividend_market_history
 
 router = APIRouter(
     dependencies=[Depends(authenticated_user)],prefix="/api/v1", tags=["Portfolio"])
@@ -114,6 +115,27 @@ def cash_reserve_setting_update(
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+# Dividend Center 4 — source-labelled market dividend history.
+@router.get(
+    "/portfolio/dividends/history", response_model=dict,
+    summary="Pobierz rynkową historię dywidend",
+    operation_id="portfolio.dividends.history",
+    description=(
+        "Zwraca zapisaną lokalnie, oznaczoną źródłem historię dywidend na akcję. "
+        "Dane rynkowe nie są mieszane z prywatnymi, rzeczywistymi wypłatami XTB."
+    ),
+)
+def portfolio_dividend_history(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Brak połączenia z bazą danych.")
+    return build_dividend_market_history(connection)
+
 
 # Dividend Center 3 — current-user dividend forecast.
 @router.get(
