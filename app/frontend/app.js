@@ -56,6 +56,7 @@ const state = {
   error: null,
   realtimeConnected: false,
   dashboardEvents: [],
+  dashboardReports: null,
   recentEvents: [],
   refreshTimer: null,
 };
@@ -277,6 +278,92 @@ function eventUrgencyLabel(urgency) {
   return labels[value] || value;
 }
 
+function dashboardReportEsc(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function dashboardReportDays(eventDate) {
+  const text = String(eventDate || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const target = new Date(`${text}T12:00:00`);
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+function dashboardReportDistance(days) {
+  if (days === 0) return "dzisiaj";
+  if (days === 1) return "jutro";
+  if (days > 1) return `za ${days} dni`;
+  return "";
+}
+
+function renderDashboardReports() {
+  const container = el("dashboard-report-widget-body");
+  if (!container) return;
+
+  const payload = state.dashboardReports;
+  if (!payload || !Array.isArray(payload.items)) {
+    container.innerHTML = '<p class="muted">Ładowanie raportów…</p>';
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const mine = payload.items.filter((item) => Boolean(item?.mine));
+
+  const upcoming = mine
+    .filter((item) => !item?.missing_date && String(item?.event_date || "") >= today)
+    .sort((a, b) => String(a.event_date || "").localeCompare(String(b.event_date || "")))
+    .slice(0, 3);
+
+  const recentResults = mine
+    .filter((item) => {
+      if (!item?.has_financial_statement || item?.missing_date) return false;
+      const days = dashboardReportDays(item?.event_date);
+      return days !== null && days < 0 && days >= -30;
+    })
+    .sort((a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")))
+    .slice(0, 2);
+
+  const rows = [];
+
+  for (const item of upcoming) {
+    const days = dashboardReportDays(item.event_date);
+    const distance = dashboardReportDistance(days);
+    rows.push(`<article class="dashboard-report-row dashboard-report-upcoming">
+      <div><strong>${dashboardReportEsc(item.ticker || "—")}</strong><span>${dashboardReportEsc(item.company_name || item.ticker || "")}</span></div>
+      <p><strong>${dashboardReportEsc(distance || item.event_date || "Brak terminu")}</strong><span>potwierdzony termin raportu</span></p>
+    </article>`);
+  }
+
+  for (const item of recentResults) {
+    const period = item?.financial_statement?.period_end || "";
+    rows.push(`<article class="dashboard-report-row dashboard-report-result">
+      <div><strong>${dashboardReportEsc(item.ticker || "—")}</strong><span>${dashboardReportEsc(item.company_name || item.ticker || "")}</span></div>
+      <p><strong>Wyniki dostępne</strong><span>${dashboardReportEsc(period ? `okres ${period}` : "w Centrum Raportów")}</span></p>
+    </article>`);
+  }
+
+  if (!rows.length) {
+    container.innerHTML = '<p class="muted">Brak najbliższych raportów lub świeżo dostępnych wyników dla spółek z Portfela i Watchlisty.</p>';
+    return;
+  }
+
+  container.innerHTML = rows.join("");
+}
+
+function openDashboardReportCenter() {
+  document.querySelector('[data-view-target="portfolio-view"]')?.click();
+  window.setTimeout(() => {
+    document.querySelector('[data-portfolio-subview="reports"]')?.click();
+  }, 0);
+}
+
 function renderEvents() {
   const container = el("upcoming-investment-events");
   if (!container) return;
@@ -347,6 +434,7 @@ function render() {
   if (state.decisionCenter) decisionCenterView.setData(state.decisionCenter);
   aiAdvisorView.setData(state.aiAdvisor);
   renderEvents();
+  renderDashboardReports();
   renderSessionEvents();
 }
 
@@ -360,6 +448,11 @@ async function loadDashboard() {
   const requests = [
     ["dashboard", getWebDashboardSummary()],
     ["dashboardEvents", getDashboardEvents().then((response) => Array.isArray(response?.items) ? response.items : [])],
+    ["dashboardReports", fetch("/api/v1/portfolio/reports/calendar", { credentials: "same-origin", headers: { Accept: "application/json" } }).then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      return body;
+    })],
     ["ordersData", getOrders()],
     ["transactionsData", getTransactions()],
     ["portfolio", getPortfolio()],
@@ -810,6 +903,7 @@ function activateView(targetId) {
 }
 
 document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => { activateView(button.dataset.viewTarget); if (button.dataset.viewTarget === "market-data-view") marketDataView.load(); if (button.dataset.viewTarget === "automation-view") automationView.loadStatus(); if (button.dataset.viewTarget === "scanner-view") scannerView.load(); }));
+el("dashboard-report-open")?.addEventListener("click", openDashboardReportCenter);
 el("refresh-dashboard")?.addEventListener("click", loadDashboard);
 window.addEventListener("beforeunload", () => realtime.disconnect());
 document.documentElement.dataset.inwestorFrontend = "ready";

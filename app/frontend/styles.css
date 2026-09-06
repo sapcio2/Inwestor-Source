@@ -5188,3 +5188,15 @@ footer { display: flex; justify-content: space-between; margin-top: 22px; color:
 .report-center-margin-strip strong{font-size:1rem}
 .report-center-comparison-note{color:var(--muted,#9eabd0);font-size:.78rem}
 @media(max-width:700px){.report-center-margin-strip{grid-template-columns:1fr}}
+
+/* RC1.3a — Report Center dashboard widget */
+.dashboard-report-widget{display:grid;gap:14px;margin:16px 0}
+.dashboard-report-widget-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.dashboard-report-widget-head h3,.dashboard-report-widget-head p{margin-top:0}
+.dashboard-report-widget-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dashboard-report-row{display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--border,#2a3555);border-radius:10px;background:rgba(255,255,255,.02)}
+.dashboard-report-row>div,.dashboard-report-row>p{display:grid;gap:3px;margin:0}
+.dashboard-report-row>p{text-align:right}
+.dashboard-report-row span{color:var(--muted,#9eabd0);font-size:.78rem}
+.dashboard-report-result>p>strong{color:var(--success,#65d49a)}
+@media(max-width:900px){.dashboard-report-widget-body{grid-template-columns:1fr}.dashboard-report-widget-head{display:grid}.dashboard-report-row>p{text-align:left}}
