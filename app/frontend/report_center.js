@@ -543,14 +543,101 @@ class ReportCenterView {
     </div>`;
   }
 
+  assessmentScoreValue(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+
+    return new Intl.NumberFormat("pl-PL", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(n);
+  }
+
+  assessmentCoverageValue(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+
+    return `${new Intl.NumberFormat("pl-PL", {
+      maximumFractionDigits: 1,
+    }).format(n)}%`;
+  }
+
+  assessmentClass(rating) {
+    const key = String(rating || "").trim().toUpperCase();
+
+    if (key === "BARDZO DOBRY" || key === "DOBRY") return "is-positive";
+    if (key === "SŁABY" || key === "BARDZO SŁABY") return "is-negative";
+    if (key === "MIESZANY") return "is-mixed";
+    return "is-missing";
+  }
+
+  renderAssessmentList(title, items, kind) {
+    const rows = Array.isArray(items)
+      ? items.filter((item) => String(item || "").trim())
+      : [];
+
+    if (!rows.length) {
+      return `<div class="report-center-assessment-column ${esc(kind)}">
+        <h6>${esc(title)}</h6>
+        <p class="muted">Brak jednoznacznych sygnałów.</p>
+      </div>`;
+    }
+
+    return `<div class="report-center-assessment-column ${esc(kind)}">
+      <h6>${esc(title)}</h6>
+      <ul>
+        ${rows.map((item) => `<li>${esc(item)}</li>`).join("")}
+      </ul>
+    </div>`;
+  }
+
+  renderFinancialAssessment(assessment) {
+    if (!assessment || typeof assessment !== "object") return "";
+
+    const score = this.assessmentScoreValue(assessment.score);
+    const rating = String(assessment.rating || "BRAK DANYCH");
+    const coverage = this.assessmentCoverageValue(assessment.coverage_pct);
+    const ratingClass = this.assessmentClass(rating);
+    const disclaimer = String(
+      assessment.disclaimer ||
+      "Ocena automatyczna oparta na dostępnych rzeczywistych wynikach finansowych.",
+    );
+
+    return `<section class="report-center-assessment-card">
+      <div class="report-center-assessment-head">
+        <div>
+          <p class="section-label">Automatyczna ocena raportu</p>
+          <div class="report-center-assessment-score">
+            <strong>${esc(score)}</strong>
+            <span>/ 10</span>
+          </div>
+        </div>
+        <div class="report-center-assessment-status">
+          <span class="report-center-assessment-rating ${ratingClass}">${esc(rating)}</span>
+          <small>Kompletność danych: <strong>${esc(coverage)}</strong></small>
+        </div>
+      </div>
+
+      <div class="report-center-assessment-lists">
+        ${this.renderAssessmentList("Mocne strony", assessment.strengths, "is-positive")}
+        ${this.renderAssessmentList("Słabe strony", assessment.weaknesses, "is-negative")}
+      </div>
+
+      <p class="report-center-assessment-note">${esc(disclaimer)}</p>
+    </section>`;
+  }
+
   renderFinancialStatement(statement) {
     const period = statement.period_type === "ANNUAL"
       ? `Roczny ${statement.fiscal_year || ""}`
       : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
     const comparison = statement.comparison || {};
     const margins = comparison.margins || {};
+    const assessment = statement.assessment || null;
 
-    return `<section class="report-center-result-card">
+    return `${this.renderFinancialAssessment(assessment)}<section class="report-center-result-card">
       <p class="section-label">Wyniki finansowe w bazie</p>
       <h5>${esc(period.trim())}</h5>
       <p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło: <strong>${esc(sourceLabel(statement.source))}</strong></p>

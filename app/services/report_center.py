@@ -115,6 +115,7 @@ def _financial_statement_summary(
         connection,
         statement=statement,
     )
+    statement["assessment"] = _financial_statement_assessment(statement)
     return statement
 
 
@@ -280,6 +281,198 @@ def _financial_statement_comparison(
             "ebit_pct": _statement_margin(statement, "ebit"),
             "net_income_pct": _statement_margin(statement, "net_income"),
         },
+    }
+
+
+def _assessment_metric_score(value: Any, weight: float) -> float | None:
+    # Deterministyczna punktacja dynamiki procentowej.
+    try:
+        change = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if change >= 10.0:
+        factor = 1.0
+    elif change >= 3.0:
+        factor = 0.8
+    elif change >= 0.0:
+        factor = 0.6
+    elif change > -5.0:
+        factor = 0.35
+    elif change > -15.0:
+        factor = 0.15
+    else:
+        factor = 0.0
+
+    return round(float(weight) * factor, 4)
+
+
+def _financial_statement_assessment(statement: dict[str, Any]) -> dict[str, Any]:
+    # Ocena wyłącznie z rzeczywistych danych i ścisłych porównań.
+    comparison = statement.get("comparison") or {}
+    metrics = comparison.get("metrics") or {}
+    margins = comparison.get("margins") or {}
+
+    metric_specs = (
+        ("revenue", "Przychody", 2.0),
+        ("ebitda", "EBITDA", 2.0),
+        ("ebit", "EBIT", 1.0),
+        ("net_income", "Zysk netto", 2.0),
+        ("free_cash_flow", "FCF", 1.0),
+    )
+
+    raw_score = 0.0
+    max_score = 0.0
+    evidence = []
+    strengths = []
+    weaknesses = []
+
+    for field, label, weight in metric_specs:
+        yoy = (metrics.get(field) or {}).get("yoy_pct")
+        points = _assessment_metric_score(yoy, weight)
+        if points is None:
+            continue
+
+        yoy_value = float(yoy)
+        raw_score += points
+        max_score += weight
+        evidence.append(
+            {
+                "key": f"{field}_yoy",
+                "label": f"{label} r/r",
+                "value_pct": round(yoy_value, 4),
+                "points": round(points, 4),
+                "max_points": weight,
+            }
+        )
+
+        wording = {
+            "revenue": {
+                "strong": "Przychody rosną dwucyfrowo r/r.",
+                "positive": "Przychody wyraźnie rosną r/r.",
+                "weak": "Przychody wyraźnie spadają r/r.",
+                "negative": "Przychody spadają r/r.",
+            },
+            "ebitda": {
+                "strong": "EBITDA rośnie dwucyfrowo r/r.",
+                "positive": "EBITDA wyraźnie rośnie r/r.",
+                "weak": "EBITDA wyraźnie spada r/r.",
+                "negative": "EBITDA spada r/r.",
+            },
+            "ebit": {
+                "strong": "EBIT rośnie dwucyfrowo r/r.",
+                "positive": "EBIT wyraźnie rośnie r/r.",
+                "weak": "EBIT wyraźnie spada r/r.",
+                "negative": "EBIT spada r/r.",
+            },
+            "net_income": {
+                "strong": "Zysk netto rośnie dwucyfrowo r/r.",
+                "positive": "Zysk netto wyraźnie rośnie r/r.",
+                "weak": "Zysk netto wyraźnie spada r/r.",
+                "negative": "Zysk netto spada r/r.",
+            },
+            "free_cash_flow": {
+                "strong": "FCF rośnie dwucyfrowo r/r.",
+                "positive": "FCF wyraźnie rośnie r/r.",
+                "weak": "FCF wyraźnie spada r/r.",
+                "negative": "FCF spada r/r.",
+            },
+        }.get(field, {})
+
+        if yoy_value >= 10.0:
+            strengths.append(wording.get("strong", f"{label} rośnie dwucyfrowo r/r."))
+        elif yoy_value >= 3.0:
+            strengths.append(wording.get("positive", f"{label} wyraźnie rośnie r/r."))
+        elif yoy_value <= -15.0:
+            weaknesses.append(wording.get("weak", f"{label} wyraźnie spada r/r."))
+        elif yoy_value <= -5.0:
+            weaknesses.append(wording.get("negative", f"{label} spada r/r."))
+
+    available_margins = []
+    for key in ("ebitda_pct", "ebit_pct", "net_income_pct"):
+        value = margins.get(key)
+        try:
+            available_margins.append(float(value))
+        except (TypeError, ValueError):
+            pass
+
+    if available_margins:
+        positive = sum(value > 0 for value in available_margins)
+        margin_points = positive / len(available_margins)
+        raw_score += margin_points
+        max_score += 1.0
+        evidence.append(
+            {
+                "key": "margins",
+                "label": "Rentowność marż",
+                "value_pct": None,
+                "points": round(margin_points, 4),
+                "max_points": 1.0,
+            }
+        )
+        if positive == len(available_margins):
+            strengths.append("Raport utrzymuje dodatnie dostępne marże.")
+        elif positive == 0:
+            weaknesses.append("Wszystkie dostępne marże są niedodatnie.")
+
+    qoq_values = []
+    for field in ("revenue", "ebitda", "ebit", "net_income", "free_cash_flow"):
+        value = (metrics.get(field) or {}).get("qoq_pct")
+        try:
+            qoq_values.append(float(value))
+        except (TypeError, ValueError):
+            pass
+
+    if qoq_values:
+        non_negative = sum(value >= 0 for value in qoq_values)
+        qoq_points = non_negative / len(qoq_values)
+        raw_score += qoq_points
+        max_score += 1.0
+        evidence.append(
+            {
+                "key": "qoq_stability",
+                "label": "Stabilność k/k",
+                "value_pct": None,
+                "points": round(qoq_points, 4),
+                "max_points": 1.0,
+            }
+        )
+        if non_negative == len(qoq_values):
+            strengths.append("Wszystkie dostępne kluczowe dynamiki k/k są nieujemne.")
+        elif non_negative == 0:
+            weaknesses.append("Wszystkie dostępne kluczowe dynamiki k/k są ujemne.")
+
+    score = round(raw_score / max_score * 10.0, 1) if max_score > 0 else None
+    coverage_pct = round(max_score / 10.0 * 100.0, 1)
+
+    if score is None:
+        rating = "BRAK DANYCH"
+    elif score >= 8.0:
+        rating = "BARDZO DOBRY"
+    elif score >= 6.5:
+        rating = "DOBRY"
+    elif score >= 5.0:
+        rating = "MIESZANY"
+    elif score >= 3.5:
+        rating = "SŁABY"
+    else:
+        rating = "BARDZO SŁABY"
+
+    return {
+        "version": "RC1.4a",
+        "method": "ACTUAL_FINANCIALS",
+        "score": score,
+        "rating": rating,
+        "raw_score": round(raw_score, 4),
+        "max_score": round(max_score, 4),
+        "coverage_pct": coverage_pct,
+        "strengths": strengths[:5],
+        "weaknesses": weaknesses[:5],
+        "evidence": evidence,
+        "disclaimer": (
+            "Ocena automatyczna oparta wyłącznie na dostępnych rzeczywistych "
+            "wynikach i ścisłych okresach porównawczych; nie jest prognozą."
+        ),
     }
 
 
