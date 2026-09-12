@@ -101,7 +101,7 @@ class PortfolioPerformanceView {
     this.reportCenterLoading = true;
     const message = this.element("report-center-message");
     try {
-      const module = await import("./report_center.js");
+      const module = await import("./report_center.js?v=rc15b2fix1");
       this.reportCenterView = new module.ReportCenterView(this.root);
       await this.reportCenterView.activate();
     } catch (error) {

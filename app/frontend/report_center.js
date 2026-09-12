@@ -234,6 +234,8 @@ class ReportCenterView {
               <p>${esc(notes)}</p>
             </div>
 
+            ${this.renderPublication(item)}
+
             ${statement ? this.renderFinancialStatement(statement) : (!item.missing_date && daysUntil(item.event_date) < 0 ? `<div class="report-center-result-empty"><strong>Wyniki finansowe</strong><p>Brak powiązanego sprawozdania finansowego w bazie Inwestora.</p></div>` : "")}
 
             ${
@@ -309,6 +311,14 @@ class ReportCenterView {
           item.has_financial_statement ||
           item.financial_statement,
         ),
+        publication:
+          item.publication &&
+          typeof item.publication === "object"
+            ? item.publication
+            : null,
+        publication_source: String(item.publication_source || ""),
+        publication_url: String(item.publication_url || ""),
+        published_at: String(item.published_at || ""),
       }))
       .filter(
         (item) =>
@@ -494,6 +504,64 @@ class ReportCenterView {
     }
   }
 
+  comparisonPeriodLabel(periodEnd) {
+    const raw = String(periodEnd || "").trim();
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return raw || "—";
+    const [, year, month, day] = match;
+    const quarterByMonth = {
+      "03": "Q1",
+      "06": "Q2",
+      "09": "Q3",
+      "12": "Q4",
+    };
+    const quarter = quarterByMonth[month];
+    if (quarter && ["30", "31"].includes(day)) {
+      return `${quarter} ${year}`;
+    }
+    return `${day}.${month}.${year}`;
+  }
+
+  publicationDateTime(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "—";
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!match) return raw;
+    const [, year, month, day, hour, minute] = match;
+    if (hour === "00" && minute === "00") {
+      return `${day}.${month}.${year}`;
+    }
+    return `${day}.${month}.${year} ${hour}:${minute}`;
+  }
+
+  renderPublication(item) {
+    const publication = item?.publication || null;
+    const source = String(item?.publication_source || publication?.source || "").trim();
+    const url = String(item?.publication_url || publication?.url || "").trim();
+    const publishedAt = String(item?.published_at || publication?.published_at || "").trim();
+    const title = String(publication?.title || "").trim();
+
+    if (!publication && !source && !url && !publishedAt) return "";
+
+    const sourceText =
+      source === "BANKIER_ESPI"
+        ? "Bankier / ESPI"
+        : (source || "Potwierdzone źródło publikacji");
+
+    const link = url
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Otwórz komunikat</a>`
+      : "";
+
+    return `<section class="report-center-result-card report-center-publication-card">
+      <p class="section-label">Publikacja raportu</p>
+      <h5>${esc(title || `${item.ticker || ""} — raport opublikowany`)}</h5>
+      <p>Źródło publikacji: <strong>${esc(sourceText)}</strong>
+        ${publishedAt ? ` · Opublikowano: <strong>${esc(this.publicationDateTime(publishedAt))}</strong>` : ""}
+      </p>
+      ${link ? `<p>${link}</p>` : ""}
+    </section>`;
+  }
+
   financialValue(value, currency = "") {
     if (value === null || value === undefined || value === "") return "—";
     const n = Number(value);
@@ -636,11 +704,30 @@ class ReportCenterView {
     const comparison = statement.comparison || {};
     const margins = comparison.margins || {};
     const assessment = statement.assessment || null;
+    const officialOverrides = Array.isArray(statement.official_metric_overrides)
+      ? statement.official_metric_overrides
+      : [];
+    const overrideSources = new Set(
+      officialOverrides.map((item) => String(item.source || "").toUpperCase())
+    );
+    const overrideSourceLabel = overrideSources.size === 0
+      ? "Oficjalny raport"
+      : Array.from(overrideSources).every((source) => source.startsWith("BANKIER_PAP"))
+        ? "Bankier / PAP"
+        : Array.from(overrideSources).every((source) => source.startsWith("BANKIER_NOTORIA"))
+          ? "Bankier / Notoria"
+          : Array.from(overrideSources).every((source) => source.startsWith("BANKIER"))
+            ? "Bankier (PAP / Notoria)"
+            : "Oficjalny raport";
+    const financialSource = officialOverrides.length
+      ? `${overrideSourceLabel} (${officialOverrides.length} metryk) + ${sourceLabel(statement.base_source || statement.source)} jako uzupełnienie`
+      : sourceLabel(statement.source);
 
     return `${this.renderFinancialAssessment(assessment)}<section class="report-center-result-card">
       <p class="section-label">Wyniki finansowe w bazie</p>
       <h5>${esc(period.trim())}</h5>
-      <p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło: <strong>${esc(sourceLabel(statement.source))}</strong></p>
+      <p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło danych finansowych: <strong>${esc(financialSource)}</strong></p>
+      ${officialOverrides.length ? `<p class="report-center-comparison-note">Oficjalnie nadpisane metryki: ${esc(officialOverrides.map((item) => String(item.metric || "").toUpperCase()).join(", "))}</p>` : ""}
       <dl class="report-center-result-grid">
         ${this.renderFinancialMetric("Przychody", "revenue", statement)}
         ${this.renderFinancialMetric("EBITDA", "ebitda", statement)}
@@ -654,7 +741,7 @@ class ReportCenterView {
         <span><small>Marża EBIT</small><strong>${esc(this.marginValue(margins.ebit_pct))}</strong></span>
         <span><small>Marża netto</small><strong>${esc(this.marginValue(margins.net_income_pct))}</strong></span>
       </div>
-      <p class="report-center-comparison-note">
+      <p class="report-center-comparison-note">Porównanie: r/r z ${esc(this.comparisonPeriodLabel(comparison.yoy_period_end))} · k/k z ${esc(this.comparisonPeriodLabel(comparison.previous_period_end))}</p>
         r/r: ${esc(comparison.yoy_period_end ? fmtDate(comparison.yoy_period_end) : "brak okresu porównawczego")}
         · k/k: ${esc(comparison.previous_period_end ? fmtDate(comparison.previous_period_end) : "brak okresu porównawczego")}
       </p>

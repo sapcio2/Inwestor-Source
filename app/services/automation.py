@@ -785,6 +785,26 @@ def run_full_update(*args, **kwargs):
                 "errors": [{"error": str(exc)}],
             }
 
+    report_publication_update = {
+        "status": "skipped",
+        "reason": "connection_not_resolved",
+        "candidates": 0,
+        "detected": 0,
+        "items": [],
+    }
+    if connection is not None:
+        try:
+            from app.services.gpw_report_publication import detect_gpw_report_publications
+            report_publication_update = detect_gpw_report_publications(connection)
+        except Exception as exc:
+            report_publication_update = {
+                "status": "partial",
+                "candidates": 0,
+                "detected": 0,
+                "items": [],
+                "errors": [str(exc)],
+            }
+
     financial_statements_incremental = {
         "status": "skipped",
         "reason": "connection_not_resolved",
@@ -822,9 +842,37 @@ def run_full_update(*args, **kwargs):
                 "errors": [str(exc)],
             }
 
+    official_report_metrics_update = {
+        "status": "skipped",
+        "reason": "connection_not_resolved",
+        "processed": 0,
+        "saved": 0,
+        "items": [],
+        "errors": [],
+    }
+    if connection is not None:
+        try:
+            from app.services.gpw_report_metrics import (
+                refresh_gpw_official_report_metrics,
+            )
+            official_report_metrics_update = refresh_gpw_official_report_metrics(
+                connection,
+                lookback_days=21,
+            )
+        except Exception as exc:
+            official_report_metrics_update = {
+                "status": "partial",
+                "processed": 0,
+                "saved": 0,
+                "items": [],
+                "errors": [str(exc)],
+            }
+
     if isinstance(result, dict):
         result = dict(result)
+        result["report_publication_update"] = report_publication_update
         result["financial_statements_incremental"] = financial_statements_incremental
+        result["official_report_metrics_update"] = official_report_metrics_update
         result["benchmark_update"] = benchmark_update
         result["historical_price_update"] = historical_price_update
     return result

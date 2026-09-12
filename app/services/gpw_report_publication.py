@@ -1,0 +1,406 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from html.parser import HTMLParser
+import re
+import sqlite3
+from typing import Callable
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+
+BANKIER_COMMUNICATIONS_URL = "https://www.bankier.pl/gielda/wiadomosci/komunikaty-spolek"
+
+_REPORT_RE = re.compile(
+    r"(wyniki\s+finansowe|raport\s+(kwartalny|półroczny|polroczny|roczny)|"
+    r"\bQSr\b|\bPSr\b|\bR\b)",
+    re.IGNORECASE,
+)
+_DATE_RE = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2})")
+_ISO_DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})")
+
+
+@dataclass(frozen=True)
+class ReportPublication:
+    ticker: str
+    company_name: str
+    event_date: str
+    published_at: str
+    title: str
+    url: str
+    source: str = "BANKIER_ESPI"
+
+
+class _LinkParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[tuple[str, str]] = []
+        self._href: str | None = None
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            self._href = dict(attrs).get("href")
+            self._parts = []
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "a" and self._href is not None:
+            text = " ".join(" ".join(self._parts).split())
+            if text:
+                self.links.append((text, self._href))
+            self._href = None
+            self._parts = []
+
+
+def _normalize(value: str) -> str:
+    value = str(value or "").upper()
+    value = value.translate(str.maketrans("ĄĆĘŁŃÓŚŹŻ", "ACELNOSZZ"))
+    return " ".join(re.sub(r"[^A-Z0-9]+", " ", value).split())
+
+
+def _company_matches(
+    title: str,
+    ticker: str,
+    company_name: str,
+    url: str = "",
+) -> bool:
+    """Match a GPW report communication to a calendar company.
+
+    Bankier/ESPI titles do not always contain the GPW ticker used by Inwestor.
+    Example: calendar ticker TPE / company "Tauron" is published as
+    "TAURONPE: Wyniki finansowe PSr /2026".
+
+    Matching therefore uses both the ticker and meaningful company-name tokens.
+    """
+
+    def compact(value: str) -> str:
+        return re.sub(r"[^A-Z0-9]+", "", (value or "").upper())
+
+    def words(value: str) -> list[str]:
+        return re.findall(r"[A-Z0-9]+", (value or "").upper())
+
+    ticker_u = (ticker or "").strip().upper()
+    title_u = (title or "").upper()
+    url_u = (url or "").upper()
+    haystack_words = set(words(title_u) + words(url_u))
+    haystack_compact = compact(f"{title_u} {url_u}")
+
+    if ticker_u and ticker_u in haystack_words:
+        return True
+
+    stop = {
+        "SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD",
+        "SPOLKA", "AKCYJNA", "GRUPA", "GROUP",
+        "POLSKA", "POLAND", "HOLDING",
+    }
+    company_tokens = [
+        token
+        for token in words(company_name)
+        if len(token) >= 4 and token not in stop
+    ]
+
+    for token in company_tokens:
+        if token in haystack_compact:
+            return True
+
+    company_compact = compact(company_name)
+    if len(company_compact) >= 4 and company_compact in haystack_compact:
+        return True
+
+    return False
+
+def _ensure_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        '''
+        CREATE TABLE IF NOT EXISTS report_publications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticker TEXT NOT NULL,
+            company_name TEXT NOT NULL DEFAULT '',
+            event_date TEXT NOT NULL,
+            published_at TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'BANKIER_ESPI',
+            detected_at TEXT NOT NULL,
+            UNIQUE(ticker, event_date, source)
+        )
+        '''
+    )
+    connection.execute(
+        '''
+        CREATE INDEX IF NOT EXISTS idx_report_publications_ticker_date
+        ON report_publications(ticker, event_date)
+        '''
+    )
+
+
+def _default_fetch(url: str) -> str:
+    request = Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; Inwestor/5.0)",
+            "Accept": "text/html,application/xhtml+xml",
+        },
+    )
+    with urlopen(request, timeout=15) as response:
+        return response.read().decode("utf-8", errors="replace")
+
+
+def _extract_links(html: str) -> list[dict[str, str]]:
+    parser = _LinkParser()
+    parser.feed(html)
+    results = []
+    seen = set()
+    for text, href in parser.links:
+        if not _REPORT_RE.search(text):
+            continue
+        url = urljoin("https://www.bankier.pl", href)
+        key = (text, url)
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append({"title": text, "url": url})
+    return results
+
+
+def _extract_text(html: str) -> str:
+    class _TextParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.parts = []
+        def handle_data(self, data):
+            self.parts.append(data)
+    parser = _TextParser()
+    parser.feed(html)
+    return " ".join(" ".join(parser.parts).split())
+
+
+def _extract_feed_dates(html: str) -> list[date]:
+    text = _extract_text(html)
+    values: set[date] = set()
+
+    for match in _DATE_RE.finditer(text):
+        try:
+            values.add(datetime.strptime(match.group(1), "%d.%m.%Y").date())
+        except ValueError:
+            pass
+
+    for match in _ISO_DATE_RE.finditer(text):
+        try:
+            values.add(date.fromisoformat(match.group(1)))
+        except ValueError:
+            pass
+
+    return sorted(values)
+
+
+def _extract_published_at(fetch: Callable[[str], str], url: str, event_date: str) -> str:
+    try:
+        text = _extract_text(fetch(url))
+        for match in _DATE_RE.finditer(text):
+            parsed_date = datetime.strptime(match.group(1), "%d.%m.%Y").date().isoformat()
+            if parsed_date == event_date:
+                return f"{parsed_date}T{match.group(2)}:00"
+        for match in _ISO_DATE_RE.finditer(text):
+            if match.group(1) == event_date:
+                return f"{event_date}T{match.group(2)}:00"
+    except Exception:
+        pass
+    return f"{event_date}T00:00:00"
+
+
+def detect_gpw_report_publications(
+    connection: sqlite3.Connection,
+    *,
+    fetch: Callable[[str], str] | None = None,
+    today: date | None = None,
+    lookback_days: int = 3,
+) -> dict:
+    _ensure_table(connection)
+    fetch = fetch or _default_fetch
+    today = today or date.today()
+    start_date = today - timedelta(days=max(0, int(lookback_days)))
+
+    rows = connection.execute(
+        '''
+        SELECT ticker, COALESCE(company_name,''), event_date
+        FROM calendar_events
+        WHERE UPPER(COALESCE(event_type,'')) LIKE '%RAPORT%'
+          AND COALESCE(TRIM(ticker),'') <> ''
+          AND date(event_date) BETWEEN date(?) AND date(?)
+        ORDER BY event_date, ticker
+        ''',
+        (start_date.isoformat(), today.isoformat()),
+    ).fetchall()
+
+    candidates = [
+        {
+            "ticker": str(row[0] or "").strip().upper(),
+            "company_name": str(row[1] or "").strip(),
+            "event_date": str(row[2] or "").strip(),
+        }
+        for row in rows
+    ]
+
+    if not candidates:
+        return {
+            "status": "skipped",
+            "reason": "no_recent_report_events",
+            "candidates": 0,
+            "detected": 0,
+            "items": [],
+        }
+
+    pending = list(candidates)
+    detected = []
+    detected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    feed_reports = 0
+    pages_scanned = 0
+    errors = []
+
+    # Bankier archive is paginated. Scan a bounded recovery window.
+    for page in range(1, 31):
+        if not pending:
+            break
+
+        feed_url = (
+            BANKIER_COMMUNICATIONS_URL
+            if page == 1
+            else f"{BANKIER_COMMUNICATIONS_URL}/{page}"
+        )
+
+        try:
+            feed_html = fetch(feed_url)
+        except Exception as exc:
+            errors.append(f"page {page}: {exc}")
+            continue
+
+        pages_scanned += 1
+        links = _extract_links(feed_html)
+        feed_dates = _extract_feed_dates(feed_html)
+        feed_reports += len(links)
+        resolved = []
+
+        for candidate in pending:
+            for link in links:
+                if not _company_matches(
+                    link["title"],
+                    candidate["ticker"],
+                    candidate["company_name"],
+                    link["url"],
+                ):
+                    continue
+
+                published_at = _extract_published_at(
+                    fetch,
+                    link["url"],
+                    candidate["event_date"],
+                )
+                if not published_at.startswith(candidate["event_date"]):
+                    continue
+
+                publication = ReportPublication(
+                    ticker=candidate["ticker"],
+                    company_name=candidate["company_name"],
+                    event_date=candidate["event_date"],
+                    published_at=published_at,
+                    title=link["title"],
+                    url=link["url"],
+                )
+
+                connection.execute(
+                    """
+                    INSERT INTO report_publications(
+                        ticker, company_name, event_date, published_at,
+                        title, url, source, detected_at
+                    ) VALUES(?,?,?,?,?,?,?,?)
+                    ON CONFLICT(ticker,event_date,source) DO UPDATE SET
+                        company_name=excluded.company_name,
+                        published_at=excluded.published_at,
+                        title=excluded.title,
+                        url=excluded.url,
+                        detected_at=excluded.detected_at
+                    """,
+                    (
+                        publication.ticker,
+                        publication.company_name,
+                        publication.event_date,
+                        publication.published_at,
+                        publication.title,
+                        publication.url,
+                        publication.source,
+                        detected_at,
+                    ),
+                )
+                detected.append(publication.__dict__.copy())
+                resolved.append(candidate)
+                break
+
+        if resolved:
+            resolved_keys = {
+                (item["ticker"], item["event_date"])
+                for item in resolved
+            }
+            pending = [
+                item
+                for item in pending
+                if (item["ticker"], item["event_date"]) not in resolved_keys
+            ]
+
+        # Bankier archive is newest-first. Stop only when all visible dates
+        # on this page are already older than the oldest still-pending event.
+        # If no dates are parseable, preserve the previous conservative scan.
+        if pending and feed_dates:
+            pending_dates = []
+            for item in pending:
+                try:
+                    pending_dates.append(date.fromisoformat(item["event_date"]))
+                except (TypeError, ValueError):
+                    pass
+            if pending_dates and max(feed_dates) < min(pending_dates):
+                break
+
+    connection.commit()
+    result = {
+        "status": "partial" if errors and pages_scanned == 0 else "success",
+        "source": "BANKIER_ESPI",
+        "candidates": len(candidates),
+        "feed_reports": feed_reports,
+        "pages_scanned": pages_scanned,
+        "detected": len(detected),
+        "unresolved": len(pending),
+        "items": detected,
+    }
+    if errors:
+        result["errors"] = errors
+    return result
+
+def get_report_publication(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    event_date: str,
+) -> dict | None:
+    _ensure_table(connection)
+    row = connection.execute(
+        '''
+        SELECT ticker, company_name, event_date, published_at,
+               title, url, source, detected_at
+        FROM report_publications
+        WHERE UPPER(ticker)=UPPER(?) AND event_date=?
+        ORDER BY id DESC
+        LIMIT 1
+        ''',
+        (ticker, event_date),
+    ).fetchone()
+    if row is None:
+        return None
+    columns = (
+        "ticker", "company_name", "event_date", "published_at",
+        "title", "url", "source", "detected_at",
+    )
+    return dict(zip(columns, row))

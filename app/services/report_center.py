@@ -111,6 +111,29 @@ def _financial_statement_summary(
         return None
 
     statement = dict(row)
+
+    # RC1.5b2: official report metrics override only Report Center's view.
+    # The canonical Financial Statements cache remains untouched and keeps
+    # provider provenance (for example YAHOO_FINANCE).
+    try:
+        from app.services.report_metric_overrides import (
+            apply_report_metric_overrides,
+            get_report_metric_overrides,
+        )
+        official_overrides = get_report_metric_overrides(
+            connection,
+            ticker=ticker,
+            event_date=str(event_date),
+            period_end=expected_period_end,
+        )
+        statement = apply_report_metric_overrides(
+            statement,
+            official_overrides,
+        )
+    except Exception:
+        # Report Center remains compatible with legacy/minimal databases.
+        pass
+
     statement["comparison"] = _financial_statement_comparison(
         connection,
         statement=statement,
@@ -558,11 +581,30 @@ def build_report_center(
             item["in_portfolio"] or item["in_watchlist"]
         )
         item["financial_statement"] = None
-        if str(item.get("event_date") or "") < today:
+        if str(item.get("event_date") or "") <= today:
             item["financial_statement"] = _financial_statement_summary(
                 connection, ticker=ticker, event_date=str(item.get("event_date") or "")
             )
         item["has_financial_statement"] = bool(item["financial_statement"])
+
+        item["publication"] = None
+        try:
+            from app.services.gpw_report_publication import get_report_publication
+            item["publication"] = get_report_publication(
+                connection,
+                ticker=ticker,
+                event_date=str(item.get("event_date") or ""),
+            )
+        except Exception:
+            item["publication"] = None
+
+        if item["publication"]:
+            item["publication_source"] = str(item["publication"].get("source") or "")
+            item["publication_url"] = str(item["publication"].get("url") or "")
+            item["published_at"] = str(item["publication"].get("published_at") or "")
+            item["status"] = "OCENIONE" if item["has_financial_statement"] else "DANE OCZEKUJĄ"
+        elif item["has_financial_statement"]:
+            item["status"] = "OCENIONE"
 
         items.append(item)
 

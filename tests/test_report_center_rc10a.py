@@ -40,7 +40,10 @@ class ReportCenterRC10aTests(unittest.TestCase):
     def test_lazy_loading_contract(self):
         self.assertIn("portfolio-report-center-panel", self.performance)
         self.assertIn('target === "reports"', self.performance)
-        self.assertIn('import("./report_center.js")', self.performance)
+        self.assertRegex(
+            self.performance,
+            r'import\("\./report_center\.js(?:\?v=[^"]+)?"\)',
+        )
 
     def test_styles_present(self):
         self.assertIn(".portfolio-report-center-panel", self.styles)
