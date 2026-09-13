@@ -45,7 +45,9 @@ class HA9d2HomeAssistantMobilePushTests(unittest.TestCase):
 
     def test_manifest_version_bumped(self):
         text = (ROOT / "integrations/home_assistant/custom_components/inwestor/manifest.json").read_text()
-        self.assertIn('"version": "0.3.2"', text)
+        version_text = text.split('"version": "', 1)[1].split('"', 1)[0]
+        version = tuple(int(part) for part in version_text.split("."))
+        self.assertGreaterEqual(version, (0, 3, 2))
 
     def test_first_contact_drains_full_historical_backlog(self):
         from pathlib import Path

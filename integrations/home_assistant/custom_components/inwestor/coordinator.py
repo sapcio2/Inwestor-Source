@@ -333,6 +333,52 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             self._buy_signal_event_cursor = event_id
             await self._persist_buy_signal_event_cursor()
 
+    async def _fetch_history(
+        self,
+        semaphore: asyncio.Semaphore,
+        instrument_key: tuple[str, str],
+        item: dict[str, Any],
+    ):
+        attrs = item.get("attributes")
+        if not isinstance(attrs, dict):
+            return instrument_key, None
+        ticker = str(attrs.get("ticker") or "").strip()
+        market = str(attrs.get("market") or "").strip()
+        if not ticker or not market:
+            return instrument_key, None
+        try:
+            async with semaphore:
+                payload = await self._read_json(self._history_url(ticker=ticker, market=market))
+        except Exception as exc:
+            _LOGGER.warning(
+                "HA8e history refresh failed for %s/%s: %s",
+                instrument_key[0],
+                instrument_key[1],
+                exc,
+            )
+            return instrument_key, None
+        rows = payload.get("items")
+        if not isinstance(rows, list):
+            rows = []
+        safe_rows = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            date = str(row.get("date") or "").strip()
+            try:
+                close = float(row.get("close"))
+            except (TypeError, ValueError):
+                continue
+            if date and close > 0:
+                safe_rows.append({"date": date, "close": close})
+        return instrument_key, {
+            "items": safe_rows,
+            "count": len(safe_rows),
+            "count_total": int(payload.get("count_total") or len(safe_rows)),
+            "source": str(payload.get("source") or ""),
+            "period": str(payload.get("period") or HISTORY_PERIOD),
+        }
+
     async def _enrich_history(self, entities: dict[str, dict[str, Any]]) -> None:
         wanted = {
             key: item for key, item in entities.items()

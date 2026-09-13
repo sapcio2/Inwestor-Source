@@ -91,3 +91,42 @@ class InwestorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=schema,
             errors=errors,
         )
+
+    async def async_step_reconfigure(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ):
+        """Change backend URL without replacing the config entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            base_url = _normalize_base_url(user_input[CONF_BASE_URL])
+            token = str(entry.data[CONF_API_TOKEN]).strip()
+
+            try:
+                await _validate(self.hass, base_url, token)
+            except PermissionError:
+                errors["base"] = "invalid_auth"
+            except (aiohttp.ClientError, ConnectionError, TimeoutError):
+                errors["base"] = "cannot_connect"
+            except (ValueError, TypeError):
+                errors["base"] = "invalid_response"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_BASE_URL: base_url},
+                )
+
+        schema = vol.Schema({
+            vol.Required(
+                CONF_BASE_URL,
+                default=str(entry.data.get(CONF_BASE_URL, "")),
+            ): str,
+        })
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=schema,
+            errors=errors,
+        )
