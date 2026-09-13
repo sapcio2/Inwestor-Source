@@ -746,14 +746,17 @@ def _ha_history_read_local(connection, *, market: str, ticker: str, period: str)
             "items": [],
         }
 
+    normalized_market = str(market or "").strip().upper()
+    normalized_ticker = str(ticker or "").strip().upper()
+
     rows = connection.execute(
         """
         SELECT price_date, close_price
         FROM instrument_price_history
-        WHERE UPPER(market)=UPPER(?) AND UPPER(ticker)=UPPER(?)
+        WHERE market=? AND ticker=?
         ORDER BY price_date ASC
         """,
-        (market, ticker),
+        (normalized_market, normalized_ticker),
     ).fetchall()
 
     parsed = []
