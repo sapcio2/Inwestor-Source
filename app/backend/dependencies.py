@@ -36,6 +36,7 @@ class BackendAPI(Protocol):
         self,
         *,
         enabled_only: bool = True,
+        user_id: int | None = None,
     ) -> list[dict[str, Any]]:
         ...
 
@@ -44,6 +45,7 @@ class BackendAPI(Protocol):
         *,
         market: str,
         ticker: str,
+        user_id: int | None = None,
     ) -> dict[str, Any] | None:
         ...
 

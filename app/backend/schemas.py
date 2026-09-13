@@ -732,6 +732,30 @@ class HomeAssistantWatchlistResponse(StrictModel):
     items: list[HomeAssistantWatchlistItem]
 
 
+class HomeAssistantBuySignalItem(StrictModel):
+    ticker: str
+    name: str
+    market: str
+    currency: str
+    current_price: float
+    quote_time: str
+    signal: Literal["KUP 1", "KUP 2", "KUP 3"]
+
+
+class HomeAssistantBuySignalsResponse(StrictModel):
+    status: Literal["ok"]
+    service: Literal["inwestor-home-assistant"]
+    foundation: Literal["HA9a"]
+    read_only: Literal[True]
+    reader_user_id: int
+    source_user_id: int
+    total: int
+    counts: dict[str, int]
+    kup1: list[HomeAssistantBuySignalItem]
+    kup2: list[HomeAssistantBuySignalItem]
+    kup3: list[HomeAssistantBuySignalItem]
+
+
 class HomeAssistantPositionItem(StrictModel):
     ticker: str
     name: str

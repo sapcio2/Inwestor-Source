@@ -16,6 +16,8 @@ from app.backend.schemas import (
     HomeAssistantPortfolioResponse,
     HomeAssistantPositionItem,
     HomeAssistantPositionsResponse,
+    HomeAssistantBuySignalItem,
+    HomeAssistantBuySignalsResponse,
     HomeAssistantWatchlistItem,
     HomeAssistantWatchlistResponse,
     HomeAssistantSensorItem,
@@ -284,6 +286,87 @@ def home_assistant_watchlist(
         reader_user_id=reader_user_id,
         source_user_id=int(source_user_id),
         items=items,
+    )
+
+
+def _ha9_buy_signal_item(item: dict) -> HomeAssistantBuySignalItem | None:
+    signal = str(item.get("signal") or "").strip().upper()
+    if signal not in {"KUP 1", "KUP 2", "KUP 3"}:
+        return None
+
+    ticker = str(item.get("ticker") or "").strip()
+    market = str(item.get("market") or "").strip()
+    if not ticker or not market:
+        return None
+
+    return HomeAssistantBuySignalItem(
+        ticker=ticker,
+        name=str(item.get("name") or ticker),
+        market=market,
+        currency=str(item.get("currency") or ""),
+        current_price=float(item.get("current_price") or 0.0),
+        quote_time=str(item.get("quote_time") or ""),
+        signal=signal,
+    )
+
+
+@router.get(
+    "/buy-signals",
+    response_model=HomeAssistantBuySignalsResponse,
+    summary="Pobierz aktywne sygnały KUP 1 / KUP 2 / KUP 3 dla Home Assistant",
+    description=(
+        "HA9a udostępnia dynamiczny, read-only widok aktualnych sygnałów zakupowych "
+        "wyliczonych przez Inwestora dla aktywnej Watchlisty użytkownika źródłowego. "
+        "Home Assistant nie wylicza sygnałów i nie otrzymuje prywatnych poziomów "
+        "buy1/buy2/buy3, stop loss, take profit, fair value, target weight ani notatek."
+    ),
+    response_description="Aktualne sygnały zakupowe pogrupowane według poziomu.",
+    operation_id="home_assistant.buy_signals",
+)
+def home_assistant_buy_signals(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> HomeAssistantBuySignalsResponse:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    groups: dict[str, list[HomeAssistantBuySignalItem]] = {
+        "KUP 1": [],
+        "KUP 2": [],
+        "KUP 3": [],
+    }
+    source_items = list(
+        api.watchlist_items(enabled_only=True, user_id=int(source_user_id)) or []
+    )
+    for raw in source_items:
+        if not isinstance(raw, dict):
+            continue
+        item = _ha9_buy_signal_item(raw)
+        if item is None:
+            continue
+        groups[item.signal].append(item)
+
+    for items in groups.values():
+        items.sort(key=lambda item: (item.market.upper(), item.ticker.upper()))
+
+    counts = {key: len(value) for key, value in groups.items()}
+    return HomeAssistantBuySignalsResponse(
+        status="ok",
+        service="inwestor-home-assistant",
+        foundation="HA9a",
+        read_only=True,
+        reader_user_id=reader_user_id,
+        source_user_id=int(source_user_id),
+        total=sum(counts.values()),
+        counts=counts,
+        kup1=groups["KUP 1"],
+        kup2=groups["KUP 2"],
+        kup3=groups["KUP 3"],
     )
 
 
