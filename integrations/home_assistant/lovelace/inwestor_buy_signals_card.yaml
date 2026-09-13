@@ -1,0 +1,46 @@
+# HA9c — Inwestor Buy Signals Card
+# Wklej jako kartę ręczną (Manual) w dashboardzie Home Assistant.
+# Korzysta wyłącznie z sensor.inwestor_buy_signals tworzonego przez integrację.
+type: markdown
+title: Inwestor — sygnały kupna
+entity_id:
+  - sensor.inwestor_buy_signals
+card_size: 8
+content: |-
+  {% set kup3 = state_attr('sensor.inwestor_buy_signals', 'kup3') or [] %}
+  {% set kup2 = state_attr('sensor.inwestor_buy_signals', 'kup2') or [] %}
+  {% set kup1 = state_attr('sensor.inwestor_buy_signals', 'kup1') or [] %}
+  {% set total = (kup1 | count) + (kup2 | count) + (kup3 | count) %}
+
+  {% if total == 0 %}
+  ✅ **Brak aktywnych sygnałów KUP 1 / KUP 2 / KUP 3**
+  {% else %}
+  **Aktywne sygnały: {{ total }}**
+
+  ### 🔴 KUP 3 · {{ kup3 | count }}
+  {% if kup3 | count == 0 %}
+  _Brak_
+  {% else %}
+  {% for item in kup3 %}
+  - **{{ item['ticker'] }}** · {{ item['name'] }} — **{{ item['current_price'] }} {{ item['currency'] }}** · {{ item['market'] }}
+  {% endfor %}
+  {% endif %}
+
+  ### 🟠 KUP 2 · {{ kup2 | count }}
+  {% if kup2 | count == 0 %}
+  _Brak_
+  {% else %}
+  {% for item in kup2 %}
+  - **{{ item['ticker'] }}** · {{ item['name'] }} — **{{ item['current_price'] }} {{ item['currency'] }}** · {{ item['market'] }}
+  {% endfor %}
+  {% endif %}
+
+  ### 🟢 KUP 1 · {{ kup1 | count }}
+  {% if kup1 | count == 0 %}
+  _Brak_
+  {% else %}
+  {% for item in kup1 %}
+  - **{{ item['ticker'] }}** · {{ item['name'] }} — **{{ item['current_price'] }} {{ item['currency'] }}** · {{ item['market'] }}
+  {% endfor %}
+  {% endif %}
+  {% endif %}

@@ -12,6 +12,7 @@ DEFAULT_SCAN_INTERVAL = 60
 PLATFORMS = ["sensor", "binary_sensor"]
 
 ENTITY_ENDPOINT = "/api/v1/home-assistant/entities"
+BUY_SIGNALS_ENDPOINT = "/api/v1/home-assistant/buy-signals"
 
 HISTORY_ENDPOINT = "/api/v1/home-assistant/history/{ticker}"
 HISTORY_PERIOD = "max"

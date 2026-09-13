@@ -21,6 +21,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     ENTITY_ENDPOINT,
+    BUY_SIGNALS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -46,6 +47,81 @@ def _entity_map(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
             continue
         result[key] = dict(item)
     return result
+
+
+def _buy_signal_entity(payload: dict[str, Any]) -> dict[str, Any]:
+    """Build one safe HA entity for the HA9c Buy Signals card.
+
+    Inwestor remains the only decision engine.  The Home Assistant integration
+    merely republishes the already-computed HA9a KUP 1 / KUP 2 / KUP 3 rows.
+    Private purchase levels and notes are intentionally not accepted here.
+    """
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise ValueError("Endpoint /buy-signals nie zwrócił status=ok.")
+
+    groups: dict[str, list[dict[str, Any]]] = {
+        "kup1": [],
+        "kup2": [],
+        "kup3": [],
+    }
+    expected = (("kup1", "KUP 1"), ("kup2", "KUP 2"), ("kup3", "KUP 3"))
+
+    for field, signal in expected:
+        rows = payload.get(field)
+        if rows is None:
+            rows = []
+        if not isinstance(rows, list):
+            raise ValueError(f"Niepoprawna grupa {field} w /buy-signals.")
+        for raw in rows:
+            if not isinstance(raw, dict):
+                continue
+            if str(raw.get("signal") or "").strip().upper() != signal:
+                continue
+            ticker = str(raw.get("ticker") or "").strip()
+            market = str(raw.get("market") or "").strip()
+            if not ticker or not market:
+                continue
+            try:
+                current_price = float(raw.get("current_price") or 0.0)
+            except (TypeError, ValueError):
+                current_price = 0.0
+            groups[field].append({
+                "ticker": ticker,
+                "name": str(raw.get("name") or ticker),
+                "market": market,
+                "currency": str(raw.get("currency") or ""),
+                "current_price": current_price,
+                "quote_time": str(raw.get("quote_time") or ""),
+                "signal": signal,
+            })
+
+    for rows in groups.values():
+        rows.sort(key=lambda item: (str(item["market"]).upper(), str(item["ticker"]).upper()))
+
+    counts = {
+        "KUP 1": len(groups["kup1"]),
+        "KUP 2": len(groups["kup2"]),
+        "KUP 3": len(groups["kup3"]),
+    }
+    total = sum(counts.values())
+    return {
+        "entity_key": "inwestor_buy_signals",
+        "name": "Inwestor — sygnały kupna",
+        "state": total,
+        "unit": "count",
+        "attributes": {
+            "scope": "buy_signals",
+            "entity_role": "buy_signals",
+            "metric": "active_buy_signals",
+            "foundation": "HA9c",
+            "source_foundation": str(payload.get("foundation") or "HA9a"),
+            "total": total,
+            "counts": counts,
+            "kup1": groups["kup1"],
+            "kup2": groups["kup2"],
+            "kup3": groups["kup3"],
+        },
+    }
 
 
 def _is_history_entity(item: dict[str, Any]) -> bool:
@@ -81,6 +157,11 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def endpoint(self) -> str:
         return f"{self.base_url}{ENTITY_ENDPOINT}"
+
+
+    @property
+    def buy_signals_endpoint(self) -> str:
+        return f"{self.base_url}{BUY_SIGNALS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -229,5 +310,23 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             entities = _entity_map(payload)
         except ValueError as exc:
             raise UpdateFailed(str(exc)) from exc
+
+        # HA9c: fetch the safe HA9a buy-signal projection independently.
+        # A temporary failure must not make all pre-existing HA8 entities
+        # unavailable; preserve the previous buy-signal sensor when possible.
+        try:
+            buy_payload = await self._read_json(self.buy_signals_endpoint)
+            entities["inwestor_buy_signals"] = _buy_signal_entity(buy_payload)
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous_data = getattr(self, "data", None)
+            previous = (
+                previous_data.get("inwestor_buy_signals")
+                if isinstance(previous_data, dict)
+                else None
+            )
+            if isinstance(previous, dict):
+                entities["inwestor_buy_signals"] = dict(previous)
+            _LOGGER.warning("HA9c buy-signals refresh failed: %s", exc)
+
         await self._enrich_history(entities)
         return entities
