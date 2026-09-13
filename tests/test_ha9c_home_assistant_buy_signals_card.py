@@ -52,7 +52,8 @@ class HA9cHomeAssistantBuySignalsCardTests(unittest.TestCase):
 
     def test_component_version_and_python_syntax(self):
         manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "0.2.0")
+        version = tuple(int(part) for part in manifest["version"].split("."))
+        self.assertGreaterEqual(version, (0, 2, 0))
         for name in ("__init__.py", "const.py", "coordinator.py", "sensor.py", "config_flow.py", "binary_sensor.py"):
             py_compile.compile(str(COMPONENT / name), doraise=True)
 

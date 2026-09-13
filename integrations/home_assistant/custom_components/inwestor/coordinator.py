@@ -22,6 +22,7 @@ from .const import (
     DOMAIN,
     ENTITY_ENDPOINT,
     BUY_SIGNALS_ENDPOINT,
+    BUY_SIGNAL_EVENTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -124,6 +125,28 @@ def _buy_signal_entity(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def _event_title_and_message(event: dict[str, Any]) -> tuple[str, str]:
+    signal = str(event.get("to_signal") or "").strip().upper()
+    emoji = {"KUP 1": "🟢", "KUP 2": "🟠", "KUP 3": "🔴"}.get(signal, "ℹ️")
+    ticker = str(event.get("ticker") or "").strip()
+    name = str(event.get("name") or ticker).strip()
+    market = str(event.get("market") or "").strip()
+    currency = str(event.get("currency") or "").strip()
+    before = str(event.get("from_signal") or "").strip()
+    after = str(event.get("to_signal") or "").strip()
+    try:
+        price = float(event.get("current_price"))
+        price_text = f"{price:.2f}".replace(".", ",")
+    except (TypeError, ValueError):
+        price_text = "?"
+    title = f"{emoji} Inwestor 5.0 — {after or 'zmiana sygnału'}"
+    message = f"{ticker} — {name}\nZmiana: {before or '?'} → {after or '?'}\nKurs: {price_text} {currency}".strip()
+    if market:
+        message += f"\nRynek: {market}"
+    return title, message
+
+
 def _is_history_entity(item: dict[str, Any]) -> bool:
     attrs = item.get("attributes")
     if not isinstance(attrs, dict):
@@ -147,6 +170,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         ))
         self._history_cache: dict[tuple[str, str], dict[str, Any]] = {}
         self._history_last_refresh = 0.0
+        self._buy_signal_event_cursor = 0
+        self._buy_signal_event_initialized = False
+        self._buy_signal_event_store = None
+        self._buy_signal_event_store_data: dict[str, Any] = {}
         super().__init__(
             hass,
             logger=_LOGGER,
@@ -162,6 +189,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def buy_signals_endpoint(self) -> str:
         return f"{self.base_url}{BUY_SIGNALS_ENDPOINT}"
+
+    @property
+    def buy_signal_events_endpoint(self) -> str:
+        return f"{self.base_url}{BUY_SIGNAL_EVENTS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -193,51 +224,114 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             f"?market={quote(str(market), safe='')}&period={quote(HISTORY_PERIOD, safe='')}"
         )
 
-    async def _fetch_history(
-        self,
-        semaphore: asyncio.Semaphore,
-        instrument_key: tuple[str, str],
-        item: dict[str, Any],
-    ):
-        attrs = item.get("attributes")
-        if not isinstance(attrs, dict):
-            return instrument_key, None
-        ticker = str(attrs.get("ticker") or "").strip()
-        market = str(attrs.get("market") or "").strip()
-        if not ticker or not market:
-            return instrument_key, None
+
+    async def _persist_buy_signal_event_cursor(self) -> None:
+        """Persist the delivered-event cursor across full Home Assistant restarts."""
+        store = self._buy_signal_event_store
+        if store is None:
+            _LOGGER.warning("HA9d.2 cursor Store is unavailable; cursor is runtime-only")
+            return
+        payload = dict(self._buy_signal_event_store_data or {})
+        entries = dict(payload.get("entries") or {})
+        entries[str(self.entry.entry_id)] = {
+            "cursor": max(0, int(self._buy_signal_event_cursor or 0)),
+            "initialized": bool(self._buy_signal_event_initialized),
+        }
+        payload["entries"] = entries
         try:
-            async with semaphore:
-                payload = await self._read_json(self._history_url(ticker=ticker, market=market))
+            await store.async_save(payload)
         except Exception as exc:
-            _LOGGER.warning(
-                "HA8e history refresh failed for %s/%s: %s",
-                instrument_key[0],
-                instrument_key[1],
-                exc,
-            )
-            return instrument_key, None
-        rows = payload.get("items")
-        if not isinstance(rows, list):
-            rows = []
-        safe_rows = []
-        for row in rows:
-            if not isinstance(row, dict):
+            _LOGGER.error("HA9d.2 failed to persist buy-signal event cursor: %s", exc)
+            return
+        self._buy_signal_event_store_data = payload
+
+    async def _process_buy_signal_events(self) -> None:
+        # First contact: drain the complete historical backlog page by page
+        # without notifications, then persist the final durable cursor.
+        page_limit = 100
+
+        if not self._buy_signal_event_initialized:
+            baseline_cursor = max(0, int(self._buy_signal_event_cursor))
+
+            while True:
+                url = (
+                    f"{self.buy_signal_events_endpoint}"
+                    f"?after_id={baseline_cursor}&limit={page_limit}"
+                )
+                payload = await self._read_json(url)
+
+                raw_events = payload.get("events") or []
+                events = raw_events if isinstance(raw_events, list) else []
+
+                page_latest = baseline_cursor
+                try:
+                    page_latest = max(
+                        page_latest,
+                        int(payload.get("latest_event_id") or baseline_cursor),
+                    )
+                except (TypeError, ValueError):
+                    pass
+
+                for event in events:
+                    if not isinstance(event, dict):
+                        continue
+                    try:
+                        page_latest = max(page_latest, int(event.get("id") or 0))
+                    except (TypeError, ValueError):
+                        continue
+
+                if page_latest <= baseline_cursor:
+                    break
+
+                baseline_cursor = page_latest
+
+                if len(events) < page_limit:
+                    break
+
+            self._buy_signal_event_cursor = baseline_cursor
+            self._buy_signal_event_initialized = True
+            await self._persist_buy_signal_event_cursor()
+            return
+
+        url = (
+            f"{self.buy_signal_events_endpoint}"
+            f"?after_id={max(0, int(self._buy_signal_event_cursor))}&limit={page_limit}"
+        )
+        payload = await self._read_json(url)
+
+        raw_events = payload.get("events") or []
+        events = raw_events if isinstance(raw_events, list) else []
+
+        for event in events:
+            if not isinstance(event, dict):
                 continue
-            date = str(row.get("date") or "").strip()
+
             try:
-                close = float(row.get("close"))
+                event_id = int(event.get("id") or 0)
             except (TypeError, ValueError):
                 continue
-            if date and close > 0:
-                safe_rows.append({"date": date, "close": close})
-        return instrument_key, {
-            "items": safe_rows,
-            "count": len(safe_rows),
-            "count_total": int(payload.get("count_total") or len(safe_rows)),
-            "source": str(payload.get("source") or ""),
-            "period": str(payload.get("period") or HISTORY_PERIOD),
-        }
+
+            if event_id <= int(self._buy_signal_event_cursor):
+                continue
+
+            title, message = self._event_title_and_message(event)
+
+            try:
+                await self.hass.services.async_call(
+                    "notify",
+                    "mobile_app_23078pnd5g",
+                    {"title": title, "message": message},
+                    blocking=True,
+                )
+            except Exception:
+                _LOGGER.exception(
+                    "Inwestor HA9d.2: failed to send buy-signal event id=%s",
+                    event_id,
+                )
+                return
+
+            self._buy_signal_event_cursor = event_id
+            await self._persist_buy_signal_event_cursor()
 
     async def _enrich_history(self, entities: dict[str, dict[str, Any]]) -> None:
         wanted = {
@@ -297,6 +391,7 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             attrs["price_history_period"] = str(history["period"])
             item["attributes"] = attrs
 
+
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         try:
             payload = await self._read_json(self.endpoint)
@@ -327,6 +422,8 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if isinstance(previous, dict):
                 entities["inwestor_buy_signals"] = dict(previous)
             _LOGGER.warning("HA9c buy-signals refresh failed: %s", exc)
+
+        await self._process_buy_signal_events()
 
         await self._enrich_history(entities)
         return entities
