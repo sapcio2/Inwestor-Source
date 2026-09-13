@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -340,6 +342,76 @@ def home_assistant_sensors(
         source_user_id=int(source_user_id),
         sensors=_ha_sensor_items(summary),
     )
+
+
+
+# HA8a — Entity Foundation
+def _ha8_slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+","_",str(value or "").strip().lower()).strip("_") or "unknown"
+
+def _ha8_entity(key,name,state,unit="",attributes=None):
+    return {"entity_key":key,"name":name,"state":state,"unit":unit,
+            "attributes":dict(attributes or {})}
+
+def _ha8_entity_ticker(ticker: str, market: str) -> str:
+    value=str(ticker or "").strip().upper()
+    market=str(market or "").strip().upper()
+    if market=="GPW" and value.endswith(".PL"):
+        value=value[:-3]
+    elif market=="USA" and value.endswith(".US"):
+        value=value[:-3]
+    return value
+
+@router.get(
+    "/entities", response_model=dict,
+    summary="Pobierz katalog encji Inwestora dla Home Assistant",
+    description="HA8a: stabilny read-only katalog encji portfela, pozycji i Ulubionych.",
+    operation_id="home_assistant.entities",
+)
+def home_assistant_entities(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    reader=int(identity.user["id"])
+    source=api.home_assistant_source_user_id(reader)
+    if source is None:
+        raise HTTPException(status_code=403,detail="Brak aktywnego grantu danych dla Home Assistant.")
+    portfolio=api.portfolio_summary(user_id=int(source))
+    entities=[]
+    for x in _ha_sensor_items(dict(portfolio.get("summary") or {})):
+        entities.append(_ha8_entity(f"inwestor_{x.key}",f"Inwestor — {x.name}",x.value,
+                                    "" if x.unit=="count" else x.unit,
+                                    {"scope":"portfolio","precision":x.precision}))
+    pos=home_assistant_positions(identity=identity,api=api)
+    occupied=set()
+    for x in pos.positions:
+        ticker=str(x.ticker or "").strip(); market=str(x.market or "").strip().upper()
+        if not ticker or not market: continue
+        occupied.add((market,ticker.upper()))
+        pre=f"inwestor_{_ha8_slug(_ha8_entity_ticker(ticker, market))}_{_ha8_slug(market)}"
+        a={"scope":"position","ticker":ticker,"market":market,"name":x.name,
+           "currency":x.currency,"sector":x.sector,"quote_time":x.quote_time,
+           "shares":x.shares,"average_price":x.average_price}
+        entities += [
+          _ha8_entity(pre+"_price",ticker+" — kurs",round(float(x.current_price),6),x.currency,a),
+          _ha8_entity(pre+"_position_value",ticker+" — wartość pozycji",round(float(x.value_pln),2),"PLN",a),
+          _ha8_entity(pre+"_profit_loss",ticker+" — wynik pozycji",round(float(x.unrealized_pln),2),"PLN",
+                      {**a,"return_pct":round(float(x.return_pct),2)}),
+          _ha8_entity(pre+"_return_pct",ticker+" — stopa zwrotu",round(float(x.return_pct),2),"%",a),
+          _ha8_entity(pre+"_allocation",ticker+" — udział w portfelu",round(float(x.position_weight_pct),2),"%",a),
+        ]
+    fav=home_assistant_watchlist(identity=identity,api=api)
+    for x in fav.items:
+        ticker=str(x.ticker or "").strip(); market=str(x.market or "").strip().upper()
+        if not ticker or not market or (market,ticker.upper()) in occupied: continue
+        pre=f"inwestor_{_ha8_slug(_ha8_entity_ticker(ticker, market))}_{_ha8_slug(market)}"
+        entities.append(_ha8_entity(pre+"_price",ticker+" — kurs",round(float(x.current_price),6),x.currency,
+          {"scope":"watchlist","ticker":ticker,"market":market,"name":x.name,
+           "currency":x.currency,"sector":x.sector,"quote_time":x.quote_time}))
+    entities.sort(key=lambda x:x["entity_key"])
+    return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA8a",
+            "read_only":True,"reader_user_id":reader,"source_user_id":int(source),
+            "count":len(entities),"entities":entities}
 
 
 def _ha_report_notifications(api: BackendAPI, source_user_id: int) -> dict:

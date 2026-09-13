@@ -41,6 +41,7 @@ class HA6bOpenAPIContractTests(unittest.TestCase):
             "/api/v1/home-assistant/history/{ticker}",
                 "/api/v1/home-assistant/watchlist",
                 "/api/v1/home-assistant/report-notifications",
+                "/api/v1/home-assistant/entities",
             },
         )
         for path, methods in paths.items():
