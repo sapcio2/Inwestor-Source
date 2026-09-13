@@ -1,0 +1,8 @@
+{
+  "domain": "inwestor",
+  "name": "Inwestor 5.0",
+  "version": "0.1.0",
+  "config_flow": true,
+  "iot_class": "local_polling",
+  "requirements": []
+}
