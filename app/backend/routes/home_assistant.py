@@ -370,6 +370,88 @@ def home_assistant_buy_signals(
     )
 
 
+
+# HA9d.1 — durable buy-signal transition feed for Home Assistant
+@router.get(
+    "/buy-signal-events",
+    response_model=dict,
+    summary="Pobierz trwałe zdarzenia zmian sygnałów kupna dla Home Assistant",
+    description=(
+        "HA9d.1 udostępnia read-only historię kanonicznych przejść sygnałów "
+        "utworzoną i zdeduplikowaną przez Inwestora. Parametr after_id pozwala "
+        "pobierać tylko zdarzenia nowsze od ostatnio obsłużonego identyfikatora."
+    ),
+    operation_id="home_assistant.buy_signal_events",
+)
+def home_assistant_buy_signal_events(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    after_id: int = 0,
+    limit: int = 100,
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    selected_after_id = max(0, int(after_id))
+    selected_limit = max(1, min(int(limit), 500))
+    raw_events = list(
+        api.buy_signal_events_after_id(
+            user_id=int(source_user_id),
+            after_id=selected_after_id,
+            limit=selected_limit,
+        ) or []
+    )
+
+    events = []
+    allowed = {"CZEKAJ", "KUP 1", "KUP 2", "KUP 3"}
+    for raw in raw_events:
+        if not isinstance(raw, dict):
+            continue
+        event_id = int(raw.get("id") or 0)
+        before = str(raw.get("from_signal") or "").strip().upper()
+        after = str(raw.get("to_signal") or "").strip().upper()
+        if before not in allowed or after not in allowed or before == after:
+            continue
+        ticker = str(raw.get("ticker") or "").strip()
+        market = str(raw.get("market") or "").strip()
+        if not ticker or not market:
+            continue
+        events.append({
+            "id": event_id,
+            "event_key": str(raw.get("event_key") or ""),
+            "ticker": ticker,
+            "name": str(raw.get("name") or ticker),
+            "market": market,
+            "currency": str(raw.get("currency") or ""),
+            "from_signal": before,
+            "to_signal": after,
+            "current_price": float(raw.get("current_price") or 0.0),
+            "quote_time": str(raw.get("quote_time") or ""),
+            "created_at": str(raw.get("created_at") or ""),
+        })
+
+    events.sort(key=lambda item: item["id"])
+    latest_event_id = max([selected_after_id] + [int(item["id"]) for item in events])
+
+    return {
+        "status": "ok",
+        "service": "inwestor-home-assistant",
+        "foundation": "HA9d.1",
+        "read_only": True,
+        "reader_user_id": reader_user_id,
+        "source_user_id": int(source_user_id),
+        "after_id": selected_after_id,
+        "count": len(events),
+        "latest_event_id": latest_event_id,
+        "events": events,
+    }
+
+
 def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
     """Map internal aggregates to the stable HA5c sensor contract."""
     definitions = (

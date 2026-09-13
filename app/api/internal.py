@@ -39,7 +39,7 @@ from app.database.migrations import _ensure_multi_user_data_ownership
 from app.decision.capital_management import cash_reserve_pct, save_cash_reserve_pct, user_cash_reserve_pct, save_user_cash_reserve_pct
 from app.backend.portfolio_financial_health import portfolio_financial_health
 from app.services.alerts import list_alerts
-from app.backend.buy_signal_history import reconcile_buy_signal_history, list_buy_signal_events
+from app.backend.buy_signal_history import reconcile_buy_signal_history, list_buy_signal_events, list_buy_signal_events_after_id
 from app.services.profile_manager import profile_statistics
 from app.services.risk import analyze as analyze_risk
 
@@ -752,6 +752,20 @@ class InwestorAPI:
 
     def buy_signal_events(self, *, user_id: int, limit: int = 100) -> list[dict[str, Any]]:
         return list_buy_signal_events(self.connection, user_id=int(user_id), limit=limit)
+
+    def buy_signal_events_after_id(
+        self,
+        *,
+        user_id: int,
+        after_id: int = 0,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        return list_buy_signal_events_after_id(
+            self.connection,
+            user_id=int(user_id),
+            after_id=int(after_id),
+            limit=int(limit),
+        )
 
     def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
         raw_positions = valued_positions(self.connection, user_id=user_id)

@@ -185,4 +185,28 @@ def list_buy_signal_events(connection: sqlite3.Connection, *, user_id: int, limi
     return [dict(row) for row in rows]
 
 
-__all__ = ["BUY_SIGNALS", "reconcile_buy_signal_history", "list_buy_signal_events"]
+
+def list_buy_signal_events_after_id(
+    connection: sqlite3.Connection,
+    *,
+    user_id: int,
+    after_id: int = 0,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    selected_after_id = max(0, int(after_id))
+    selected_limit = max(1, min(int(limit), 500))
+    rows = connection.execute(
+        """
+        SELECT id,event_key,user_id,market,ticker,name,currency,
+               from_signal,to_signal,current_price,quote_time,created_at
+        FROM buy_signal_events
+        WHERE user_id=? AND id>?
+        ORDER BY id ASC
+        LIMIT ?
+        """,
+        (int(user_id), selected_after_id, selected_limit),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+__all__ = ["BUY_SIGNALS", "reconcile_buy_signal_history", "list_buy_signal_events", "list_buy_signal_events_after_id"]

@@ -28,6 +28,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/report-notifications",
                 "/api/v1/home-assistant/entities",
                 "/api/v1/home-assistant/buy-signals",
+            '/api/v1/home-assistant/buy-signal-events',
             },
         )
         for p,m in paths.items():
