@@ -312,6 +312,48 @@ def _ensure_multi_user_data_ownership(connection: sqlite3.Connection) -> None:
         )
     connection.commit()
 
+
+def _ensure_buy_signal_history_tables(connection: sqlite3.Connection) -> None:
+    """HA9b structural bootstrap without changing the canonical schema version."""
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS buy_signal_state (
+            user_id INTEGER NOT NULL,
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            signal TEXT NOT NULL,
+            current_price REAL NOT NULL DEFAULT 0,
+            quote_time TEXT NOT NULL DEFAULT '',
+            observed_at TEXT NOT NULL,
+            PRIMARY KEY(user_id, market, ticker),
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_buy_signal_state_user_signal
+        ON buy_signal_state(user_id, signal, market, ticker);
+
+        CREATE TABLE IF NOT EXISTS buy_signal_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_key TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL,
+            market TEXT NOT NULL,
+            ticker TEXT NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            currency TEXT NOT NULL DEFAULT '',
+            from_signal TEXT NOT NULL,
+            to_signal TEXT NOT NULL,
+            current_price REAL NOT NULL DEFAULT 0,
+            quote_time TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_buy_signal_events_user_created
+        ON buy_signal_events(user_id, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_buy_signal_events_user_ticker
+        ON buy_signal_events(user_id, market, ticker, id DESC);
+        """
+    )
+    connection.commit()
+
 def migrate(connection: sqlite3.Connection) -> int:
     current = _current_version(connection)
     _bootstrap_migration_dependencies(connection)
@@ -930,6 +972,7 @@ def migrate(connection: sqlite3.Connection) -> int:
             """
         ),
 
+
     }
 
     for version in sorted(migrations):
@@ -1289,6 +1332,9 @@ def migrate(connection: sqlite3.Connection) -> int:
     # RC1.14.0b FIX1: ownership foundation jako idempotentny bootstrap
     # zgodny z pustymi/minimalnymi bazami i schema_version=407.
     _ensure_multi_user_data_ownership(connection)
+
+    # HA9b: durable buy-signal state/history without schema-version bump.
+    _ensure_buy_signal_history_tables(connection)
 
     # S8a: private list for informational Order Book Viewer.
     connection.execute("CREATE TABLE IF NOT EXISTS order_book_watch(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,market TEXT NOT NULL DEFAULT 'GPW',ticker TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,UNIQUE(user_id,market,ticker))")

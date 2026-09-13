@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
 
 from app.services.automation import WEB_TASKS, get_settings, run_full_update
+from app.backend.buy_signal_history import reconcile_buy_signal_history
 
 # RC1.13.0c — one canonical Web full-update at a time per backend process.
 _FULL_UPDATE_LOCK = Lock()
@@ -120,6 +121,8 @@ def record_scheduled_quote_run(
         ),
     )
     connection.commit()
+    if status in {"SUCCESS", "PARTIAL"}:
+        reconcile_buy_signal_history(connection)
     return _scheduled_quotes_status(connection)
 
 
@@ -222,6 +225,8 @@ def automation_run_full_update(connection: sqlite3.Connection) -> dict[str, Any]
     if not _FULL_UPDATE_LOCK.acquire(blocking=False):
         raise RuntimeError("Pełna aktualizacja już trwa.")
     try:
-        return run_full_update(connection, include_xtb=False)
+        result = run_full_update(connection, include_xtb=False)
+        reconcile_buy_signal_history(connection)
+        return result
     finally:
         _FULL_UPDATE_LOCK.release()
