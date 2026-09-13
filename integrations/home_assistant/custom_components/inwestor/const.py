@@ -9,6 +9,10 @@ CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_NAME = "Inwestor 5.0"
 DEFAULT_SCAN_INTERVAL = 60
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "binary_sensor"]
 
 ENTITY_ENDPOINT = "/api/v1/home-assistant/entities"
+
+HISTORY_ENDPOINT = "/api/v1/home-assistant/history/{ticker}"
+HISTORY_PERIOD = "max"
+HISTORY_REFRESH_SECONDS = 1800

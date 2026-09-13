@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+import time
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -17,7 +21,12 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     ENTITY_ENDPOINT,
+    HISTORY_ENDPOINT,
+    HISTORY_PERIOD,
+    HISTORY_REFRESH_SECONDS,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _normalize_base_url(value: str) -> str:
@@ -28,7 +37,6 @@ def _entity_map(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
     rows = payload.get("entities")
     if not isinstance(rows, list):
         raise ValueError("Brak poprawnej listy entities.")
-
     result: dict[str, dict[str, Any]] = {}
     for item in rows:
         if not isinstance(item, dict):
@@ -40,6 +48,18 @@ def _entity_map(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return result
 
 
+def _is_history_entity(item: dict[str, Any]) -> bool:
+    attrs = item.get("attributes")
+    if not isinstance(attrs, dict):
+        return False
+    return (
+        str(attrs.get("metric") or "") == "price"
+        and str(attrs.get("entity_role") or "") in {"portfolio", "watchlist"}
+        and bool(str(attrs.get("ticker") or "").strip())
+        and bool(str(attrs.get("market") or "").strip())
+    )
+
+
 class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.entry = entry
@@ -49,9 +69,11 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             CONF_SCAN_INTERVAL,
             entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         ))
+        self._history_cache: dict[str, dict[str, Any]] = {}
+        self._history_last_refresh = 0.0
         super().__init__(
             hass,
-            logger=__import__("logging").getLogger(__name__),
+            logger=_LOGGER,
             name=DOMAIN,
             update_interval=timedelta(seconds=max(15, interval)),
         )
@@ -60,39 +82,123 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def endpoint(self) -> str:
         return f"{self.base_url}{ENTITY_ENDPOINT}"
 
-    async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        session = async_get_clientsession(self.hass)
-        headers = {
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {
             "Authorization": f"Bearer {self.api_token}",
             "Accept": "application/json",
         }
 
+    async def _read_json(self, url: str) -> dict[str, Any]:
+        session = async_get_clientsession(self.hass)
+        async with session.get(
+            url,
+            headers=self._headers,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as response:
+            if response.status in {401, 403}:
+                raise UpdateFailed("Inwestor odrzucił token lub grant Home Assistant.")
+            if response.status != 200:
+                raise UpdateFailed(f"Inwestor zwrócił HTTP {response.status}.")
+            payload = await response.json()
+        if not isinstance(payload, dict):
+            raise UpdateFailed("Niepoprawna odpowiedź JSON z Inwestora.")
+        return payload
+
+    def _history_url(self, *, ticker: str, market: str) -> str:
+        path = HISTORY_ENDPOINT.format(ticker=quote(str(ticker), safe=""))
+        return (
+            f"{self.base_url}{path}"
+            f"?market={quote(str(market), safe='')}&period={quote(HISTORY_PERIOD, safe='')}"
+        )
+
+    async def _fetch_history(self, semaphore: asyncio.Semaphore, key: str, item: dict[str, Any]):
+        attrs = item.get("attributes")
+        if not isinstance(attrs, dict):
+            return key, None
+        ticker = str(attrs.get("ticker") or "").strip()
+        market = str(attrs.get("market") or "").strip()
+        if not ticker or not market:
+            return key, None
         try:
-            async with session.get(
-                self.endpoint,
-                headers=headers,
-                timeout=aiohttp.ClientTimeout(total=15),
-            ) as response:
-                if response.status in {401, 403}:
-                    raise UpdateFailed(
-                        "Inwestor odrzucił token lub grant Home Assistant."
-                    )
-                if response.status != 200:
-                    raise UpdateFailed(
-                        f"Inwestor zwrócił HTTP {response.status}."
-                    )
-                payload = await response.json()
+            async with semaphore:
+                payload = await self._read_json(self._history_url(ticker=ticker, market=market))
+        except Exception as exc:
+            _LOGGER.warning("HA8c history refresh failed for %s: %s", key, exc)
+            return key, None
+        rows = payload.get("items")
+        if not isinstance(rows, list):
+            rows = []
+        safe_rows = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            date = str(row.get("date") or "").strip()
+            try:
+                close = float(row.get("close"))
+            except (TypeError, ValueError):
+                continue
+            if date and close > 0:
+                safe_rows.append({"date": date, "close": close})
+        return key, {
+            "items": safe_rows,
+            "count": len(safe_rows),
+            "count_total": int(payload.get("count_total") or len(safe_rows)),
+            "source": str(payload.get("source") or ""),
+            "period": str(payload.get("period") or HISTORY_PERIOD),
+        }
+
+    async def _enrich_history(self, entities: dict[str, dict[str, Any]]) -> None:
+        wanted = {
+            key: item for key, item in entities.items()
+            if isinstance(item, dict) and _is_history_entity(item)
+        }
+        now = time.monotonic()
+        refresh_due = (
+            not self._history_cache
+            or now - self._history_last_refresh >= HISTORY_REFRESH_SECONDS
+            or any(key not in self._history_cache for key in wanted)
+        )
+        if refresh_due and wanted:
+            semaphore = asyncio.Semaphore(4)
+            results = await asyncio.gather(*[
+                self._fetch_history(semaphore, key, item)
+                for key, item in wanted.items()
+                if key not in self._history_cache
+                or now - self._history_last_refresh >= HISTORY_REFRESH_SECONDS
+            ])
+            for key, history in results:
+                if history is not None:
+                    self._history_cache[key] = history
+            self._history_last_refresh = now
+        for key in list(self._history_cache):
+            if key not in wanted:
+                self._history_cache.pop(key, None)
+        for key, item in wanted.items():
+            attrs = dict(item.get("attributes") or {})
+            history = self._history_cache.get(key) or {
+                "items": [], "count": 0, "count_total": 0,
+                "source": "", "period": HISTORY_PERIOD,
+            }
+            attrs["price_history"] = list(history["items"])
+            attrs["price_history_count"] = int(history["count"])
+            attrs["price_history_count_total"] = int(history["count_total"])
+            attrs["price_history_source"] = str(history["source"])
+            attrs["price_history_period"] = str(history["period"])
+            item["attributes"] = attrs
+
+    async def _async_update_data(self) -> dict[str, dict[str, Any]]:
+        try:
+            payload = await self._read_json(self.endpoint)
         except UpdateFailed:
             raise
         except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
             raise UpdateFailed(f"Błąd połączenia z Inwestorem: {exc}") from exc
-
-        if not isinstance(payload, dict):
-            raise UpdateFailed("Niepoprawna odpowiedź /entities.")
         if payload.get("status") != "ok":
             raise UpdateFailed("Endpoint /entities nie zwrócił status=ok.")
-
         try:
-            return _entity_map(payload)
+            entities = _entity_map(payload)
         except ValueError as exc:
             raise UpdateFailed(str(exc)) from exc
+        await self._enrich_history(entities)
+        return entities

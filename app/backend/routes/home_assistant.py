@@ -389,16 +389,25 @@ def home_assistant_entities(
         if not ticker or not market: continue
         occupied.add((market,ticker.upper()))
         pre=f"inwestor_{_ha8_slug(_ha8_entity_ticker(ticker, market))}_{_ha8_slug(market)}"
-        a={"scope":"position","ticker":ticker,"market":market,"name":x.name,
+        a={"scope":"position","entity_role":"portfolio","ticker":ticker,"market":market,"name":x.name,
            "currency":x.currency,"sector":x.sector,"quote_time":x.quote_time,
-           "shares":x.shares,"average_price":x.average_price}
+           "shares":x.shares,"average_price":x.average_price,
+           "current_price":round(float(x.current_price),6),
+           "value_pln":round(float(x.value_pln),2),
+           "unrealized_pln":round(float(x.unrealized_pln),2),
+           "return_pct":round(float(x.return_pct),2),
+           "position_weight_pct":round(float(x.position_weight_pct),2)}
         entities += [
-          _ha8_entity(pre+"_price",ticker+" — kurs",round(float(x.current_price),6),x.currency,a),
-          _ha8_entity(pre+"_position_value",ticker+" — wartość pozycji",round(float(x.value_pln),2),"PLN",a),
+          _ha8_entity(pre+"_price",ticker+" — kurs",round(float(x.current_price),6),x.currency,
+                      {**a,"metric":"price"}),
+          _ha8_entity(pre+"_position_value",ticker+" — wartość pozycji",round(float(x.value_pln),2),"PLN",
+                      {**a,"metric":"position_value"}),
           _ha8_entity(pre+"_profit_loss",ticker+" — wynik pozycji",round(float(x.unrealized_pln),2),"PLN",
-                      {**a,"return_pct":round(float(x.return_pct),2)}),
-          _ha8_entity(pre+"_return_pct",ticker+" — stopa zwrotu",round(float(x.return_pct),2),"%",a),
-          _ha8_entity(pre+"_allocation",ticker+" — udział w portfelu",round(float(x.position_weight_pct),2),"%",a),
+                      {**a,"metric":"profit_loss"}),
+          _ha8_entity(pre+"_return_pct",ticker+" — stopa zwrotu",round(float(x.return_pct),2),"%",
+                      {**a,"metric":"return_pct"}),
+          _ha8_entity(pre+"_allocation",ticker+" — udział w portfelu",round(float(x.position_weight_pct),2),"%",
+                      {**a,"metric":"allocation"}),
         ]
     fav=home_assistant_watchlist(identity=identity,api=api)
     for x in fav.items:
@@ -406,8 +415,10 @@ def home_assistant_entities(
         if not ticker or not market or (market,ticker.upper()) in occupied: continue
         pre=f"inwestor_{_ha8_slug(_ha8_entity_ticker(ticker, market))}_{_ha8_slug(market)}"
         entities.append(_ha8_entity(pre+"_price",ticker+" — kurs",round(float(x.current_price),6),x.currency,
-          {"scope":"watchlist","ticker":ticker,"market":market,"name":x.name,
-           "currency":x.currency,"sector":x.sector,"quote_time":x.quote_time}))
+          {"scope":"watchlist","entity_role":"watchlist","metric":"price",
+           "ticker":ticker,"market":market,"name":x.name,
+           "currency":x.currency,"sector":x.sector,"quote_time":x.quote_time,
+           "current_price":round(float(x.current_price),6)}))
     entities.sort(key=lambda x:x["entity_key"])
     return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA8a",
             "read_only":True,"reader_user_id":reader,"source_user_id":int(source),
@@ -778,16 +789,36 @@ def _ha_history_read_local(connection, *, market: str, ticker: str, period: str)
 
     items = [entry[1] for entry in parsed]
 
-    # Keep the response comfortably small for Lovelace/browser_mod while
-    # preserving the first and last point. Daily 5y is normally already below
-    # this cap; MAX histories are sampled only when necessary.
+    # Keep the response comfortably small for Lovelace/browser_mod.
+    # Dashboard ranges up to 5 years must keep every daily point; only the
+    # older part of a MAX history may be sampled.
     max_points = 2000
     if len(items) > max_points:
-        stride = max(1, (len(items) - 1) // (max_points - 1))
-        sampled = items[::stride]
-        if sampled[-1] != items[-1]:
-            sampled.append(items[-1])
-        items = sampled[:max_points - 1] + [items[-1]] if len(sampled) > max_points else sampled
+        latest_day = parsed[-1][0]
+        recent_cutoff = latest_day - timedelta(days=5 * 366)
+        recent_items = [
+            entry[1] for entry in parsed if entry[0] >= recent_cutoff
+        ]
+        older_items = [
+            entry[1] for entry in parsed if entry[0] < recent_cutoff
+        ]
+
+        if len(recent_items) >= max_points:
+            items = recent_items[-max_points:]
+        else:
+            older_budget = max_points - len(recent_items)
+            if len(older_items) <= older_budget:
+                sampled_older = older_items
+            elif older_budget <= 1:
+                sampled_older = older_items[:older_budget]
+            else:
+                last_old_index = len(older_items) - 1
+                sampled_indexes = [
+                    round(i * last_old_index / (older_budget - 1))
+                    for i in range(older_budget)
+                ]
+                sampled_older = [older_items[index] for index in sampled_indexes]
+            items = sampled_older + recent_items
 
     return {
         "period": selected_period,

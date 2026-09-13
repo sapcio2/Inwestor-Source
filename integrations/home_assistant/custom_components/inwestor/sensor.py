@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
-from homeassistant.components.sensor import (
-    SensorDeviceClass,
-    SensorEntity,
-    SensorStateClass,
-)
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant, callback
@@ -15,7 +11,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import InwestorCoordinator
-
 
 _CURRENCY_UNITS = {"PLN", "USD", "EUR", "GBP", "CHF"}
 
@@ -34,6 +29,15 @@ def _native_unit(unit: str | None) -> str | None:
     if value == "%":
         return PERCENTAGE
     return value
+
+
+def _device_info() -> dict[str, Any]:
+    return {
+        "identifiers": {(DOMAIN, "inwestor_5")},
+        "name": "Inwestor 5.0",
+        "manufacturer": "Inwestor",
+        "model": "Home Assistant Entity Runtime",
+    }
 
 
 class InwestorSensor(CoordinatorEntity[InwestorCoordinator], SensorEntity):
@@ -86,21 +90,48 @@ class InwestorSensor(CoordinatorEntity[InwestorCoordinator], SensorEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, "inwestor_5")},
-            "name": "Inwestor 5.0",
-            "manufacturer": "Inwestor",
-            "model": "Home Assistant Entity Runtime",
+        return _device_info()
+
+
+class InwestorDashboardSummarySensor(CoordinatorEntity[InwestorCoordinator], SensorEntity):
+    _attr_has_entity_name = False
+    _attr_name = "Inwestor dashboard summary"
+    _attr_unique_id = "inwestor:dashboard_summary"
+    _attr_suggested_object_id = "inwestor_dashboard_summary"
+
+    def __init__(self, coordinator: InwestorCoordinator) -> None:
+        super().__init__(coordinator)
+
+    @property
+    def native_value(self):
+        return "ok" if self.coordinator.last_update_success else "unavailable"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        mapping = {
+            "portfolio_value": "inwestor_portfolio_value",
+            "net_worth": "inwestor_net_worth",
+            "cash_available": "inwestor_cash_available",
+            "gain": "inwestor_gain",
+            "gain_pct": "inwestor_gain_pct",
+            "position_count": "inwestor_position_count",
         }
+        result: dict[str, Any] = {}
+        for target, key in mapping.items():
+            item = self.coordinator.data.get(key)
+            if isinstance(item, dict):
+                result[target] = item.get("state")
+        return result
+
+    @property
+    def device_info(self):
+        return _device_info()
 
 
-async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
-) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: InwestorCoordinator = hass.data[DOMAIN][entry.entry_id]
     known: set[str] = set()
+    async_add_entities([InwestorDashboardSummarySensor(coordinator)])
 
     @callback
     def _add_new_entities() -> None:
@@ -109,9 +140,7 @@ async def async_setup_entry(
         if not new_keys:
             return
         known.update(new_keys)
-        async_add_entities(
-            [InwestorSensor(coordinator, key) for key in new_keys]
-        )
+        async_add_entities([InwestorSensor(coordinator, key) for key in new_keys])
 
     _add_new_entities()
     entry.async_on_unload(coordinator.async_add_listener(_add_new_entities))
