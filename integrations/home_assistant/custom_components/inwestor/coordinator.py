@@ -69,7 +69,7 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             CONF_SCAN_INTERVAL,
             entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         ))
-        self._history_cache: dict[str, dict[str, Any]] = {}
+        self._history_cache: dict[tuple[str, str], dict[str, Any]] = {}
         self._history_last_refresh = 0.0
         super().__init__(
             hass,
@@ -112,20 +112,30 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             f"?market={quote(str(market), safe='')}&period={quote(HISTORY_PERIOD, safe='')}"
         )
 
-    async def _fetch_history(self, semaphore: asyncio.Semaphore, key: str, item: dict[str, Any]):
+    async def _fetch_history(
+        self,
+        semaphore: asyncio.Semaphore,
+        instrument_key: tuple[str, str],
+        item: dict[str, Any],
+    ):
         attrs = item.get("attributes")
         if not isinstance(attrs, dict):
-            return key, None
+            return instrument_key, None
         ticker = str(attrs.get("ticker") or "").strip()
         market = str(attrs.get("market") or "").strip()
         if not ticker or not market:
-            return key, None
+            return instrument_key, None
         try:
             async with semaphore:
                 payload = await self._read_json(self._history_url(ticker=ticker, market=market))
         except Exception as exc:
-            _LOGGER.warning("HA8c history refresh failed for %s: %s", key, exc)
-            return key, None
+            _LOGGER.warning(
+                "HA8e history refresh failed for %s/%s: %s",
+                instrument_key[0],
+                instrument_key[1],
+                exc,
+            )
+            return instrument_key, None
         rows = payload.get("items")
         if not isinstance(rows, list):
             rows = []
@@ -140,7 +150,7 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 continue
             if date and close > 0:
                 safe_rows.append({"date": date, "close": close})
-        return key, {
+        return instrument_key, {
             "items": safe_rows,
             "count": len(safe_rows),
             "count_total": int(payload.get("count_total") or len(safe_rows)),
@@ -153,30 +163,49 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             key: item for key, item in entities.items()
             if isinstance(item, dict) and _is_history_entity(item)
         }
+
+        # HA8e: one history request/cache entry per unique market+ticker.
+        # The same instrument may occur on multiple accounts/entities.
+        instruments: dict[tuple[str, str], dict[str, Any]] = {}
+        entity_instrument_keys: dict[str, tuple[str, str]] = {}
+        for key, item in wanted.items():
+            attrs = dict(item.get("attributes") or {})
+            instrument_key = (
+                str(attrs.get("market") or "").strip().upper(),
+                str(attrs.get("ticker") or "").strip().upper(),
+            )
+            if not all(instrument_key):
+                continue
+            entity_instrument_keys[key] = instrument_key
+            instruments.setdefault(instrument_key, item)
+
         now = time.monotonic()
         refresh_due = (
             not self._history_cache
             or now - self._history_last_refresh >= HISTORY_REFRESH_SECONDS
-            or any(key not in self._history_cache for key in wanted)
+            or any(key not in self._history_cache for key in instruments)
         )
-        if refresh_due and wanted:
+        if refresh_due and instruments:
             semaphore = asyncio.Semaphore(4)
             results = await asyncio.gather(*[
-                self._fetch_history(semaphore, key, item)
-                for key, item in wanted.items()
-                if key not in self._history_cache
+                self._fetch_history(semaphore, instrument_key, item)
+                for instrument_key, item in instruments.items()
+                if instrument_key not in self._history_cache
                 or now - self._history_last_refresh >= HISTORY_REFRESH_SECONDS
             ])
-            for key, history in results:
+            for instrument_key, history in results:
                 if history is not None:
-                    self._history_cache[key] = history
+                    self._history_cache[instrument_key] = history
             self._history_last_refresh = now
-        for key in list(self._history_cache):
-            if key not in wanted:
-                self._history_cache.pop(key, None)
+
+        for instrument_key in list(self._history_cache):
+            if instrument_key not in instruments:
+                self._history_cache.pop(instrument_key, None)
+
         for key, item in wanted.items():
             attrs = dict(item.get("attributes") or {})
-            history = self._history_cache.get(key) or {
+            instrument_key = entity_instrument_keys.get(key)
+            history = self._history_cache.get(instrument_key) or {
                 "items": [], "count": 0, "count_total": 0,
                 "source": "", "period": HISTORY_PERIOD,
             }
