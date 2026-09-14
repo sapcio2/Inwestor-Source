@@ -314,7 +314,7 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if event_id <= int(self._buy_signal_event_cursor):
                 continue
 
-            title, message = self._event_title_and_message(event)
+            title, message = _event_title_and_message(event)
 
             try:
                 await self.hass.services.async_call(

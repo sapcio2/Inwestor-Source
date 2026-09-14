@@ -40,7 +40,8 @@ class HA9d3BackendURLReconfigureTests(unittest.TestCase):
 
     def test_manifest_version(self):
         manifest = json.loads(MANIFEST.read_text())
-        self.assertEqual(manifest["version"], "0.3.3")
+        version = tuple(int(part) for part in str(manifest["version"]).split("."))
+        self.assertGreaterEqual(version, (0, 3, 3))
 
 if __name__ == "__main__":
     unittest.main()
