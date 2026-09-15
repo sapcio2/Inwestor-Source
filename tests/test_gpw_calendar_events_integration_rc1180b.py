@@ -37,19 +37,30 @@ class GPWCalendarEventsIntegrationRC1180bTests(unittest.TestCase):
         owner = self.conn.execute("SELECT o.user_id FROM calendar_event_owners o JOIN calendar_events e ON e.id=o.calendar_event_id WHERE e.ticker='GPP'").fetchone()
         self.assertEqual(owner["user_id"], 1)
 
-    def test_exact_existing_event_is_not_duplicated(self):
+    def test_exact_yfinance_event_is_promoted_without_duplicate(self):
         self.conn.execute("INSERT INTO calendar_events(ticker,company_name,event_type,event_date,reminder_days,status,source,notes,created_at,updated_at) VALUES('DNP','Dino','RAPORT — WYNIKI','2099-08-20',7,'PLANOWANE','YFINANCE','x','x','x')")
         self.conn.commit()
+        original_id = self.conn.execute("SELECT id FROM calendar_events WHERE ticker='DNP'").fetchone()["id"]
         result = sync_gpw_financial_calendar(self.conn, self.tracked, calendar_rows=self.rows)
-        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM calendar_events WHERE ticker='DNP'").fetchone()[0], 1)
+        rows = self.conn.execute("SELECT id,event_date,source,notes FROM calendar_events WHERE ticker='DNP'").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], original_id)
+        self.assertEqual(rows[0]["event_date"], "2099-08-20")
+        self.assertEqual(rows[0]["source"], "STREFA_INWESTOROW")
+        self.assertIn("Strefa Inwestorów", rows[0]["notes"])
         self.assertGreaterEqual(result["exact_existing"], 1)
 
-    def test_different_existing_planned_date_is_not_overwritten(self):
+    def test_different_yfinance_planned_date_is_promoted_to_gpw_calendar(self):
         self.conn.execute("INSERT INTO calendar_events(ticker,company_name,event_type,event_date,reminder_days,status,source,notes,created_at,updated_at) VALUES('GPP','Grupa Pracuj','RAPORT — WYNIKI','2099-08-25',7,'PLANOWANE','YFINANCE','x','x','x')")
         self.conn.commit()
+        original_id = self.conn.execute("SELECT id FROM calendar_events WHERE ticker='GPP'").fetchone()["id"]
         result = sync_gpw_financial_calendar(self.conn, self.tracked, calendar_rows=self.rows)
-        rows = self.conn.execute("SELECT event_date FROM calendar_events WHERE ticker='GPP'").fetchall()
-        self.assertEqual([row["event_date"] for row in rows], ["2099-08-25"])
+        rows = self.conn.execute("SELECT id,event_date,source,notes FROM calendar_events WHERE ticker='GPP'").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["id"], original_id)
+        self.assertEqual(rows[0]["event_date"], "2099-08-27")
+        self.assertEqual(rows[0]["source"], "STREFA_INWESTOROW")
+        self.assertIn("Strefa Inwestorów", rows[0]["notes"])
         self.assertGreaterEqual(result["existing_planned"], 1)
 
 if __name__ == "__main__": unittest.main()

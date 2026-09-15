@@ -96,7 +96,7 @@ def _existing_event(
 ):
     return connection.execute(
         """
-        SELECT id
+        SELECT id, source
         FROM calendar_events
         WHERE ticker=? AND event_type=? AND event_date=?
         LIMIT 1
@@ -510,29 +510,49 @@ def sync_gpw_financial_calendar(
         if not event_date or event_date < date.today().isoformat():
             continue
 
-        if _existing_event(connection, ticker, "RAPORT — WYNIKI", event_date) is not None:
+        item = gpw_items[ticker]
+        report_type = str(row.get("report_type") or "").strip()
+        company_name = str(row.get("company_name") or item.get("name") or ticker)
+        canonical_notes = (
+            "Źródło: Strefa Inwestorów — kalendarz raportów GPW"
+            + (f" ({report_type})" if report_type else "")
+            + ". Fallback, gdy brak terminu raportu w bieżącym kalendarzu."
+        )
+
+        exact_event = _existing_event(connection, ticker, "RAPORT — WYNIKI", event_date)
+        if exact_event is not None:
+            exact_source = str(exact_event["source"] or "").strip().upper()
+            if exact_source == "YFINANCE":
+                connection.execute(
+                    "UPDATE calendar_events SET company_name=?,source=?,notes=?,reminder_days=7,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (company_name, GPW_CALENDAR_SOURCE, canonical_notes, int(exact_event["id"])),
+                )
+                connection.commit()
             exact_existing += 1
             continue
 
-        if _planned_report_event_for_ticker(connection, ticker) is not None:
+        planned_report = _planned_report_event_for_ticker(connection, ticker)
+        if planned_report is not None:
+            planned_source = str(planned_report["source"] or "").strip().upper()
+            if planned_source == "YFINANCE":
+                connection.execute(
+                    "UPDATE calendar_events SET company_name=?,event_date=?,source=?,notes=?,reminder_days=7,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (company_name, event_date, GPW_CALENDAR_SOURCE, canonical_notes, int(planned_report["id"])),
+                )
+                connection.commit()
+                existing_planned += 1
+                continue
             existing_planned += 1
             continue
-
-        item = gpw_items[ticker]
-        report_type = str(row.get("report_type") or "").strip()
         try:
             upsert_event(
                 connection,
                 ticker=ticker,
-                company_name=str(row.get("company_name") or item.get("name") or ticker),
+                company_name=company_name,
                 event_type="RAPORT — WYNIKI",
                 event_date=event_date,
                 source=GPW_CALENDAR_SOURCE,
-                notes=(
-                    "Źródło: Strefa Inwestorów — kalendarz raportów GPW"
-                    + (f" ({report_type})" if report_type else "")
-                    + ". Fallback, gdy brak terminu raportu w bieżącym kalendarzu."
-                ),
+                notes=canonical_notes,
                 reminder_days=7,
             )
             inserted += 1
