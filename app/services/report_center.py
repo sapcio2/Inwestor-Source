@@ -48,6 +48,37 @@ def _owned_tickers(
     }
 
 
+# GPW_REPORT_CENTER_OFFICIAL_METRICS_FIX1
+def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_date: str):
+    try:
+        exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='report_metric_overrides'").fetchone()
+        if exists is None:
+            return None
+        rows = connection.execute("SELECT period_end,metric,value,currency,source,source_published_at FROM report_metric_overrides WHERE UPPER(ticker)=UPPER(?) AND event_date=? ORDER BY period_end DESC,id DESC", (ticker,event_date)).fetchall()
+    except Exception:
+        return None
+    if not rows:
+        return None
+    def g(row, key, index):
+        try: return row[key]
+        except (KeyError, IndexError, TypeError): return row[index]
+    period_end = str(g(rows[0], "period_end", 0) or "")
+    rows = [r for r in rows if str(g(r, "period_end", 0) or "") == period_end]
+    metrics = {str(g(r,"metric",1) or "").lower(): g(r,"value",2) for r in rows}
+    if sum(metrics.get(k) is not None for k in ("revenue","ebitda","ebit","net_income")) < 2:
+        return None
+    currency = next((str(g(r,"currency",3) or "") for r in rows if g(r,"currency",3)), "PLN")
+    sources=[]
+    for r in rows:
+        src=str(g(r,"source",4) or "")
+        if src and src not in sources: sources.append(src)
+    reported = next((str(g(r,"source_published_at",5) or "") for r in rows if g(r,"source_published_at",5)), event_date)
+    st={"market":"GPW","ticker":ticker.upper(),"period_end":period_end,"period_type":"QUARTERLY","currency":currency,"revenue":metrics.get("revenue"),"ebitda":metrics.get("ebitda"),"ebit":metrics.get("ebit"),"net_income":metrics.get("net_income"),"eps":metrics.get("eps"),"operating_cash_flow":metrics.get("operating_cash_flow"),"free_cash_flow":metrics.get("free_cash_flow"),"source":" + ".join(sources) or "OFFICIAL_REPORT","reported_at":reported,"official_report_metrics":True}
+    st["comparison"] = _financial_statement_comparison(connection, statement=st)
+    st["assessment"] = _financial_statement_assessment(st)
+    return st
+
+
 def _financial_statement_summary(
     connection: sqlite3.Connection,
     *,
@@ -585,6 +616,8 @@ def build_report_center(
             item["financial_statement"] = _financial_statement_summary(
                 connection, ticker=ticker, event_date=str(item.get("event_date") or "")
             )
+        if item["financial_statement"] is None and str(item.get("event_type") or "") == "RAPORT — WYNIKI":
+            item["financial_statement"] = _gpw_official_statement_from_overrides(connection, ticker=str(item.get("ticker") or ""), event_date=str(item.get("event_date") or ""))
         item["has_financial_statement"] = bool(item["financial_statement"])
 
         item["publication"] = None
