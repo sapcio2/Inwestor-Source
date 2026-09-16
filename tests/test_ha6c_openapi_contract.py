@@ -19,7 +19,8 @@ class HA6cOpenAPIContractTests(unittest.TestCase):
       '/api/v1/home-assistant/report-notifications',
       '/api/v1/home-assistant/entities',
       '/api/v1/home-assistant/buy-signals',
-            '/api/v1/home-assistant/buy-signal-events',})
+            '/api/v1/home-assistant/buy-signal-events',
+            '/api/v1/home-assistant/report-events',})
         for p in paths: self.assertEqual(set(spec['paths'][p]),{'get'})
         self.assertEqual(spec['paths']['/api/v1/home-assistant/freshness']['get']['operationId'],
                          'home_assistant.freshness')

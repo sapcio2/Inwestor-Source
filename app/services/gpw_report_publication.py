@@ -365,6 +365,7 @@ def detect_gpw_report_publications(
                 break
 
     connection.commit()
+    notification_update = reconcile_report_notification_events(connection, publications=detected)
     result = {
         "status": "partial" if errors and pages_scanned == 0 else "success",
         "source": "BANKIER_ESPI",
@@ -374,10 +375,93 @@ def detect_gpw_report_publications(
         "detected": len(detected),
         "unresolved": len(pending),
         "items": detected,
+        "notification_events": notification_update,
     }
     if errors:
         result["errors"] = errors
     return result
+
+
+# HA10a — durable report-publication notification feed for Home Assistant
+def reconcile_report_notification_events(connection: sqlite3.Connection, *, publications: list[dict] | None = None) -> dict:
+    _ensure_table(connection)
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS report_notification_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_key TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL,
+            publication_id INTEGER NOT NULL,
+            ticker TEXT NOT NULL,
+            company_name TEXT NOT NULL DEFAULT '',
+            event_date TEXT NOT NULL,
+            published_at TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,
+            FOREIGN KEY(publication_id) REFERENCES report_publications(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_report_notification_events_user_id
+        ON report_notification_events(user_id,id);
+    """)
+    if publications is None:
+        return {"observed": 0, "events_created": 0}
+    created = observed = 0
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for item in publications:
+        ticker = str(item.get("ticker") or "").strip().upper()
+        event_date = str(item.get("event_date") or "").strip()
+        source = str(item.get("source") or "BANKIER_ESPI").strip()
+        if not ticker or not event_date:
+            continue
+        pub = connection.execute(
+            "SELECT id,company_name,published_at,title,url,source FROM report_publications "
+            "WHERE UPPER(ticker)=UPPER(?) AND event_date=? AND source=? ORDER BY id DESC LIMIT 1",
+            (ticker,event_date,source)).fetchone()
+        if pub is None:
+            continue
+        # Legacy/unit-test databases may predate multi-user calendar ownership.
+        # Publication detection must remain independent from the optional HA10a feed.
+        try:
+            owners = connection.execute(
+                "SELECT DISTINCT o.user_id FROM calendar_events e "
+                "JOIN calendar_event_owners o ON o.calendar_event_id=e.id "
+                "WHERE UPPER(e.ticker)=UPPER(?) AND e.event_date=? "
+                "AND UPPER(COALESCE(e.event_type,'')) LIKE '%RAPORT%'",
+                (ticker,event_date)).fetchall()
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower():
+                raise
+            owners = []
+        for owner in owners:
+            uid = int(owner[0]); observed += 1
+            event_key = f"{uid}|{int(pub[0])}|{ticker}|{event_date}|{source}"
+            cur = connection.execute(
+                """INSERT OR IGNORE INTO report_notification_events(
+                    event_key,user_id,publication_id,ticker,company_name,event_date,
+                    published_at,title,url,source,created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (event_key,uid,int(pub[0]),ticker,str(pub[1] or item.get("company_name") or ""),
+                 event_date,str(pub[2] or item.get("published_at") or ""),
+                 str(pub[3] or item.get("title") or ""),str(pub[4] or item.get("url") or ""),
+                 str(pub[5] or source),now))
+            if int(cur.rowcount or 0) > 0:
+                created += 1
+    connection.commit()
+    return {"observed": observed, "events_created": created}
+
+def list_report_notification_events_after_id(connection: sqlite3.Connection, *, user_id: int, after_id: int = 0, limit: int = 100) -> list[dict]:
+    selected_after_id=max(0,int(after_id)); selected_limit=max(1,min(int(limit),500))
+    rows=connection.execute(
+        """SELECT id,event_key,user_id,publication_id,ticker,company_name,event_date,
+                  published_at,title,url,source,created_at
+           FROM report_notification_events WHERE user_id=? AND id>? ORDER BY id ASC LIMIT ?""",
+        (int(user_id),selected_after_id,selected_limit)).fetchall()
+    cols=("id","event_key","user_id","publication_id","ticker","company_name","event_date",
+          "published_at","title","url","source","created_at")
+    return [dict(zip(cols,row)) for row in rows]
+
 
 def get_report_publication(
     connection: sqlite3.Connection,

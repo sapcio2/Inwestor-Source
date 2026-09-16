@@ -452,6 +452,50 @@ def home_assistant_buy_signal_events(
     }
 
 
+
+# HA10a — durable report-publication feed for Home Assistant
+@router.get(
+    "/report-events", response_model=dict,
+    summary="Pobierz trwałe zdarzenia publikacji raportów dla Home Assistant",
+    description=(
+        "HA10a udostępnia chronologiczny, trwały i deduplikowany feed publikacji "
+        "raportów przypisanych do użytkownika źródłowego Home Assistant. Endpoint "
+        "jest wyłącznie read-only, obsługuje after_id i nie ujawnia prywatnych "
+        "danych innych użytkowników."
+    ),
+    response_description="Trwałe zdarzenia publikacji raportów dla Home Assistant.",
+    operation_id="home_assistant.report_events",
+)
+def home_assistant_report_events(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    after_id: int = 0, limit: int = 100,
+) -> dict:
+    reader_user_id=int(identity.user["id"])
+    source_user_id=api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak aktywnego grantu danych dla Home Assistant.")
+    selected_after_id=max(0,int(after_id)); selected_limit=max(1,min(int(limit),500))
+    raw_events=list(api.report_notification_events_after_id(
+        user_id=int(source_user_id),after_id=selected_after_id,limit=selected_limit) or [])
+    events=[]
+    for raw in raw_events:
+        if not isinstance(raw,dict): continue
+        ticker=str(raw.get("ticker") or "").strip(); event_id=int(raw.get("id") or 0)
+        if not ticker or event_id<=0: continue
+        events.append({
+            "id":event_id,"event_key":str(raw.get("event_key") or ""),"ticker":ticker,
+            "company_name":str(raw.get("company_name") or ticker),"event_date":str(raw.get("event_date") or ""),
+            "published_at":str(raw.get("published_at") or ""),"title":str(raw.get("title") or ""),
+            "url":str(raw.get("url") or ""),"source":str(raw.get("source") or ""),
+            "created_at":str(raw.get("created_at") or "")})
+    events.sort(key=lambda x:x["id"])
+    latest_event_id=max([selected_after_id]+[int(x["id"]) for x in events])
+    return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA10a","read_only":True,
+            "reader_user_id":reader_user_id,"source_user_id":int(source_user_id),
+            "after_id":selected_after_id,"count":len(events),"latest_event_id":latest_event_id,"events":events}
+
+
 def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
     """Map internal aggregates to the stable HA5c sensor contract."""
     definitions = (
