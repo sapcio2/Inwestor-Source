@@ -312,7 +312,7 @@ function renderDashboardReportNotifications(mine) {
 
   const upcoming = rows
     .filter((item) => {
-      if (item?.missing_date) return false;
+      if (item?.missing_date || item?.has_publication) return false;
       const days = dashboardReportDays(item?.event_date);
       return days !== null && days >= 0 && days <= 3;
     })
@@ -320,9 +320,9 @@ function renderDashboardReportNotifications(mine) {
 
   const freshResults = rows
     .filter((item) => {
-      if (!item?.has_financial_statement || item?.missing_date) return false;
+      if ((!item?.has_publication && !item?.has_financial_statement) || item?.missing_date) return false;
       const days = dashboardReportDays(item?.event_date);
-      return days !== null && days < 0 && days >= -30;
+      return days !== null && days <= 0 && days >= -30;
     })
     .sort((a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")));
 
@@ -340,8 +340,8 @@ function renderDashboardReportNotifications(mine) {
     const period = item?.financial_statement?.period_end || "";
     notifications.push(`<article class="dashboard-report-notification dashboard-report-notification-results">
       <span>NOWE WYNIKI</span>
-      <strong>${dashboardReportEsc(item.ticker || "—")} — wyniki dostępne</strong>
-      <small>${dashboardReportEsc(period ? `Okres ${period}` : "Sprawdź Centrum Raportów")}</small>
+      <strong>${dashboardReportEsc(item.ticker || "—")} — ${item?.has_financial_statement ? "wyniki dostępne" : "raport opublikowany"}</strong>
+      <small>${dashboardReportEsc(period ? `Okres ${period}` : (item?.published_at ? `Publikacja ${String(item.published_at).replace("T", " ").slice(0, 16)}` : "Sprawdź Centrum Raportów"))}</small>
     </article>`);
   }
 
@@ -369,15 +369,15 @@ function renderDashboardReports() {
   renderDashboardReportNotifications(mine);
 
   const upcoming = mine
-    .filter((item) => !item?.missing_date && String(item?.event_date || "") >= today)
+    .filter((item) => !item?.missing_date && !item?.has_publication && String(item?.event_date || "") >= today)
     .sort((a, b) => String(a.event_date || "").localeCompare(String(b.event_date || "")))
     .slice(0, 3);
 
   const recentResults = mine
     .filter((item) => {
-      if (!item?.has_financial_statement || item?.missing_date) return false;
+      if ((!item?.has_publication && !item?.has_financial_statement) || item?.missing_date) return false;
       const days = dashboardReportDays(item?.event_date);
-      return days !== null && days < 0 && days >= -30;
+      return days !== null && days <= 0 && days >= -30;
     })
     .sort((a, b) => String(b.event_date || "").localeCompare(String(a.event_date || "")))
     .slice(0, 2);
@@ -397,7 +397,7 @@ function renderDashboardReports() {
     const period = item?.financial_statement?.period_end || "";
     rows.push(`<article class="dashboard-report-row dashboard-report-result">
       <div><strong>${dashboardReportEsc(item.ticker || "—")}</strong><span>${dashboardReportEsc(item.company_name || item.ticker || "")}</span></div>
-      <p><strong>Wyniki dostępne</strong><span>${dashboardReportEsc(period ? `okres ${period}` : "w Centrum Raportów")}</span></p>
+      <p><strong>${item?.has_financial_statement ? "Wyniki dostępne" : "Raport opublikowany"}</strong><span>${dashboardReportEsc(period ? `okres ${period}` : (item?.published_at ? `publikacja ${String(item.published_at).replace("T", " ").slice(0, 16)}` : "w Centrum Raportów"))}</span></p>
     </article>`);
   }
 

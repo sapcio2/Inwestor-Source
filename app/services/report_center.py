@@ -599,6 +599,24 @@ def build_report_center(
             (int(user_id),),
         ).fetchall()
 
+    # HA10 Report Flow FIX1 — canonical GPW calendar presentation.
+    # A Strefa Inwestorow date wins over competing future Yahoo estimates for
+    # the same ticker. Historical Yahoo rows remain available as history.
+    canonical_future_tickers = {
+        str(dict(row).get("ticker") or "").strip().upper()
+        for row in rows
+        if str(dict(row).get("source") or "").strip().upper() == "STREFA_INWESTOROW"
+        and str(dict(row).get("event_date") or "") >= today
+    }
+    rows = [
+        row for row in rows
+        if not (
+            str(dict(row).get("source") or "").strip().upper() == "YFINANCE"
+            and str(dict(row).get("event_date") or "") >= today
+            and str(dict(row).get("ticker") or "").strip().upper() in canonical_future_tickers
+        )
+    ]
+
     items: list[dict[str, Any]] = []
 
     for row in rows:
@@ -631,11 +649,12 @@ def build_report_center(
         except Exception:
             item["publication"] = None
 
+        item["has_publication"] = bool(item["publication"])
         if item["publication"]:
             item["publication_source"] = str(item["publication"].get("source") or "")
             item["publication_url"] = str(item["publication"].get("url") or "")
             item["published_at"] = str(item["publication"].get("published_at") or "")
-            item["status"] = "OCENIONE" if item["has_financial_statement"] else "DANE OCZEKUJĄ"
+            item["status"] = "OCENIONE" if item["has_financial_statement"] else "RAPORT OPUBLIKOWANY"
         elif item["has_financial_statement"]:
             item["status"] = "OCENIONE"
 
@@ -690,6 +709,8 @@ def build_report_center(
                 "mine": True,
                 "financial_statement": None,
                 "has_financial_statement": False,
+                "publication": None,
+                "has_publication": False,
             }
         )
 
