@@ -23,6 +23,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator._buy_signal_event_cursor = max(0, int(entry_state.get("cursor") or 0))
         coordinator._buy_signal_event_initialized = True
 
+    # HA10c: durable cursor for report-publication events.
+    report_event_store = Store(hass, 1, f"{DOMAIN}.report_event_cursor")
+    report_stored = await report_event_store.async_load()
+    if not isinstance(report_stored, dict):
+        report_stored = {}
+    coordinator._report_event_store = report_event_store
+    coordinator._report_event_store_data = dict(report_stored)
+    report_entry_state = dict((report_stored.get("entries") or {}).get(str(entry.entry_id)) or {})
+    if report_entry_state.get("initialized"):
+        coordinator._report_event_cursor = max(0, int(report_entry_state.get("cursor") or 0))
+        coordinator._report_event_initialized = True
+
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})

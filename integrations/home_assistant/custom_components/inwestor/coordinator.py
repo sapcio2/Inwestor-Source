@@ -23,6 +23,7 @@ from .const import (
     ENTITY_ENDPOINT,
     BUY_SIGNALS_ENDPOINT,
     BUY_SIGNAL_EVENTS_ENDPOINT,
+    REPORT_EVENTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -174,6 +175,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._buy_signal_event_initialized = False
         self._buy_signal_event_store = None
         self._buy_signal_event_store_data: dict[str, Any] = {}
+        self._report_event_cursor = 0
+        self._report_event_initialized = False
+        self._report_event_store = None
+        self._report_event_store_data: dict[str, Any] = {}
         super().__init__(
             hass,
             logger=_LOGGER,
@@ -193,6 +198,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def buy_signal_events_endpoint(self) -> str:
         return f"{self.base_url}{BUY_SIGNAL_EVENTS_ENDPOINT}"
+
+    @property
+    def report_events_endpoint(self) -> str:
+        return f"{self.base_url}{REPORT_EVENTS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -224,6 +233,64 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             f"?market={quote(str(market), safe='')}&period={quote(HISTORY_PERIOD, safe='')}"
         )
 
+
+    async def _persist_report_event_cursor(self) -> None:
+        store = self._report_event_store
+        if store is None:
+            _LOGGER.warning("HA10c report cursor Store unavailable")
+            return
+        payload = dict(self._report_event_store_data or {})
+        entries = dict(payload.get("entries") or {})
+        entries[str(self.entry.entry_id)] = {"cursor": max(0, int(self._report_event_cursor or 0)), "initialized": bool(self._report_event_initialized)}
+        payload["entries"] = entries
+        try:
+            await store.async_save(payload)
+        except Exception as exc:
+            _LOGGER.error("HA10c failed to persist report cursor: %s", exc)
+            return
+        self._report_event_store_data = payload
+
+    async def _process_report_events(self) -> None:
+        limit = 100
+        if not self._report_event_initialized:
+            cursor = max(0, int(self._report_event_cursor))
+            while True:
+                payload = await self._read_json(f"{self.report_events_endpoint}?after_id={cursor}&limit={limit}")
+                events = payload.get("events") or []
+                if not isinstance(events, list): events = []
+                latest = cursor
+                try: latest = max(latest, int(payload.get("latest_event_id") or cursor))
+                except (TypeError, ValueError): pass
+                for event in events:
+                    if isinstance(event, dict):
+                        try: latest = max(latest, int(event.get("id") or 0))
+                        except (TypeError, ValueError): pass
+                if latest <= cursor: break
+                cursor = latest
+                if len(events) < limit: break
+            self._report_event_cursor = cursor
+            self._report_event_initialized = True
+            await self._persist_report_event_cursor()
+            return
+        payload = await self._read_json(f"{self.report_events_endpoint}?after_id={self._report_event_cursor}&limit={limit}")
+        events = payload.get("events") or []
+        if not isinstance(events, list): events = []
+        for event in events:
+            if not isinstance(event, dict): continue
+            try: event_id = int(event.get("id") or 0)
+            except (TypeError, ValueError): continue
+            if event_id <= self._report_event_cursor: continue
+            ticker = str(event.get("ticker") or "GPW").strip() or "GPW"
+            company = str(event.get("company_name") or ticker).strip() or ticker
+            title = f"📊 Inwestor 5.0 — nowy raport {ticker}"
+            message = f"{company} opublikował raport finansowy."
+            try:
+                await self.hass.services.async_call("notify", "mobile_app_23078pnd5g", {"title": title, "message": message}, blocking=True)
+            except Exception:
+                _LOGGER.exception("Inwestor HA10c: failed to send report event id=%s", event_id)
+                return
+            self._report_event_cursor = event_id
+            await self._persist_report_event_cursor()
 
     async def _persist_buy_signal_event_cursor(self) -> None:
         """Persist the delivered-event cursor across full Home Assistant restarts."""
@@ -470,6 +537,11 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             _LOGGER.warning("HA9c buy-signals refresh failed: %s", exc)
 
         await self._process_buy_signal_events()
+
+        try:
+            await self._process_report_events()
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            _LOGGER.warning("HA10c report-events refresh failed: %s", exc)
 
         await self._enrich_history(entities)
         return entities
