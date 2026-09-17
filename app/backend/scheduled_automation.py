@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, time
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 import time as time_module
 from typing import Callable
 from zoneinfo import ZoneInfo
@@ -14,6 +14,7 @@ from app.services.logging_service import log_exception
 
 WARSAW = ZoneInfo("Europe/Warsaw")
 POLL_SECONDS = 30.0
+REPORT_WATCH_MINUTES = 15
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,13 @@ def scheduled_actions(now: datetime) -> list[ScheduleAction]:
             actions.append(ScheduleAction("QUOTES", "GPW", f"GPW:{stamp}"))
         if _in_window(clock, time(15, 30), time(22, 0)):
             actions.append(ScheduleAction("QUOTES", "USA", f"USA:{stamp}"))
+
+    # HA10 Report Watcher: publication detection is lightweight and independent
+    # from FULL. Run every quarter-hour, every day, while the backend is alive.
+    # A separate immediate startup run is triggered by ScheduledAutomation.start().
+    if local.minute % REPORT_WATCH_MINUTES == 0:
+        stamp = local.strftime("%Y-%m-%dT%H:%M")
+        actions.append(ScheduleAction("REPORTS", "GPW", f"REPORTS:{stamp}"))
     return actions
 
 
@@ -59,11 +67,14 @@ class ScheduledAutomation:
         self._stop = Event()
         self._thread: Thread | None = None
         self._completed_slots: set[str] = set()
+        self._report_watch_lock = Lock()
+        self._startup_report_watch_pending = True
 
     def start(self) -> Thread:
         if self._thread is not None and self._thread.is_alive():
             return self._thread
         self._stop.clear()
+        self._startup_report_watch_pending = True
         self._thread = Thread(target=self._worker, name="inwestor-scheduled-automation", daemon=True)
         self._thread.start()
         return self._thread
@@ -86,6 +97,8 @@ class ScheduledAutomation:
                     self._run_full()
                 elif action.kind == "QUOTES":
                     self._run_quotes(action.scope, action.slot)
+                elif action.kind == "REPORTS":
+                    self._run_report_watch()
                 executed.append(action)
             except RuntimeError:
                 # A manual/full update may already own the canonical lock.
@@ -123,6 +136,36 @@ class ScheduledAutomation:
         finally:
             connection.close()
 
+    def _run_report_watch(self) -> dict:
+        # Do not compete with the canonical FULL update. A missed slot is harmless:
+        # the next quarter-hour (or the FULL run itself) performs detection again.
+        if automation_full_update_running():
+            raise RuntimeError("Pełna aktualizacja trwa.")
+        if not self._report_watch_lock.acquire(blocking=False):
+            raise RuntimeError("Sprawdzanie raportów już trwa.")
+        connection = connect()
+        try:
+            from app.services.gpw_report_publication import detect_gpw_report_publications
+            return detect_gpw_report_publications(connection)
+        finally:
+            connection.close()
+            self._report_watch_lock.release()
+
+    def _run_startup_report_watch(self) -> None:
+        if not self._startup_report_watch_pending:
+            return
+        self._startup_report_watch_pending = False
+        try:
+            self._run_report_watch()
+        except RuntimeError:
+            # FULL may own the process lock during startup. Restore the pending flag
+            # so the worker retries on its next short poll instead of waiting 15 min.
+            self._startup_report_watch_pending = True
+        except Exception as exc:
+            # Network/provider failure must never prevent backend startup. The normal
+            # quarter-hour schedule will retry later.
+            log_exception("Scheduler Web: REPORTS GPW startup", exc)
+
     def _prune_slots(self, now: datetime) -> None:
         # Slot IDs contain dates; retaining only a small rolling set is enough.
         if len(self._completed_slots) > 256:
@@ -130,6 +173,7 @@ class ScheduledAutomation:
 
     def _worker(self) -> None:
         while not self._stop.is_set():
+            self._run_startup_report_watch()
             self.tick()
             self._stop.wait(self._poll_seconds)
 
