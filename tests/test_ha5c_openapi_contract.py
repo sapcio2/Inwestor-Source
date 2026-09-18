@@ -22,6 +22,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/sensors",
                 "/api/v1/home-assistant/health",
                 "/api/v1/home-assistant/freshness",
+                "/api/v1/home-assistant/system-alerts",
                 "/api/v1/home-assistant/positions",
             "/api/v1/home-assistant/history/{ticker}",
                 "/api/v1/home-assistant/watchlist",

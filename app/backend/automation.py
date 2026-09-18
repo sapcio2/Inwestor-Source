@@ -66,7 +66,7 @@ def _automation_operational_schedule(now: datetime | None = None) -> dict[str, A
     full = local.replace(hour=3, minute=0, second=0, microsecond=0)
     if full <= local:
         full += timedelta(days=1)
-    gpw = _next_quarter_hour_in_window(local, time(9, 0), time(17, 0))
+    gpw = _next_quarter_hour_in_window(local, time(9, 0), time(17, 10))
     usa = _next_quarter_hour_in_window(local, time(15, 30), time(22, 0))
     return {
         "scheduler_active": True,

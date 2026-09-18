@@ -753,6 +753,125 @@ def home_assistant_report_notifications(
     return payload
 
 
+def _ha10d1_has_refresh_opportunity(now, started_at, market: str) -> bool:
+    """True when this scheduler runtime has already crossed a market refresh slot."""
+    from datetime import datetime, timedelta, time
+    from zoneinfo import ZoneInfo
+
+    if started_at is None:
+        return False
+    warsaw = ZoneInfo("Europe/Warsaw")
+    current = now.astimezone(warsaw)
+    started = started_at.astimezone(warsaw)
+    market = str(market or "").strip().upper()
+    windows = {
+        "GPW": (time(9, 0), time(17, 10)),
+        "USA": (time(15, 30), time(22, 0)),
+    }
+    if market not in windows:
+        return False
+    window_start, window_end = windows[market]
+
+    day = started.date()
+    while day <= current.date():
+        if day.weekday() < 5:
+            start_dt = datetime.combine(day, window_start, tzinfo=warsaw)
+            end_dt = datetime.combine(day, window_end, tzinfo=warsaw)
+            lower = max(started, start_dt)
+            upper = min(current - timedelta(minutes=5), end_dt)
+            if lower <= upper:
+                candidate = lower.replace(second=0, microsecond=0)
+                remainder = candidate.minute % 15
+                if remainder:
+                    candidate += timedelta(minutes=15 - remainder)
+                if candidate < lower:
+                    candidate += timedelta(minutes=15)
+                if candidate <= upper:
+                    return True
+        day += timedelta(days=1)
+    return False
+
+
+def _ha10d1_system_alerts(api: BackendAPI) -> dict:
+    """Evaluate technical/freshness state in Inwestor; HA only presents it."""
+    from datetime import datetime, timezone
+    health = dict(api.health() or {})
+    freshness = dict(api.home_assistant_freshness() or {})
+    now = datetime.now(timezone.utc)
+    try:
+        from app.backend.scheduled_automation import scheduler_runtime_started_at
+        scheduler_started_at = scheduler_runtime_started_at()
+    except Exception:
+        scheduler_started_at = None
+
+    def age_hours(value: str):
+        raw = str(value or "").strip()
+        if not raw:
+            return None
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return max(0.0, (now-dt.astimezone(timezone.utc)).total_seconds()/3600.0)
+
+    alerts=[]
+    database=str(health.get("database") or "UNKNOWN").strip().upper()
+    if database != "OK":
+        alerts.append({"code":"DATABASE_NOT_OK","severity":"CRITICAL","scope":"SYSTEM",
+                       "message":f"Baza danych Inwestora: {database}."})
+
+    full=dict(freshness.get("full_update") or {})
+    full_age=age_hours(full.get("finished_at"))
+    if full_age is None:
+        alerts.append({"code":"FULL_UPDATE_UNKNOWN","severity":"WARNING","scope":"FULL",
+                       "message":"Brak informacji o ostatniej udanej pełnej aktualizacji."})
+    elif full_age > 48:
+        alerts.append({"code":"FULL_UPDATE_STALE","severity":"WARNING","scope":"FULL",
+                       "message":f"Ostatnia pełna aktualizacja ma {full_age:.1f} h."})
+
+    for key,label in (("gpw","GPW"),("usa","USA")):
+        item=dict(freshness.get(key) or {})
+        st=str(item.get("status") or "UNKNOWN").upper()
+        age=age_hours(item.get("finished_at"))
+        failed=int(item.get("failed") or 0)
+        if st == "UNKNOWN" or age is None:
+            alerts.append({"code":f"{label}_QUOTES_UNKNOWN","severity":"WARNING","scope":label,
+                           "message":f"Brak informacji o ostatniej aktualizacji notowań {label}."})
+        elif st == "PARTIAL" or failed > 0:
+            alerts.append({"code":f"{label}_QUOTES_PARTIAL","severity":"WARNING","scope":label,
+                           "message":f"Ostatnia aktualizacja notowań {label} była częściowa."})
+        elif age > 72 and _ha10d1_has_refresh_opportunity(now, scheduler_started_at, label):
+            alerts.append({"code":f"{label}_QUOTES_STALE","severity":"WARNING","scope":label,
+                           "message":f"Notowania {label} pozostają nieaktualne mimo aktywnego okna odświeżania ({age:.1f} h od ostatniego sukcesu)."})
+
+    overall="OK"
+    if any(x["severity"]=="CRITICAL" for x in alerts): overall="CRITICAL"
+    elif alerts: overall="WARNING"
+    return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA10d.1",
+            "read_only":True,"overall":overall,"alert_count":len(alerts),"alerts":alerts,
+            "health":{"backend":"online","database":database,
+                      "schema_version":int(health.get("schema_version") or 0)},
+            "freshness":{k:dict(freshness.get(k) or {}) for k in ("full_update","gpw","usa")}}
+
+
+@router.get(
+    "/system-alerts",
+    response_model=dict,
+    summary="Pobierz oceniony stan techniczny i świeżość danych dla Home Assistant",
+    description=("HA10d.1 ocenia health i freshness po stronie Inwestora. Home Assistant "
+                 "otrzymuje gotowy stan OK/WARNING/CRITICAL i nie wylicza progów STALE."),
+    operation_id="home_assistant.system_alerts",
+)
+def home_assistant_system_alerts(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+) -> dict:
+    del identity
+    return _ha10d1_system_alerts(api)
+
+
 @router.get(
     "/health",
     response_model=HomeAssistantHealthResponse,

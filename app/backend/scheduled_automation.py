@@ -15,6 +15,13 @@ from app.services.logging_service import log_exception
 WARSAW = ZoneInfo("Europe/Warsaw")
 POLL_SECONDS = 30.0
 REPORT_WATCH_MINUTES = 15
+_SCHEDULER_STARTED_AT: datetime | None = None
+
+
+def scheduler_runtime_started_at() -> datetime | None:
+    """Return process-local scheduler start time for freshness assessment."""
+    return _SCHEDULER_STARTED_AT
+
 
 
 @dataclass(frozen=True)
@@ -179,6 +186,8 @@ class ScheduledAutomation:
 
 
 def start_scheduled_automation() -> ScheduledAutomation:
+    global _SCHEDULER_STARTED_AT
     scheduler = ScheduledAutomation()
+    _SCHEDULER_STARTED_AT = datetime.now(WARSAW)
     scheduler.start()
     return scheduler

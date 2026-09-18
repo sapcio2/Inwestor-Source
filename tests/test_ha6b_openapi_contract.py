@@ -45,6 +45,7 @@ class HA6bOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/buy-signals",
             '/api/v1/home-assistant/buy-signal-events',
             '/api/v1/home-assistant/report-events',
+            '/api/v1/home-assistant/system-alerts',
             },
         )
         for path, methods in paths.items():
