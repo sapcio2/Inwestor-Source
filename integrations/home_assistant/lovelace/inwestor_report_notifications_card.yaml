@@ -1,0 +1,27 @@
+# HA10b — Inwestor Report Notifications Card
+# Wklej jako kartę ręczną (Manual) w dashboardzie Home Assistant.
+type: markdown
+title: Inwestor — raporty
+entity_id:
+  - sensor.inwestor_5_0_inwestor_raporty
+card_size: 7
+content: |-
+  {% set upcoming = state_attr('sensor.inwestor_5_0_inwestor_raporty', 'upcoming') or [] %}
+  {% set results = state_attr('sensor.inwestor_5_0_inwestor_raporty', 'results') or [] %}
+  {% set total = (upcoming | count) + (results | count) %}
+  {% if total == 0 %}
+  ✅ **Brak nowych wyników i raportów w najbliższych 3 dniach**
+  {% else %}
+  {% if upcoming | count > 0 %}
+  ### 📅 Najbliższe raporty · {{ upcoming | count }}
+  {% for item in upcoming %}
+  - **{{ item['ticker'] }}** · {{ item['company_name'] }} — **{{ item['event_date'] }}**{% if item['days'] == 0 %} · dzisiaj{% elif item['days'] == 1 %} · jutro{% else %} · za {{ item['days'] }} dni{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if results | count > 0 %}
+  ### 📊 Dostępne wyniki · {{ results | count }}
+  {% for item in results %}
+  - **{{ item['ticker'] }}** · {{ item['company_name'] }}{% if item['period_end'] %} — okres **{{ item['period_end'] }}**{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% endif %}

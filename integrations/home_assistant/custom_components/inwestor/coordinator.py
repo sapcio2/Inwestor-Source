@@ -24,6 +24,7 @@ from .const import (
     BUY_SIGNALS_ENDPOINT,
     BUY_SIGNAL_EVENTS_ENDPOINT,
     REPORT_EVENTS_ENDPOINT,
+    REPORT_NOTIFICATIONS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -127,6 +128,36 @@ def _buy_signal_entity(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 
+def _report_notifications_entity(payload: dict[str, Any]) -> dict[str, Any]:
+    """HA10b: safe presentation projection; Inwestor remains source of truth."""
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise ValueError("Endpoint /report-notifications nie zwrócił status=ok.")
+    rows = payload.get("items") or []
+    if not isinstance(rows, list):
+        raise ValueError("Niepoprawna lista items w /report-notifications.")
+    upcoming, results = [], []
+    for raw in rows:
+        if not isinstance(raw, dict): continue
+        kind=str(raw.get("kind") or "").strip().upper()
+        if kind not in {"UPCOMING_REPORT","RESULTS_AVAILABLE"}: continue
+        ticker=str(raw.get("ticker") or "").strip()
+        event_date=str(raw.get("event_date") or "")[:10]
+        if not ticker or not event_date: continue
+        try: days=int(raw.get("days"))
+        except (TypeError,ValueError): continue
+        item={"kind":kind,"ticker":ticker,"company_name":str(raw.get("company_name") or ticker).strip() or ticker,
+              "event_date":event_date,"days":days,"period_end":str(raw.get("period_end") or "")[:10],
+              "message":str(raw.get("message") or "").strip()}
+        (upcoming if kind=="UPCOMING_REPORT" else results).append(item)
+    upcoming.sort(key=lambda x:(int(x["days"]),str(x["ticker"]).upper()))
+    results.sort(key=lambda x:(abs(int(x["days"])),str(x["ticker"]).upper()))
+    items=upcoming+results
+    return {"entity_key":"inwestor_report_notifications","name":"Inwestor — raporty","state":len(items),"unit":"count",
+            "attributes":{"scope":"report_notifications","entity_role":"report_notifications","metric":"report_notifications",
+            "foundation":"HA10b","source_foundation":str(payload.get("foundation") or ""),"total":len(items),
+            "upcoming_count":len(upcoming),"results_count":len(results),"upcoming":upcoming,"results":results,"items":items}}
+
+
 def _event_title_and_message(event: dict[str, Any]) -> tuple[str, str]:
     signal = str(event.get("to_signal") or "").strip().upper()
     emoji = {"KUP 1": "🟢", "KUP 2": "🟠", "KUP 3": "🔴"}.get(signal, "ℹ️")
@@ -202,6 +233,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def report_events_endpoint(self) -> str:
         return f"{self.base_url}{REPORT_EVENTS_ENDPOINT}"
+
+    @property
+    def report_notifications_endpoint(self) -> str:
+        return f"{self.base_url}{REPORT_NOTIFICATIONS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -537,6 +572,15 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             _LOGGER.warning("HA9c buy-signals refresh failed: %s", exc)
 
         await self._process_buy_signal_events()
+
+        try:
+            report_payload = await self._read_json(self.report_notifications_endpoint)
+            entities["inwestor_report_notifications"] = _report_notifications_entity(report_payload)
+        except Exception as exc:
+            previous = previous_data.get("inwestor_report_notifications") if isinstance(previous_data, dict) else None
+            if isinstance(previous, dict):
+                entities["inwestor_report_notifications"] = dict(previous)
+            _LOGGER.warning("HA10b report-notifications refresh failed: %s", exc)
 
         try:
             await self._process_report_events()
