@@ -634,10 +634,8 @@ def build_report_center(
             item["financial_statement"] = _financial_statement_summary(
                 connection, ticker=ticker, event_date=str(item.get("event_date") or "")
             )
-        if item["financial_statement"] is None and str(item.get("event_type") or "") == "RAPORT — WYNIKI":
-            item["financial_statement"] = _gpw_official_statement_from_overrides(connection, ticker=str(item.get("ticker") or ""), event_date=str(item.get("event_date") or ""))
-        item["has_financial_statement"] = bool(item["financial_statement"])
 
+        # GPW_REPORT_PROCESSING_FIX1: resolve publication before official fallback.
         item["publication"] = None
         try:
             from app.services.gpw_report_publication import get_report_publication
@@ -649,6 +647,18 @@ def build_report_center(
         except Exception:
             item["publication"] = None
 
+        if (
+            item["financial_statement"] is None
+            and item["publication"]
+            and str(item.get("event_date") or "") <= today
+        ):
+            item["financial_statement"] = _gpw_official_statement_from_overrides(
+                connection,
+                ticker=ticker,
+                event_date=str(item.get("event_date") or ""),
+            )
+
+        item["has_financial_statement"] = bool(item["financial_statement"])
         item["has_publication"] = bool(item["publication"])
         if item["publication"]:
             item["publication_source"] = str(item["publication"].get("source") or "")
