@@ -213,6 +213,33 @@ def _extract_published_at(fetch: Callable[[str], str], url: str, event_date: str
     return f"{event_date}T00:00:00"
 
 
+
+def _find_existing_publication_document(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    source: str,
+    url: str,
+):
+    """Return an existing publication for the same source document."""
+    normalized_url = str(url or "").strip()
+    if not normalized_url:
+        return None
+    return connection.execute(
+        """
+        SELECT id,event_date,published_at,title,url,source,detected_at
+        FROM report_publications
+        WHERE UPPER(ticker)=UPPER(?)
+          AND source=?
+          AND COALESCE(TRIM(url),'') <> ''
+          AND url=?
+        ORDER BY id
+        LIMIT 1
+        """,
+        (str(ticker or "").strip(), str(source or "").strip(), normalized_url),
+    ).fetchone()
+
+
 def detect_gpw_report_publications(
     connection: sqlite3.Connection,
     *,
@@ -303,6 +330,18 @@ def detect_gpw_report_publications(
                 if not published_at.startswith(candidate["event_date"]):
                     continue
 
+                # A Bankier/ESPI source URL identifies the publication document.
+                # A competing calendar date must not create another publication/event.
+                existing_document = _find_existing_publication_document(
+                    connection,
+                    ticker=candidate["ticker"],
+                    source="BANKIER_ESPI",
+                    url=link["url"],
+                )
+                if existing_document is not None:
+                    resolved.append(candidate)
+                    break
+
                 publication = ReportPublication(
                     ticker=candidate["ticker"],
                     company_name=candidate["company_name"],
@@ -322,8 +361,7 @@ def detect_gpw_report_publications(
                         company_name=excluded.company_name,
                         published_at=excluded.published_at,
                         title=excluded.title,
-                        url=excluded.url,
-                        detected_at=excluded.detected_at
+                        url=excluded.url
                     """,
                     (
                         publication.ticker,
