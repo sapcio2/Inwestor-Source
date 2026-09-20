@@ -665,6 +665,7 @@ def _ha12a_dividend_calendar(
                 "payment_date": str(raw.get("payment_date") or ""),
                 "days_until": (event_day - today).days,
                 "amount_per_share": raw.get("amount_per_share"),
+                "dividend_yield": raw.get("dividend_yield"),
                 "currency": str(raw.get("currency") or ""),
                 "owned": bool(raw.get("owned")),
                 "shares": raw.get("shares"),

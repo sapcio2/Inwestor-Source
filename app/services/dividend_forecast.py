@@ -37,18 +37,43 @@ def build_dividend_forecast(connection, *, user_id: int, positions=None, today=N
         if ticker and market == "GPW" and shares is not None and shares > 0:
             owned.setdefault(ticker, []).append(p)
 
-    rows = connection.execute(
-        """
-        SELECT ticker, company_name, event_date, payment_date,
-               amount_per_share, currency, status, source, notes
-        FROM calendar_events
-        WHERE source=?
-          AND event_type=?
-          AND (event_date>=? OR (payment_date IS NOT NULL AND payment_date>=?))
-        ORDER BY event_date, payment_date, ticker, id
-        """,
-        (SOURCE, EVENT_TYPE, current, current),
-    ).fetchall()
+    fundamentals_available = (
+        connection.execute(
+            "SELECT 1 FROM sqlite_master "
+            "WHERE type='table' AND name='fundamentals' LIMIT 1"
+        ).fetchone()
+        is not None
+    )
+
+    if fundamentals_available:
+        rows = connection.execute(
+            """
+            SELECT ce.ticker, ce.company_name, ce.event_date, ce.payment_date,
+                   ce.amount_per_share, ce.currency, ce.status, ce.source, ce.notes,
+                   f.dividend_yield AS dividend_yield
+            FROM calendar_events ce
+            LEFT JOIN fundamentals f ON f.ticker = ce.ticker
+            WHERE ce.source=?
+              AND ce.event_type=?
+              AND (ce.event_date>=? OR (ce.payment_date IS NOT NULL AND ce.payment_date>=?))
+            ORDER BY ce.event_date, ce.payment_date, ce.ticker, ce.id
+            """,
+            (SOURCE, EVENT_TYPE, current, current),
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            """
+            SELECT ticker, company_name, event_date, payment_date,
+                   amount_per_share, currency, status, source, notes,
+                   NULL AS dividend_yield
+            FROM calendar_events
+            WHERE source=?
+              AND event_type=?
+              AND (event_date>=? OR (payment_date IS NOT NULL AND payment_date>=?))
+            ORDER BY event_date, payment_date, ticker, id
+            """,
+            (SOURCE, EVENT_TYPE, current, current),
+        ).fetchall()
 
     items = []
     seen = set()
@@ -78,6 +103,7 @@ def build_dividend_forecast(connection, *, user_id: int, positions=None, today=N
             "ticker": ticker,
             "company_name": str(event.get("company_name") or ticker),
             "market": "GPW",
+            "dividend_yield": _num(event.get("dividend_yield")),
             "last_buy_with_right": str(event.get("event_date") or ""),
             "payment_date": str(event.get("payment_date") or ""),
             "amount_per_share": amount,
