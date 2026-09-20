@@ -40,6 +40,7 @@ from app.decision.capital_management import cash_reserve_pct, save_cash_reserve_
 from app.backend.portfolio_financial_health import portfolio_financial_health
 from app.services.alerts import list_alerts
 from app.backend.buy_signal_history import reconcile_buy_signal_history, list_buy_signal_events, list_buy_signal_events_after_id
+from app.backend.system_alert_history import reconcile_system_alert_history, list_system_alert_events_after_id
 from app.services.gpw_report_publication import list_report_notification_events_after_id
 from app.services.profile_manager import profile_statistics
 from app.services.risk import analyze as analyze_risk
@@ -767,6 +768,12 @@ class InwestorAPI:
             after_id=int(after_id),
             limit=int(limit),
         )
+
+    def reconcile_system_alert_history(self, *, user_id: int, assessment: dict) -> dict:
+        return reconcile_system_alert_history(self.connection,user_id=int(user_id),assessment=assessment)
+
+    def system_alert_events_after_id(self, *, user_id: int, after_id: int = 0, limit: int = 100) -> list[dict]:
+        return list_system_alert_events_after_id(self.connection,user_id=int(user_id),after_id=after_id,limit=limit)
 
     def report_notification_events_after_id(self, *, user_id: int, after_id: int = 0, limit: int = 100) -> list[dict[str, Any]]:
         return list_report_notification_events_after_id(

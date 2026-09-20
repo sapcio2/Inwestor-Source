@@ -355,6 +355,13 @@ def _ensure_buy_signal_history_tables(connection: sqlite3.Connection) -> None:
     connection.commit()
 
 
+def _ensure_system_alert_event_tables(connection: sqlite3.Connection) -> None:
+    connection.executescript("""
+    CREATE TABLE IF NOT EXISTS system_alert_state(user_id INTEGER PRIMARY KEY,overall TEXT NOT NULL,fingerprint TEXT NOT NULL,alerts_json TEXT NOT NULL DEFAULT '[]',observed_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS system_alert_events(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,event_key TEXT NOT NULL UNIQUE,from_overall TEXT NOT NULL,to_overall TEXT NOT NULL,from_fingerprint TEXT NOT NULL,to_fingerprint TEXT NOT NULL,from_alerts_json TEXT NOT NULL DEFAULT '[]',to_alerts_json TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_system_alert_events_user_id ON system_alert_events(user_id,id);
+    """)
+
 def _ensure_report_notification_event_tables(connection: sqlite3.Connection) -> None:
     """HA10a structural bootstrap without changing the canonical schema version."""
     connection.executescript("""
@@ -1361,6 +1368,7 @@ def migrate(connection: sqlite3.Connection) -> int:
     # HA9b: durable buy-signal state/history without schema-version bump.
     _ensure_buy_signal_history_tables(connection)
     _ensure_report_notification_event_tables(connection)
+    _ensure_system_alert_event_tables(connection)
 
     # S8a: private list for informational Order Book Viewer.
     connection.execute("CREATE TABLE IF NOT EXISTS order_book_watch(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,market TEXT NOT NULL DEFAULT 'GPW',ticker TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,UNIQUE(user_id,market,ticker))")

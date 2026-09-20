@@ -868,8 +868,9 @@ def home_assistant_system_alerts(
     identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
     api: Annotated[BackendAPI, Depends(get_backend_api)],
 ) -> dict:
-    del identity
-    return _ha10d1_system_alerts(api)
+    reader_user_id=int(identity.user["id"]); source_user_id=api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None: raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Brak aktywnego grantu danych dla Home Assistant.")
+    assessment=_ha10d1_system_alerts(api); api.reconcile_system_alert_history(user_id=int(source_user_id),assessment=assessment); return assessment
 
 
 @router.get(
@@ -1217,3 +1218,11 @@ def home_assistant_price_history(
         "currency": instrument["currency"],
         **history,
     }
+
+
+@router.get("/system-alert-events",response_model=dict,summary="Pobierz trwałe zdarzenia zmian stanu systemu dla Home Assistant",description="Zwraca trwały, zdeduplikowany feed zmian kanonicznego stanu systemu wyliczonego przez Inwestora. Pierwsza obserwacja stanowi cichy baseline; parametr after_id umożliwia Home Assistantowi trwałe przesuwanie kursora bez ponownego wysyłania tych samych zdarzeń.",operation_id="home_assistant.system_alert_events")
+def home_assistant_system_alert_events(identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],api: Annotated[BackendAPI, Depends(get_backend_api)],after_id:int=0,limit:int=100)->dict:
+    reader=int(identity.user["id"]); source=api.home_assistant_source_user_id(reader)
+    if source is None: raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Brak aktywnego grantu danych dla Home Assistant.")
+    after=max(0,int(after_id)); events=list(api.system_alert_events_after_id(user_id=int(source),after_id=after,limit=max(1,min(int(limit),500))) or []); events.sort(key=lambda x:int(x.get("id") or 0)); latest=max([after]+[int(x.get("id") or 0) for x in events])
+    return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA10d.3","read_only":True,"reader_user_id":reader,"source_user_id":int(source),"after_id":after,"count":len(events),"latest_event_id":latest,"events":events}
