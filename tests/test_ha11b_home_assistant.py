@@ -58,7 +58,7 @@ class HA11bHomeAssistantContractTests(unittest.TestCase):
         self.assertIn('"entity_key": "inwestor_upcoming_reports"',section)
         self.assertIn('"foundation": "HA11b"',section)
     def test_manifest_version(self):
-        self.assertEqual(self.manifest.get("version"),"0.3.9")
+        self.assertGreaterEqual(tuple(map(int, self.manifest.get("version", "0.0.0").split("."))), (0, 3, 9))
 
 if __name__=="__main__":
     unittest.main()

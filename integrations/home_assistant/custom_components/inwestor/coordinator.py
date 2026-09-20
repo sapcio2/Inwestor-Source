@@ -27,6 +27,7 @@ from .const import (
     REPORT_NOTIFICATIONS_ENDPOINT,
     RECENT_REPORTS_ENDPOINT,
     UPCOMING_REPORTS_ENDPOINT,
+    DIVIDEND_CALENDAR_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -255,6 +256,70 @@ def _recent_reports_entity(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def _dividend_calendar_entity(payload: dict[str, Any]) -> dict[str, Any]:
+    """HA12b.2: safe Home Assistant projection of Inwestor dividend calendar."""
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise ValueError("Endpoint /dividend-calendar nie zwrócił status=ok.")
+    rows = payload.get("items") or []
+    if not isinstance(rows, list):
+        raise ValueError("Niepoprawna lista items w /dividend-calendar.")
+    items: list[dict[str, Any]] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        ticker = str(raw.get("ticker") or "").strip()
+        event_date = str(raw.get("event_date") or "")[:10]
+        if not ticker or not event_date:
+            continue
+        def number(name: str):
+            value = raw.get(name)
+            if value is None:
+                return None
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return None
+        try:
+            days_until = int(raw.get("days_until"))
+        except (TypeError, ValueError):
+            days_until = None
+        items.append({
+            "ticker": ticker,
+            "company_name": str(raw.get("company_name") or ticker).strip() or ticker,
+            "event_date": event_date,
+            "payment_date": str(raw.get("payment_date") or "")[:10],
+            "days_until": days_until,
+            "amount_per_share": number("amount_per_share"),
+            "dividend_yield": number("dividend_yield"),
+            "currency": str(raw.get("currency") or "").strip().upper(),
+            "owned": bool(raw.get("owned")),
+            "shares": number("shares"),
+            "expected_gross": number("expected_gross"),
+            "account_type": str(raw.get("account_type") or "").strip(),
+            "status": str(raw.get("status") or "").strip(),
+        })
+    items.sort(key=lambda item: (item["event_date"], str(item["ticker"]).upper(), str(item["account_type"]).upper()))
+    owned_count = sum(1 for item in items if item["owned"])
+    return {
+        "entity_key": "inwestor_dividend_calendar",
+        "name": "Inwestor — dywidendy",
+        "state": len(items),
+        "unit": "count",
+        "attributes": {
+            "scope": "dividend_calendar",
+            "entity_role": "dividend_calendar",
+            "metric": "upcoming_dividends",
+            "foundation": "HA12b.2",
+            "source_foundation": str(payload.get("foundation") or ""),
+            "horizon_days": payload.get("horizon_days", 60),
+            "total": len(items),
+            "owned_count": owned_count,
+            "items": items,
+        },
+    }
+
+
 def _event_title_and_message(event: dict[str, Any]) -> tuple[str, str]:
     signal = str(event.get("to_signal") or "").strip().upper()
     emoji = {"KUP 1": "🟢", "KUP 2": "🟠", "KUP 3": "🔴"}.get(signal, "ℹ️")
@@ -342,6 +407,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def recent_reports_endpoint(self) -> str:
         return f"{self.base_url}{RECENT_REPORTS_ENDPOINT}"
+
+    @property
+    def dividend_calendar_endpoint(self) -> str:
+        return f"{self.base_url}{DIVIDEND_CALENDAR_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -727,6 +796,23 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if isinstance(previous, dict):
                 entities["inwestor_upcoming_reports"] = dict(previous)
             _LOGGER.warning("HA11b upcoming-reports refresh failed: %s", exc)
+
+        try:
+            dividend_payload = await self._read_json(
+                f"{self.dividend_calendar_endpoint}?days=60"
+            )
+            entities["inwestor_dividend_calendar"] = _dividend_calendar_entity(
+                dividend_payload
+            )
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous = (
+                previous_data.get("inwestor_dividend_calendar")
+                if isinstance(previous_data, dict)
+                else None
+            )
+            if isinstance(previous, dict):
+                entities["inwestor_dividend_calendar"] = dict(previous)
+            _LOGGER.warning("HA12b.2 dividend-calendar refresh failed: %s", exc)
 
         try:
             await self._process_report_events()

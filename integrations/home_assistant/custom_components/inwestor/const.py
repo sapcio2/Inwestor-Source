@@ -18,6 +18,7 @@ REPORT_EVENTS_ENDPOINT = "/api/v1/home-assistant/report-events"
 REPORT_NOTIFICATIONS_ENDPOINT = "/api/v1/home-assistant/report-notifications"
 RECENT_REPORTS_ENDPOINT = "/api/v1/home-assistant/recent-reports"
 UPCOMING_REPORTS_ENDPOINT = "/api/v1/home-assistant/upcoming-reports"
+DIVIDEND_CALENDAR_ENDPOINT = "/api/v1/home-assistant/dividend-calendar"
 
 HISTORY_ENDPOINT = "/api/v1/home-assistant/history/{ticker}"
 HISTORY_PERIOD = "max"
