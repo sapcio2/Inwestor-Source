@@ -5,7 +5,7 @@ C=R/"integrations/home_assistant/custom_components/inwestor"
 class T(unittest.TestCase):
  def setUp(self):
   self.c=(C/"coordinator.py").read_text(); self.i=(C/"__init__.py").read_text(); self.k=(C/"const.py").read_text(); self.m=(C/"manifest.json").read_text()
- def test_version(self): self.assertIn('"version": "0.3.6"',self.m)
+ def test_version(self): self.assertIn('"version": "0.3.8"',self.m)
  def test_endpoint(self): self.assertIn("def report_events_endpoint(self)",self.c); self.assertIn("REPORT_EVENTS_ENDPOINT",self.k)
  def test_store(self): self.assertIn('f"{DOMAIN}.report_event_cursor"',self.i); self.assertIn("_persist_report_event_cursor",self.c)
  def test_silent_baseline(self):

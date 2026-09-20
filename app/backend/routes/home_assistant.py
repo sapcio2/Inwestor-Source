@@ -496,6 +496,155 @@ def home_assistant_report_events(
             "after_id":selected_after_id,"count":len(events),"latest_event_id":latest_event_id,"events":events}
 
 
+
+# HA11a FIX3 — concrete report assessment from canonical Report Center.
+_HA11A_REPORT_RATING_PRESENTATION = {
+    "BARDZO DOBRY": (5, "Bardzo dobre"),
+    "DOBRY": (4, "Dobre"),
+    "MIESZANY": (3, "Mieszane"),
+    "SŁABY": (2, "Słabe"),
+    "BARDZO SŁABY": (1, "Bardzo słabe"),
+}
+
+
+def _ha11a_report_presentation(assessment: dict | None) -> dict:
+    assessment = assessment if isinstance(assessment, dict) else {}
+    rating = str(assessment.get("rating") or "BRAK DANYCH").strip().upper()
+    score = assessment.get("score")
+    if score is None or rating not in _HA11A_REPORT_RATING_PRESENTATION:
+        return {
+            "score": None,
+            "max_score": assessment.get("max_score"),
+            "rating": rating or "BRAK DANYCH",
+            "stars": 0,
+            "stars_text": "☆☆☆☆☆",
+            "assessment": "Brak oceny raportu",
+            "coverage_pct": assessment.get("coverage_pct"),
+            "strengths": list(assessment.get("strengths") or []),
+            "weaknesses": list(assessment.get("weaknesses") or []),
+            "method": str(assessment.get("method") or ""),
+        }
+
+    stars, label = _HA11A_REPORT_RATING_PRESENTATION[rating]
+    return {
+        "score": round(float(score), 1),
+        "max_score": round(float(assessment["max_score"]), 1)
+            if assessment.get("max_score") is not None else 10.0,
+        "rating": rating,
+        "stars": stars,
+        "stars_text": "★" * stars + "☆" * (5 - stars),
+        "assessment": label,
+        "coverage_pct": round(float(assessment["coverage_pct"]), 1)
+            if assessment.get("coverage_pct") is not None else None,
+        "strengths": [str(x) for x in (assessment.get("strengths") or []) if str(x).strip()],
+        "weaknesses": [str(x) for x in (assessment.get("weaknesses") or []) if str(x).strip()],
+        "method": str(assessment.get("method") or ""),
+    }
+
+
+def _ha11a_report_assessment(api: BackendAPI, *, ticker: str, event_date: str) -> dict:
+    connection = getattr(api, "connection", None)
+    if connection is None:
+        return {}
+    try:
+        from app.services.report_center import (
+            _financial_statement_summary,
+            _gpw_official_statement_from_overrides,
+        )
+        statement = _financial_statement_summary(
+            connection,
+            ticker=str(ticker or "").strip().upper(),
+            event_date=str(event_date or "").strip(),
+        )
+        if statement is None:
+            statement = _gpw_official_statement_from_overrides(
+                connection,
+                ticker=str(ticker or "").strip().upper(),
+                event_date=str(event_date or "").strip(),
+            )
+        if not isinstance(statement, dict):
+            return {}
+        assessment = statement.get("assessment")
+        return assessment if isinstance(assessment, dict) else {}
+    except Exception:
+        return {}
+
+
+def _ha11a_recent_reports(api: BackendAPI, source_user_id: int, limit: int = 10) -> dict:
+    selected_limit = max(1, min(int(limit), 20))
+    raw_events = list(api.report_notification_events_after_id(
+        user_id=int(source_user_id), after_id=0, limit=500
+    ) or [])
+    raw_events.sort(key=lambda item: int(item.get("id") or 0), reverse=True)
+
+    items = []
+    for raw in raw_events:
+        if not isinstance(raw, dict):
+            continue
+        ticker = str(raw.get("ticker") or "").strip().upper()
+        event_date = str(raw.get("event_date") or "").strip()
+        if not ticker:
+            continue
+
+        presentation = _ha11a_report_presentation(
+            _ha11a_report_assessment(api, ticker=ticker, event_date=event_date)
+        )
+        items.append({
+            "id": int(raw.get("id") or 0),
+            "ticker": ticker,
+            "company_name": str(raw.get("company_name") or ticker),
+            "event_date": event_date,
+            "published_at": str(raw.get("published_at") or ""),
+            "title": str(raw.get("title") or ""),
+            "url": str(raw.get("url") or ""),
+            "source": str(raw.get("source") or ""),
+            **presentation,
+        })
+        if len(items) >= selected_limit:
+            break
+
+    return {
+        "status": "ok",
+        "service": "inwestor-home-assistant",
+        "foundation": "HA11a",
+        "assessment_source": "REPORT_CENTER_ACTUAL_FINANCIALS",
+        "read_only": True,
+        "source_user_id": int(source_user_id),
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get(
+    "/recent-reports",
+    response_model=dict,
+    summary="Pobierz ostatnie raporty z oceną Inwestora dla Home Assistant",
+    description=(
+        "HA11a zwraca ostatnie publikacje raportów użytkownika źródłowego wraz "
+        "z automatyczną oceną konkretnego raportu z Report Center. Gwiazdki są "
+        "prezentacją oceny rzeczywistych wyników finansowych; Home Assistant niczego "
+        "inwestycyjnego nie wylicza."
+    ),
+    response_description="Ostatnie raporty z automatyczną oceną Report Center.",
+    operation_id="home_assistant.recent_reports",
+)
+def home_assistant_recent_reports(
+    identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    limit: int = 10,
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+    payload = _ha11a_recent_reports(api, int(source_user_id), limit=limit)
+    payload["reader_user_id"] = reader_user_id
+    return payload
+
+
 def _ha_sensor_items(summary: dict) -> list[HomeAssistantSensorItem]:
     """Map internal aggregates to the stable HA5c sensor contract."""
     definitions = (

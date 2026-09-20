@@ -25,6 +25,7 @@ from .const import (
     BUY_SIGNAL_EVENTS_ENDPOINT,
     REPORT_EVENTS_ENDPOINT,
     REPORT_NOTIFICATIONS_ENDPOINT,
+    RECENT_REPORTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -158,6 +159,71 @@ def _report_notifications_entity(payload: dict[str, Any]) -> dict[str, Any]:
             "upcoming_count":len(upcoming),"results_count":len(results),"upcoming":upcoming,"results":results,"items":items}}
 
 
+
+def _recent_reports_entity(payload: dict[str, Any]) -> dict[str, Any]:
+    """HA11a: safe projection of recent reports evaluated by Inwestor."""
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise ValueError("Endpoint /recent-reports nie zwrócił status=ok.")
+    rows = payload.get("items") or []
+    if not isinstance(rows, list):
+        raise ValueError("Niepoprawna lista items w /recent-reports.")
+    items: list[dict[str, Any]] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        ticker = str(raw.get("ticker") or "").strip()
+        if not ticker:
+            continue
+        try:
+            stars = max(0, min(5, int(raw.get("stars") or 0)))
+        except (TypeError, ValueError):
+            stars = 0
+        try:
+            score = None if raw.get("score") is None else round(float(raw.get("score")), 1)
+        except (TypeError, ValueError):
+            score = None
+        def pct(name: str):
+            try:
+                return None if raw.get(name) is None else round(float(raw.get(name)), 1)
+            except (TypeError, ValueError):
+                return None
+        items.append({
+            "id": raw.get("id"),
+            "ticker": ticker,
+            "company_name": str(raw.get("company_name") or ticker).strip() or ticker,
+            "event_date": str(raw.get("event_date") or "")[:10],
+            "published_at": str(raw.get("published_at") or ""),
+            "title": str(raw.get("title") or "").strip(),
+            "url": str(raw.get("url") or "").strip(),
+            "source": str(raw.get("source") or "").strip(),
+            "score": score,
+            "max_score": pct("max_score"),
+            "rating": str(raw.get("rating") or "BRAK DANYCH").strip().upper() or "BRAK DANYCH",
+            "stars": stars,
+            "stars_text": str(raw.get("stars_text") or ("★" * stars + "☆" * (5 - stars))),
+            "assessment": str(raw.get("assessment") or "Brak oceny raportu").strip(),
+            "coverage_pct": pct("coverage_pct"),
+            "strengths": [str(x) for x in (raw.get("strengths") or []) if str(x).strip()],
+            "weaknesses": [str(x) for x in (raw.get("weaknesses") or []) if str(x).strip()],
+            "method": str(raw.get("method") or "").strip(),
+        })
+    return {
+        "entity_key": "inwestor_recent_reports",
+        "name": "Inwestor — nowe raporty",
+        "state": len(items),
+        "unit": "count",
+        "attributes": {
+            "scope": "recent_reports",
+            "entity_role": "recent_reports",
+            "metric": "recent_reports",
+            "foundation": "HA11a",
+            "source_foundation": str(payload.get("foundation") or ""),
+            "total": len(items),
+            "items": items,
+        },
+    }
+
+
 def _event_title_and_message(event: dict[str, Any]) -> tuple[str, str]:
     signal = str(event.get("to_signal") or "").strip().upper()
     emoji = {"KUP 1": "🟢", "KUP 2": "🟠", "KUP 3": "🔴"}.get(signal, "ℹ️")
@@ -237,6 +303,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def report_notifications_endpoint(self) -> str:
         return f"{self.base_url}{REPORT_NOTIFICATIONS_ENDPOINT}"
+
+    @property
+    def recent_reports_endpoint(self) -> str:
+        return f"{self.base_url}{RECENT_REPORTS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -576,6 +646,8 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         try:
             report_payload = await self._read_json(self.report_notifications_endpoint)
             entities["inwestor_report_notifications"] = _report_notifications_entity(report_payload)
+            recent_reports_payload = await self._read_json(f"{self.recent_reports_endpoint}?limit=10")
+            entities["inwestor_recent_reports"] = _recent_reports_entity(recent_reports_payload)
         except Exception as exc:
             previous = previous_data.get("inwestor_report_notifications") if isinstance(previous_data, dict) else None
             if isinstance(previous, dict):
