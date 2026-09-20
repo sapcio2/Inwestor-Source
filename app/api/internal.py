@@ -780,6 +780,14 @@ class InwestorAPI:
             self.connection, user_id=int(user_id), after_id=int(after_id), limit=int(limit)
         )
 
+    def dividend_notification_reconcile(self, *, user_id: int, notice_days: int = 7) -> dict[str, Any]:
+        from app.services.dividend_notification_events import reconcile_dividend_notification_events
+        return reconcile_dividend_notification_events(self.connection,user_id=int(user_id),notice_days=int(notice_days))
+
+    def dividend_notification_events_after_id(self, *, user_id: int, after_id: int = 0, limit: int = 100) -> list[dict[str, Any]]:
+        from app.services.dividend_notification_events import list_dividend_notification_events_after_id
+        return list_dividend_notification_events_after_id(self.connection,user_id=int(user_id),after_id=int(after_id),limit=int(limit))
+
     def portfolio_summary(self, *, user_id: int | None = None) -> dict[str, Any]:
         raw_positions = valued_positions(self.connection, user_id=user_id)
         cash = cash_summary(self.connection, user_id=user_id)

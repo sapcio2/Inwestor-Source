@@ -386,6 +386,23 @@ def _ensure_report_notification_event_tables(connection: sqlite3.Connection) -> 
     connection.commit()
 
 
+def _ensure_dividend_notification_event_tables(connection: sqlite3.Connection) -> None:
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS dividend_notification_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL, event_type TEXT NOT NULL, ticker TEXT NOT NULL,
+            company_name TEXT NOT NULL DEFAULT '', event_date TEXT NOT NULL,
+            payment_date TEXT NOT NULL DEFAULT '', amount_per_share REAL, dividend_yield REAL,
+            currency TEXT NOT NULL DEFAULT '', account_type TEXT NOT NULL DEFAULT '',
+            shares REAL, expected_gross REAL, days_until INTEGER NOT NULL, created_at TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_dividend_notification_events_user_id
+        ON dividend_notification_events(user_id,id);
+    """)
+    connection.commit()
+
+
 def migrate(connection: sqlite3.Connection) -> int:
     current = _current_version(connection)
     _bootstrap_migration_dependencies(connection)
@@ -1368,6 +1385,7 @@ def migrate(connection: sqlite3.Connection) -> int:
     # HA9b: durable buy-signal state/history without schema-version bump.
     _ensure_buy_signal_history_tables(connection)
     _ensure_report_notification_event_tables(connection)
+    _ensure_dividend_notification_event_tables(connection)
     _ensure_system_alert_event_tables(connection)
 
     # S8a: private list for informational Order Book Viewer.

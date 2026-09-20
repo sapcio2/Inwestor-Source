@@ -611,6 +611,24 @@ def home_assistant_dividend_calendar(
     )
 
 
+# HA12c.1 — durable upcoming-dividend-right feed for Home Assistant.
+@router.get("/dividend-events",response_model=dict,summary="Trwałe zdarzenia nadchodzących praw do dywidendy dla Home Assistant",description="Zwraca chronologiczny i deduplikowany feed nadchodzących praw do dywidendy dla posiadanych pozycji udostępnionych Home Assistant.",operation_id="home_assistant.dividend_events")
+def home_assistant_dividend_events(identity: Annotated[CurrentIdentity, Depends(home_assistant_reader)],api: Annotated[BackendAPI, Depends(get_backend_api)],after_id: int = 0,limit: int = 100,notice_days: int = 7) -> dict:
+    reader_user_id=int(identity.user["id"]); source_user_id=api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None: raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="Brak aktywnego grantu danych dla Home Assistant.")
+    selected_after_id=max(0,int(after_id)); selected_limit=max(1,min(int(limit),500)); selected_notice_days=max(0,min(int(notice_days),90))
+    api.dividend_notification_reconcile(user_id=int(source_user_id),notice_days=selected_notice_days)
+    raw_events=list(api.dividend_notification_events_after_id(user_id=int(source_user_id),after_id=selected_after_id,limit=selected_limit) or [])
+    events=[]
+    for raw in raw_events:
+        if not isinstance(raw,dict): continue
+        event_id=int(raw.get("id") or 0); ticker=str(raw.get("ticker") or "").strip().upper(); event_type=str(raw.get("event_type") or "").strip().upper()
+        if event_id<=0 or not ticker or event_type!="RIGHTS_UPCOMING": continue
+        events.append({"id":event_id,"event_key":str(raw.get("event_key") or ""),"event_type":event_type,"ticker":ticker,"company_name":str(raw.get("company_name") or ticker),"event_date":str(raw.get("event_date") or ""),"payment_date":str(raw.get("payment_date") or ""),"amount_per_share":raw.get("amount_per_share"),"dividend_yield":raw.get("dividend_yield"),"currency":str(raw.get("currency") or ""),"account_type":str(raw.get("account_type") or ""),"shares":raw.get("shares"),"expected_gross":raw.get("expected_gross"),"days_until":int(raw.get("days_until") or 0),"created_at":str(raw.get("created_at") or "")})
+    events.sort(key=lambda x:x["id"]); latest_event_id=max([selected_after_id]+[int(x["id"]) for x in events])
+    return {"status":"ok","service":"inwestor-home-assistant","foundation":"HA12c.1","read_only":True,"reader_user_id":reader_user_id,"source_user_id":int(source_user_id),"notice_days":selected_notice_days,"after_id":selected_after_id,"count":len(events),"latest_event_id":latest_event_id,"events":events}
+
+
 # HA12a.1 — canonical dividend calendar for Home Assistant.
 def _ha12a_dividend_calendar(
     api: BackendAPI,

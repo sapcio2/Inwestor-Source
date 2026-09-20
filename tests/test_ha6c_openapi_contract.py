@@ -20,6 +20,7 @@ class HA6cOpenAPIContractTests(unittest.TestCase):
                 '/api/v1/home-assistant/recent-reports',
                 '/api/v1/home-assistant/upcoming-reports',
                 '/api/v1/home-assistant/dividend-calendar',
+                '/api/v1/home-assistant/dividend-events',
       '/api/v1/home-assistant/entities',
       '/api/v1/home-assistant/buy-signals',
             '/api/v1/home-assistant/buy-signal-events',
