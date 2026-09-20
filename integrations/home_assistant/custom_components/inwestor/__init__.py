@@ -35,6 +35,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator._report_event_cursor = max(0, int(report_entry_state.get("cursor") or 0))
         coordinator._report_event_initialized = True
 
+    # HA12c.2: durable cursor for upcoming dividend-right events.
+    dividend_event_store = Store(hass, 1, f"{DOMAIN}.dividend_event_cursor")
+    dividend_stored = await dividend_event_store.async_load()
+    if not isinstance(dividend_stored, dict):
+        dividend_stored = {}
+    coordinator._dividend_event_store = dividend_event_store
+    coordinator._dividend_event_store_data = dict(dividend_stored)
+    dividend_entry_state = dict((dividend_stored.get("entries") or {}).get(str(entry.entry_id)) or {})
+    if dividend_entry_state.get("initialized"):
+        coordinator._dividend_event_cursor = max(0, int(dividend_entry_state.get("cursor") or 0))
+        coordinator._dividend_event_initialized = True
+
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})

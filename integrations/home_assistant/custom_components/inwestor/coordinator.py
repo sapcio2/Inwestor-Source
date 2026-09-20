@@ -28,6 +28,7 @@ from .const import (
     RECENT_REPORTS_ENDPOINT,
     UPCOMING_REPORTS_ENDPOINT,
     DIVIDEND_CALENDAR_ENDPOINT,
+    DIVIDEND_EVENTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -372,6 +373,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._report_event_initialized = False
         self._report_event_store = None
         self._report_event_store_data: dict[str, Any] = {}
+        self._dividend_event_cursor = 0
+        self._dividend_event_initialized = False
+        self._dividend_event_store = None
+        self._dividend_event_store_data: dict[str, Any] = {}
         super().__init__(
             hass,
             logger=_LOGGER,
@@ -411,6 +416,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def dividend_calendar_endpoint(self) -> str:
         return f"{self.base_url}{DIVIDEND_CALENDAR_ENDPOINT}"
+
+    @property
+    def dividend_events_endpoint(self) -> str:
+        return f"{self.base_url}{DIVIDEND_EVENTS_ENDPOINT}"
 
     @property
     def _headers(self) -> dict[str, str]:
@@ -500,6 +509,100 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 return
             self._report_event_cursor = event_id
             await self._persist_report_event_cursor()
+
+    async def _persist_dividend_event_cursor(self) -> None:
+        store = self._dividend_event_store
+        if store is None:
+            _LOGGER.warning("HA12c.2 dividend cursor Store unavailable")
+            return
+        payload = dict(self._dividend_event_store_data or {})
+        entries = dict(payload.get("entries") or {})
+        entries[str(self.entry.entry_id)] = {
+            "cursor": max(0, int(self._dividend_event_cursor or 0)),
+            "initialized": bool(self._dividend_event_initialized),
+        }
+        payload["entries"] = entries
+        try:
+            await store.async_save(payload)
+        except Exception as exc:
+            _LOGGER.error("HA12c.2 failed to persist dividend cursor: %s", exc)
+            return
+        self._dividend_event_store_data = payload
+
+    async def _process_dividend_events(self) -> None:
+        page_limit = 100
+        if not self._dividend_event_initialized:
+            baseline_cursor = max(0, int(self._dividend_event_cursor))
+            while True:
+                payload = await self._read_json(
+                    f"{self.dividend_events_endpoint}?after_id={baseline_cursor}&limit={page_limit}&notice_days=7"
+                )
+                raw_events = payload.get("events") or []
+                events = raw_events if isinstance(raw_events, list) else []
+                page_latest = baseline_cursor
+                try:
+                    page_latest = max(page_latest, int(payload.get("latest_event_id") or baseline_cursor))
+                except (TypeError, ValueError):
+                    pass
+                for event in events:
+                    if isinstance(event, dict):
+                        try:
+                            page_latest = max(page_latest, int(event.get("id") or 0))
+                        except (TypeError, ValueError):
+                            pass
+                if page_latest <= baseline_cursor:
+                    break
+                baseline_cursor = page_latest
+                if len(events) < page_limit:
+                    break
+            self._dividend_event_cursor = baseline_cursor
+            self._dividend_event_initialized = True
+            await self._persist_dividend_event_cursor()
+            return
+
+        payload = await self._read_json(
+            f"{self.dividend_events_endpoint}?after_id={max(0, int(self._dividend_event_cursor))}&limit={page_limit}&notice_days=7"
+        )
+        raw_events = payload.get("events") or []
+        events = raw_events if isinstance(raw_events, list) else []
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            try:
+                event_id = int(event.get("id") or 0)
+            except (TypeError, ValueError):
+                continue
+            if event_id <= int(self._dividend_event_cursor):
+                continue
+            ticker = str(event.get("ticker") or "GPW").strip().upper() or "GPW"
+            company = str(event.get("company_name") or ticker).strip() or ticker
+            event_date = str(event.get("event_date") or "").strip()
+            account_type = str(event.get("account_type") or "").strip()
+            currency = str(event.get("currency") or "PLN").strip() or "PLN"
+            days_until = int(event.get("days_until") or 0)
+            amount = event.get("amount_per_share")
+            shares = event.get("shares")
+            expected = event.get("expected_gross")
+            title = f"💰 Inwestor 5.0 — dywidenda {ticker}"
+            parts = [f"{company}: prawo do dywidendy {event_date}"]
+            if days_until == 0: parts.append("ostatni dzień z prawem: dziś")
+            elif days_until == 1: parts.append("za 1 dzień")
+            elif days_until > 1: parts.append(f"za {days_until} dni")
+            if amount is not None: parts.append(f"{amount} {currency}/akcję")
+            if shares is not None: parts.append(f"{shares} akcji")
+            if expected is not None: parts.append(f"oczekiwane brutto {expected} {currency}")
+            if account_type: parts.append(account_type)
+            message = " • ".join(parts)
+            try:
+                await self.hass.services.async_call(
+                    "notify", "mobile_app_23078pnd5g",
+                    {"title": title, "message": message}, blocking=True,
+                )
+            except Exception:
+                _LOGGER.exception("Inwestor HA12c.2: failed to send dividend event id=%s", event_id)
+                return
+            self._dividend_event_cursor = event_id
+            await self._persist_dividend_event_cursor()
 
     async def _persist_buy_signal_event_cursor(self) -> None:
         """Persist the delivered-event cursor across full Home Assistant restarts."""
@@ -818,6 +921,11 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             await self._process_report_events()
         except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
             _LOGGER.warning("HA10c report-events refresh failed: %s", exc)
+
+        try:
+            await self._process_dividend_events()
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            _LOGGER.warning("HA12c.2 dividend-events refresh failed: %s", exc)
 
         await self._enrich_history(entities)
         return entities
