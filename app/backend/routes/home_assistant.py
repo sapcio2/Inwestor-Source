@@ -26,6 +26,7 @@ from app.backend.schemas import (
 )
 from app.core.services.identity import UserRole
 from app.services.report_center import build_report_center
+from app.services.dividend_forecast import build_dividend_forecast
 
 
 router = APIRouter(
@@ -580,8 +581,110 @@ def home_assistant_upcoming_reports(
     return _ha11b_upcoming_reports(
         api, user_id=int(source_user_id), days=days
     )
+@router.get(
+    "/dividend-calendar",
+    response_model=dict,
+    summary="Kalendarz dywidend dla Home Assistant",
+    description=(
+        "Zwraca kalendarz nadchodzących dywidend z Dividend Center "
+        "dla danych udostępnionych Home Assistant."
+    ),
+)
+def home_assistant_dividend_calendar(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    days: int = 60,
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+
+    return _ha12a_dividend_calendar(
+        api,
+        user_id=int(source_user_id),
+        days=days,
+    )
 
 
+# HA12a.1 — canonical dividend calendar for Home Assistant.
+def _ha12a_dividend_calendar(
+    api: BackendAPI,
+    *,
+    user_id: int,
+    days: int = 60,
+) -> dict:
+    from datetime import date, timedelta
+
+    connection = getattr(api, "connection", None)
+
+    horizon_days = max(1, min(int(days or 60), 365))
+
+    if connection is None:
+        return {
+            "status": "ok",
+            "foundation": "HA12a",
+            "read_only": True,
+            "source_user_id": int(user_id),
+            "horizon_days": horizon_days,
+            "count": 0,
+            "items": [],
+        }
+
+    today = date.today()
+    end = today + timedelta(days=horizon_days)
+
+    forecast = build_dividend_forecast(
+        connection,
+        user_id=int(user_id),
+        today=today,
+    )
+
+    items = []
+
+    for raw in forecast.get("items") or []:
+        raw_date = str(raw.get("last_buy_with_right") or "")[:10]
+
+        try:
+            event_day = date.fromisoformat(raw_date)
+        except ValueError:
+            continue
+
+        if event_day < today or event_day > end:
+            continue
+
+        items.append(
+            {
+                "ticker": str(raw.get("ticker") or ""),
+                "company_name": str(raw.get("company_name") or ""),
+                "event_date": raw_date,
+                "payment_date": str(raw.get("payment_date") or ""),
+                "days_until": (event_day - today).days,
+                "amount_per_share": raw.get("amount_per_share"),
+                "currency": str(raw.get("currency") or ""),
+                "owned": bool(raw.get("owned")),
+                "shares": raw.get("shares"),
+                "expected_gross": raw.get("expected_gross"),
+                "account_type": str(raw.get("account_type") or ""),
+                "status": str(raw.get("status") or ""),
+            }
+        )
+
+    items.sort(key=lambda x: (x["event_date"], x["ticker"]))
+
+    return {
+        "status": "ok",
+        "foundation": "HA12a",
+        "read_only": True,
+        "source_user_id": int(user_id),
+        "horizon_days": horizon_days,
+        "count": len(items),
+        "items": items,
+    }
 # HA11a FIX3 — concrete report assessment from canonical Report Center.
 _HA11A_REPORT_RATING_PRESENTATION = {
     "BARDZO DOBRY": (5, "Bardzo dobre"),
