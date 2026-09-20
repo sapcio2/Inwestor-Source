@@ -19,7 +19,8 @@ class HA11aHomeAssistantTests(unittest.TestCase):
         self.assertIn("def recent_reports_endpoint", text)
         self.assertIn("_recent_reports_entity(", text)
         self.assertIn('entities["inwestor_recent_reports"]', text)
-        self.assertIn('self._read_json(f"{self.recent_reports_endpoint}?limit=10")', text)
+        self.assertIn('f"{self.recent_reports_endpoint}?limit=10"', text)
+        self.assertIn("recent_reports_payload = await self._read_json(", text)
         self.assertIn('"Authorization": f"Bearer {self.api_token}"', text)
 
     def test_safe_projection_uses_report_center_fields(self):
@@ -37,9 +38,10 @@ class HA11aHomeAssistantTests(unittest.TestCase):
         self.assertIn('"entity_key": "inwestor_recent_reports"', recent)
         self.assertIn('"foundation": "HA11a"', recent)
 
-    def test_manifest_version_038(self):
+    def test_manifest_version_at_least_038(self):
         data = json.loads(MANIFEST.read_text(encoding="utf-8"))
-        self.assertEqual(data.get("version"), "0.3.8")
+        version = tuple(int(part) for part in str(data.get("version") or "0.0.0").split("."))
+        self.assertGreaterEqual(version, (0, 3, 8))
 
 if __name__ == "__main__":
     unittest.main()

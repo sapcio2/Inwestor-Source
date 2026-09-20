@@ -497,6 +497,91 @@ def home_assistant_report_events(
 
 
 
+# HA11b — canonical upcoming reports for Home Assistant.
+def _ha11b_upcoming_reports(api: BackendAPI, *, user_id: int, days: int = 7) -> dict:
+    from datetime import date, timedelta
+    from app.services.report_center import build_report_center
+
+    connection = getattr(api, "connection", None)
+    horizon_days = max(1, min(int(days or 7), 90))
+    if connection is None:
+        return {"status":"ok","foundation":"HA11b","read_only":True,
+                "source_user_id":int(user_id),"horizon_days":horizon_days,
+                "count":0,"items":[]}
+
+    today = date.today()
+    end = today + timedelta(days=horizon_days)
+    try:
+        watchlist_items = api.watchlist_items(user_id=int(user_id), enabled_only=True)
+    except TypeError as exc:
+        if "user_id" not in str(exc):
+            raise
+        watchlist_items = api.watchlist_items(enabled_only=True)
+
+    watchlist_tickers = {
+        str(item.get("ticker") or "").strip().upper()
+        for item in (watchlist_items or [])
+        if bool(item.get("enabled", True)) and str(item.get("ticker") or "").strip()
+    }
+    report_center = build_report_center(
+        connection, user_id=int(user_id), watchlist_tickers=watchlist_tickers
+    )
+
+    items = []
+    for raw in report_center.get("items") or []:
+        if bool(raw.get("missing_date")):
+            continue
+        raw_date = str(raw.get("event_date") or "")[:10]
+        try:
+            event_day = date.fromisoformat(raw_date)
+        except ValueError:
+            continue
+        if event_day < today or event_day > end or bool(raw.get("has_publication")):
+            continue
+        ticker = str(raw.get("ticker") or "").strip().upper()
+        if not ticker:
+            continue
+        items.append({
+            "ticker": ticker,
+            "company_name": str(raw.get("company_name") or ticker),
+            "event_date": raw_date,
+            "days_until": (event_day - today).days,
+            "status": str(raw.get("status") or ""),
+            "source": str(raw.get("source") or ""),
+            "in_portfolio": bool(raw.get("in_portfolio")),
+            "in_watchlist": bool(raw.get("in_watchlist")),
+            "mine": bool(raw.get("mine")),
+        })
+
+    items.sort(key=lambda item: (item["event_date"], item["ticker"]))
+    return {"status":"ok","foundation":"HA11b","read_only":True,
+            "source_user_id":int(user_id),"horizon_days":horizon_days,
+            "count":len(items),"items":items}
+
+
+@router.get(
+    "/upcoming-reports",
+    response_model=dict,
+    summary="Nadchodzące raporty dla Home Assistant",
+    description="Zwraca nadchodzące raporty finansowe z kanonicznego Report Center dla danych udostępnionych Home Assistant.",
+)
+def home_assistant_upcoming_reports(
+    identity: Annotated[CurrentIdentity, Depends(get_current_identity)],
+    api: Annotated[BackendAPI, Depends(get_backend_api)],
+    days: int = 7,
+) -> dict:
+    reader_user_id = int(identity.user["id"])
+    source_user_id = api.home_assistant_source_user_id(reader_user_id)
+    if source_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Brak aktywnego grantu danych dla Home Assistant.",
+        )
+    return _ha11b_upcoming_reports(
+        api, user_id=int(source_user_id), days=days
+    )
+
+
 # HA11a FIX3 — concrete report assessment from canonical Report Center.
 _HA11A_REPORT_RATING_PRESENTATION = {
     "BARDZO DOBRY": (5, "Bardzo dobre"),

@@ -26,6 +26,7 @@ from .const import (
     REPORT_EVENTS_ENDPOINT,
     REPORT_NOTIFICATIONS_ENDPOINT,
     RECENT_REPORTS_ENDPOINT,
+    UPCOMING_REPORTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -158,6 +159,36 @@ def _report_notifications_entity(payload: dict[str, Any]) -> dict[str, Any]:
             "foundation":"HA10b","source_foundation":str(payload.get("foundation") or ""),"total":len(items),
             "upcoming_count":len(upcoming),"results_count":len(results),"upcoming":upcoming,"results":results,"items":items}}
 
+
+
+def _upcoming_reports_entity(payload):
+    payload = payload if isinstance(payload, dict) else {}
+    safe_items = []
+    for raw in payload.get("items") or []:
+        if not isinstance(raw, dict):
+            continue
+        safe_items.append({
+            "ticker": str(raw.get("ticker") or ""),
+            "company_name": str(raw.get("company_name") or ""),
+            "event_date": str(raw.get("event_date") or ""),
+            "days_until": raw.get("days_until"),
+            "status": str(raw.get("status") or ""),
+            "source": str(raw.get("source") or ""),
+            "in_portfolio": bool(raw.get("in_portfolio")),
+            "in_watchlist": bool(raw.get("in_watchlist")),
+            "mine": bool(raw.get("mine")),
+        })
+    return {
+        "entity_key": "inwestor_upcoming_reports",
+        "name": "Inwestor — nadchodzące raporty",
+        "state": len(safe_items),
+        "attributes": {
+            "foundation": "HA11b",
+            "horizon_days": payload.get("horizon_days", 7),
+            "total": len(safe_items),
+            "items": safe_items,
+        },
+    }
 
 
 def _recent_reports_entity(payload: dict[str, Any]) -> dict[str, Any]:
@@ -303,6 +334,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def report_notifications_endpoint(self) -> str:
         return f"{self.base_url}{REPORT_NOTIFICATIONS_ENDPOINT}"
+
+    @property
+    def upcoming_reports_endpoint(self) -> str:
+        return f"{self.base_url}{UPCOMING_REPORTS_ENDPOINT}"
 
     @property
     def recent_reports_endpoint(self) -> str:
@@ -624,6 +659,8 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         except ValueError as exc:
             raise UpdateFailed(str(exc)) from exc
 
+        previous_data = getattr(self, "data", None)
+
         # HA9c: fetch the safe HA9a buy-signal projection independently.
         # A temporary failure must not make all pre-existing HA8 entities
         # unavailable; preserve the previous buy-signal sensor when possible.
@@ -631,7 +668,6 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             buy_payload = await self._read_json(self.buy_signals_endpoint)
             entities["inwestor_buy_signals"] = _buy_signal_entity(buy_payload)
         except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
-            previous_data = getattr(self, "data", None)
             previous = (
                 previous_data.get("inwestor_buy_signals")
                 if isinstance(previous_data, dict)
@@ -643,16 +679,54 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         await self._process_buy_signal_events()
 
+        # Report projections are isolated: one failing endpoint must not
+        # suppress the other report sensors.
         try:
             report_payload = await self._read_json(self.report_notifications_endpoint)
             entities["inwestor_report_notifications"] = _report_notifications_entity(report_payload)
-            recent_reports_payload = await self._read_json(f"{self.recent_reports_endpoint}?limit=10")
-            entities["inwestor_recent_reports"] = _recent_reports_entity(recent_reports_payload)
-        except Exception as exc:
-            previous = previous_data.get("inwestor_report_notifications") if isinstance(previous_data, dict) else None
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous = (
+                previous_data.get("inwestor_report_notifications")
+                if isinstance(previous_data, dict)
+                else None
+            )
             if isinstance(previous, dict):
                 entities["inwestor_report_notifications"] = dict(previous)
             _LOGGER.warning("HA10b report-notifications refresh failed: %s", exc)
+
+        try:
+            recent_reports_payload = await self._read_json(
+                f"{self.recent_reports_endpoint}?limit=10"
+            )
+            entities["inwestor_recent_reports"] = _recent_reports_entity(
+                recent_reports_payload
+            )
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous = (
+                previous_data.get("inwestor_recent_reports")
+                if isinstance(previous_data, dict)
+                else None
+            )
+            if isinstance(previous, dict):
+                entities["inwestor_recent_reports"] = dict(previous)
+            _LOGGER.warning("HA11a recent-reports refresh failed: %s", exc)
+
+        try:
+            upcoming_reports_payload = await self._read_json(
+                f"{self.upcoming_reports_endpoint}?days=7"
+            )
+            entities["inwestor_upcoming_reports"] = _upcoming_reports_entity(
+                upcoming_reports_payload
+            )
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous = (
+                previous_data.get("inwestor_upcoming_reports")
+                if isinstance(previous_data, dict)
+                else None
+            )
+            if isinstance(previous, dict):
+                entities["inwestor_upcoming_reports"] = dict(previous)
+            _LOGGER.warning("HA11b upcoming-reports refresh failed: %s", exc)
 
         try:
             await self._process_report_events()

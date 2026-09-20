@@ -29,6 +29,7 @@ class HA5cOpenAPIContractTests(unittest.TestCase):
                 "/api/v1/home-assistant/watchlist",
                 "/api/v1/home-assistant/report-notifications",
                 "/api/v1/home-assistant/recent-reports",
+                "/api/v1/home-assistant/upcoming-reports",
                 "/api/v1/home-assistant/entities",
                 "/api/v1/home-assistant/buy-signals",
             '/api/v1/home-assistant/buy-signal-events',
