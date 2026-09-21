@@ -819,6 +819,7 @@ class HomeAssistantFreshnessSource(StrictModel):
     updated: int = 0
     targets: int = 0
     failed: int = 0
+    failed_items: list[str] = []
 
 
 class HomeAssistantFreshnessResponse(StrictModel):

@@ -1288,6 +1288,7 @@ def home_assistant_freshness(
             updated=int(item.get("updated") or 0),
             targets=int(item.get("targets") or 0),
             failed=int(item.get("failed") or 0),
+            failed_items=[str(value) for value in list(item.get("failed_items") or [])],
         )
 
     return HomeAssistantFreshnessResponse(

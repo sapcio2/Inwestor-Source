@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import hashlib
 import secrets
 from datetime import datetime, timezone
@@ -898,6 +900,13 @@ class InwestorAPI:
 
         def latest_quotes(scope: str | None = None):
             params: tuple[Any, ...] = ()
+
+            def details_expression(table_name: str) -> str:
+                try:
+                    columns = {str(row[1]) for row in self.connection.execute(f"PRAGMA table_info({table_name})").fetchall()}
+                except sqlite3.Error:
+                    columns = set()
+                return "failed_details" if "failed_details" in columns else "'[]' AS failed_details"
             scope_filter = ""
             if scope is not None:
                 scope_filter = " AND UPPER(scope)=?"
@@ -912,7 +921,8 @@ class InwestorAPI:
             if canonical_exists is not None:
                 row = self.connection.execute(
                     """
-                    SELECT status,finished_at,scope,updated,targets,failed_count
+                    SELECT status,finished_at,scope,updated,targets,failed_count,
+                           """ + details_expression("market_refresh_runs") + """
                     FROM market_refresh_runs
                     WHERE UPPER(status) IN ('SUCCESS','PARTIAL')
                       AND COALESCE(finished_at,'')<>''
@@ -926,7 +936,8 @@ class InwestorAPI:
             # created before HA6e.1 introduced canonical real-refresh history.
             return self.connection.execute(
                 """
-                SELECT status,finished_at,scope,updated,targets,failed_count
+                SELECT status,finished_at,scope,updated,targets,failed_count,
+                       """ + details_expression("scheduled_quote_runs") + """
                 FROM scheduled_quote_runs
                 WHERE UPPER(status) IN ('SUCCESS','PARTIAL')
                   AND COALESCE(finished_at,'')<>''
@@ -942,6 +953,10 @@ class InwestorAPI:
                 "updated": int(row[3] or 0) if row is not None else 0,
                 "targets": int(row[4] or 0) if row is not None else 0,
                 "failed": int(row[5] or 0) if row is not None else 0,
+                "failed_items": (
+                    [str(item) for item in json.loads(str(row[6] or "[]"))]
+                    if row is not None and len(row) > 6 else []
+                ),
             }
 
         quotes = latest_quotes()

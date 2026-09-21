@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import json
 from time import monotonic
 from typing import Any
 
@@ -145,17 +146,21 @@ def _record_market_refresh_run(connection, payload: dict[str, Any]) -> None:
             updated INTEGER DEFAULT 0,
             failed_count INTEGER DEFAULT 0,
             duration_ms INTEGER DEFAULT 0,
-            error TEXT DEFAULT ''
+            error TEXT DEFAULT '',
+            failed_details TEXT DEFAULT '[]'
         )
         """
     )
+    columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(market_refresh_runs)").fetchall()}
+    if "failed_details" not in columns:
+        connection.execute("ALTER TABLE market_refresh_runs ADD COLUMN failed_details TEXT DEFAULT '[]'")
     connection.execute(
         """
         INSERT INTO market_refresh_runs(
             scope, started_at, finished_at, status,
-            targets, updated, failed_count, duration_ms, error
+            targets, updated, failed_count, duration_ms, error, failed_details
         )
-        VALUES(?,?,?,?,?,?,?,?,?)
+        VALUES(?,?,?,?,?,?,?,?,?,?)
         """,
         (
             str(payload.get("scope") or "ALL"),
@@ -167,6 +172,7 @@ def _record_market_refresh_run(connection, payload: dict[str, Any]) -> None:
             int(payload.get("failed_count", 0) or 0),
             int(payload.get("duration_ms", 0) or 0),
             str(payload.get("error") or ""),
+            json.dumps([str(item) for item in list(payload.get("failed") or [])], ensure_ascii=False),
         ),
     )
     connection.commit()

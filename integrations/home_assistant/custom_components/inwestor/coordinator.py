@@ -29,6 +29,7 @@ from .const import (
     UPCOMING_REPORTS_ENDPOINT,
     DIVIDEND_CALENDAR_ENDPOINT,
     DIVIDEND_EVENTS_ENDPOINT,
+    SYSTEM_ALERTS_ENDPOINT,
     HISTORY_ENDPOINT,
     HISTORY_PERIOD,
     HISTORY_REFRESH_SECONDS,
@@ -354,6 +355,63 @@ def _is_history_entity(item: dict[str, Any]) -> bool:
     )
 
 
+
+
+def _system_dashboard_entity(payload: dict[str, Any]) -> dict[str, Any]:
+    """HA13a: safe projection of backend/system freshness for the System dashboard."""
+    if str(payload.get("status") or "").lower() != "ok":
+        raise ValueError("Endpoint /system-alerts nie zwrócił status=ok.")
+    health = dict(payload.get("health") or {})
+    freshness = dict(payload.get("freshness") or {})
+    alerts = payload.get("alerts") or []
+    if not isinstance(alerts, list):
+        alerts = []
+    safe_alerts = []
+    for raw in alerts:
+        if not isinstance(raw, dict):
+            continue
+        safe_alerts.append({
+            "code": str(raw.get("code") or ""),
+            "severity": str(raw.get("severity") or ""),
+            "scope": str(raw.get("scope") or ""),
+            "message": str(raw.get("message") or ""),
+        })
+    def source(name: str) -> dict[str, Any]:
+        raw = dict(freshness.get(name) or {})
+        failed_items = raw.get("failed_items") or []
+        if not isinstance(failed_items, list):
+            failed_items = []
+        return {
+            "status": str(raw.get("status") or "UNKNOWN"),
+            "finished_at": str(raw.get("finished_at") or ""),
+            "scope": str(raw.get("scope") or ""),
+            "updated": int(raw.get("updated") or 0),
+            "targets": int(raw.get("targets") or 0),
+            "failed": int(raw.get("failed") or 0),
+            "failed_items": [str(value) for value in failed_items],
+        }
+    overall = str(payload.get("overall") or "UNKNOWN").upper()
+    return {
+        "entity_key": "inwestor_system_status",
+        "name": "Inwestor — stan systemu",
+        "state": overall,
+        "attributes": {
+            "scope": "system_status",
+            "entity_role": "system_status",
+            "metric": "system_health",
+            "overall": overall,
+            "alert_count": int(payload.get("alert_count") or len(safe_alerts)),
+            "alerts": safe_alerts,
+            "backend": str(health.get("backend") or "unknown"),
+            "database": str(health.get("database") or "UNKNOWN"),
+            "schema_version": int(health.get("schema_version") or 0),
+            "full_update": source("full_update"),
+            "gpw": source("gpw"),
+            "usa": source("usa"),
+            "foundation": "HA13a",
+        },
+    }
+
 class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.entry = entry
@@ -412,6 +470,10 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     @property
     def recent_reports_endpoint(self) -> str:
         return f"{self.base_url}{RECENT_REPORTS_ENDPOINT}"
+
+    @property
+    def system_alerts_endpoint(self) -> str:
+        return f"{self.base_url}{SYSTEM_ALERTS_ENDPOINT}"
 
     @property
     def dividend_calendar_endpoint(self) -> str:
@@ -899,6 +961,19 @@ class InwestorCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             if isinstance(previous, dict):
                 entities["inwestor_upcoming_reports"] = dict(previous)
             _LOGGER.warning("HA11b upcoming-reports refresh failed: %s", exc)
+
+        try:
+            system_payload = await self._read_json(self.system_alerts_endpoint)
+            entities["inwestor_system_status"] = _system_dashboard_entity(system_payload)
+        except (UpdateFailed, aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            previous = (
+                previous_data.get("inwestor_system_status")
+                if isinstance(previous_data, dict)
+                else None
+            )
+            if isinstance(previous, dict):
+                entities["inwestor_system_status"] = dict(previous)
+            _LOGGER.warning("HA13a system-alerts refresh failed: %s", exc)
 
         try:
             dividend_payload = await self._read_json(

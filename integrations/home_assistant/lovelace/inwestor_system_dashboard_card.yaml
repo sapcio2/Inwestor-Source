@@ -1,0 +1,72 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    content: |
+      # ⚙ System
+      Stan backendu Inwestor 5.0, świeżość danych rynkowych i alerty systemowe.
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          ## 🖥️ Backend
+          **{{ state_attr(e, 'backend') | upper }}**
+          Baza: **{{ state_attr(e, 'database') }}**
+
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          {% set x = state_attr(e, 'full_update') or {} %}
+          ## 🔄 Pełna aktualizacja
+          **{{ x.get('status', 'UNKNOWN') }}**
+          {{ x.get('finished_at', 'brak danych') }}
+
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          {% set x = state_attr(e, 'gpw') or {} %}
+          ## 🇵🇱 GPW
+          **{{ x.get('status', 'UNKNOWN') }}**
+          {{ x.get('updated', 0) }} / {{ x.get('targets', 0) }} OK · błędy: {{ x.get('failed', 0) }}
+          {{ x.get('finished_at', 'brak danych') }}
+
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          {% set x = state_attr(e, 'usa') or {} %}
+          ## 🇺🇸 USA
+          **{{ x.get('status', 'UNKNOWN') }}**
+          {{ x.get('updated', 0) }} / {{ x.get('targets', 0) }} OK · błędy: {{ x.get('failed', 0) }}
+          {{ x.get('finished_at', 'brak danych') }}
+
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          ## ⚙️ Stan systemu
+          **{{ states(e) | upper }}**
+          Alerty: **{{ state_attr(e, 'alert_count') | int(0) }}**
+
+      - type: markdown
+        content: |
+          {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+          ## 💾 Baza danych
+          **{{ state_attr(e, 'database') }}**
+          Schema: **{{ state_attr(e, 'schema_version') }}**
+
+  - type: markdown
+    content: |
+      {% set e = 'sensor.inwestor_5_0_inwestor_stan_systemu' %}
+      {% set alerts = state_attr(e, 'alerts') or [] %}
+      ## Stan systemu
+      {% if alerts | length == 0 %}
+      ✅ Brak aktywnych alertów systemowych.
+      {% else %}
+      {% for a in alerts %}
+      **{{ a.get('severity', 'INFO') }} · {{ a.get('scope', 'SYSTEM') }}** — {{ a.get('message', '') }}
+      {% endfor %}
+      {% endif %}
+
+      Źródło: Inwestor 5.0 · HA13a · integracja 0.3.12

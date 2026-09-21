@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from typing import Any
 import sqlite3
 from threading import Lock
@@ -107,17 +109,21 @@ def record_scheduled_quote_run(
         "id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, slot TEXT NOT NULL UNIQUE,"
         "started_at TEXT NOT NULL, finished_at TEXT NOT NULL, status TEXT NOT NULL,"
         "targets INTEGER DEFAULT 0, updated INTEGER DEFAULT 0, failed_count INTEGER DEFAULT 0,"
-        "duration_ms INTEGER DEFAULT 0, error TEXT DEFAULT '')"
+        "duration_ms INTEGER DEFAULT 0, error TEXT DEFAULT '', failed_details TEXT DEFAULT '[]')"
     )
+    columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(scheduled_quote_runs)").fetchall()}
+    if "failed_details" not in columns:
+        connection.execute("ALTER TABLE scheduled_quote_runs ADD COLUMN failed_details TEXT DEFAULT '[]'")
     status = "FAILED" if error else ("PARTIAL" if int(payload.get("failed_count", 0) or 0) else "SUCCESS")
     connection.execute(
         "INSERT OR REPLACE INTO scheduled_quote_runs("
-        "scope,slot,started_at,finished_at,status,targets,updated,failed_count,duration_ms,error"
-        ") VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "scope,slot,started_at,finished_at,status,targets,updated,failed_count,duration_ms,error,failed_details"
+        ") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         (
             str(scope), str(slot), str(payload.get("started_at") or ""), str(payload.get("finished_at") or ""),
             status, int(payload.get("targets", 0) or 0), int(payload.get("updated", 0) or 0),
             int(payload.get("failed_count", 0) or 0), int(payload.get("duration_ms", 0) or 0), str(error or ""),
+            json.dumps([str(item) for item in list(payload.get("failed") or [])], ensure_ascii=False),
         ),
     )
     connection.commit()

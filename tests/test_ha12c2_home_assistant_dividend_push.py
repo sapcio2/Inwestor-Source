@@ -6,7 +6,7 @@ class T(unittest.TestCase):
  def setUpClass(c):
   c.k=(R/"const.py").read_text(); c.i=(R/"__init__.py").read_text(); c.c=(R/"coordinator.py").read_text(); c.m=(R/"manifest.json").read_text()
  def test_endpoint_version(self):
-  self.assertIn('DIVIDEND_EVENTS_ENDPOINT = "/api/v1/home-assistant/dividend-events"',self.k); self.assertIn('"version": "0.3.11"',self.m)
+  self.assertIn('DIVIDEND_EVENTS_ENDPOINT = "/api/v1/home-assistant/dividend-events"',self.k); self.assertIn('"version": "0.3.13"',self.m)
  def test_store_before_refresh(self):
   self.assertIn('Store(hass, 1, f"{DOMAIN}.dividend_event_cursor")',self.i); self.assertLess(self.i.index("await dividend_event_store.async_load()"),self.i.index("await coordinator.async_config_entry_first_refresh()"))
  def test_silent_baseline(self):
