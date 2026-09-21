@@ -537,18 +537,45 @@ def refresh_gpw_official_report_metrics(
         except Exception as exc:
             errors.append(f"{ticker}: quarterly table: {exc}")
 
+        # FIX1: free-text PAP values must agree with a structured quarter.
+        # Prefer Bankier/Notoria as reference; if that metric is unavailable
+        # there, compare with the canonical quarterly Financial Statements row.
+        canonical_values = {}
+        try:
+            canonical_row = connection.execute(
+                "SELECT revenue,ebitda,ebit,net_income FROM financial_statements "
+                "WHERE UPPER(TRIM(ticker))=UPPER(TRIM(?)) AND period_end=? "
+                "AND period_type='QUARTERLY' ORDER BY id DESC LIMIT 1",
+                (ticker, period_end),
+            ).fetchone()
+            if canonical_row is not None:
+                names = ("revenue","ebitda","ebit","net_income")
+                canonical_values = {
+                    name: canonical_row[idx] for idx,name in enumerate(names)
+                    if canonical_row[idx] is not None
+                }
+        except sqlite3.Error:
+            canonical_values = {}
+
         candidates = {}
         for metric, payload in article_metrics.items():
-            table_value = table_metrics.get(metric)
-            if table_value is not None:
-                denominator = max(abs(float(table_value)), 1.0)
-                relative_difference = abs(float(payload["value"]) - float(table_value)) / denominator
+            reference_value = table_metrics.get(metric)
+            reference_source = "BANKIER_NOTORIA_QUARTERLY" if reference_value is not None else ""
+            if reference_value is None and metric in canonical_values:
+                reference_value = canonical_values[metric]
+                reference_source = "CANONICAL_FINANCIAL_STATEMENT"
+            if reference_value is not None:
+                denominator = max(abs(float(reference_value)), 1.0)
+                relative_difference = abs(float(payload["value"]) - float(reference_value)) / denominator
                 if relative_difference > 0.35:
                     item["skipped"].append({
                         "metric": metric,
-                        "reason": "article_table_conflict",
+                        "reason": ("article_table_conflict"
+                                   if reference_source == "BANKIER_NOTORIA_QUARTERLY"
+                                   else "article_canonical_conflict"),
                         "article_value": float(payload["value"]),
-                        "table_value": float(table_value),
+                        "reference_value": float(reference_value),
+                        "reference_source": reference_source,
                     })
                     continue
             candidates[metric] = payload
