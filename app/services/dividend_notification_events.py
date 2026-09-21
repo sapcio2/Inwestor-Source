@@ -30,8 +30,35 @@ def reconcile_dividend_notification_events(connection: sqlite3.Connection, *, us
         if days_until < 0 or days_until > selected_notice_days: continue
         observed += 1
         key = _event_key(user_id=user_id,ticker=ticker,event_date=event_date,account_number=account_number,event_type=EVENT_TYPE)
-        cur = connection.execute("""INSERT OR IGNORE INTO dividend_notification_events(event_key,user_id,event_type,ticker,company_name,event_date,payment_date,amount_per_share,dividend_yield,currency,account_type,shares,expected_gross,days_until,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(key,int(user_id),EVENT_TYPE,ticker,str(raw.get("company_name") or ticker),event_date,str(raw.get("payment_date") or ""),_num(raw.get("amount_per_share")),_num(raw.get("dividend_yield")),str(raw.get("currency") or "PLN").upper(),account_type,_num(raw.get("shares")),_num(raw.get("expected_gross")),int(days_until),created_at))
-        if int(cur.rowcount or 0)>0: created += 1
+        existed = connection.execute(
+            "SELECT 1 FROM dividend_notification_events WHERE event_key=? LIMIT 1",
+            (key,),
+        ).fetchone() is not None
+        connection.execute(
+            """INSERT INTO dividend_notification_events(
+                   event_key,user_id,event_type,ticker,company_name,event_date,payment_date,
+                   amount_per_share,dividend_yield,currency,account_type,shares,
+                   expected_gross,days_until,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(event_key) DO UPDATE SET
+                   company_name=excluded.company_name,
+                   payment_date=excluded.payment_date,
+                   amount_per_share=excluded.amount_per_share,
+                   dividend_yield=excluded.dividend_yield,
+                   currency=excluded.currency,
+                   account_type=excluded.account_type,
+                   shares=excluded.shares,
+                   expected_gross=excluded.expected_gross,
+                   days_until=excluded.days_until""",
+            (
+                key,int(user_id),EVENT_TYPE,ticker,str(raw.get("company_name") or ticker),
+                event_date,str(raw.get("payment_date") or ""),_num(raw.get("amount_per_share")),
+                _num(raw.get("dividend_yield")),str(raw.get("currency") or "PLN").upper(),
+                account_type,_num(raw.get("shares")),_num(raw.get("expected_gross")),
+                int(days_until),created_at,
+            ),
+        )
+        if not existed: created += 1
     connection.commit()
     return {"observed":observed,"events_created":created,"notice_days":selected_notice_days}
 def list_dividend_notification_events_after_id(connection: sqlite3.Connection, *, user_id: int, after_id: int=0, limit: int=100) -> list[dict[str, Any]]:
