@@ -27,3 +27,19 @@ class T(unittest.TestCase):
         c=self.db(); name="AMBRA (Rekomendacja, daty orinetacyjne)"; self.seed(c,name,"2026-12-10","2027-03-14")
         r=sync_gpw_dividend_calendar(c,[{"ticker":"AMBRA","name":name,"market":"GPW"}],dividend_rows=[self.row(name,"2026-12-10","2027-03-14")])
         self.assertEqual(0,r["reconciled"]); self.assertEqual(2,c.execute("SELECT COUNT(*) FROM calendar_events").fetchone()[0])
+    def test_same_payload_project_then_orientational_is_order_independent(self):
+        c=self.db(); precise=self.row(); old=self.row("AMBRA (Rekomendacja, daty orinetacyjne)","2026-12-10","2027-03-14")
+        r=sync_gpw_dividend_calendar(c,[{"ticker":"AMBRA","name":"AMBRA (Projekt)","market":"GPW"}],dividend_rows=[precise,old])
+        rows=c.execute("SELECT * FROM calendar_events ORDER BY id").fetchall()
+        self.assertEqual(2,len(rows)); self.assertEqual(1,r["suppressed_orientational"])
+
+    def test_same_payload_orientational_then_project_is_order_independent(self):
+        c=self.db(); precise=self.row(); old=self.row("AMBRA (Rekomendacja, daty orinetacyjne)","2026-12-10","2027-03-14")
+        r=sync_gpw_dividend_calendar(c,[{"ticker":"AMBRA","name":"AMBRA (Projekt)","market":"GPW"}],dividend_rows=[old,precise])
+        rows=c.execute("SELECT * FROM calendar_events ORDER BY id").fetchall()
+        self.assertEqual(2,len(rows)); self.assertEqual(1,r["suppressed_orientational"])
+
+    def test_different_amount_orientational_row_is_preserved(self):
+        c=self.db(); precise=self.row(); special=self.row("AMBRA (Dywidenda specjalna, daty orientacyjne)","2026-12-10","2027-03-14",0.5)
+        r=sync_gpw_dividend_calendar(c,[{"ticker":"AMBRA","name":"AMBRA (Projekt)","market":"GPW"}],dividend_rows=[precise,special])
+        self.assertEqual(0,r["suppressed_orientational"]); self.assertEqual(4,c.execute("SELECT COUNT(*) FROM calendar_events").fetchone()[0])

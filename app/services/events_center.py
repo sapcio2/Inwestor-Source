@@ -456,6 +456,45 @@ def _reconcile_superseded_gpw_dividend_events(connection, *, ticker, company_nam
     return stale
 
 
+def _filter_superseded_orientational_gpw_dividend_rows(rows):
+    """Drop orientational rows superseded by a precise row in the same payload."""
+    markers = ("rekomendac", "orientacyj", "orinetacyj")
+
+    def is_orientational(row):
+        label = str(row.get("company_name") or "").casefold()
+        return any(marker in label for marker in markers)
+
+    precise_keys = set()
+    for row in rows:
+        if is_orientational(row):
+            continue
+        ticker = str(row.get("ticker") or "").strip().upper()
+        amount = row.get("amount_per_share")
+        if not ticker or amount is None:
+            continue
+        try:
+            precise_keys.add((ticker, float(amount)))
+        except (TypeError, ValueError):
+            continue
+
+    filtered = []
+    suppressed = []
+    for row in rows:
+        ticker = str(row.get("ticker") or "").strip().upper()
+        amount = row.get("amount_per_share")
+        key = None
+        if ticker and amount is not None:
+            try:
+                key = (ticker, float(amount))
+            except (TypeError, ValueError):
+                pass
+        if is_orientational(row) and key in precise_keys:
+            suppressed.append(row)
+            continue
+        filtered.append(row)
+    return filtered, suppressed
+
+
 def sync_gpw_dividend_calendar(
     connection: sqlite3.Connection,
     tracked: list[dict[str, str]],
@@ -481,6 +520,8 @@ def sync_gpw_dividend_calendar(
     }
     rows = list(dividend_rows) if dividend_rows is not None else fetch_gpw_dividend_calendar()
     result["provider_rows"] = len(rows)
+    rows, suppressed_rows = _filter_superseded_orientational_gpw_dividend_rows(rows)
+    result["suppressed_orientational"] = len(suppressed_rows)
     today = date.today().isoformat()
     for row in rows:
         ticker = str(row.get("ticker") or "").strip().upper()
