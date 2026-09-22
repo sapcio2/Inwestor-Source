@@ -408,6 +408,54 @@ def _planned_report_event_for_ticker(connection: sqlite3.Connection, ticker: str
     ).fetchone()
 
 
+def _reconcile_superseded_gpw_dividend_events(connection, *, ticker, company_name, last_buy_with_right, payment_date, amount_per_share, today):
+    """Remove only older orientational Bankier events superseded by a precise row."""
+    precise = str(company_name or "").casefold()
+    markers = ("rekomendac", "orientacyj", "orinetacyj")
+    if any(m in precise for m in markers):
+        return []
+    rows = connection.execute(
+        """
+        SELECT id,company_name,event_type,event_date,payment_date,amount_per_share,notes
+        FROM calendar_events
+        WHERE UPPER(ticker)=UPPER(?) AND UPPER(source)=UPPER(?)
+          AND status='PLANOWANE'
+          AND event_type IN ('DYWIDENDA — PRAWO','DYWIDENDA — WYPŁATA')
+          AND (event_date>=? OR COALESCE(payment_date,'')>=?)
+        ORDER BY id
+        """,
+        (ticker, GPW_DIVIDEND_SOURCE, today, today),
+    ).fetchall()
+    stale = []
+    for old in rows:
+        label = (str(old["company_name"] or "") + " " + str(old["notes"] or "")).casefold()
+        if not any(m in label for m in markers):
+            continue
+        try:
+            same_amount = (
+                amount_per_share is not None
+                and old["amount_per_share"] is not None
+                and abs(float(old["amount_per_share"]) - float(amount_per_share)) < 0.000001
+            )
+        except (TypeError, ValueError):
+            same_amount = False
+        if not same_amount:
+            continue
+        typ = str(old["event_type"] or "")
+        ev = str(old["event_date"] or "")
+        pay = str(old["payment_date"] or "")
+        same_dates = (
+            ev == last_buy_with_right and pay == payment_date
+            if typ == "DYWIDENDA — PRAWO"
+            else ev == payment_date and pay == payment_date
+        )
+        if not same_dates:
+            stale.append(int(old["id"]))
+    for event_id in stale:
+        connection.execute("DELETE FROM calendar_events WHERE id=?", (event_id,))
+    return stale
+
+
 def sync_gpw_dividend_calendar(
     connection: sqlite3.Connection,
     tracked: list[dict[str, str]],
@@ -426,6 +474,8 @@ def sync_gpw_dividend_calendar(
         "provider_rows": 0,
         "matched": 0,
         "events": 0,
+        "reconciled": 0,
+        "removed_ids": [],
         "errors": [],
         "all_gpw": True,
     }
@@ -449,6 +499,13 @@ def sync_gpw_dividend_calendar(
             "Inwestor nie wylicza ex-date przez odejmowanie/dodawanie dni kalendarzowych."
         )
         try:
+            removed_ids = _reconcile_superseded_gpw_dividend_events(
+                connection, ticker=ticker, company_name=company_name,
+                last_buy_with_right=last_buy_with_right, payment_date=payment_date,
+                amount_per_share=amount_per_share, today=today,
+            )
+            result["reconciled"] += len(removed_ids)
+            result["removed_ids"].extend(removed_ids)
             if last_buy_with_right and last_buy_with_right >= today:
                 upsert_event(
                     connection, ticker=ticker, company_name=company_name,
