@@ -698,9 +698,21 @@ class ReportCenterView {
   }
 
   renderFinancialStatement(statement) {
-    const period = statement.period_type === "ANNUAL"
-      ? `Roczny ${statement.fiscal_year || ""}`
-      : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
+    // VOT FIX7: HALF_YEAR is presentation-only semantics. The currently
+    // available Bankier/Notoria values are a quarterly column found in a
+    // half-year publication, not cumulative H1 figures.
+    const halfYearSemantics =
+      String(statement.report_period_semantics || statement.period_type || "")
+        .trim()
+        .toUpperCase() === "HALF_YEAR";
+    const period = halfYearSemantics
+      ? "Dane kwartalne w raporcie półrocznym"
+      : statement.period_type === "ANNUAL"
+        ? `Roczny ${statement.fiscal_year || ""}`
+        : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
+    const halfYearNotice = halfYearSemantics
+      ? `<p class="report-center-comparison-note"><strong>Uwaga:</strong> poniższe wartości pochodzą z kolumny kwartalnej raportu półrocznego i nie są skumulowanymi wynikami H1.</p>`
+      : "";
     const comparison = statement.comparison || {};
     const margins = comparison.margins || {};
     const assessment = statement.assessment || null;
@@ -726,6 +738,7 @@ class ReportCenterView {
     return `${this.renderFinancialAssessment(assessment)}<section class="report-center-result-card">
       <p class="section-label">Wyniki finansowe w bazie</p>
       <h5>${esc(period.trim())}</h5>
+      ${halfYearNotice}
       <p>Okres: <strong>${esc(fmtDate(statement.period_end))}</strong> · Źródło danych finansowych: <strong>${esc(financialSource)}</strong></p>
       ${officialOverrides.length ? `<p class="report-center-comparison-note">Oficjalnie nadpisane metryki: ${esc(officialOverrides.map((item) => String(item.metric || "").toUpperCase()).join(", "))}</p>` : ""}
       <dl class="report-center-result-grid">

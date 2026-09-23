@@ -49,6 +49,26 @@ def _owned_tickers(
 
 
 # GPW_REPORT_CENTER_OFFICIAL_METRICS_FIX1
+# VOT_FIX5_HALF_YEAR_REPORT_SEMANTICS
+def _official_report_period_type(connection, *, ticker: str, event_date: str) -> str:
+    try:
+        row=connection.execute("SELECT title FROM report_publications WHERE UPPER(ticker)=UPPER(?) AND event_date=? ORDER BY id DESC LIMIT 1",(ticker,event_date)).fetchone()
+    except sqlite3.Error:
+        return "QUARTERLY"
+    if not row:
+        return "QUARTERLY"
+    try:
+        title=str(row["title"] or "")
+    except (KeyError,IndexError,TypeError):
+        title=str(row[0] or "")
+    n=(title.lower().replace("ó","o").replace("ł","l").replace("ś","s").replace("ż","z").replace("ź","z").replace("ć","c").replace("ń","n").replace("ę","e").replace("ą","a"))
+    if "psr" in n or "polrocz" in n:
+        return "HALF_YEAR"
+    if "raport roczny" in n or "wyniki finansowe r /" in n:
+        return "ANNUAL"
+    return "QUARTERLY"
+
+
 def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_date: str):
     try:
         exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='report_metric_overrides'").fetchone()
@@ -73,9 +93,16 @@ def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_dat
         src=str(g(r,"source",4) or "")
         if src and src not in sources: sources.append(src)
     reported = next((str(g(r,"source_published_at",5) or "") for r in rows if g(r,"source_published_at",5)), event_date)
-    st={"market":"GPW","ticker":ticker.upper(),"period_end":period_end,"period_type":"QUARTERLY","currency":currency,"revenue":metrics.get("revenue"),"ebitda":metrics.get("ebitda"),"ebit":metrics.get("ebit"),"net_income":metrics.get("net_income"),"eps":metrics.get("eps"),"operating_cash_flow":metrics.get("operating_cash_flow"),"free_cash_flow":metrics.get("free_cash_flow"),"source":" + ".join(sources) or "OFFICIAL_REPORT","reported_at":reported,"official_report_metrics":True}
-    st["comparison"] = _financial_statement_comparison(connection, statement=st)
-    st["assessment"] = _financial_statement_assessment(st)
+    report_period_type = _official_report_period_type(connection, ticker=ticker, event_date=event_date)
+    st={"market":"GPW","ticker":ticker.upper(),"period_end":period_end,"period_type":report_period_type,"currency":currency,"revenue":metrics.get("revenue"),"ebitda":metrics.get("ebitda"),"ebit":metrics.get("ebit"),"net_income":metrics.get("net_income"),"eps":metrics.get("eps"),"operating_cash_flow":metrics.get("operating_cash_flow"),"free_cash_flow":metrics.get("free_cash_flow"),"source":" + ".join(sources) or "OFFICIAL_REPORT","reported_at":reported,"official_report_metrics":True}
+    if report_period_type == "HALF_YEAR":
+        st["comparison"]={"previous_period_end":None,"yoy_period_end":None,"metrics":{f:{"qoq_pct":None,"yoy_pct":None} for f in ("revenue","ebitda","ebit","net_income","eps","free_cash_flow")},"margins":{"ebitda_pct":_statement_margin(st,"ebitda"),"ebit_pct":_statement_margin(st,"ebit"),"net_income_pct":_statement_margin(st,"net_income")}}
+        st["assessment"]={"version":"RC1.4a","method":"ACTUAL_FINANCIALS","score":None,"rating":"BRAK DANYCH","raw_score":0.0,"max_score":0.0,"coverage_pct":0.0,"strengths":[],"weaknesses":[],"evidence":[],"disclaimer":"Raport półroczny wykryty poprawnie. Dane kwartalne nie są oceniane jako H1."}
+        st["report_period_semantics"]="HALF_YEAR"
+        st["assessment_blocked_reason"]="HALF_YEAR_REQUIRES_COMPARABLE_H1_DATA"
+    else:
+        st["comparison"] = _financial_statement_comparison(connection, statement=st)
+        st["assessment"] = _financial_statement_assessment(st)
     return st
 
 
@@ -669,6 +696,77 @@ def build_report_center(
             item["status"] = "OCENIONE"
 
         items.append(item)
+
+    # VOT_FIX6_PUBLICATION_ONLY_REPORT_CENTER
+    # A real detected publication must be visible in Report Center even when
+    # the calendar did not contain/own the historical report date.  Limit the
+    # fallback strictly to the authenticated user's portfolio/watchlist and
+    # deduplicate by (ticker, event_date), so normal calendar rows still win.
+    existing_report_keys = {
+        (
+            str(item.get("ticker") or "").strip().upper(),
+            str(item.get("event_date") or ""),
+        )
+        for item in items
+        if str(item.get("ticker") or "").strip()
+        and str(item.get("event_date") or "")
+    }
+    mine_tickers = portfolio | watchlist
+
+    if mine_tickers and _table_exists(connection, "report_publications"):
+        try:
+            publication_rows = connection.execute(
+                """
+                SELECT id,ticker,company_name,event_date,published_at,title,url,source
+                FROM report_publications
+                WHERE COALESCE(TRIM(ticker),'')<>''
+                  AND COALESCE(TRIM(event_date),'')<>''
+                  AND event_date<=?
+                ORDER BY event_date,ticker,id
+                """,
+                (today,),
+            ).fetchall()
+        except sqlite3.Error:
+            publication_rows = []
+
+        for publication_row in publication_rows:
+            publication = dict(publication_row)
+            ticker = str(publication.get("ticker") or "").strip().upper()
+            event_date = str(publication.get("event_date") or "")
+            key = (ticker, event_date)
+            if ticker not in mine_tickers or key in existing_report_keys:
+                continue
+
+            financial_statement = _gpw_official_statement_from_overrides(
+                connection,
+                ticker=ticker,
+                event_date=event_date,
+            )
+            items.append(
+                {
+                    "id": f"publication:{publication.get('id')}",
+                    "ticker": ticker,
+                    "company_name": str(publication.get("company_name") or ticker),
+                    "event_type": "RAPORT — WYKRYTA PUBLIKACJA",
+                    "event_date": event_date,
+                    "status": "OCENIONE" if financial_statement else "RAPORT OPUBLIKOWANY",
+                    "source": str(publication.get("source") or ""),
+                    "notes": "Raport wykryty z publikacji mimo braku zgodnego wpisu w kalendarzu.",
+                    "report_type": "Wykryta publikacja",
+                    "missing_date": False,
+                    "in_portfolio": ticker in portfolio,
+                    "in_watchlist": ticker in watchlist,
+                    "mine": True,
+                    "financial_statement": financial_statement,
+                    "has_financial_statement": bool(financial_statement),
+                    "publication": publication,
+                    "has_publication": True,
+                    "publication_source": str(publication.get("source") or ""),
+                    "publication_url": str(publication.get("url") or ""),
+                    "published_at": str(publication.get("published_at") or ""),
+                }
+            )
+            existing_report_keys.add(key)
 
     report_tickers = {
         str(item.get("ticker") or "").strip().upper()

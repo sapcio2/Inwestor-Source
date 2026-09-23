@@ -13,7 +13,7 @@ BANKIER_COMMUNICATIONS_URL = "https://www.bankier.pl/gielda/wiadomosci/komunikat
 
 _REPORT_RE = re.compile(
     r"(wyniki\s+finansowe|raport\s+(kwartalny|półroczny|polroczny|roczny)|"
-    r"\bQSr\b|\bPSr\b|\bR\b)",
+    r"\bQSr\b|\bPSr\b)",
     re.IGNORECASE,
 )
 _DATE_RE = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2})")
@@ -60,6 +60,18 @@ def _normalize(value: str) -> str:
     value = str(value or "").upper()
     value = value.translate(str.maketrans("ĄĆĘŁŃÓŚŹŻ", "ACELNOSZZ"))
     return " ".join(re.sub(r"[^A-Z0-9]+", " ", value).split())
+
+
+def _watchlist_company_matches(title: str, ticker: str, company_name: str) -> bool:
+    """Strict issuer match for broad watchlist fallback candidates."""
+    issuer = str(title or "").split(":", 1)[0]
+    issuer_words = set(re.findall(r"[A-Z0-9]+", _normalize(issuer)))
+    ticker_u = str(ticker or "").strip().upper()
+    if ticker_u and ticker_u in issuer_words:
+        return True
+    stop = {"SA","S","A","PL","PLC","SE","NV","INC","LTD","SPOLKA","AKCYJNA","GRUPA","GROUP","POLSKA","POLAND","HOLDING"}
+    company_words = [token for token in re.findall(r"[A-Z0-9]+", _normalize(company_name)) if len(token) >= 4 and token not in stop]
+    return bool(company_words) and company_words[0] in issuer_words
 
 
 def _company_matches(
@@ -213,6 +225,75 @@ def _extract_published_at(fetch: Callable[[str], str], url: str, event_date: str
     return f"{event_date}T00:00:00"
 
 
+def _extract_recent_published_at(
+    fetch: Callable[[str], str],
+    url: str,
+    start_date: date,
+    end_date: date,
+) -> str | None:
+    """Return the newest publication timestamp inside a bounded recovery window."""
+    try:
+        text = _extract_text(fetch(url))
+    except Exception:
+        return None
+
+    values: list[tuple[int, str]] = []
+    for match in _DATE_RE.finditer(text):
+        try:
+            day = datetime.strptime(match.group(1), "%d.%m.%Y").date()
+        except ValueError:
+            continue
+        if start_date <= day <= end_date:
+            values.append((match.start(), f"{day.isoformat()}T{match.group(2)}:00"))
+    for match in _ISO_DATE_RE.finditer(text):
+        try:
+            day = date.fromisoformat(match.group(1))
+        except ValueError:
+            continue
+        if start_date <= day <= end_date:
+            values.append((match.start(), f"{day.isoformat()}T{match.group(2)}:00"))
+    if not values:
+        return None
+    values.sort(key=lambda item: item[0])
+    return values[0][1]
+
+
+def _watchlist_report_candidates(connection: sqlite3.Connection) -> list[dict[str, str]]:
+    """Return enabled GPW watchlist companies without assuming the newest schema."""
+    try:
+        columns = {
+            str(row[1]).strip().lower()
+            for row in connection.execute("PRAGMA table_info(watchlist)").fetchall()
+        }
+    except sqlite3.Error:
+        return []
+    if not {"ticker", "market"}.issubset(columns):
+        return []
+
+    name_expr = "COALESCE(name,'')" if "name" in columns else "''"
+    enabled_filter = " AND COALESCE(enabled,1)=1" if "enabled" in columns else ""
+    try:
+        rows = connection.execute(
+            f"SELECT ticker,{name_expr} FROM watchlist "
+            "WHERE UPPER(COALESCE(market,''))='GPW' "
+            "AND COALESCE(TRIM(ticker),'')<>''"
+            + enabled_filter
+            + " ORDER BY ticker"
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+
+    return [
+        {
+            "ticker": str(row[0] or "").strip().upper(),
+            "company_name": str(row[1] or "").strip(),
+            "event_date": "",
+            "candidate_source": "watchlist",
+        }
+        for row in rows
+    ]
+
+
 
 def _find_existing_publication_document(
     connection: sqlite3.Connection,
@@ -269,14 +350,23 @@ def detect_gpw_report_publications(
             "ticker": str(row[0] or "").strip().upper(),
             "company_name": str(row[1] or "").strip(),
             "event_date": str(row[2] or "").strip(),
+            "candidate_source": "calendar",
         }
         for row in rows
     ]
 
+    # VOT FIX1: a past calendar row may disappear as soon as the provider rolls
+    # forward to the next scheduled report. Keep active GPW watchlist companies as
+    # a bounded recovery universe so a real Bankier/ESPI publication is not lost.
+    calendar_tickers = {item["ticker"] for item in candidates}
+    for item in _watchlist_report_candidates(connection):
+        if item["ticker"] not in calendar_tickers:
+            candidates.append(item)
+
     if not candidates:
         return {
             "status": "skipped",
-            "reason": "no_recent_report_events",
+            "reason": "no_recent_report_events_or_watchlist_companies",
             "candidates": 0,
             "detected": 0,
             "items": [],
@@ -314,21 +404,29 @@ def detect_gpw_report_publications(
 
         for candidate in pending:
             for link in links:
-                if not _company_matches(
-                    link["title"],
-                    candidate["ticker"],
-                    candidate["company_name"],
-                    link["url"],
-                ):
+                if candidate.get("candidate_source") == "watchlist":
+                    company_match = _watchlist_company_matches(link["title"], candidate["ticker"], candidate["company_name"])
+                else:
+                    company_match = _company_matches(link["title"], candidate["ticker"], candidate["company_name"], link["url"])
+                if not company_match:
                     continue
 
-                published_at = _extract_published_at(
-                    fetch,
-                    link["url"],
-                    candidate["event_date"],
-                )
-                if not published_at.startswith(candidate["event_date"]):
-                    continue
+                if candidate.get("candidate_source") == "watchlist":
+                    published_at = _extract_recent_published_at(
+                        fetch, link["url"], start_date, today
+                    )
+                    if published_at is None:
+                        continue
+                    publication_event_date = published_at[:10]
+                else:
+                    published_at = _extract_published_at(
+                        fetch,
+                        link["url"],
+                        candidate["event_date"],
+                    )
+                    if not published_at.startswith(candidate["event_date"]):
+                        continue
+                    publication_event_date = candidate["event_date"]
 
                 # A Bankier/ESPI source URL identifies the publication document.
                 # A competing calendar date must not create another publication/event.
@@ -345,7 +443,7 @@ def detect_gpw_report_publications(
                 publication = ReportPublication(
                     ticker=candidate["ticker"],
                     company_name=candidate["company_name"],
-                    event_date=candidate["event_date"],
+                    event_date=publication_event_date,
                     published_at=published_at,
                     title=link["title"],
                     url=link["url"],
@@ -380,13 +478,14 @@ def detect_gpw_report_publications(
 
         if resolved:
             resolved_keys = {
-                (item["ticker"], item["event_date"])
+                (item["ticker"], item["event_date"], item.get("candidate_source", "calendar"))
                 for item in resolved
             }
             pending = [
                 item
                 for item in pending
-                if (item["ticker"], item["event_date"]) not in resolved_keys
+                if (item["ticker"], item["event_date"], item.get("candidate_source", "calendar"))
+                not in resolved_keys
             ]
 
         # Bankier archive is newest-first. Stop only when all visible dates
@@ -399,6 +498,10 @@ def detect_gpw_report_publications(
                     pending_dates.append(date.fromisoformat(item["event_date"]))
                 except (TypeError, ValueError):
                     pass
+            # Watchlist fallback candidates have no calendar event_date. For them
+            # the bounded lookback start is the oldest date worth recovering.
+            if any(not str(item.get("event_date") or "").strip() for item in pending):
+                pending_dates.append(start_date)
             if pending_dates and max(feed_dates) < min(pending_dates):
                 break
 

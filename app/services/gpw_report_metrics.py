@@ -104,11 +104,15 @@ def _quarter_cues(period_end: str) -> tuple[str, ...]:
 
 
 def _bankier_symbol(*, ticker: str, publication_title: str) -> str:
+    # FIX4: prefer the GPW ticker. Building a symbol from the issuer prefix can
+    # turn e.g. "VOTUM S.A." into the invalid "VOTUMSA".
+    ticker_candidate = re.sub(r"[^A-Z0-9]", "", _ascii(ticker).upper())
+    if 1 <= len(ticker_candidate) <= 20:
+        return ticker_candidate
+
+    # Compatibility fallback for malformed/missing ticker values.
     prefix = str(publication_title or "").split(":", 1)[0].strip().upper()
-    candidate = re.sub(r"[^A-Z0-9]", "", _ascii(prefix).upper())
-    if 2 <= len(candidate) <= 20:
-        return candidate
-    return re.sub(r"[^A-Z0-9]", "", _ascii(ticker).upper())
+    return re.sub(r"[^A-Z0-9]", "", _ascii(prefix).upper())
 
 
 class _TableParser(HTMLParser):
