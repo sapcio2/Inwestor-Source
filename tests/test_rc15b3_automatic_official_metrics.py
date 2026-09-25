@@ -95,6 +95,8 @@ class AutomaticOfficialMetricsTests(unittest.TestCase):
 
     def test_refresh_combines_article_and_table(self):
         def fetch(url):
+            if url == "https://example.invalid/formal":
+                return "<html><body><p>Formal report fixture without cumulative H1 table.</p></body></html>"
             if "profile/quote.html" in url:
                 return PROFILE_HTML
             if "Tauron-wyniki-II-kwartal-123.html" in url:

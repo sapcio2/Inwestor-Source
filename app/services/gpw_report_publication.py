@@ -13,7 +13,8 @@ BANKIER_COMMUNICATIONS_URL = "https://www.bankier.pl/gielda/wiadomosci/komunikat
 
 _REPORT_RE = re.compile(
     r"(wyniki\s+finansowe|raport\s+(kwartalny|półroczny|polroczny|roczny)|"
-    r"\bQSr\b|\bPSr\b)",
+    r"\bQSr\b|\bPSr\b|"
+    r"\bP\s*/\s*20\d{2}\s*:\s*formularz\s+raportu\s+p[oó]łrocznego\b)",
     re.IGNORECASE,
 )
 _DATE_RE = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2})")
@@ -178,6 +179,28 @@ def _extract_links(html: str) -> list[dict[str, str]]:
         results.append({"title": text, "url": url})
     return results
 
+
+
+def _extract_strict_half_year_p_links(html: str) -> list[dict[str, str]]:
+    """Recover only strict Bankier P /YYYY half-year forms from raw anchors."""
+    parser = _LinkParser()
+    parser.feed(html)
+    strict = re.compile(
+        r"\bP\s*/\s*20\d{2}\s*:\s*formularz\s+raportu\s+p[oó]łrocznego\b",
+        re.IGNORECASE,
+    )
+    results = []
+    seen = set()
+    for title, href in parser.links:
+        if not strict.search(title):
+            continue
+        url = urljoin("https://www.bankier.pl", href)
+        key = (title, url)
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append({"title": title, "url": url})
+    return results
 
 def _extract_text(html: str) -> str:
     class _TextParser(HTMLParser):
@@ -398,6 +421,14 @@ def detect_gpw_report_publications(
 
         pages_scanned += 1
         links = _extract_links(feed_html)
+        # OPM/Bankier recovery: merge strict P /YYYY half-year forms directly
+        # from raw anchors. Keep the normal report filter as the primary path.
+        strict_p_links = _extract_strict_half_year_p_links(feed_html)
+        known_links = {(item["title"], item["url"]) for item in links}
+        links.extend(
+            item for item in strict_p_links
+            if (item["title"], item["url"]) not in known_links
+        )
         feed_dates = _extract_feed_dates(feed_html)
         feed_reports += len(links)
         resolved = []

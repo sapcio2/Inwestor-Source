@@ -362,6 +362,218 @@ def _extract_article_links(html: str) -> list[str]:
     return result
 
 
+
+
+# OPM_EAH_FIX1_TRUE_H1
+def _half_year_title(title: str) -> bool:
+    n = _norm(title)
+    return bool(
+        re.search(r"\bpsr\b", n, re.I)
+        or "formularz raportu polrocznego" in n
+        or re.search(r"\bp\s*/\s*20\d{2}\b", n, re.I)
+    )
+
+
+def _h1_row_metric(label: str) -> str | None:
+    # Real Bankier labels often contain one or more Roman-number prefixes.
+    # _norm() intentionally preserves Polish ł, while this H1 classifier uses
+    # ASCII matching tokens. Normalize ł locally instead of changing global
+    # _norm() semantics used elsewhere in the application.
+    n = _norm(label).replace("ł", "l").replace("Ł", "l")
+    n = re.sub(r"^(?:[ivxlcdm]+[.]\s*)+", "", n, flags=re.I).strip()
+
+    # Prefer semantic recognition over exact spelling.  This is deliberately
+    # narrow enough not to confuse cash-flow rows with EBIT.
+    if (
+        "przeplywy pieniezne" in n
+        and "dzialalnosci operacyjnej" in n
+    ):
+        return "operating_cash_flow"
+
+    if "ebitda" in n:
+        return "ebitda"
+
+    if (
+        ("zysk" in n or "strata" in n)
+        and "dzialalnosci operacyjnej" in n
+        and "przeplywy pieniezne" not in n
+    ):
+        return "ebit"
+
+    if (
+        ("zysk" in n or "strata" in n)
+        and "netto" in n
+        and "na jedna akcje" not in n
+        and "na akcje" not in n
+    ):
+        return "net_income"
+
+    if (
+        ("zysk" in n or "strata" in n or "eps" in n)
+        and ("na jedna akcje" in n or "na akcje" in n or n == "eps")
+    ):
+        return "eps"
+
+    if "przychody" in n:
+        return "revenue"
+
+    return None
+
+
+def _h1_table_scale(flat: str) -> float:
+    if ("w tys." in flat or "w tys " in flat or "w tysiacach" in flat) and "pln" in flat:
+        return 1000.0
+    return 1.0
+
+
+def _h1_parse_rows(rows, *, multiplier: float):
+    current = {}
+    prior = {}
+
+    for row in rows:
+        if len(row) < 3:
+            continue
+
+        label_idx = None
+        metric = None
+
+        for idx, cell in enumerate(row):
+            candidate = _h1_row_metric(cell)
+            if candidate:
+                label_idx = idx
+                metric = candidate
+                break
+
+        if metric is None:
+            continue
+
+        values = []
+        for cell in row[label_idx + 1:]:
+            value = _parse_number(cell)
+            if value is not None:
+                values.append(value)
+
+        if len(values) < 2 or metric in current:
+            continue
+
+        current[metric] = (
+            float(values[0])
+            if metric == "eps"
+            else float(values[0]) * multiplier
+        )
+        prior[metric] = (
+            float(values[1])
+            if metric == "eps"
+            else float(values[1]) * multiplier
+        )
+
+    return current, prior
+
+
+def extract_bankier_half_year_metrics(
+    html: str, *, period_end: str
+) -> dict[str, dict[str, float]]:
+    parser = _TableParser()
+    parser.feed(str(html or ""))
+
+    year = int(str(period_end)[:4])
+    prior_year = year - 1
+    current_end = f"{year:04d}-06-30"
+    prior_end = f"{prior_year:04d}-06-30"
+    best = None
+
+    for table in parser.tables:
+        flat = _norm(" ".join(cell for row in table for cell in row))
+
+        if "wybrane dane finansowe" not in flat:
+            continue
+        if str(year) not in flat or str(prior_year) not in flat:
+            continue
+        if "pln" not in flat:
+            continue
+
+        multiplier = _h1_table_scale(flat)
+
+        consolidated_start = None
+        standalone_start = None
+
+        for idx, row in enumerate(table):
+            row_text = _norm(" ".join(row))
+
+            if "dane dotyczace skonsolidowanego sprawozdania finansowego" in row_text:
+                consolidated_start = idx + 1
+
+            if (
+                consolidated_start is not None
+                and "dane dotyczace jednostkowego sprawozdania finansowego" in row_text
+            ):
+                standalone_start = idx
+                break
+
+        if consolidated_start is not None:
+            rows = table[consolidated_start:standalone_start]
+            section_score = 20
+        else:
+            rows = table
+            section_score = 10
+
+        current, prior = _h1_parse_rows(rows, multiplier=multiplier)
+
+        comparable = sum(
+            key in current and key in prior
+            for key in ("revenue", "ebitda", "ebit", "net_income")
+        )
+
+        if comparable < 2:
+            continue
+
+        candidate = {
+            current_end: current,
+            prior_end: prior,
+        }
+
+        candidate_score = section_score + comparable * 5 + len(current)
+
+        if best is None or candidate_score > best[0]:
+            best = (candidate_score, candidate)
+
+    return {} if best is None else best[1]
+
+
+def _save_half_year_sets(
+    connection,
+    *,
+    ticker,
+    event_date,
+    source_url,
+    source_published_at,
+    sets,
+):
+    saved = []
+    skipped = []
+
+    for h1_period_end, metrics in sets.items():
+        for metric, value in metrics.items():
+            ok, reason = _save_candidate(
+                connection,
+                ticker=ticker,
+                event_date=event_date,
+                period_end=h1_period_end,
+                metric=metric,
+                value=value,
+                source="OFFICIAL_REPORT",
+                source_url=source_url,
+                source_published_at=source_published_at,
+            )
+
+            if ok:
+                saved.append((h1_period_end, metric))
+            else:
+                skipped.append((h1_period_end, metric, reason))
+
+    return saved, skipped
+
+
 def _existing_override(connection, ticker, event_date, period_end, metric):
     try:
         row = connection.execute(
@@ -511,6 +723,37 @@ def refresh_gpw_official_report_metrics(
             "skipped": [],
         }
 
+        # OPM_EAH_FIX1: official cumulative H1/H1 has priority over Q2 data.
+        if _half_year_title(str(pub["title"] or "")) and str(pub["url"] or ""):
+            try:
+                h1_sets = extract_bankier_half_year_metrics(
+                    fetch(str(pub["url"])), period_end=period_end
+                )
+                h1_saved, h1_skipped = _save_half_year_sets(
+                    connection,
+                    ticker=ticker,
+                    event_date=event_date,
+                    source_url=str(pub["url"] or ""),
+                    source_published_at=str(pub["published_at"] or ""),
+                    sets=h1_sets,
+                )
+                for h1_period_end, metric in h1_saved:
+                    item["saved"] += 1
+                    saved_total += 1
+                    item["metrics"].append(metric)
+                    if "OFFICIAL_REPORT" not in item["sources"]:
+                        item["sources"].append("OFFICIAL_REPORT")
+                for h1_period_end, metric, reason in h1_skipped:
+                    item["skipped"].append({
+                        "metric": metric,
+                        "period_end": h1_period_end,
+                        "reason": reason,
+                    })
+                if h1_sets:
+                    item["half_year_periods"] = sorted(h1_sets)
+            except Exception as exc:
+                errors.append(f"{ticker}: official H1 table: {exc}")
+
         article_metrics = {}
         try:
             for candidate in _article_candidates(
@@ -595,7 +838,39 @@ def refresh_gpw_official_report_metrics(
                 },
             )
 
+        # OPM_EAH_FIX3_STALE_HALF_YEAR_FALLBACK_CLEANUP
+        # Remove only stale automatic Q2/article values from genuine H1 periods.
+        if item.get("half_year_periods"):
+            h1_periods = tuple(str(p) for p in item["half_year_periods"])
+            if h1_periods:
+                marks = ",".join("?" for _ in h1_periods)
+                connection.execute(
+                    f"""
+                    DELETE FROM report_metric_overrides
+                    WHERE UPPER(ticker)=UPPER(?)
+                      AND event_date=?
+                      AND period_end IN ({marks})
+                      AND source IN (
+                          'BANKIER_NOTORIA_QUARTERLY',
+                          'BANKIER_PAP_RESULT_ARTICLE'
+                      )
+                    """,
+                    (ticker, event_date, *h1_periods),
+                )
+
         for metric, payload in candidates.items():
+            # Genuine H1/H1 is cumulative. Never fill a missing H1 metric with
+            # Q2/Notoria or a result article (e.g. quarterly EBITDA in VOT H1).
+            if (
+                item.get("half_year_periods")
+                and payload.get("source") != "OFFICIAL_REPORT"
+            ):
+                item["skipped"].append({
+                    "metric": metric,
+                    "reason": "half_year_official_only",
+                    "source": payload.get("source"),
+                })
+                continue
             ok, reason = _save_candidate(
                 connection,
                 ticker=ticker,

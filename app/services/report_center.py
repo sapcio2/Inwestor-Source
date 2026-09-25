@@ -69,6 +69,63 @@ def _official_report_period_type(connection, *, ticker: str, event_date: str) ->
     return "QUARTERLY"
 
 
+
+# OPM_EAH_FIX1_TRUE_H1
+def _half_year_override_comparison(
+    connection: sqlite3.Connection,
+    *,
+    ticker: str,
+    event_date: str,
+    current_period_end: str,
+    statement: dict[str, Any],
+) -> dict[str, Any] | None:
+    try:
+        current_day = datetime.strptime(current_period_end, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    if current_day.month != 6:
+        return None
+    prior_period_end = f"{current_day.year - 1:04d}-06-30"
+    try:
+        rows = connection.execute(
+            "SELECT metric,value FROM report_metric_overrides "
+            "WHERE UPPER(ticker)=UPPER(?) AND event_date=? AND period_end=? "
+            "ORDER BY id DESC",
+            (ticker, event_date, prior_period_end),
+        ).fetchall()
+    except sqlite3.Error:
+        return None
+    prior = {}
+    for row in rows:
+        try:
+            key, value = str(row["metric"] or "").lower(), row["value"]
+        except (KeyError, IndexError, TypeError):
+            key, value = str(row[0] or "").lower(), row[1]
+        if key not in prior and value is not None:
+            prior[key] = value
+    comparable = sum(
+        statement.get(k) is not None and prior.get(k) is not None
+        for k in ("revenue", "ebitda", "ebit", "net_income")
+    )
+    if comparable < 2:
+        return None
+    metrics = {}
+    for field in ("revenue","ebitda","ebit","net_income","eps","free_cash_flow"):
+        metrics[field] = {
+            "qoq_pct": None,
+            "yoy_pct": _pct_change(statement.get(field), prior.get(field)),
+        }
+    return {
+        "previous_period_end": None,
+        "yoy_period_end": prior_period_end,
+        "metrics": metrics,
+        "margins": {
+            "ebitda_pct": _statement_margin(statement, "ebitda"),
+            "ebit_pct": _statement_margin(statement, "ebit"),
+            "net_income_pct": _statement_margin(statement, "net_income"),
+        },
+    }
+
 def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_date: str):
     try:
         exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='report_metric_overrides'").fetchone()
@@ -96,10 +153,26 @@ def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_dat
     report_period_type = _official_report_period_type(connection, ticker=ticker, event_date=event_date)
     st={"market":"GPW","ticker":ticker.upper(),"period_end":period_end,"period_type":report_period_type,"currency":currency,"revenue":metrics.get("revenue"),"ebitda":metrics.get("ebitda"),"ebit":metrics.get("ebit"),"net_income":metrics.get("net_income"),"eps":metrics.get("eps"),"operating_cash_flow":metrics.get("operating_cash_flow"),"free_cash_flow":metrics.get("free_cash_flow"),"source":" + ".join(sources) or "OFFICIAL_REPORT","reported_at":reported,"official_report_metrics":True}
     if report_period_type == "HALF_YEAR":
-        st["comparison"]={"previous_period_end":None,"yoy_period_end":None,"metrics":{f:{"qoq_pct":None,"yoy_pct":None} for f in ("revenue","ebitda","ebit","net_income","eps","free_cash_flow")},"margins":{"ebitda_pct":_statement_margin(st,"ebitda"),"ebit_pct":_statement_margin(st,"ebit"),"net_income_pct":_statement_margin(st,"net_income")}}
-        st["assessment"]={"version":"RC1.4a","method":"ACTUAL_FINANCIALS","score":None,"rating":"BRAK DANYCH","raw_score":0.0,"max_score":0.0,"coverage_pct":0.0,"strengths":[],"weaknesses":[],"evidence":[],"disclaimer":"Raport półroczny wykryty poprawnie. Dane kwartalne nie są oceniane jako H1."}
+        h1_comparison = _half_year_override_comparison(
+            connection,
+            ticker=ticker,
+            event_date=event_date,
+            current_period_end=period_end,
+            statement=st,
+        )
         st["report_period_semantics"]="HALF_YEAR"
-        st["assessment_blocked_reason"]="HALF_YEAR_REQUIRES_COMPARABLE_H1_DATA"
+        if h1_comparison is not None:
+            st["comparison"] = h1_comparison
+            st["half_year_comparable"] = True
+            st["assessment"] = _financial_statement_assessment(st)
+            st["assessment"]["disclaimer"] = (
+                "Ocena raportu półrocznego oparta na skumulowanych, "
+                "porównywalnych danych H1/H1 z oficjalnej publikacji."
+            )
+        else:
+            st["comparison"]={"previous_period_end":None,"yoy_period_end":None,"metrics":{f:{"qoq_pct":None,"yoy_pct":None} for f in ("revenue","ebitda","ebit","net_income","eps","free_cash_flow")},"margins":{"ebitda_pct":_statement_margin(st,"ebitda"),"ebit_pct":_statement_margin(st,"ebit"),"net_income_pct":_statement_margin(st,"net_income")}}
+            st["assessment"]={"version":"RC1.4a","method":"ACTUAL_FINANCIALS","score":None,"rating":"BRAK DANYCH","raw_score":0.0,"max_score":0.0,"coverage_pct":0.0,"strengths":[],"weaknesses":[],"evidence":[],"disclaimer":"Raport półroczny wykryty poprawnie. Dane kwartalne nie są oceniane jako H1."}
+            st["assessment_blocked_reason"]="HALF_YEAR_REQUIRES_COMPARABLE_H1_DATA"
     else:
         st["comparison"] = _financial_statement_comparison(connection, statement=st)
         st["assessment"] = _financial_statement_assessment(st)

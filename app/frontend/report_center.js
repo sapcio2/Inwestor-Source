@@ -698,21 +698,26 @@ class ReportCenterView {
   }
 
   renderFinancialStatement(statement) {
-    // VOT FIX7: HALF_YEAR is presentation-only semantics. The currently
-    // available Bankier/Notoria values are a quarterly column found in a
-    // half-year publication, not cumulative H1 figures.
+    // OPM_EAH FIX4: HALF_YEAR can be genuine cumulative H1/H1 or a
+    // legacy/fallback quarterly column from a half-year publication.
     const halfYearSemantics =
       String(statement.report_period_semantics || statement.period_type || "")
         .trim()
         .toUpperCase() === "HALF_YEAR";
-    const period = halfYearSemantics
-      ? "Dane kwartalne w raporcie półrocznym"
-      : statement.period_type === "ANNUAL"
-        ? `Roczny ${statement.fiscal_year || ""}`
-        : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
-    const halfYearNotice = halfYearSemantics
-      ? `<p class="report-center-comparison-note"><strong>Uwaga:</strong> poniższe wartości pochodzą z kolumny kwartalnej raportu półrocznego i nie są skumulowanymi wynikami H1.</p>`
-      : "";
+    const comparableHalfYear =
+      halfYearSemantics && statement.half_year_comparable === true;
+    const period = comparableHalfYear
+      ? "Skumulowane dane H1"
+      : halfYearSemantics
+        ? "Dane kwartalne w raporcie półrocznym"
+        : statement.period_type === "ANNUAL"
+          ? `Roczny ${statement.fiscal_year || ""}`
+          : `${statement.fiscal_quarter ? `Q${statement.fiscal_quarter}` : "Kwartalny"} ${statement.fiscal_year || ""}`;
+    const halfYearNotice = comparableHalfYear
+      ? `<p class="report-center-comparison-note">Dane skumulowane H1 porównane r/r z H1 poprzedniego roku.</p>`
+      : halfYearSemantics
+        ? `<p class="report-center-comparison-note"><strong>Uwaga:</strong> poniższe wartości pochodzą z kolumny kwartalnej raportu półrocznego i nie są skumulowanymi wynikami H1.</p>`
+        : "";
     const comparison = statement.comparison || {};
     const margins = comparison.margins || {};
     const assessment = statement.assessment || null;
@@ -754,9 +759,9 @@ class ReportCenterView {
         <span><small>Marża EBIT</small><strong>${esc(this.marginValue(margins.ebit_pct))}</strong></span>
         <span><small>Marża netto</small><strong>${esc(this.marginValue(margins.net_income_pct))}</strong></span>
       </div>
-      <p class="report-center-comparison-note">Porównanie: r/r z ${esc(this.comparisonPeriodLabel(comparison.yoy_period_end))} · k/k z ${esc(this.comparisonPeriodLabel(comparison.previous_period_end))}</p>
-        r/r: ${esc(comparison.yoy_period_end ? fmtDate(comparison.yoy_period_end) : "brak okresu porównawczego")}
-        · k/k: ${esc(comparison.previous_period_end ? fmtDate(comparison.previous_period_end) : "brak okresu porównawczego")}
+      <p class="report-center-comparison-note">Porównanie: r/r z ${esc(comparableHalfYear && comparison.yoy_period_end ? `H1 ${String(comparison.yoy_period_end).slice(0, 4)}` : this.comparisonPeriodLabel(comparison.yoy_period_end))} · k/k ${comparableHalfYear ? "—" : `z ${esc(this.comparisonPeriodLabel(comparison.previous_period_end))}`}</p>
+        r/r: ${esc(comparableHalfYear && comparison.yoy_period_end ? `H1 ${String(comparison.yoy_period_end).slice(0, 4)}` : (comparison.yoy_period_end ? fmtDate(comparison.yoy_period_end) : "brak okresu porównawczego"))}
+        · k/k: ${comparableHalfYear ? "nie dotyczy" : esc(comparison.previous_period_end ? fmtDate(comparison.previous_period_end) : "brak okresu porównawczego")}
       </p>
     </section>`;
   }

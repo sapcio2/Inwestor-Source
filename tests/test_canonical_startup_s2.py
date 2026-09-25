@@ -55,6 +55,8 @@ class S2CanonicalStartupTests(unittest.TestCase):
         handle.closed = True
 
         with patch.object(launcher, "ensure_user_directories"), patch.object(
+            launcher, "ensure_first_admin", return_value=True
+        ), patch.object(
             launcher, "_start_backend", return_value=(process, handle)
         ), patch.object(
             launcher, "register_builtin_plugins"
