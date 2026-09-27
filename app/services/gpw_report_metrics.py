@@ -426,6 +426,53 @@ def _h1_table_scale(flat: str) -> float:
     return 1.0
 
 
+def _h1_effective_table_scale(table, flat: str) -> float:
+    # Keep the declared scale by default. Suppress x1000 only when a
+    # four-column PLN/EUR layout gives two plausible FX cross-checks and
+    # the PLN revenue cells are already in full-unit magnitude.
+    declared = _h1_table_scale(flat)
+    if declared != 1000.0:
+        return declared
+
+    for row in table:
+        label_idx = None
+        metric = None
+        for idx, cell in enumerate(row):
+            candidate = _h1_row_metric(cell)
+            if candidate:
+                label_idx = idx
+                metric = candidate
+                break
+
+        if metric != "revenue" or label_idx is None:
+            continue
+
+        values = []
+        for cell in row[label_idx + 1:]:
+            value = _parse_number(cell)
+            if value is not None:
+                values.append(abs(float(value)))
+
+        if len(values) < 4:
+            return declared
+
+        pln_current, pln_prior, eur_current, eur_prior = values[:4]
+        ratios = []
+        if eur_current > 0:
+            ratios.append(pln_current / eur_current)
+        if eur_prior > 0:
+            ratios.append(pln_prior / eur_prior)
+
+        plausible_fx = len(ratios) == 2 and all(2.0 <= ratio <= 8.0 for ratio in ratios)
+        full_unit_magnitude = max(pln_current, pln_prior) >= 1_000_000.0
+
+        if plausible_fx and full_unit_magnitude:
+            return 1.0
+        return declared
+
+    return declared
+
+
 def _h1_parse_rows(rows, *, multiplier: float):
     current = {}
     prior = {}
@@ -492,7 +539,7 @@ def extract_bankier_half_year_metrics(
         if "pln" not in flat:
             continue
 
-        multiplier = _h1_table_scale(flat)
+        multiplier = _h1_effective_table_scale(table, flat)
 
         consolidated_start = None
         standalone_start = None
