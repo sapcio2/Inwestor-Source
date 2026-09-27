@@ -15,6 +15,7 @@ SOURCE = "BANKIER"
 # confirmed mismatches so provider rows join correctly with portfolio data.
 BANKIER_TICKER_ALIASES = {
     "ESOTIQ": "EAH",
+    "VOTUM": "VOT",
 }
 
 def _canonical_ticker(value: str) -> str:
