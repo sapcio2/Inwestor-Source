@@ -55,6 +55,7 @@ def _date_string(value: Any) -> str:
 
 
 def tracked_tickers(connection: sqlite3.Connection) -> list[dict[str, str]]:
+    """Return portfolio and enabled-watchlist tickers, including watchlist-only rows."""
     rows = connection.execute(
         """
         SELECT DISTINCT i.ticker,i.ticker_full,i.name,i.market
@@ -69,24 +70,46 @@ def tracked_tickers(connection: sqlite3.Connection) -> list[dict[str, str]]:
     ).fetchall()
 
     output = []
+    seen: set[str] = set()
     for row in rows:
-        ticker = row["ticker"] or ""
+        ticker = str(row["ticker"] or "").strip()
         if not ticker:
             continue
-        output.append(
-            {
-                "ticker": ticker,
-                "name": row["name"] or ticker,
-                "market": str(row["market"] or "").strip().upper(),
-                "provider_ticker": resolve_provider_ticker(
-                    ticker=ticker,
-                    ticker_full=row["ticker_full"] or "",
-                    market=row["market"] or "",
-                ),
-            }
-        )
-    return output
+        seen.add(ticker.upper())
+        output.append({
+            "ticker": ticker,
+            "name": row["name"] or ticker,
+            "market": str(row["market"] or "").strip().upper(),
+            "provider_ticker": resolve_provider_ticker(
+                ticker=ticker,
+                ticker_full=row["ticker_full"] or "",
+                market=row["market"] or "",
+            ),
+        })
 
+    columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(watchlist)").fetchall()}
+    if {"ticker", "enabled"}.issubset(columns):
+        name_expr = "name" if "name" in columns else "'' AS name"
+        market_expr = "market" if "market" in columns else "'' AS market"
+        for row in connection.execute(
+            f"SELECT ticker,{name_expr},{market_expr} FROM watchlist WHERE enabled=1 ORDER BY ticker"
+        ).fetchall():
+            ticker = str(row["ticker"] or "").strip()
+            key = ticker.upper()
+            if not ticker or key in seen:
+                continue
+            name = str(row["name"] or "").strip() or ticker
+            market = str(row["market"] or "").strip().upper()
+            output.append({
+                "ticker": ticker,
+                "name": name,
+                "market": market,
+                "provider_ticker": resolve_provider_ticker(ticker=ticker, ticker_full="", market=market),
+            })
+            seen.add(key)
+
+    output.sort(key=lambda item: (str(item.get("name") or ""), str(item.get("ticker") or "")))
+    return output
 
 def _existing_event(
     connection: sqlite3.Connection,
