@@ -10,6 +10,7 @@ from app.core.services.account_type import AccountType
 
 TRADE_RE = re.compile(
     r"(?P<action>OPEN|CLOSE)\s+BUY\s+"
+    r"(?:(?P<comment_ticker>[A-Z0-9._-]+)\s+)?"
     r"(?P<qty>\d+(?:[.,]\d+)?)"
     r"(?:/(?P<order_qty>\d+(?:[.,]\d+)?))?"
     r"\s*@\s*(?P<price>\d+(?:[.,]\d+)?)",
