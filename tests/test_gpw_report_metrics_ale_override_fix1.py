@@ -60,7 +60,7 @@ class AleOverrideSafetyFix2Tests(unittest.TestCase):
 
         INSERT INTO report_publications VALUES(
             1,'ALE','Allegro.eu S.A.','2026-09-17','2026-09-17T00:03:00',
-            'ALLEGRO: Wyniki finansowe PS /2026',
+            'ALLEGRO: Wyniki finansowe QSr /2026',
             'https://example.invalid/espi','BANKIER_ESPI','2026-09-18T17:00:23'
         );
 

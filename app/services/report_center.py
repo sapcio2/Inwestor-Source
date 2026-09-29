@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from datetime import date, datetime
 import sqlite3
 from typing import Any
@@ -62,7 +64,7 @@ def _official_report_period_type(connection, *, ticker: str, event_date: str) ->
     except (KeyError,IndexError,TypeError):
         title=str(row[0] or "")
     n=(title.lower().replace("ó","o").replace("ł","l").replace("ś","s").replace("ż","z").replace("ź","z").replace("ć","c").replace("ń","n").replace("ę","e").replace("ą","a"))
-    if "psr" in n or "polrocz" in n:
+    if "psr" in n or re.search(r"\bps\s*/\s*\d{4}\b", n, re.I) or "polrocz" in n:
         return "HALF_YEAR"
     if "raport roczny" in n or "wyniki finansowe r /" in n:
         return "ANNUAL"

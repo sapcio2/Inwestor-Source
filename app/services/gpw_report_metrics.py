@@ -368,7 +368,7 @@ def _extract_article_links(html: str) -> list[str]:
 def _half_year_title(title: str) -> bool:
     n = _norm(title)
     return bool(
-        re.search(r"\bpsr\b", n, re.I)
+        (re.search(r"\bpsr\b", n, re.I) or re.search(r"\bps\s*/\s*\d{4}\b", n, re.I))
         or "formularz raportu polrocznego" in n
         or re.search(r"\bp\s*/\s*20\d{2}\b", n, re.I)
     )
