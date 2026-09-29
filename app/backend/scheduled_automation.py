@@ -153,7 +153,46 @@ class ScheduledAutomation:
         connection = connect()
         try:
             from app.services.gpw_report_publication import detect_gpw_report_publications
-            return detect_gpw_report_publications(connection)
+
+            publication_result = detect_gpw_report_publications(connection)
+
+            # REPORT_WATCH_METRICS_FIX1:
+            # Keep empty quarter-hour watches lightweight.  Only a watch which
+            # actually discovers a new publication triggers official metrics.
+            detected = 0
+            if isinstance(publication_result, dict):
+                try:
+                    detected = int(publication_result.get("detected", 0) or 0)
+                except (TypeError, ValueError):
+                    detected = 0
+
+            if detected <= 0:
+                return publication_result
+
+            try:
+                from app.services.gpw_report_metrics import (
+                    refresh_gpw_official_report_metrics,
+                )
+                metrics_result = refresh_gpw_official_report_metrics(
+                    connection,
+                    lookback_days=21,
+                )
+            except Exception as exc:
+                # Preserve the detected publication even if enrichment fails.
+                metrics_result = {
+                    "status": "partial",
+                    "processed": 0,
+                    "saved": 0,
+                    "items": [],
+                    "errors": [str(exc)],
+                }
+
+            if isinstance(publication_result, dict):
+                result = dict(publication_result)
+                result["official_report_metrics_update"] = metrics_result
+                return result
+
+            return publication_result
         finally:
             connection.close()
             self._report_watch_lock.release()
