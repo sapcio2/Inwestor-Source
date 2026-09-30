@@ -70,6 +70,17 @@ def _watchlist_company_matches(title: str, ticker: str, company_name: str) -> bo
     ticker_u = str(ticker or "").strip().upper()
     if ticker_u and ticker_u in issuer_words:
         return True
+
+    # ATG FIX1: same conservative exact compact-name rule for watchlist fallback.
+    issuer_compact = "".join(re.findall(r"[A-Z0-9]+", _normalize(issuer)))
+    company_words_for_exact = re.findall(r"[A-Z0-9]+", _normalize(company_name))
+    legal_suffixes = {"SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD"}
+    while company_words_for_exact and company_words_for_exact[-1] in legal_suffixes:
+        company_words_for_exact.pop()
+    company_core_compact = "".join(company_words_for_exact)
+    if len(issuer_compact) >= 5 and issuer_compact == company_core_compact:
+        return True
+
     stop = {"SA","S","A","PL","PLC","SE","NV","INC","LTD","SPOLKA","AKCYJNA","GRUPA","GROUP","POLSKA","POLAND","HOLDING"}
     company_words = [token for token in re.findall(r"[A-Z0-9]+", _normalize(company_name)) if len(token) >= 4 and token not in stop]
     return bool(company_words) and company_words[0] in issuer_words
@@ -103,6 +114,18 @@ def _company_matches(
     haystack_compact = compact(f"{title_u} {url_u}")
 
     if ticker_u and ticker_u in haystack_words:
+        return True
+
+    # ATG FIX1: exact compact issuer/company match.
+    # Bankier may use ATMGRUPA while Inwestor stores ATM Grupa SA / ticker ATG.
+    issuer = str(title or "").split(":", 1)[0]
+    issuer_compact = compact(issuer)
+    company_words_for_exact = words(company_name)
+    legal_suffixes = {"SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD"}
+    while company_words_for_exact and company_words_for_exact[-1] in legal_suffixes:
+        company_words_for_exact.pop()
+    company_core_compact = "".join(company_words_for_exact)
+    if len(issuer_compact) >= 5 and issuer_compact == company_core_compact:
         return True
 
     stop = {

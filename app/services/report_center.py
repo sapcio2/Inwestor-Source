@@ -184,6 +184,7 @@ def _gpw_official_statement_from_overrides(connection, *, ticker: str, event_dat
 def _financial_statement_summary(
     connection: sqlite3.Connection,
     *,
+    market: str | None = None,
     ticker: str,
     event_date: str,
 ) -> dict[str, Any] | None:
@@ -225,7 +226,8 @@ def _financial_statement_summary(
             source,
             reported_at
         FROM financial_statements
-        WHERE UPPER(TRIM(ticker)) = ?
+        WHERE (? = '' OR UPPER(TRIM(market)) = ?)
+          AND UPPER(TRIM(ticker)) = ?
           AND period_end = ?
           AND COALESCE(NULLIF(SUBSTR(reported_at, 1, 10), ''), period_end) <= ?
         ORDER BY
@@ -234,6 +236,8 @@ def _financial_statement_summary(
         LIMIT 1
         """,
         (
+            str(market or "").strip().upper(),
+            str(market or "").strip().upper(),
             str(ticker or "").strip().upper(),
             expected_period_end,
             str(event_date),
@@ -733,8 +737,7 @@ def build_report_center(
         )
         item["financial_statement"] = None
         if str(item.get("event_date") or "") <= today:
-            item["financial_statement"] = _financial_statement_summary(
-                connection, ticker=ticker, event_date=str(item.get("event_date") or "")
+            item["financial_statement"] = _financial_statement_summary(connection, market=str(item.get("market") or ""), ticker=ticker, event_date=str(item.get("event_date") or "")
             )
 
         # GPW_REPORT_PROCESSING_FIX1: resolve publication before official fallback.
