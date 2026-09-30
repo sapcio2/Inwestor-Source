@@ -12,7 +12,6 @@ DIVIDEND = GroupDefinition(
         GroupCompany("JNJ", "Johnson & Johnson", "USA", "USD"),
         GroupCompany("PG", "Procter & Gamble", "USA", "USD"),
         GroupCompany("KO", "Coca-Cola", "USA", "USD"),
-        GroupCompany("PEP", "PepsiCo", "USA", "USD"),
         GroupCompany("MCD", "McDonald's", "USA", "USD"),
         GroupCompany("WMT", "Walmart", "USA", "USD"),
         GroupCompany("HD", "Home Depot", "USA", "USD"),

@@ -376,7 +376,6 @@ SP500 = GroupDefinition(
         GroupCompany('PAYX', 'Paychex', "USA", "USD"),
         GroupCompany('PYPL', 'PayPal', "USA", "USD"),
         GroupCompany('PNR', 'Pentair', "USA", "USD"),
-        GroupCompany('PEP', 'PepsiCo', "USA", "USD"),
         GroupCompany('PFE', 'Pfizer', "USA", "USD"),
         GroupCompany('PCG', 'PG&E Corporation', "USA", "USD"),
         GroupCompany('PM', 'Philip Morris International', "USA", "USD"),

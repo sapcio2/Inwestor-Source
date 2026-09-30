@@ -107,7 +107,7 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
         definition = get_group("dividend")
 
         self.assertEqual(definition.name, "Dividend")
-        self.assertEqual(len(definition.companies), 20)
+        self.assertEqual(len(definition.companies), 19)
         self.assertEqual(
             definition.companies[0],
             GroupCompany(
@@ -133,8 +133,8 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
         )
 
         self.assertEqual(definition.name, "NASDAQ100")
-        self.assertEqual(len(definition.companies), 103)
-        self.assertEqual(len(set(tickers)), 103)
+        self.assertEqual(len(definition.companies), 102)
+        self.assertEqual(len(set(tickers)), 102)
         self.assertIn("ALAB", tickers)
         self.assertIn("CRWV", tickers)
         self.assertIn("NBIS", tickers)
@@ -164,8 +164,8 @@ class WatchlistGroupRegistryTest(unittest.TestCase):
         )
 
         self.assertEqual(definition.name, "S&P500")
-        self.assertEqual(len(definition.companies), 503)
-        self.assertEqual(len(set(tickers)), 503)
+        self.assertEqual(len(definition.companies), 502)
+        self.assertEqual(len(set(tickers)), 502)
         self.assertIn("BRK.B", tickers)
         self.assertIn("BF.B", tickers)
         self.assertTrue(

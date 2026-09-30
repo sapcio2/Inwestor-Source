@@ -90,7 +90,6 @@ NASDAQ100 = GroupDefinition(
         GroupCompany('PAYX', 'Paychex, Inc.', "USA", "USD"),
         GroupCompany('PCAR', 'PACCAR Inc', "USA", "USD"),
         GroupCompany('PDD', 'PDD Holdings Inc.', "USA", "USD"),
-        GroupCompany('PEP', 'PepsiCo, Inc.', "USA", "USD"),
         GroupCompany('PLTR', 'Palantir Technologies Inc.', "USA", "USD"),
         GroupCompany('PYPL', 'PayPal Holdings, Inc.', "USA", "USD"),
         GroupCompany('QCOM', 'QUALCOMM Incorporated', "USA", "USD"),

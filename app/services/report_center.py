@@ -737,7 +737,11 @@ def build_report_center(
         )
         item["financial_statement"] = None
         if str(item.get("event_date") or "") <= today:
-            item["financial_statement"] = _financial_statement_summary(connection, market=str(item.get("market") or ""), ticker=ticker, event_date=str(item.get("event_date") or "")
+            item["financial_statement"] = _financial_statement_summary(
+                connection,
+                market=str(item.get("market") or ""),
+                ticker=ticker,
+                event_date=str(item.get("event_date") or ""),
             )
 
         # GPW_REPORT_PROCESSING_FIX1: resolve publication before official fallback.
@@ -752,7 +756,24 @@ def build_report_center(
         except Exception:
             item["publication"] = None
 
+        # PEP_CURRENCY_FIX1:
+        # A detected GPW publication with verified OFFICIAL_REPORT overrides is
+        # authoritative for Report Center. Prefer it even when canonical/Yahoo
+        # data exists, preventing USD or foreign fallback metrics from leaking
+        # into a PLN official report.
         if (
+            item["publication"]
+            and str(item.get("market") or "").strip().upper() == "GPW"
+            and str(item.get("event_date") or "") <= today
+        ):
+            official_statement = _gpw_official_statement_from_overrides(
+                connection,
+                ticker=ticker,
+                event_date=str(item.get("event_date") or ""),
+            )
+            if official_statement is not None:
+                item["financial_statement"] = official_statement
+        elif (
             item["financial_statement"] is None
             and item["publication"]
             and str(item.get("event_date") or "") <= today
