@@ -67,23 +67,43 @@ def _watchlist_company_matches(title: str, ticker: str, company_name: str) -> bo
     """Strict issuer match for broad watchlist fallback candidates."""
     issuer = str(title or "").split(":", 1)[0]
     issuer_words = set(re.findall(r"[A-Z0-9]+", _normalize(issuer)))
+    issuer_compact = "".join(re.findall(r"[A-Z0-9]+", _normalize(issuer)))
+
     ticker_u = str(ticker or "").strip().upper()
     if ticker_u and ticker_u in issuer_words:
         return True
 
-    # ATG FIX1: same conservative exact compact-name rule for watchlist fallback.
-    issuer_compact = "".join(re.findall(r"[A-Z0-9]+", _normalize(issuer)))
-    company_words_for_exact = re.findall(r"[A-Z0-9]+", _normalize(company_name))
     legal_suffixes = {"SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD"}
-    while company_words_for_exact and company_words_for_exact[-1] in legal_suffixes:
-        company_words_for_exact.pop()
-    company_core_compact = "".join(company_words_for_exact)
-    if len(issuer_compact) >= 5 and issuer_compact == company_core_compact:
+    company_core_words = re.findall(r"[A-Z0-9]+", _normalize(company_name))
+    while company_core_words and company_core_words[-1] in legal_suffixes:
+        company_core_words.pop()
+    company_core_compact = "".join(company_core_words)
+
+    # ATG FIX1: exact compact issuer/company match.
+    # GPW MATCHER FIX2A: the full ordered core also preserves short identity
+    # words such as CI, so CI GAMES cannot collapse to the generic token GAMES.
+    if len(company_core_compact) >= 4 and issuer_compact == company_core_compact:
+        return True
+    if len(company_core_compact) >= 4 and issuer_compact.startswith(company_core_compact):
         return True
 
-    stop = {"SA","S","A","PL","PLC","SE","NV","INC","LTD","SPOLKA","AKCYJNA","GRUPA","GROUP","POLSKA","POLAND","HOLDING"}
-    company_words = [token for token in re.findall(r"[A-Z0-9]+", _normalize(company_name)) if len(token) >= 4 and token not in stop]
-    return bool(company_words) and company_words[0] in issuer_words
+    stop = {
+        "SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD",
+        "SPOLKA", "AKCYJNA", "GRUPA", "GROUP", "POLSKA", "POLAND", "HOLDING",
+    }
+    meaningful = [
+        token for token in company_core_words
+        if len(token) >= 4 and token not in stop
+    ]
+
+    # Alias fallback is allowed only for a genuinely single-word company core.
+    # This keeps Tauron -> TAURONPE and Bumech -> BUMECH DEFENSE PARTNERS.
+    # A multi-word core such as CI Games or Creotech Instruments must match
+    # the complete ordered core above.
+    if len(company_core_words) == 1 and len(meaningful) == 1:
+        return issuer_compact.startswith(meaningful[0])
+
+    return False
 
 
 def _company_matches(
@@ -92,62 +112,51 @@ def _company_matches(
     company_name: str,
     url: str = "",
 ) -> bool:
-    """Match a GPW report communication to a calendar company.
-
-    Bankier/ESPI titles do not always contain the GPW ticker used by Inwestor.
-    Example: calendar ticker TPE / company "Tauron" is published as
-    "TAURONPE: Wyniki finansowe PSr /2026".
-
-    Matching therefore uses both the ticker and meaningful company-name tokens.
-    """
+    """Match a GPW report communication to a calendar company."""
 
     def compact(value: str) -> str:
-        return re.sub(r"[^A-Z0-9]+", "", (value or "").upper())
+        return re.sub(r"[^A-Z0-9]+", "", _normalize(value))
 
     def words(value: str) -> list[str]:
-        return re.findall(r"[A-Z0-9]+", (value or "").upper())
+        return re.findall(r"[A-Z0-9]+", _normalize(value))
 
-    ticker_u = (ticker or "").strip().upper()
-    title_u = (title or "").upper()
-    url_u = (url or "").upper()
-    haystack_words = set(words(title_u) + words(url_u))
-    haystack_compact = compact(f"{title_u} {url_u}")
-
-    if ticker_u and ticker_u in haystack_words:
+    ticker_u = str(ticker or "").strip().upper()
+    title_words = set(words(title))
+    url_words = set(words(url))
+    if ticker_u and ticker_u in (title_words | url_words):
         return True
 
-    # ATG FIX1: exact compact issuer/company match.
-    # Bankier may use ATMGRUPA while Inwestor stores ATM Grupa SA / ticker ATG.
     issuer = str(title or "").split(":", 1)[0]
     issuer_compact = compact(issuer)
-    company_words_for_exact = words(company_name)
+
     legal_suffixes = {"SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD"}
-    while company_words_for_exact and company_words_for_exact[-1] in legal_suffixes:
-        company_words_for_exact.pop()
-    company_core_compact = "".join(company_words_for_exact)
-    if len(issuer_compact) >= 5 and issuer_compact == company_core_compact:
+    company_core_words = words(company_name)
+    while company_core_words and company_core_words[-1] in legal_suffixes:
+        company_core_words.pop()
+    company_core_compact = "".join(company_core_words)
+
+    # ATG FIX1: exact compact issuer/company match.
+    # GPW MATCHER FIX2A: compare the complete ordered company core first.
+    if len(company_core_compact) >= 4 and issuer_compact == company_core_compact:
+        return True
+    if len(company_core_compact) >= 4 and issuer_compact.startswith(company_core_compact):
         return True
 
     stop = {
         "SA", "S", "A", "PL", "PLC", "SE", "NV", "INC", "LTD",
-        "SPOLKA", "AKCYJNA", "GRUPA", "GROUP",
-        "POLSKA", "POLAND", "HOLDING",
+        "SPOLKA", "AKCYJNA", "GRUPA", "GROUP", "POLSKA", "POLAND", "HOLDING",
     }
-    company_tokens = [
-        token
-        for token in words(company_name)
+    meaningful = [
+        token for token in company_core_words
         if len(token) >= 4 and token not in stop
     ]
 
-    for token in company_tokens:
-        if token in haystack_compact:
-            return True
-
-    company_compact = compact(company_name)
-    if len(company_compact) >= 4 and company_compact in haystack_compact:
-        return True
+    # Only a one-word company core may use the Bankier prefix alias fallback.
+    if len(company_core_words) == 1 and len(meaningful) == 1:
+        return issuer_compact.startswith(meaningful[0])
 
     return False
+
 
 def _ensure_table(connection: sqlite3.Connection) -> None:
     connection.execute(
