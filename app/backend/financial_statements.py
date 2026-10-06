@@ -58,6 +58,7 @@ def list_financial_statements(
                cash_and_cash_equivalents, pretax_income, tax_expense,
                accounts_receivable, gross_profit, property_plant_equipment,
                depreciation, sga_expense, income_from_continuing_operations,
+                retained_earnings, weighted_average_shares_diluted,
                source, reported_at, created_at, updated_at
         FROM financial_statements
         {where}
@@ -132,6 +133,8 @@ def save_financial_statement(
     depreciation: float | None = None,
     sga_expense: float | None = None,
     income_from_continuing_operations: float | None = None,
+    retained_earnings: float | None = None,
+    weighted_average_shares_diluted: float | None = None,
     source: str = "MANUAL",
     reported_at: str | None = None,
 ) -> dict[str, Any]:
@@ -157,9 +160,10 @@ def save_financial_statement(
             total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
             accounts_receivable, gross_profit, property_plant_equipment,
             depreciation, sga_expense, income_from_continuing_operations,
+                retained_earnings, weighted_average_shares_diluted,
             source, reported_at, created_at, updated_at
         ) VALUES(
-            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+            ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
         )
         ON CONFLICT(market, ticker, period_end, period_type) DO UPDATE SET
             fiscal_year=excluded.fiscal_year,
@@ -187,6 +191,8 @@ def save_financial_statement(
             depreciation=excluded.depreciation,
             sga_expense=excluded.sga_expense,
             income_from_continuing_operations=excluded.income_from_continuing_operations,
+                retained_earnings=COALESCE(excluded.retained_earnings, retained_earnings),
+                weighted_average_shares_diluted=COALESCE(excluded.weighted_average_shares_diluted, weighted_average_shares_diluted),
             source=excluded.source,
             reported_at=excluded.reported_at,
             updated_at=excluded.updated_at
@@ -199,11 +205,12 @@ def save_financial_statement(
             cash_and_cash_equivalents, pretax_income, tax_expense,
             accounts_receivable, gross_profit, property_plant_equipment,
             depreciation, sga_expense, income_from_continuing_operations,
+                retained_earnings, weighted_average_shares_diluted,
             str(source or "MANUAL"), reported_at, now, now,
         ),
     )
     connection.commit()
-    row = connection.execute(
+    cursor = connection.execute(
         """
         SELECT id, market, ticker, period_end, period_type, fiscal_year,
                fiscal_quarter, currency, revenue, ebitda, ebit, net_income,
@@ -212,13 +219,15 @@ def save_financial_statement(
                total_debt, cash_and_cash_equivalents, pretax_income, tax_expense,
                accounts_receivable, gross_profit, property_plant_equipment,
                depreciation, sga_expense, income_from_continuing_operations,
+                retained_earnings, weighted_average_shares_diluted,
                source, reported_at, created_at, updated_at
         FROM financial_statements
         WHERE market=? AND ticker=? AND period_end=? AND period_type=?
         """,
         (market, ticker, period_end, period_type),
-    ).fetchone()
-    columns = [d[0] for d in connection.execute("SELECT * FROM financial_statements LIMIT 0").description]
+    )
+    row = cursor.fetchone()
+    columns = [d[0] for d in cursor.description]
     return _row_dict(row, columns)
 
 
@@ -381,7 +390,24 @@ def import_financial_statements_for_target(
                 continue
             key = (period_end, period_type)
             if key in known and not bool(report.get("force_update")):
-                skipped += 1
+                retained_earnings = report.get("retained_earnings")
+                diluted_shares = report.get("weighted_average_shares_diluted")
+                if retained_earnings is None and diluted_shares is None:
+                    skipped += 1
+                    continue
+                connection.execute(
+                    """
+                    UPDATE financial_statements
+                    SET retained_earnings=COALESCE(retained_earnings, ?),
+                        weighted_average_shares_diluted=COALESCE(weighted_average_shares_diluted, ?),
+                        updated_at=?
+                    WHERE market=? AND ticker=? AND period_end=? AND period_type=?
+                    """,
+                    (retained_earnings, diluted_shares, _now(),
+                     market, ticker, period_end, period_type),
+                )
+                connection.commit()
+                saved += 1
                 continue
             save_financial_statement(
                 connection,
@@ -414,6 +440,8 @@ def import_financial_statements_for_target(
                 depreciation=report.get("depreciation"),
                 sga_expense=report.get("sga_expense"),
                 income_from_continuing_operations=report.get("income_from_continuing_operations"),
+                retained_earnings=report.get("retained_earnings"),
+                weighted_average_shares_diluted=report.get("weighted_average_shares_diluted"),
                 source=report.get("source") or provider_name,
                 reported_at=report.get("reported_at"),
             )

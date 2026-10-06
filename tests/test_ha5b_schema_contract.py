@@ -7,5 +7,5 @@ class HA5bSchemaContractTests(unittest.TestCase):
         self.assertIn("reader_user_id INTEGER PRIMARY KEY",text)
         self.assertIn("source_user_id INTEGER NOT NULL",text)
         migrations=Path("app/database/migrations.py").read_text()
-        self.assertIn("TARGET_SCHEMA_VERSION = 408",migrations)
+        self.assertIn("TARGET_SCHEMA_VERSION = 409", migrations)
 if __name__=="__main__": unittest.main()

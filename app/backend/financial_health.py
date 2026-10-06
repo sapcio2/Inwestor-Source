@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from app.backend.share_count import shares_from_statement, shares_pair
+
 
 # RC1.7.0h.1 is deliberately a foundation layer: it inventories the data
 # needed by later Piotroski / Altman / Beneish engines, but does not invent
@@ -28,7 +30,7 @@ MODEL_REQUIREMENTS: dict[str, dict[str, tuple[str, ...]]] = {
             "revenue",
             "gross_profit",
         ),
-        "external": ("shares_outstanding",),
+        "external": (),
     },
     "ALTMAN": {
         "current": (
@@ -252,10 +254,24 @@ def model_readiness(
             ) is None
         ]
 
+        extra_requirements = 0
+        if model == "PIOTROSKI":
+            current_shares, previous_shares, _shares_source = shares_pair(
+                connection, market=market, ticker=ticker,
+                current=current, previous=previous,
+            )
+            extra_requirements = 2
+            if current_shares is None or previous_shares is None:
+                if shares_from_statement(current) is None:
+                    missing_current.append("shares_outstanding")
+                if shares_from_statement(previous) is None:
+                    missing_previous.append("shares_outstanding")
+
         total = (
             len(requirements["current"])
             + len(requirements["previous"])
             + len(requirements["external"])
+            + extra_requirements
         )
         missing_count = (
             len(missing_current)

@@ -64,7 +64,9 @@ class FinancialCoverageAutomationServiceTests(unittest.TestCase):
               cash_and_cash_equivalents REAL, pretax_income REAL, tax_expense REAL,
               accounts_receivable REAL, gross_profit REAL, property_plant_equipment REAL,
               depreciation REAL, sga_expense REAL,
-              income_from_continuing_operations REAL, source TEXT, reported_at TEXT,
+              income_from_continuing_operations REAL,
+              retained_earnings REAL, weighted_average_shares_diluted REAL,
+              source TEXT, reported_at TEXT,
               created_at TEXT, updated_at TEXT,
               UNIQUE(market, ticker, period_end, period_type)
             );

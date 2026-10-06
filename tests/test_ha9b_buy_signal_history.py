@@ -22,7 +22,7 @@ def db():
 
 class HA9bTests(unittest.TestCase):
     def test_structural_bootstrap_keeps_schema_408(self):
-        c=db(); self.assertEqual(TARGET_SCHEMA_VERSION,408)
+        c=db(); self.assertEqual(TARGET_SCHEMA_VERSION,409)
         self.assertTrue(c.execute("SELECT 1 FROM sqlite_master WHERE name='buy_signal_state'").fetchone())
         self.assertTrue(c.execute("SELECT 1 FROM sqlite_master WHERE name='buy_signal_events'").fetchone())
 

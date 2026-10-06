@@ -106,7 +106,8 @@ class FinancialHealthFoundationRC170h1Tests(unittest.TestCase):
 
         self.assertFalse(piotroski["ready"])
         self.assertIn("gross_profit", piotroski["missing_current"])
-        self.assertIn("shares_outstanding", piotroski["missing_external"])
+        self.assertNotIn("shares_outstanding", piotroski["missing_external"])
+        self.assertEqual(piotroski["missing_external"], [])
 
         self.assertFalse(altman["ready"])
         self.assertIn("retained_earnings", altman["missing_current"])

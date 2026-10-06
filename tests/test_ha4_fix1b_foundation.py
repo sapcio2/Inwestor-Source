@@ -10,7 +10,7 @@ class T(unittest.TestCase):
         self.api=InwestorAPI(connection=self.c)
     def tearDown(self): self.c.close()
     def test_schema_and_table(self):
-        self.assertEqual(TARGET_SCHEMA_VERSION,408)
+        self.assertEqual(TARGET_SCHEMA_VERSION,409)
         self.assertIsNotNone(self.c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_api_tokens'").fetchone())
     def test_create_resolve_revoke(self):
         x=self.api.auth_api_token_create(self.u.id,name='Home Assistant'); self.assertTrue(x['token'].startswith('inv_'))

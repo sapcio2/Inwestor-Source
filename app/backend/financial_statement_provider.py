@@ -135,6 +135,8 @@ class YahooFinanceFinancialStatementProvider:
         "ReconciledDepreciation": "depreciation",
         "SellingGeneralAndAdministration": "sga_expense",
         "NetIncomeContinuousOperations": "income_from_continuing_operations",
+        "RetainedEarnings": "retained_earnings",
+        "DilutedAverageShares": "weighted_average_shares_diluted",
     }
 
     def __init__(

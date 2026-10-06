@@ -1006,7 +1006,7 @@ class WatchlistServiceTest(unittest.TestCase):
 
             self.assertEqual(result, TARGET_SCHEMA_VERSION)
             self.assertEqual(version, TARGET_SCHEMA_VERSION)
-            self.assertEqual(TARGET_SCHEMA_VERSION, 408)
+            self.assertEqual(TARGET_SCHEMA_VERSION, 409)
 
             self.assertIn("sector", columns)
             self.assertIn("index_name", columns)

@@ -38,19 +38,14 @@ class BackupInspectorModelTests(unittest.TestCase):
                     "app_version": "4.0 RC1",
                     "created_at": "2026-08-01T12:00:00",
                     "profile_id": "abc",
-                    "database_schema_version": 408,
+                    "database_schema_version": 409,
                     "file_count": 0,
                     "files": [],
                     "includes": {},
                 },
             )
 
-            with patch(
-                "app.services.profile_manager."
-                "TARGET_SCHEMA_VERSION",
-                408,
-            ):
-                result = inspect_backup_file(path)
+            result = inspect_backup_file(path)
 
         self.assertTrue(result.compatible)
         self.assertFalse(result.migration_required)

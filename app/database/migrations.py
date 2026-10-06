@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import sqlite3
 
-TARGET_SCHEMA_VERSION = 408
+TARGET_SCHEMA_VERSION = 409
 
 
 def _table_exists(connection: sqlite3.Connection, table: str) -> bool:
@@ -1022,6 +1022,11 @@ def migrate(connection: sqlite3.Connection) -> int:
         ),
 
 
+        409: (
+            "Financial Health: retained earnings and diluted average shares",
+            "SELECT 1;"
+        ),
+
     }
 
     for version in sorted(migrations):
@@ -1029,6 +1034,13 @@ def migrate(connection: sqlite3.Connection) -> int:
             continue
 
         description, sql = migrations[version]
+
+        if version == 409 and _table_exists(connection, "financial_statements"):
+            cols = _columns(connection, "financial_statements")
+            if "retained_earnings" not in cols:
+                connection.execute("ALTER TABLE financial_statements ADD COLUMN retained_earnings REAL")
+            if "weighted_average_shares_diluted" not in cols:
+                connection.execute("ALTER TABLE financial_statements ADD COLUMN weighted_average_shares_diluted REAL")
 
         if version == 401:
             if not _table_exists(connection, "watchlist"):
@@ -1529,6 +1541,8 @@ def migrate(connection: sqlite3.Connection) -> int:
         ("depreciation", "REAL"),
         ("sga_expense", "REAL"),
         ("income_from_continuing_operations", "REAL"),
+        ("retained_earnings", "REAL"),
+        ("weighted_average_shares_diluted", "REAL"),
     ):
         if _column_name not in _financial_statement_columns:
             connection.execute(
