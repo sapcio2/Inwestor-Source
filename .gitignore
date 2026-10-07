@@ -59,3 +59,14 @@ dist/
 
 # Local RC patch backups
 .rc1_*_backup_*/
+
+# Sekrety i lokalna konfiguracja
+.env
+.env.*
+!.env.example
+
+# Klucze i certyfikaty prywatne
+*.pem
+*.key
+*.p12
+*.pfx
