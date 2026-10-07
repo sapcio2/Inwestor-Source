@@ -6,8 +6,8 @@ source .venv/bin/activate
 
 echo "===== NATIVE TCL/TK RUNTIME ====="
 
-if [[ ! -d dist/Inwestor_4.AppDir ]]; then
-    echo "BŁĄD: brak dist/Inwestor_4.AppDir"
+if [[ ! -d dist/Inwestor_5.AppDir ]]; then
+    echo "BŁĄD: brak dist/Inwestor_5.AppDir"
     exit 1
 fi
 

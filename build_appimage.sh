@@ -6,7 +6,7 @@ source .venv/bin/activate
 
 echo "===== BUILD APPIMAGE ====="
 
-if [[ ! -d dist/Inwestor_4.AppDir ]]; then
+if [[ ! -d dist/Inwestor_5.AppDir ]]; then
     echo "Brak AppDir."
     echo "Uruchamiam ./build_appdir.sh"
     ./build_appdir.sh

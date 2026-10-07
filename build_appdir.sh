@@ -6,7 +6,7 @@ source .venv/bin/activate
 
 echo "===== BUILD APPDIR ====="
 
-if [[ ! -d dist/Inwestor_4_Release ]]; then
+if [[ ! -d dist/Inwestor_5_Release ]]; then
     echo "Brak aktualnego wydania."
     echo "Uruchamiam ./build_release.sh"
     ./build_release.sh
@@ -20,7 +20,7 @@ python - <<'PY_LAUNCHER'
 from pathlib import Path
 
 launcher = Path(
-    "dist/Inwestor_4.AppDir/usr/bin/inwestor"
+    "dist/Inwestor_5.AppDir/usr/bin/inwestor"
 )
 
 if not launcher.is_file():
@@ -70,7 +70,7 @@ print(
 )
 PY_LAUNCHER
 
-bash -n dist/Inwestor_4.AppDir/usr/bin/inwestor
+bash -n dist/Inwestor_5.AppDir/usr/bin/inwestor
 
 echo
 echo "===== EMBEDDED PYTHON ====="
