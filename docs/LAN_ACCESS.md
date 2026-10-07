@@ -27,13 +27,13 @@ W przeglądarce na innym komputerze lub tablecie należy podać rzeczywisty
 adres IP komputera z Inwestorem, na przykład:
 
 ```text
-http://192.168.0.30:8000
+http://<IP_KOMPUTERA_Z_INWESTOREM>:8000
 ```
 
 Dokumentacja API:
 
 ```text
-http://192.168.0.30:8000/docs
+http://<IP_KOMPUTERA_Z_INWESTOREM>:8000/docs
 ```
 
 WebSocket nie wymaga osobnego ustawiania adresu. Frontend automatycznie
