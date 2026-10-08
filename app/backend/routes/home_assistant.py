@@ -782,7 +782,15 @@ def _ha11a_recent_reports(api: BackendAPI, source_user_id: int, limit: int = 10)
     raw_events = list(api.report_notification_events_after_id(
         user_id=int(source_user_id), after_id=0, limit=500
     ) or [])
-    raw_events.sort(key=lambda item: int(item.get("id") or 0), reverse=True)
+    # HA11a_REPORT_SORT_FIX1: order the card by publication date, not notification ID.
+    # Event IDs still govern push notification cursors and are not changed here.
+    raw_events.sort(
+        key=lambda item: (
+            str(item.get("published_at") or item.get("event_date") or "").strip(),
+            int(item.get("id") or 0),
+        ) if isinstance(item, dict) else ("", 0),
+        reverse=True,
+    )
 
     items = []
     for raw in raw_events:

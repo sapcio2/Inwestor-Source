@@ -569,7 +569,17 @@ def detect_gpw_report_publications(
                 break
 
     connection.commit()
-    notification_update = reconcile_report_notification_events(connection, publications=detected)
+    # HA_REPORT_SYNC_FIX1: reconcile recently stored verified publications too.
+    # No fresh discovery is required to recover a missing HA event.
+    recent = connection.execute(
+        "SELECT ticker,event_date,source FROM report_publications "
+        "WHERE date(event_date) BETWEEN date(?) AND date(?)",
+        ((today - timedelta(days=14)).isoformat(), today.isoformat()),
+    ).fetchall()
+    notification_update = reconcile_report_notification_events(
+        connection,
+        publications=[dict(ticker=row[0], event_date=row[1], source=row[2]) for row in recent],
+    )
     result = {
         "status": "partial" if errors and pages_scanned == 0 else "success",
         "source": "BANKIER_ESPI",
@@ -625,19 +635,50 @@ def reconcile_report_notification_events(connection: sqlite3.Connection, *, publ
             (ticker,event_date,source)).fetchone()
         if pub is None:
             continue
-        # Legacy/unit-test databases may predate multi-user calendar ownership.
-        # Publication detection must remain independent from the optional HA10a feed.
+        # Publication dates can differ from the planned calendar date.
+        # Only explicitly owned calendar events close to publication qualify.
+        owner_ids = set()
         try:
-            owners = connection.execute(
+            rows = connection.execute(
                 "SELECT DISTINCT o.user_id FROM calendar_events e "
                 "JOIN calendar_event_owners o ON o.calendar_event_id=e.id "
-                "WHERE UPPER(e.ticker)=UPPER(?) AND e.event_date=? "
+                "WHERE UPPER(e.ticker)=UPPER(?) "
+                "AND ABS(julianday(e.event_date)-julianday(?))<=3 "
                 "AND UPPER(COALESCE(e.event_type,'')) LIKE '%RAPORT%'",
-                (ticker,event_date)).fetchall()
+                (ticker,event_date),
+            ).fetchall()
+            owner_ids.update(int(row[0]) for row in rows)
         except sqlite3.OperationalError as exc:
             if "no such table" not in str(exc).lower():
                 raise
-            owners = []
+
+        # Explicit per-user watchlist settings, never global watchlist alone.
+        try:
+            rows = connection.execute(
+                "SELECT DISTINCT s.user_id FROM user_watchlist_settings s "
+                "JOIN watchlist w ON w.id=s.watchlist_id "
+                "WHERE UPPER(w.ticker)=UPPER(?) AND UPPER(w.market)='GPW' "
+                "AND s.enabled=1",
+                (ticker,),
+            ).fetchall()
+            owner_ids.update(int(row[0]) for row in rows)
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower():
+                raise
+
+        # Existing trade ownership is an additional explicit user scope.
+        try:
+            rows = connection.execute(
+                "SELECT DISTINCT o.user_id FROM trades t "
+                "JOIN trade_owners o ON o.trade_id=t.id "
+                "WHERE UPPER(t.ticker)=UPPER(?)",
+                (ticker,),
+            ).fetchall()
+            owner_ids.update(int(row[0]) for row in rows)
+        except sqlite3.OperationalError as exc:
+            if "no such table" not in str(exc).lower() and "no such column" not in str(exc).lower():
+                raise
+        owners = [(uid,) for uid in sorted(owner_ids)]
         for owner in owners:
             uid = int(owner[0]); observed += 1
             event_key = f"{uid}|{int(pub[0])}|{ticker}|{event_date}|{source}"
