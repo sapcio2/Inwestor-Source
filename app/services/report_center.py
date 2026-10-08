@@ -705,6 +705,25 @@ def build_report_center(
             (int(user_id),),
         ).fetchall()
 
+    # REPORT_CALENDAR_FIX2: exclude Yahoo GPW earnings estimates from presentation.
+    # Preserve historical database records and all non-GPW Yahoo events.
+    gpw_tickers = set()
+    if _table_exists(connection, "instruments"):
+        gpw_tickers.update(str(r[0]).strip().upper() for r in connection.execute(
+            "SELECT ticker FROM instruments WHERE UPPER(COALESCE(market,''))='GPW'"
+        ).fetchall() if r[0])
+    if _table_exists(connection, "watchlist"):
+        watchlist_cols = {str(r[1]) for r in connection.execute("PRAGMA table_info(watchlist)").fetchall()}
+        if "market" in watchlist_cols:
+            gpw_tickers.update(str(r[0]).strip().upper() for r in connection.execute(
+                "SELECT ticker FROM watchlist WHERE UPPER(COALESCE(market,''))='GPW'"
+            ).fetchall() if r[0])
+    rows = [r for r in rows if not (
+        str(dict(r).get("source") or "").strip().upper() == "YFINANCE"
+        and str(dict(r).get("event_type") or "").strip().upper() == "RAPORT — WYNIKI"
+        and str(dict(r).get("ticker") or "").strip().upper() in gpw_tickers
+    )]
+
     # HA10 Report Flow FIX1 — canonical GPW calendar presentation.
     # A Strefa Inwestorow date wins over competing future Yahoo estimates for
     # the same ticker. Historical Yahoo rows remain available as history.

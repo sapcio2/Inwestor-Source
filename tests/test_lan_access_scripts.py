@@ -21,7 +21,7 @@ class LanAccessScriptsTests(unittest.TestCase):
     def test_documentation_contains_lan_address_and_security_scope(self):
         text = Path("docs/LAN_ACCESS.md").read_text(encoding="utf-8")
 
-        self.assertIn("192.168.0.30:8000", text)
+        self.assertIn("http://<IP_KOMPUTERA_Z_INWESTOREM>:8000", text)
         self.assertIn("run_backend_lan.sh", text)
         self.assertIn("sieci lokalnej", text)
         self.assertIn("Internet", text)

@@ -327,6 +327,9 @@ def refresh_ticker_events(
             calendar_data = {}
 
         for source_name, event_type in YF_EVENT_MAP.items():
+            # REPORT_CALENDAR_FIX2: Yahoo earnings dates are not official GPW report dates.
+            if str(item.get("market") or "").strip().upper() == "GPW" and source_name == "Earnings Date":
+                continue
             value = calendar_data.get(source_name)
             if isinstance(value, (list, tuple)) and value:
                 value = value[0]
@@ -806,6 +809,27 @@ def event_center(
     sql += " ORDER BY e.event_date,e.ticker,e.event_type"
 
     rows = connection.execute(sql, params).fetchall()
+    # REPORT_CALENDAR_FIX2: hide historical Yahoo GPW earnings estimates,
+    # without deleting calendar records or affecting other Yahoo event types.
+    gpw_tickers = set()
+    instrument_tables = {str(r[0]) for r in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()}
+    if "instruments" in instrument_tables:
+        gpw_tickers.update(str(r[0]).strip().upper() for r in connection.execute(
+            "SELECT ticker FROM instruments WHERE UPPER(COALESCE(market,''))='GPW'"
+        ).fetchall() if r[0])
+    if "watchlist" in instrument_tables:
+        watchlist_cols = {str(r[1]) for r in connection.execute("PRAGMA table_info(watchlist)").fetchall()}
+        if "market" in watchlist_cols:
+            gpw_tickers.update(str(r[0]).strip().upper() for r in connection.execute(
+                "SELECT ticker FROM watchlist WHERE UPPER(COALESCE(market,''))='GPW'"
+            ).fetchall() if r[0])
+    rows = [r for r in rows if not (
+        str(r["source"] or "").strip().upper() == "YFINANCE"
+        and str(r["event_type"] or "").strip().upper() == "RAPORT — WYNIKI"
+        and str(r["ticker"] or "").strip().upper() in gpw_tickers
+    )]
     output = []
     for row in rows:
         event_day = datetime.strptime(row["event_date"], "%Y-%m-%d").date()
