@@ -83,6 +83,8 @@ Centrum Raportów prezentuje nadchodzące publikacje wyników spółek i łączy
 Inwestor posiada backend automatyzacji umożliwiający okresowe odświeżanie danych rynkowych i wykonywanie pełnych aktualizacji. System rozróżnia m.in. sesje GPW i USA oraz stan aktualności danych.
 
 ### Home Assistant
+
+[Instrukcja instalacji i konfiguracji integracji Home Assistant](docs/HOME_ASSISTANT.md)
 Integracja z Home Assistant obejmuje m.in. bezpieczny dostęp przez API token, monitoring stanu Inwestora, kontrolę aktualności danych, dane rynkowe, sygnały kupna, historię zmian sygnałów, dane dywidendowe, karty i sensory oraz powiadomienia mobilne dla wybranych zdarzeń.
 
 ### Wielu użytkowników
