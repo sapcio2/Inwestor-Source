@@ -41,6 +41,55 @@ Poniższe ekrany przedstawiają konfigurację i możliwości integracji. **Portf
 - Home Assistant z możliwością instalowania integracji niestandardowych w katalogu `/config/custom_components/`.
 - Dla karty kalendarza dywidend: osobna niestandardowa karta Lovelace **`custom:button-card`** (nie jest dostarczana z integracją).
 
+## Generowanie tokenu API i konfiguracja `secrets.yaml`
+
+### A. Utworzenie tokenu w Inwestorze
+
+Token tworzy **backend Inwestora**, nie Home Assistant. Endpoint `POST /api/v1/auth/api-tokens` wymaga uwierzytelnienia jako użytkownik Inwestora, przyjmuje JSON `{"name":"Home Assistant"}` i zwraca pełny sekret **tylko raz**. Token dziedziczy uprawnienia konta, na którym został utworzony.
+
+Najprostsza metoda bez wpisywania hasła do terminala:
+
+1. Zaloguj się do Inwestora w przeglądarce.
+2. W tej samej przeglądarce otwórz `http://ADRES_SERWERA:8000/docs` (o ile dokumentacja API jest włączona).
+3. Znajdź **POST `/api/v1/auth/api-tokens`**, wybierz **Try it out**, wpisz:
+
+   ```json
+   {"name": "Home Assistant"}
+   ```
+
+4. Kliknij **Execute**. Poprawna odpowiedź ma status **201** i pole `token`. **Skopiuj sekret od razu do bezpiecznego miejsca**; nie pokazuj go w zrzutach ekranu, logach ani zgłoszeniach. Jeśli otrzymasz 401/403, sprawdź, czy sesja przeglądarki jest aktywna i czy dokumentacja API używa jej uwierzytelnienia. Nie należy zakładać, że samo otwarcie `/docs` uwierzytelnia żądanie.
+
+Alternatywnie wywołaj ten sam endpoint z dowolnego klienta HTTP mającego **ważną sesję uwierzytelnioną w Inwestorze**. Nie publikuj ciasteczek sesyjnych ani haseł. Aby wyświetlić metadane własnych tokenów (bez sekretów), użyj `GET /api/v1/auth/api-tokens`. Aby unieważnić token, użyj `DELETE /api/v1/auth/api-tokens/{token_id}`. Po unieważnieniu trzeba utworzyć nowy token i zaktualizować konfigurację HA.
+
+### B. Zapis w Home Assistant
+
+Otwórz `/config/secrets.yaml` w Home Assistant. Dla **dodatkowych sensorów REST** możesz przechowywać osobno sam token i kompletny nagłówek Bearer:
+
+```yaml
+inwestor_api_token: "TUTAJ_WKLEJ_TOKEN_BEZ_BEARER"
+inwestor_ha_authorization: "Bearer TUTAJ_WKLEJ_TEN_SAM_TOKEN"
+```
+
+Jeśli Twoja konfiguracja sensorów REST odwołuje się do adresów z `secrets.yaml`, zachowaj również istniejące klucze `inwestor_api_sensors_url` i `inwestor_api_health_url`, podając w nich **rzeczywiste adresy endpointów zgodne z własną konfiguracją**. Nie kopiuj przykładowych końcówek URL jako gotowych adresów.
+
+Przykładowe użycie sekretu w konfiguracji **REST YAML**:
+
+```yaml
+headers:
+  Authorization: !secret inwestor_ha_authorization
+```
+
+Ten fragment jest tylko przykładem nagłówka w konfiguracji REST; musi znaleźć się w odpowiednim miejscu definicji sensora. Sam plik `secrets.yaml` **nie tworzy sensorów ani integracji**.
+
+**Natywna integracja Inwestor 5.0:** w formularzu **Ustawienia → Urządzenia i usługi → Inwestor 5.0** wpisz **sam token bez `Bearer`**. Integracja sama tworzy nagłówek `Authorization: Bearer <token>`. Standardowe pole tekstowe formularza nie interpretuje `!secret`, więc nie wpisuj tam dosłownie `!secret inwestor_api_token`.
+
+### C. Kontrola i bezpieczeństwo
+
+- Po dodaniu tokenu sprawdź encje Inwestora w **Narzędzia deweloperskie → Stany** i status integracji.
+- Przy błędzie **401/403** sprawdź konto, ważność tokenu i to, czy nie dodano `Bearer` podwójnie.
+- Ogranicz dostęp do `/config/secrets.yaml`; nie dodawaj go do GitHuba. Nie wklejaj tokenów ani wartości nagłówka do publicznych zgłoszeń.
+- Jeśli token wycieknie, unieważnij go w Inwestorze i wygeneruj nowy. Zmiana wpisu w `secrets.yaml` nie unieważnia starego tokenu.
+
 ## 2. Instalacja komponentu
 
 W repozytorium źródła komponentu znajdują się w:
