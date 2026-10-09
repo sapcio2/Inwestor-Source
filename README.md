@@ -93,9 +93,7 @@ Wersja 5.0 posiada system użytkowników i mechanizmy izolacji prywatnych danych
 Najprostszą metodą instalacji jest gotowy pakiet `.deb` dostępny w sekcji **Releases** projektu.
 
 ```bash
-```bash
 sudo apt install ./Inwestor_5_5.0_RC1_amd64.deb
-```
 ```
 
 Pakiet instaluje aplikację w `/opt/inwestor/AppDir` oraz usługę systemd `inwestor-backend.service`.
@@ -103,9 +101,7 @@ Pakiet instaluje aplikację w `/opt/inwestor/AppDir` oraz usługę systemd `inwe
 Stan usługi:
 
 ```bash
-```bash
 systemctl status inwestor-backend.service
-```
 ```
 
 ## Pakiet 5.0 RC1
@@ -124,9 +120,7 @@ SHA256:
 Weryfikacja:
 
 ```bash
-```bash
 sha256sum Inwestor_5_5.0_RC1_amd64.deb
-```
 ```
 
 ## Dane aplikacji
