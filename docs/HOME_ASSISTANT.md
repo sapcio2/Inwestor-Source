@@ -4,6 +4,36 @@ Integracja niestandardowa **Inwestor 5.0** umożliwia odczyt danych backendu Inw
 
 > Instrukcja dotyczy plików obecnych w repozytorium. Dostępność konkretnych sensorów i powiadomień zależy od konfiguracji backendu, uprawnień użytkownika i wersji instalacji. Nie umieszczaj tokenów API w repozytorium ani zrzutach ekranu.
 
+## Galeria integracji
+
+Poniższe ekrany przedstawiają konfigurację i możliwości integracji. **Portfel zawiera dane demonstracyjne, a prywatne pozycje na ekranie dywidend zostały zakryte.** Pozostałe ekrany pokazują przykładowy stan aplikacji w chwili wykonania zrzutu; wyniki analiz i alerty mogą się zmieniać.
+
+### Konfiguracja połączenia
+
+![Formularz połączenia Inwestor 5.0 z Home Assistant](screenshots/home_assistant/configuration.png)
+
+### Portfel — widok demonstracyjny
+
+![Demonstracyjny portfel Inwestora w Home Assistant](screenshots/home_assistant/portfolio_demo.png)
+
+*Wizualizacja demonstracyjna wygenerowana na podstawie układu aplikacji; nie jest wiernym zrzutem działającej instalacji. Wszystkie wartości są fikcyjne.*
+
+### Raporty finansowe
+
+![Karty oceny raportów finansowych](screenshots/home_assistant/reports.png)
+
+### Dywidendy — prywatne pozycje zakryte
+
+![Kalendarz dywidend z zakrytymi prywatnymi pozycjami](screenshots/home_assistant/dividends_redacted.png)
+
+### Sygnały kupna
+
+![Sygnały KUP1 KUP2 KUP3 w Home Assistant](screenshots/home_assistant/signals.png)
+
+### Monitoring systemu
+
+![Status backendu oraz aktualizacji GPW i USA](screenshots/home_assistant/system.png)
+
 ## 1. Wymagania
 
 - Uruchomiony backend Inwestor 5.0 dostępny z sieci Home Assistant, np. `http://ADRES_SERWERA:8000` (adres przykładowy — użyj własnego).
