@@ -8,6 +8,29 @@ Wersja **5.0 RC1** rozwija projekt w kierunku kompletnej aplikacji webowej dzia�
 > **Platforma:** Debian Linux, amd64
 > **Pakiet:** `inwestor 5.0.rc1`
 
+## Zrzuty ekranu
+
+Zrzuty prezentują interfejs aplikacji, w tym konto demonstracyjne. Oceny raportów i spółek nie stanowią rekomendacji inwestycyjnych.
+
+### Dashboard
+![Główny Dashboard](docs/screenshots/dashboard.png)
+*Główny panel aplikacji webowej.*
+
+### AI Decision Center
+![Ranking analityczny](docs/screenshots/decision_center.png)
+*Ranking, priorytety i jakość danych.*
+
+![Szczegóły analizy](docs/screenshots/decision_details.png)
+*Wycena, ryzyko historyczne i filary oceny.*
+
+### Market Intelligence
+![Wyceny Fair Value](docs/screenshots/market_intelligence.png)
+*Analiza fundamentalna i Fair Value.*
+
+### Report Center
+![Automatyczna ocena raportu](docs/screenshots/report_center.png)
+*Ocena konkretnego raportu finansowego i jej uzasadnienie; nie jest rekomendacją kupna akcji.*
+
 ## Najważniejsze możliwości
 
 ### Portfel
@@ -70,7 +93,9 @@ Wersja 5.0 posiada system użytkowników i mechanizmy izolacji prywatnych danych
 Najprostszą metodą instalacji jest gotowy pakiet `.deb` dostępny w sekcji **Releases** projektu.
 
 ```bash
+```bash
 sudo apt install ./Inwestor_5_5.0_RC1_amd64.deb
+```
 ```
 
 Pakiet instaluje aplikację w `/opt/inwestor/AppDir` oraz usługę systemd `inwestor-backend.service`.
@@ -78,7 +103,9 @@ Pakiet instaluje aplikację w `/opt/inwestor/AppDir` oraz usługę systemd `inwe
 Stan usługi:
 
 ```bash
+```bash
 systemctl status inwestor-backend.service
+```
 ```
 
 ## Pakiet 5.0 RC1
@@ -91,13 +118,15 @@ systemctl status inwestor-backend.service
 SHA256:
 
 ```text
-69ea6d2bcb85d998d4a18aa7b8ba7a48b83f3e151dcdb7d50d040845193f560d
+0339cf054f1fe234f860c68386ba0855842c7205fb4efa75555717a8691c0a3c
 ```
 
 Weryfikacja:
 
 ```bash
+```bash
 sha256sum Inwestor_5_5.0_RC1_amd64.deb
+```
 ```
 
 ## Dane aplikacji
