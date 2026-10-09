@@ -148,3 +148,18 @@ Projekt jest aktywnie rozwijany. Przed użyciem nowej wersji na danych produkcyj
 Inwestor jest narzędziem analitycznym i wspomagającym zarządzanie portfelem.
 
 Prezentowane oceny, wyceny, sygnały, rankingi i inne wyniki analiz **nie stanowią rekomendacji inwestycyjnej**. Decyzje inwestycyjne użytkownik podejmuje samodzielnie.
+
+## Pierwsze uruchomienie i automatyczne aktualizacje
+
+Po instalacji pakietu Debian `.deb` aplikacja działa jako usługa systemowa z dedykowanym użytkownikiem systemowym `inwestor`. **Nie jest to konto do logowania w interfejsie WWW.**
+
+1. Otwórz interfejs WWW Inwestora pod adresem serwera i portem skonfigurowanym podczas instalacji (zwykle `http://ADRES_SERWERA:8000`).
+2. Przy pierwszym wejściu utwórz **pierwszego administratora aplikacji**. Wybierz nazwę użytkownika i hasło (minimum 12 znaków). To osobne konto aplikacyjne, niezależne od konta systemowego `inwestor`.
+3. Zaloguj się na utworzone konto.
+4. Zaimportuj własny raport transakcji z **XTB** w odpowiedniej funkcji importu. **Import XTB nie jest częścią automatycznej pełnej aktualizacji** — bez importu historia transakcji i stan portfela mogą być niekompletne.
+
+### Automatyczna pełna aktualizacja
+
+Inwestor ma harmonogram pełnej aktualizacji danych. **Domyślny termin to 03:00 czasu `Europe/Warsaw`**; w konkretnej instalacji godzina może zostać zmieniona. Aktualizacja obejmuje m.in. notowania, skaner rynku, dane fundamentalne i rankingi. Wykonywanie pełnej aktualizacji **przy każdym uruchomieniu aplikacji nie jest tu deklarowane**.
+
+Pierwsze pobranie danych może potrwać dłużej. Aktualizacja danych rynkowych **nie pobiera automatycznie raportów XTB**. Po aktualizacji pakietu warto sprawdzić ustawienia harmonogramu, jeżeli były dostosowywane do lokalnych zadań kopii zapasowych.
