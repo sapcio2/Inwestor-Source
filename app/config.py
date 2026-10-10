@@ -22,11 +22,20 @@ XDG_STATE_HOME = Path(
 
 # Windows: prywatne dane użytkownika poza katalogiem programu.
 # Linux: zachowujemy dotychczasowe katalogi XDG bez zmian.
+def _windows_portable_root() -> Path | None:
+    """Enable USB storage only for a frozen Windows executable with a marker."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return None
+    exe_dir = Path(sys.executable).resolve().parent
+    return exe_dir / "Data" if (exe_dir / "portable.mode").is_file() else None
+
+
 if sys.platform == "win32":
+    _portable_root = _windows_portable_root()
     _windows_local_app_data = Path(
         os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
     )
-    _windows_root = _windows_local_app_data / "Inwestor"
+    _windows_root = _portable_root if _portable_root is not None else _windows_local_app_data / "Inwestor"
     USER_DATA_DIR = _windows_root / "data"
     USER_CONFIG_DIR = _windows_root / "config"
     USER_STATE_DIR = _windows_root / "state"

@@ -67,6 +67,19 @@ def run() -> int:
     from app.config import LOG_DIR, ensure_user_directories
 
     ensure_user_directories()
+    # Configure persistent Yahoo/yfinance cache before importing backend modules.
+    from app.config import _windows_portable_root
+    portable_root = _windows_portable_root()
+    if portable_root is not None:
+        import yfinance as yf
+        cache_dir = portable_root / "cache" / "yfinance"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        # Do not silently fall back to per-user AppData if cache setup fails.
+        from yfinance import cache as yf_cache
+        cache_setter = getattr(yf_cache, "set_cache_location", None)
+        if not callable(cache_setter):
+            raise RuntimeError("yfinance does not support portable cache location")
+        cache_setter(str(cache_dir))
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         filename=str(LOG_DIR / "windows_portable.log"),
