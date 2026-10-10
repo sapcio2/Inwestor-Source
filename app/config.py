@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import os
+import sys
 
 APP_NAME = "inwestor"
 VERSION = "5.0 RC1"
@@ -19,9 +20,20 @@ XDG_STATE_HOME = Path(
     os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")
 )
 
-USER_DATA_DIR = XDG_DATA_HOME / APP_NAME
-USER_CONFIG_DIR = XDG_CONFIG_HOME / APP_NAME
-USER_STATE_DIR = XDG_STATE_HOME / APP_NAME
+# Windows: prywatne dane użytkownika poza katalogiem programu.
+# Linux: zachowujemy dotychczasowe katalogi XDG bez zmian.
+if sys.platform == "win32":
+    _windows_local_app_data = Path(
+        os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
+    )
+    _windows_root = _windows_local_app_data / "Inwestor"
+    USER_DATA_DIR = _windows_root / "data"
+    USER_CONFIG_DIR = _windows_root / "config"
+    USER_STATE_DIR = _windows_root / "state"
+else:
+    USER_DATA_DIR = XDG_DATA_HOME / APP_NAME
+    USER_CONFIG_DIR = XDG_CONFIG_HOME / APP_NAME
+    USER_STATE_DIR = XDG_STATE_HOME / APP_NAME
 
 DB_PATH = USER_DATA_DIR / "inwestor.db"
 REPORTS_DIR = USER_DATA_DIR / "reports"
