@@ -8,6 +8,16 @@ Wersja **5.0 RC1** rozwija projekt w kierunku kompletnej aplikacji webowej dzia�
 > **Platforma:** Debian Linux, amd64
 > **Pakiet:** `inwestor 5.0.rc1`
 
+## ☕ Wesprzyj rozwój Inwestora 5.0
+
+Inwestor 5.0 jest darmowym projektem open-source, udostępnianym na licencji GPLv3.
+
+Jeśli aplikacja jest dla Ciebie przydatna, możesz dobrowolnie wesprzeć jej dalszy rozwój.
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-Wesprzyj_projekt-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/inwestor5)
+
+Wsparcie jest całkowicie dobrowolne i nie jest wymagane do korzystania z aplikacji.
+
 ## Zrzuty ekranu
 
 Zrzuty prezentują interfejs aplikacji, w tym konto demonstracyjne. Oceny raportów i spółek nie stanowią rekomendacji inwestycyjnych.
