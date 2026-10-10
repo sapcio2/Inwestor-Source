@@ -32,7 +32,7 @@ if (Test-Path -LiteralPath $venv) {
     if ($LASTEXITCODE -ne 0) { throw 'Existing .venv is not Python 3.13 x64; rename it manually before rebuilding.' }
 } else {
     $createArgs = @()
-    
+
     $createArgs += @('-m','venv', $venv)
     & $cmd.File @($cmd.Args) @createArgs
     if ($LASTEXITCODE -ne 0) { throw 'Failed to create venv' }
@@ -55,7 +55,7 @@ foreach ($requirements in @($mainRequirements, $backendRequirements)) {
 if ($LASTEXITCODE -ne 0) { throw 'Windows NumPy wheel install failed' }
 & $exe -c 'import numpy; assert numpy.__version__ == "2.2.6"'
 if ($LASTEXITCODE -ne 0) { throw 'NumPy DLL load failed' }
-& $exe -c 'import fastapi, uvicorn, httpx, pandas, yfinance; print("WIN1.6 FIX2 dependency imports OK")' 
+& $exe -c 'import fastapi, uvicorn, httpx, pandas, yfinance; print("WIN1.6 FIX2 dependency imports OK")'
 if ($LASTEXITCODE -ne 0) { throw 'Required Windows dependencies cannot be imported' }
 & $exe -m pip install 'pyinstaller>=6,<7'
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller install failed' }
