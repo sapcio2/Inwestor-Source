@@ -540,7 +540,7 @@ class NativeTkRuntimeBundler:
 
         if "export TCL_LIBRARY=" not in text:
             marker = (
-                "export PYTHONNOUSERSITE=1\n"
+                'export PYTHONNOUSERSITE="1"\n'
             )
 
             if marker not in text:

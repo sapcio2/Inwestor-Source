@@ -101,6 +101,17 @@ class AppDirBuilder:
         self._copy_release(app_dir)
         python_path = self._copy_python(python_dir)
         self._copy_site_packages(site_packages_dir)
+        self._copy_embedded_stdlib(appdir, runtime_dir)
+        # LIN1_0t_FIX1_BUNDLED_OPENSSL: _ssl built on Debian 13 requires
+        # matching OpenSSL 3 libraries on older hosts such as Ubuntu 24.04.
+        # Keep them in usr/lib, already first in the launcher LD_LIBRARY_PATH.
+        for library_name in ("libcrypto.so.3", "libssl.so.3"):
+            source = Path("/lib/x86_64-linux-gnu") / library_name
+            if not source.is_file():
+                raise FileNotFoundError(f"Required bundled OpenSSL library missing: {source}")
+            target = appdir / "usr" / "lib" / library_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
         self._write_app_run(appdir)
         self._write_internal_launcher(
             python_dir,
@@ -329,6 +340,35 @@ class AppDirBuilder:
         )
 
     @staticmethod
+    def _copy_embedded_stdlib(appdir: Path, runtime_dir: Path) -> None:
+        """Osadza bibliotekę standardową zgodną z interpreterem build hosta."""
+        source = Path(sysconfig.get_path("stdlib")).resolve()
+        if not source.is_dir():
+            raise FileNotFoundError(f"Brak standardowej biblioteki Python: {source}")
+        version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+        target = appdir / "usr/lib" / version
+        shutil.copytree(
+            source, target,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "*.pyc", "*.pyo", "test", "tests"
+            ),
+        )
+        for required in ("encodings", "lib-dynload"):
+            if not (target / required).is_dir():
+                raise RuntimeError(f"Niekompletna stdlib: {target / required}")
+        metadata = {
+            "python_version": (
+                f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+            ),
+            "stdlib_path": str(target),
+            "source_stdlib": str(source),
+        }
+        (runtime_dir / "embedded_python_info.json").write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    @staticmethod
     def _write_app_run(
         appdir: Path,
     ) -> None:
@@ -337,6 +377,41 @@ class AppDirBuilder:
             "#!/usr/bin/env bash\n"
             "set -euo pipefail\n"
             'HERE="$(cd "$(dirname "$0")" && pwd)"\n'
+            # LIN1_0s_PORTABLE_GUARD: when an AppImage sits next to portable.mode,
+            # require a verified isolated data environment before any Python starts.
+            'if [[ -n "${APPIMAGE:-}" ]]; then\n'
+            '  PORTABLE_BASE="$(cd -- "$(dirname -- "$APPIMAGE")" && pwd -P)"\n'
+            '  if [[ -f "$PORTABLE_BASE/portable.mode" ]]; then\n'
+            '    DATA="$PORTABLE_BASE/Data"\n'
+            '    if [[ -L "$DATA" || ! -d "$DATA" ]]; then\n'
+            '      echo "STOP PORTABLE: nieprawidlowy katalog Data." >&2; exit 90\n'
+            '    fi\n'
+            '    DATA_REAL="$(cd -- "$DATA" && pwd -P)"\n'
+            '    if [[ "$DATA_REAL" != "$DATA" ]]; then\n'
+            '      echo "STOP PORTABLE: Data poza katalogiem Portable." >&2; exit 90\n'
+            '    fi\n'
+            '    for KEY in HOME XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME TMPDIR; do\n'
+            '      case "$KEY" in\n'
+            '        HOME) EXPECTED="$DATA/home" ;;\n'
+            '        XDG_DATA_HOME) EXPECTED="$DATA/share" ;;\n'
+            '        XDG_CONFIG_HOME) EXPECTED="$DATA/config" ;;\n'
+            '        XDG_STATE_HOME) EXPECTED="$DATA/state" ;;\n'
+            '        XDG_CACHE_HOME) EXPECTED="$DATA/cache" ;;\n'
+            '        TMPDIR) EXPECTED="$DATA/tmp" ;;\n'
+            '      esac\n'
+            '      if [[ "${!KEY:-}" != "$EXPECTED" || -L "$EXPECTED" || ! -d "$EXPECTED" ]]; then\n'
+            '        echo "STOP PORTABLE: brak izolacji $KEY. Uzyj Uruchom_Inwestor.sh." >&2; exit 90\n'
+            '      fi\n'
+            '      ACTUAL="$(cd -- "$EXPECTED" && pwd -P)"\n'
+            '      if [[ "$ACTUAL" != "$EXPECTED" ]]; then\n'
+            '        echo "STOP PORTABLE: niebezpieczna sciezka $KEY." >&2; exit 90\n'
+            '      fi\n'
+            '    done\n'
+            '    if [[ ! -f "$DATA/share/inwestor/inwestor.db" ]]; then\n'
+            '      echo "STOP PORTABLE: brak bazy USB." >&2; exit 90\n'
+            '    fi\n'
+            '  fi\n'
+            'fi\n'
             'exec "$HERE/usr/bin/inwestor" "$@"\n',
             encoding="utf-8",
         )
@@ -364,6 +439,10 @@ class AppDirBuilder:
             '$(cd "$(dirname "$0")/../.." && pwd)}"\n'
             f'APP_ROOT="$APPDIR/{relative_app.as_posix()}"\n'
             f'SITE_PACKAGES="$APPDIR/{relative_site.as_posix()}"\n'
+            'export PYTHONHOME="$APPDIR/usr"\n'
+            'export PYTHONNOUSERSITE="1"\n'
+            'export PYTHONDONTWRITEBYTECODE="1"\n'
+            'export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
             'export PYTHONPATH="$SITE_PACKAGES:$APP_ROOT"\n'
             'export MPLCONFIGDIR="${XDG_CACHE_HOME:-'
             '$HOME/.cache}/inwestor/matplotlib"\n'
