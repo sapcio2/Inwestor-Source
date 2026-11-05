@@ -62,6 +62,31 @@ def scheduled_actions(now: datetime) -> list[ScheduleAction]:
     return actions
 
 
+def _gpw_metrics_retry_due(
+    *,
+    last_attempt_at: str,
+    last_status: str,
+    now: datetime,
+    detected: int,
+    has_recent_publications: bool,
+) -> bool:
+    """Retry failed enrichment hourly; new publications always trigger immediately."""
+    if int(detected or 0) > 0:
+        return True
+    if not has_recent_publications or str(last_status or "pending").lower() == "success":
+        return False
+    if not last_attempt_at:
+        return True
+    try:
+        last_attempt = datetime.fromisoformat(str(last_attempt_at))
+        if last_attempt.tzinfo is None:
+            last_attempt = last_attempt.replace(tzinfo=now.tzinfo or WARSAW)
+        return (now - last_attempt).total_seconds() >= 3600
+    except (TypeError, ValueError):
+        # A malformed persisted timestamp must not disable retries.
+        return True
+
+
 class ScheduledAutomation:
     def __init__(
         self,
@@ -176,46 +201,53 @@ class ScheduledAutomation:
                 """
                 CREATE TABLE IF NOT EXISTS gpw_report_metrics_watch_state (
                     id INTEGER PRIMARY KEY CHECK(id = 1),
-                    last_attempt_at TEXT NOT NULL DEFAULT ''
+                    last_attempt_at TEXT NOT NULL DEFAULT '',
+                    last_status TEXT NOT NULL DEFAULT 'pending'
                 )
                 """
             )
+            columns = {
+                str(row[1]) for row in connection.execute(
+                    "PRAGMA table_info(gpw_report_metrics_watch_state)"
+                ).fetchall()
+            }
+            if "last_status" not in columns:
+                connection.execute(
+                    "ALTER TABLE gpw_report_metrics_watch_state "
+                    "ADD COLUMN last_status TEXT NOT NULL DEFAULT 'pending'"
+                )
             state = connection.execute(
-                "SELECT last_attempt_at FROM gpw_report_metrics_watch_state WHERE id=1"
+                "SELECT last_attempt_at,last_status "
+                "FROM gpw_report_metrics_watch_state WHERE id=1"
             ).fetchone()
             last_attempt_at = str(state[0] or "") if state else ""
+            last_status = str(state[1] or "pending") if state else "pending"
             now = datetime.now(WARSAW)
-            retry_due = True
-            if last_attempt_at:
-                try:
-                    last_attempt = datetime.fromisoformat(last_attempt_at)
-                    if last_attempt.tzinfo is None:
-                        last_attempt = last_attempt.replace(tzinfo=WARSAW)
-                    retry_due = (now - last_attempt).total_seconds() >= 3600
-                except (TypeError, ValueError):
-                    # A malformed persisted timestamp must not disable retries.
-                    retry_due = True
-
-            has_recent_publications = connection.execute(
-                """
-                SELECT 1 FROM report_publications
-                WHERE date(event_date) >= date('now', '-21 days')
-                LIMIT 1
-                """
-            ).fetchone() is not None
-
-            should_refresh_metrics = detected > 0 or (
-                retry_due and has_recent_publications
+            retry_due = _gpw_metrics_retry_due(
+                last_attempt_at=last_attempt_at,
+                last_status=last_status,
+                now=now,
+                detected=detected,
+                has_recent_publications=connection.execute(
+                    """
+                    SELECT 1 FROM report_publications
+                    WHERE date(event_date) >= date('now', '-21 days')
+                    LIMIT 1
+                    """
+                ).fetchone() is not None,
             )
+            should_refresh_metrics = detected > 0 or retry_due
             if not should_refresh_metrics:
                 return publication_result
 
             attempt_at = now.isoformat(timespec="seconds")
             connection.execute(
                 """
-                INSERT INTO gpw_report_metrics_watch_state(id,last_attempt_at)
-                VALUES(1,?)
-                ON CONFLICT(id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at
+                INSERT INTO gpw_report_metrics_watch_state(id,last_attempt_at,last_status)
+                VALUES(1,?,'running')
+                ON CONFLICT(id) DO UPDATE SET
+                    last_attempt_at=excluded.last_attempt_at,
+                    last_status='running'
                 """,
                 (attempt_at,),
             )
@@ -239,6 +271,16 @@ class ScheduledAutomation:
                     "items": [],
                     "errors": [str(exc)],
                 }
+
+            metrics_status = (
+                str(metrics_result.get("status") or "partial")
+                if isinstance(metrics_result, dict) else "partial"
+            )
+            connection.execute(
+                "UPDATE gpw_report_metrics_watch_state SET last_status=? WHERE id=1",
+                (metrics_status,),
+            )
+            connection.commit()
 
             if isinstance(publication_result, dict):
                 result = dict(publication_result)
