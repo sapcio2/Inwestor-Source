@@ -28,7 +28,9 @@ class ReportWatchMetricsFix1Tests(unittest.TestCase):
 
     def test_metrics_refresh_is_guarded_by_new_detection(self):
         self.assertIn('publication_result.get("detected", 0)', self.segment)
-        self.assertIn("if detected <= 0:", self.segment)
+        self.assertIn("retry_due = _gpw_metrics_retry_due(", self.segment)
+        self.assertIn("should_refresh_metrics = detected > 0 or retry_due", self.segment)
+        self.assertIn("if not should_refresh_metrics:", self.segment)
 
     def test_report_watch_returns_metrics_observability(self):
         self.assertIn('result["official_report_metrics_update"] = metrics_result', self.segment)
