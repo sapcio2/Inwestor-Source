@@ -166,8 +166,60 @@ class ScheduledAutomation:
                 except (TypeError, ValueError):
                     detected = 0
 
-            if detected <= 0:
+            # Official metrics enrichment is heavier than publication detection:
+            # it visits Bankier profiles/articles and Notoria tables for every
+            # publication in the lookback window. Run immediately after a new
+            # publication, then retry at most hourly while recent publications
+            # remain. This avoids both the old "detected == 0, never retry" bug
+            # and a full 21-day scrape every 15 minutes.
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS gpw_report_metrics_watch_state (
+                    id INTEGER PRIMARY KEY CHECK(id = 1),
+                    last_attempt_at TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            state = connection.execute(
+                "SELECT last_attempt_at FROM gpw_report_metrics_watch_state WHERE id=1"
+            ).fetchone()
+            last_attempt_at = str(state[0] or "") if state else ""
+            now = datetime.now(WARSAW)
+            retry_due = True
+            if last_attempt_at:
+                try:
+                    last_attempt = datetime.fromisoformat(last_attempt_at)
+                    if last_attempt.tzinfo is None:
+                        last_attempt = last_attempt.replace(tzinfo=WARSAW)
+                    retry_due = (now - last_attempt).total_seconds() >= 3600
+                except (TypeError, ValueError):
+                    # A malformed persisted timestamp must not disable retries.
+                    retry_due = True
+
+            has_recent_publications = connection.execute(
+                """
+                SELECT 1 FROM report_publications
+                WHERE date(event_date) >= date('now', '-21 days')
+                LIMIT 1
+                """
+            ).fetchone() is not None
+
+            should_refresh_metrics = detected > 0 or (
+                retry_due and has_recent_publications
+            )
+            if not should_refresh_metrics:
                 return publication_result
+
+            attempt_at = now.isoformat(timespec="seconds")
+            connection.execute(
+                """
+                INSERT INTO gpw_report_metrics_watch_state(id,last_attempt_at)
+                VALUES(1,?)
+                ON CONFLICT(id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at
+                """,
+                (attempt_at,),
+            )
+            connection.commit()
 
             try:
                 from app.services.gpw_report_metrics import (
@@ -178,7 +230,8 @@ class ScheduledAutomation:
                     lookback_days=21,
                 )
             except Exception as exc:
-                # Preserve the detected publication even if enrichment fails.
+                # Preserve the detected publication and let the durable hourly
+                # retry state schedule another attempt on a later watch cycle.
                 metrics_result = {
                     "status": "partial",
                     "processed": 0,
