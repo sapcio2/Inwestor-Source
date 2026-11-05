@@ -1,5 +1,6 @@
 import sqlite3
 import unittest
+from datetime import date, timedelta
 from app.services.events_center import sync_gpw_dividend_calendar
 
 SCHEMA = "CREATE TABLE calendar_events(id INTEGER PRIMARY KEY AUTOINCREMENT,ticker TEXT,company_name TEXT,event_type TEXT,event_date TEXT,payment_date TEXT,amount_per_share REAL,currency TEXT,reminder_days INTEGER DEFAULT 7,status TEXT DEFAULT 'PLANOWANE',source TEXT,notes TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);"
@@ -12,7 +13,10 @@ class T(unittest.TestCase):
         for typ,day in [("DYWIDENDA — PRAWO",right),("DYWIDENDA — WYPŁATA",pay)]:
             c.execute("INSERT INTO calendar_events(ticker,company_name,event_type,event_date,payment_date,amount_per_share,currency,status,source,notes) VALUES('AMBRA',?,?,?,?,?,'PLN','PLANOWANE','BANKIER',?)",(name,typ,day,pay,amount,note))
         c.commit()
-    def row(self,name="AMBRA (Projekt)",right="2026-10-26",pay="2026-11-10",amount=1.1):
+    def row(self,name="AMBRA (Projekt)",right=None,pay=None,amount=1.1):
+        today = date.today()
+        right = right or (today + timedelta(days=30)).isoformat()
+        pay = pay or (today + timedelta(days=45)).isoformat()
         return {"ticker":"AMBRA","company_name":name,"last_buy_with_right":right,"payment_date":pay,"amount_per_share":amount,"currency":"PLN","status":"PROPONOWANA"}
     def test_project_replaces_orientational_pair(self):
         c=self.db(); self.seed(c,"AMBRA (Rekomendacja, daty orinetacyjne)","2026-12-10","2027-03-14")
