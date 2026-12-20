@@ -368,7 +368,7 @@ def import_file(conn, path: Path):
         ticker_full = row.get("Ticker", "").strip().upper()
         comment = row.get("Comment", "").strip()
 
-        if op in {"Stock purchase", "Stock sell"}:
+        if op in {"Stock purchase", "Stock sell", "Stock/ETF sale", "Stocks/ETF sale"}:
             match = TRADE_RE.search(comment)
 
             if not match or not xtb_id:

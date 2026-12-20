@@ -269,6 +269,40 @@ class XtbImporterTests(unittest.TestCase):
         self.assertEqual(result["trades"], 3)
         self.assertEqual(count, 3)
 
+    def test_imports_both_xtb_etf_sale_operation_names(self):
+        rows = [
+            {
+                "Type": "Stock/ETF sale",
+                "ID": "etf-sale-1",
+                "Time": "2026-12-18 10:00:00",
+                "Ticker": "PZU.PL",
+                "Instrument": "PZU",
+                "Amount": "200.00",
+                "Comment": "CLOSE BUY 10 @ 20.00",
+            },
+            {
+                "Type": "Stocks/ETF sale",
+                "ID": "etf-sale-2",
+                "Time": "2026-12-18 10:01:00",
+                "Ticker": "PZU.PL",
+                "Instrument": "PZU",
+                "Amount": "100.00",
+                "Comment": "CLOSE BUY 5 @ 20.00",
+            },
+        ]
+
+        with patch(
+            "app.importers.xtb.read_report",
+            return_value=("54695441", AccountType.ORDINARY, rows),
+        ):
+            result = import_file(self.conn, Path("etf_sales.csv"))
+
+        trades = self.conn.execute(
+            "SELECT side, quantity FROM trades ORDER BY xtb_id"
+        ).fetchall()
+
+        self.assertEqual(result["trades"], 2)
+        self.assertEqual(trades, [("SELL", 10.0), ("SELL", 5.0)])
 
 if __name__ == "__main__":
     unittest.main()

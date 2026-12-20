@@ -9,7 +9,7 @@ from app.importers.xtb import import_file, read_report
 
 MAX_XTB_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_SUFFIXES = {".csv", ".xlsx"}
-TRADE_TYPES = {"Stock purchase", "Stock sell"}
+TRADE_TYPES = {"Stock purchase", "Stock sell", "Stock/ETF sale", "Stocks/ETF sale"}
 CASH_TYPES = {
     "Deposit", "IKE deposit", "Withdrawal", "Dividend",
     "Withholding tax", "Free funds interest", "Free funds interest tax",

@@ -10,12 +10,14 @@ class XTBImportPreviewTests(unittest.TestCase):
     def test_preview_counts_supported_rows(self):
         rows = [
             {"Type": "Stock purchase"},
+            {"Type": "Stock/ETF sale"},
+            {"Type": "Stocks/ETF sale"},
             {"Type": "Dividend"},
             {"Type": "Unknown operation"},
         ]
         with patch("app.backend.xtb_import.read_report", return_value=("123", AccountType.IKE, rows)):
             result = preview_report("IKE_report.csv", b"content")
-        self.assertEqual(result["trade_rows"], 1)
+        self.assertEqual(result["trade_rows"], 3)
         self.assertEqual(result["cash_rows"], 1)
         self.assertTrue(result["ready"])
         self.assertTrue(result["warnings"])
